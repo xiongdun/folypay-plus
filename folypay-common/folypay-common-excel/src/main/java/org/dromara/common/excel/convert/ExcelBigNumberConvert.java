@@ -16,26 +16,51 @@ import java.math.BigDecimal;
  * 大数值转换
  * Excel 数值长度位15位 大于15位的数值转换位字符串
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class ExcelBigNumberConvert implements Converter<Long> {
 
+    /**
+     * support java type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Class<Long> supportJavaTypeKey() {
         return Long.class;
     }
 
+    /**
+     * support excel type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CellDataTypeEnum supportExcelTypeKey() {
         return null;
     }
 
+    /**
+     * convert to java data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Long convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         return Convert.toLong(cellData.getStringValue());
     }
 
+    /**
+     * convert to excel data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public WriteCellData<Object> convertToExcelData(Long object, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         if (ObjectUtil.isNull(object)) {

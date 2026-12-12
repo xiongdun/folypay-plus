@@ -14,7 +14,8 @@ import java.util.List;
 /**
  * 审批记录 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -22,6 +23,12 @@ public class ApproveLogServiceImpl extends ServiceImpl<ApproveLogMapper, Approve
 
     private final ApproveLogMapper approveLogMapper;
 
+    /**
+     * record
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void record(String bizType, Long bizId, String bizNo, String node, String approver, String action, String opinion) {
         ApproveLog log = new ApproveLog();
@@ -35,6 +42,12 @@ public class ApproveLogServiceImpl extends ServiceImpl<ApproveLogMapper, Approve
         approveLogMapper.insert(log);
     }
 
+    /**
+     * select by biz
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<ApproveLogVo> selectByBiz(String bizType, String bizNo) {
         return approveLogMapper.selectVoList(QueryBuilder.lambda(ApproveLog.class)

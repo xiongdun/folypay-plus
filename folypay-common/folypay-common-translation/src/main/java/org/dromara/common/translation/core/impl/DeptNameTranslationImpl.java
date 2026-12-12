@@ -15,7 +15,8 @@ import java.util.Set;
 /**
  * 部门翻译实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AllArgsConstructor
 @TranslationType(type = TransConstant.DEPT_ID_TO_NAME)
@@ -30,6 +31,8 @@ public class DeptNameTranslationImpl implements TranslationInterface<String> {
      * @param key   部门 ID 或逗号分隔的 ID 字符串
      * @param other 额外参数
      * @return 部门名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String translation(Object key, String other) {
@@ -42,6 +45,8 @@ public class DeptNameTranslationImpl implements TranslationInterface<String> {
      * @param keys  部门 ID 集合
      * @param other 额外参数
      * @return 部门 ID 与部门名称映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Object, String> translationBatch(Set<Object> keys, String other) {

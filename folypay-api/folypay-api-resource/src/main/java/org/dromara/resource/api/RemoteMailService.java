@@ -5,7 +5,8 @@ import org.dromara.common.core.exception.ServiceException;
 /**
  * 邮件服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteMailService {
 

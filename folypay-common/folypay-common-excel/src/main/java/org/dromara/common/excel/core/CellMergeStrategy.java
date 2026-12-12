@@ -16,21 +16,40 @@ import java.util.List;
 /**
  * 列值重复合并策略
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class CellMergeStrategy extends AbstractMergeStrategy implements SheetWriteHandler {
 
     private final List<CellRangeAddress> cellList;
 
+    /**
+     * cell merge strategy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public CellMergeStrategy(List<CellRangeAddress> cellList) {
         this.cellList = cellList;
     }
 
+    /**
+     * cell merge strategy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public CellMergeStrategy(List<?> list, boolean hasTitle) {
         this.cellList = CellMergeHandler.of(hasTitle).handle(list);
     }
 
+    /**
+     * cell merge strategy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public CellMergeStrategy(List<?> list, boolean hasTitle, int rowIndex) {
         this.cellList = CellMergeHandler.of(hasTitle, rowIndex).handle(list);
     }
@@ -50,6 +69,12 @@ public class CellMergeStrategy extends AbstractMergeStrategy implements SheetWri
         }
     }
 
+    /**
+     * after sheet create
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void afterSheetCreate(final WriteWorkbookHolder writeWorkbookHolder, final WriteSheetHolder writeSheetHolder) {
         if (CollUtil.isEmpty(cellList)) {

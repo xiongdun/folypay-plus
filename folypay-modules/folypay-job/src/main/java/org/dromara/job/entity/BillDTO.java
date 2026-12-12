@@ -4,6 +4,12 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 
+/**
+ * BillDTO 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Data
 public class BillDTO {
 

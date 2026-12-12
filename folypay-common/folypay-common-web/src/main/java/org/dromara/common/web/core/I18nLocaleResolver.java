@@ -9,10 +9,17 @@ import java.util.Locale;
 /**
  * 获取请求头国际化信息
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class I18nLocaleResolver implements LocaleResolver {
 
+    /**
+     * resolve locale
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Locale resolveLocale(HttpServletRequest httpServletRequest) {
         String language = httpServletRequest.getHeader("content-language");
@@ -24,6 +31,12 @@ public class I18nLocaleResolver implements LocaleResolver {
         return locale;
     }
 
+    /**
+     * set locale
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void setLocale(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse, Locale locale) {
 

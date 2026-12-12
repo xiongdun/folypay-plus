@@ -50,7 +50,8 @@ import static org.mockito.Mockito.when;
  * 信贷全生命周期联调测试
  * 真实 service 协作 + mock mapper, 验证 授信->用信->放款->还款->结清 业务闭环
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class CreditLifecycleTest {

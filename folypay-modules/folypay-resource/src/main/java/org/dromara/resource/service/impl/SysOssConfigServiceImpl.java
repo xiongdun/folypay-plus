@@ -36,9 +36,9 @@ import java.util.List;
 /**
  * 对象存储配置Service业务层处理
  *
- * @author Lion Li
- * @author 孤舟烟雨
- * @date 2021-08-13
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -49,6 +49,9 @@ public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, Sys
 
     /**
      * 项目启动时，初始化参数到缓存，加载配置类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void init() {
@@ -80,11 +83,23 @@ public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, Sys
         }
     }
 
+    /**
+     * query by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public SysOssConfigVo queryById(Long ossConfigId) {
         return ossConfigMapper.selectVoById(ossConfigId);
     }
 
+    /**
+     * query page list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<SysOssConfigVo> queryPageList(SysOssConfigBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<SysOssConfig> lqw = buildQueryWrapper(bo);
@@ -102,6 +117,12 @@ public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, Sys
             .build();
     }
 
+    /**
+     * insert by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean insertByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
@@ -115,6 +136,12 @@ public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, Sys
         return flag;
     }
 
+    /**
+     * update by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean updateByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
@@ -144,6 +171,12 @@ public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, Sys
         }
     }
 
+    /**
+     * delete with valid by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
         if (isValid) {
@@ -180,6 +213,9 @@ public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, Sys
 
     /**
      * 启用禁用状态
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

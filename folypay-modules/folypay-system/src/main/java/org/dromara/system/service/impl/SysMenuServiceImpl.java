@@ -31,7 +31,8 @@ import java.util.*;
 /**
  * 菜单 业务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -47,6 +48,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param userId 用户ID
      * @return 菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysMenuVo> selectMenuList(Long userId) {
@@ -59,6 +62,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      * @param menu   菜单筛选条件
      * @param userId 当前查询的用户主键
      * @return 菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysMenuVo> selectMenuList(SysMenuBo menu, Long userId) {
@@ -82,6 +87,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param userId 用户ID
      * @return 权限列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> selectMenuPermsByUserId(Long userId) {
@@ -93,6 +100,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param roleId 角色ID
      * @return 权限列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> selectMenuPermsByRoleId(Long roleId) {
@@ -104,6 +113,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param roleIds 角色ID列表
      * @return 角色权限映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Long, Set<String>> selectMenuPermsByRoleIds(Collection<Long> roleIds) {
@@ -115,6 +126,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param userId 用户ID
      * @return 按树结构组织的菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysMenu> selectMenuTreeByUserId(Long userId) {
@@ -146,6 +159,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param roleId 角色ID
      * @return 选中菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectMenuListByRoleId(Long roleId) {
@@ -159,6 +174,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menus 菜单列表
      * @return 路由列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RouterVo> buildMenus(List<SysMenu> menus) {
@@ -219,6 +236,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menus 菜单列表
      * @return 下拉树结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Tree<Long>> buildMenuTreeSelect(List<SysMenuVo> menus) {
@@ -242,6 +261,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menuId 菜单ID
      * @return 菜单信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysMenuVo selectMenuById(Long menuId) {
@@ -253,6 +274,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menuId 菜单ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean hasChildByMenuId(Long menuId) {
@@ -264,6 +287,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menuIds 菜单ID列表
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean hasChildByMenuId(Collection<Long> menuIds) {
@@ -278,6 +303,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menuId 菜单ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkMenuExistRole(Long menuId) {
@@ -289,6 +316,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param bo 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int insertMenu(SysMenuBo bo) {
@@ -301,6 +330,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param bo 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int updateMenu(SysMenuBo bo) {
@@ -313,6 +344,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menuId 菜单ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteMenuById(Long menuId) {
@@ -323,6 +356,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      * 批量删除菜单管理信息
      *
      * @param menuIds 菜单ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -336,6 +371,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menu 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkMenuNameUnique(SysMenuBo menu) {
@@ -352,6 +389,8 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
      *
      * @param menuBo 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkRouteConfigUnique(SysMenuBo menuBo) {

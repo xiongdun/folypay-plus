@@ -9,7 +9,8 @@ import java.math.BigDecimal;
 /**
  * 远程用信合同(借据)DTO
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RemoteLoanContract implements Serializable {

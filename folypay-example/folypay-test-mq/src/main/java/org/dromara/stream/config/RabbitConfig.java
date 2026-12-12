@@ -8,7 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * @author xbhog
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Configuration
 public class RabbitConfig {
@@ -26,6 +27,12 @@ public class RabbitConfig {
      * Header Exchange：头交换机，不处理路由键。而是根据发送的消息内容中的headers属性进行匹配。
      * durable 交换器是否持久化（false 不持久化，true 持久化）
      **/
+    /**
+     * exchange
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public TopicExchange exchange() {
         return new TopicExchange(EXCHANGE_NAME);
@@ -36,6 +43,12 @@ public class RabbitConfig {
      * durable 队列是否持久化 队列调用此方法就是持久化 可查看方法的源码
      * deliveryMode 消息是否持久化（1 不持久化，2 持久化）
      **/
+    /**
+     * queue
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public Queue queue() {
         return new Queue(QUEUE_NAME, false);
@@ -49,6 +62,12 @@ public class RabbitConfig {
      * noargs 就是不要参数的意思
      * 这个方法的意思是把rabbit开头的消息 和 上面的队列 和 上面的交换机绑定
      **/
+    /**
+     * binding
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public Binding binding(Queue queue, TopicExchange exchange) {
         return BindingBuilder.bind(queue).to(exchange).with(ROUTING_KEY);

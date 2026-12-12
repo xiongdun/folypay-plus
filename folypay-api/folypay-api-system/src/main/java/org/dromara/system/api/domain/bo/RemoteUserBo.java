@@ -16,7 +16,8 @@ import java.time.LocalDateTime;
 /**
  * 用户信息业务对象 sys_user
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor
@@ -107,10 +108,22 @@ public class RemoteUserBo implements Serializable {
      */
     private Long roleId;
 
+    /**
+     * remote user bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public RemoteUserBo(Long userId) {
         this.userId = userId;
     }
 
+    /**
+     * is super admin
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public boolean isSuperAdmin() {
         return SystemConstants.SUPER_ADMIN_USER_ID.equals(this.userId);
     }

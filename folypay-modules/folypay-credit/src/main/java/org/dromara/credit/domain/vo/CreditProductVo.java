@@ -15,7 +15,8 @@ import java.time.LocalDateTime;
 /**
  * 信贷产品视图对象 credit_product
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ExcelIgnoreUnannotated

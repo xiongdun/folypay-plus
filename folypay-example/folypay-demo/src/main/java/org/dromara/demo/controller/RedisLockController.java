@@ -18,7 +18,8 @@ import java.time.LocalTime;
 /**
  * 测试分布式锁的样例
  *
- * @author shenxinquan
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestController
@@ -30,6 +31,9 @@ public class RedisLockController {
 
     /**
      * 测试lock4j 注解
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Lock4j(keys = {"#key"})
     @GetMapping("/testLock4j")
@@ -42,6 +46,9 @@ public class RedisLockController {
 
     /**
      * 测试lock4j 工具
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/testLock4jLockTemplate")
     public R<String> testLock4jLockTemplate(String key, String value) {

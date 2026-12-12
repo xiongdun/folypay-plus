@@ -27,7 +27,8 @@ import java.util.List;
 /**
  * 流程定义管理 控制层
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Validated
@@ -44,6 +45,8 @@ public class FlwDefinitionController extends BaseController {
      *
      * @param flowDefinition 参数
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/list")
     @SaCheckPermission("workflow:definition:list")
@@ -56,6 +59,8 @@ public class FlwDefinitionController extends BaseController {
      *
      * @param flowDefinition 参数
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/unPublishList")
     @SaCheckPermission("workflow:definition:list")
@@ -67,6 +72,8 @@ public class FlwDefinitionController extends BaseController {
      * 获取流程定义详细信息
      *
      * @param id 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping(value = "/{id}")
     @SaCheckPermission("workflow:definition:query")
@@ -78,6 +85,8 @@ public class FlwDefinitionController extends BaseController {
      * 新增流程定义
      *
      * @param flowDefinition 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.INSERT)
     @PostMapping
@@ -92,6 +101,8 @@ public class FlwDefinitionController extends BaseController {
      * 修改流程定义
      *
      * @param flowDefinition 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.UPDATE)
     @PutMapping
@@ -106,6 +117,8 @@ public class FlwDefinitionController extends BaseController {
      * 发布流程定义
      *
      * @param id 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.INSERT)
     @PutMapping("/publish/{id}")
@@ -119,6 +132,8 @@ public class FlwDefinitionController extends BaseController {
      * 取消发布流程定义
      *
      * @param id 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.INSERT)
     @PutMapping("/unPublish/{id}")
@@ -131,6 +146,9 @@ public class FlwDefinitionController extends BaseController {
 
     /**
      * 删除流程定义
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.DELETE)
     @DeleteMapping("/{ids}")
@@ -143,6 +161,8 @@ public class FlwDefinitionController extends BaseController {
      * 复制流程定义
      *
      * @param id 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.INSERT)
     @PostMapping("/copy/{id}")
@@ -158,6 +178,8 @@ public class FlwDefinitionController extends BaseController {
      *
      * @param file     文件
      * @param category 分类
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.IMPORT)
     @PostMapping("/importDef")
@@ -172,6 +194,8 @@ public class FlwDefinitionController extends BaseController {
      * @param id       流程定义id
      * @param response 响应
      * @throws IOException 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程定义", businessType = BusinessType.EXPORT)
     @PostMapping("/exportDef/{id}")
@@ -184,6 +208,8 @@ public class FlwDefinitionController extends BaseController {
      * 获取流程定义JSON字符串
      *
      * @param id 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/xmlString/{id}")
     @SaCheckPermission("workflow:definition:query")
@@ -196,6 +222,8 @@ public class FlwDefinitionController extends BaseController {
      *
      * @param id     流程定义id
      * @param active 激活/挂起
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RepeatSubmit()
     @PutMapping("/active/{id}")

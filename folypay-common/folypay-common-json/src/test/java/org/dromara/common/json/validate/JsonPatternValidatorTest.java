@@ -10,6 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * JsonPatternValidatorTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("JsonPatternValidator 单元测试")
 class JsonPatternValidatorTest {
 

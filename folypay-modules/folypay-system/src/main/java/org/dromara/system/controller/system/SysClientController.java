@@ -26,7 +26,8 @@ import java.util.List;
 /**
  * 客户端管理
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -38,6 +39,9 @@ public class SysClientController extends BaseController {
 
     /**
      * 查询客户端管理列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:client:list")
     @GetMapping("/list")
@@ -47,6 +51,9 @@ public class SysClientController extends BaseController {
 
     /**
      * 导出客户端管理列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:client:export")
     @Log(title = "客户端管理", businessType = BusinessType.EXPORT)
@@ -60,6 +67,8 @@ public class SysClientController extends BaseController {
      * 获取客户端管理详细信息
      *
      * @param id 主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:client:query")
     @GetMapping("/{id}")
@@ -70,6 +79,9 @@ public class SysClientController extends BaseController {
 
     /**
      * 新增客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:client:add")
     @Log(title = "客户端管理", businessType = BusinessType.INSERT)
@@ -84,6 +96,9 @@ public class SysClientController extends BaseController {
 
     /**
      * 修改客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:client:edit")
     @Log(title = "客户端管理", businessType = BusinessType.UPDATE)
@@ -98,6 +113,9 @@ public class SysClientController extends BaseController {
 
     /**
      * 状态修改
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:client:edit")
     @Log(title = "客户端管理", businessType = BusinessType.UPDATE)
@@ -110,6 +128,8 @@ public class SysClientController extends BaseController {
      * 删除客户端管理
      *
      * @param ids 主键串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:client:remove")
     @Log(title = "客户端管理", businessType = BusinessType.DELETE)

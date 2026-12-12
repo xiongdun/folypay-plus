@@ -12,6 +12,12 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * TreeBuildUtilsTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("TreeBuildUtils 单元测试")
 class TreeBuildUtilsTest {
 
@@ -92,6 +98,12 @@ class TreeBuildUtilsTest {
         return tree;
     }
 
+    /**
+     * TestNode 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record TestNode(Long id, Long parentId, String name) {
     }
 

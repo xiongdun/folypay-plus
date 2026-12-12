@@ -7,11 +7,18 @@ import org.dromara.credit.liteflow.CreditFlowContext;
 /**
  * OCR识别INE/CURP证件并提取信息比对(模拟)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @LiteflowComponent("ocr")
 public class OcrComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);

@@ -22,7 +22,8 @@ import java.util.Map;
  * <p>
  * 节点监听器配置里写的是本类全名，改包名或类名要同步改已发布的流程定义。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -44,6 +45,12 @@ public class DemoPayFailListener implements Listener {
      */
     public static final String ERROR_CODE_PAY_FAILED = "PAY_FAILED";
 
+    /**
+     * notify
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void notify(ListenerVariable listenerVariable) {
         Task task = listenerVariable == null ? null : listenerVariable.getTask();

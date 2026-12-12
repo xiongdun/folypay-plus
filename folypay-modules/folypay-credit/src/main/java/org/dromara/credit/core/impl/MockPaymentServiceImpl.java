@@ -10,16 +10,29 @@ import java.math.BigDecimal;
  * 支付通道本地模拟实现
  * 直接返回成功与模拟通道流水号, 接入真实支付通道时以新实现替换本 Bean
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Service
 public class MockPaymentServiceImpl implements PaymentService {
 
+    /**
+     * disburse
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String disburse(String clabe, BigDecimal amount, String billNo) {
         return "SIM-SPEI-" + IdWorker.getId();
     }
 
+    /**
+     * deduct
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String deduct(String clabe, BigDecimal amount, String applyNo) {
         return "SIM-PAY-" + IdWorker.getId();

@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * 社会化关系Service接口
  *
- * @author thiszhc
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ISysSocialService {
 

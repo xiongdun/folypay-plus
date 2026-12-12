@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * Excel 部门转换处理
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 public class DeptExcelConverter implements Converter<Long> {
@@ -66,6 +67,9 @@ public class DeptExcelConverter implements Converter<Long> {
 
     /**
      * 指定 Java 类型：Long（部门ID）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Class<?> supportJavaTypeKey() {
@@ -74,6 +78,9 @@ public class DeptExcelConverter implements Converter<Long> {
 
     /**
      * 指定 Excel 类型：字符串
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public CellDataTypeEnum supportExcelTypeKey() {
@@ -82,6 +89,9 @@ public class DeptExcelConverter implements Converter<Long> {
 
     /**
      * 【导入】Excel 填写的部门完整路径 → 转为 ID
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Long convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
@@ -98,6 +108,9 @@ public class DeptExcelConverter implements Converter<Long> {
 
     /**
      * 【导出】部门 ID → 转为 Excel 显示的完整路径名称
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public WriteCellData<?> convertToExcelData(Long value, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
@@ -108,6 +121,12 @@ public class DeptExcelConverter implements Converter<Long> {
         return new WriteCellData<>(deptName);
     }
 
+    /**
+     * DeptMaps 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record DeptMaps(Map<Long, String> idToName, Map<String, Long> nameToId) {
     }
 

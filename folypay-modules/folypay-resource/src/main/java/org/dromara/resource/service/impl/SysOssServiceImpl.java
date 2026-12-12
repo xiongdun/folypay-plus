@@ -48,7 +48,8 @@ import java.util.function.Supplier;
 /**
  * 文件上传 服务层实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -62,6 +63,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      * @param bo        OSS对象存储分页查询对象
      * @param pageQuery 分页查询实体类
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysOssVo> queryPageList(SysOssBo bo, PageQuery pageQuery) {
@@ -77,6 +80,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      *
      * @param ossIds 一组文件在数据库中的唯一标识集合
      * @return 包含 SysOssVo 对象的列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysOssVo> selectVoByIds(Collection<Long> ossIds) {
@@ -103,6 +108,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      *
      * @param ossIds 以逗号分隔的 ossId 字符串
      * @return 以逗号分隔的文件 URL 字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectUrlByIds(String ossIds) {
@@ -150,6 +157,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      *
      * @param ossId 文件在数据库中的唯一标识
      * @return SysOssVo 对象，包含文件信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_OSS, key = "#ossId")
     @Override
@@ -161,6 +170,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      * 文件下载方法，支持一次性下载完整文件
      *
      * @param ossId OSS对象ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public ResponseEntity<byte[]> download(Long ossId) {
@@ -195,6 +206,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      * @param file 要上传的 MultipartFile 对象
      * @return 上传成功后的 SysOssVo 对象，包含文件信息
      * @throws ServiceException 如果上传过程中发生异常，则抛出 ServiceException 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysOssVo upload(MultipartFile file, SysOssExt ossExt) {
@@ -222,6 +235,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      *
      * @param file 要上传的文件对象
      * @return 上传成功后的 SysOssVo 对象，包含文件信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysOssVo upload(File file, SysOssExt ossExt) {
@@ -268,6 +283,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      *
      * @param bo SysOssBo 对象，包含待插入的数据
      * @return 插入操作是否成功的布尔值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean insertByBo(SysOssBo bo) {
@@ -285,6 +302,8 @@ public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> impleme
      * @param ids     OSS对象ID串
      * @param isValid 判断是否需要校验
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {

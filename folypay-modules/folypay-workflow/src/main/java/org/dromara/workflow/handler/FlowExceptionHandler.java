@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * 工作流失败异常
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -22,6 +23,8 @@ public class FlowExceptionHandler {
      * @param e       异常信息
      * @param request 当前请求
      * @return 统一失败响应
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(FlowException.class)
     public R<Void> handleFlowException(FlowException e, HttpServletRequest request) {

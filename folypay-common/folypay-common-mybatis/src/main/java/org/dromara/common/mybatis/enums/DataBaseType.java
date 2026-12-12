@@ -7,7 +7,8 @@ import org.dromara.common.core.utils.StringUtils;
 /**
  * 数据库类型
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -43,6 +44,8 @@ public enum DataBaseType {
      *
      * @param databaseProductName 数据库产品名称
      * @return 对应的数据库类型枚举值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static DataBaseType find(String databaseProductName) {
         if (StringUtils.isBlank(databaseProductName)) {
@@ -58,6 +61,9 @@ public enum DataBaseType {
 
     /**
      * 判断是否为 MySQL 类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isMySql() {
         return this == MY_SQL;
@@ -65,6 +71,9 @@ public enum DataBaseType {
 
     /**
      * 判断是否为 Oracle 类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isOracle() {
         return this == ORACLE;
@@ -72,6 +81,9 @@ public enum DataBaseType {
 
     /**
      * 判断是否为 PostgreSQL 类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isPostgreSql() {
         return this == POSTGRE_SQL;
@@ -79,6 +91,9 @@ public enum DataBaseType {
 
     /**
      * 判断是否为 SQL Server 类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isSqlServer() {
         return this == SQL_SERVER;

@@ -8,7 +8,8 @@ import java.util.Optional;
  * @param result 结果
  * @param error  异常错误
  * @param <T>    结果类型
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record HandleAsyncResult<T>(
     T result,
@@ -19,6 +20,8 @@ public record HandleAsyncResult<T>(
      * 获取异步处理结果。
      *
      * @return 异步处理结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<T> getResult() {
         return Optional.ofNullable(result);
@@ -28,6 +31,8 @@ public record HandleAsyncResult<T>(
      * 获取异步处理异常。
      *
      * @return 异步处理异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<Throwable> getError() {
         return Optional.ofNullable(error);
@@ -37,6 +42,8 @@ public record HandleAsyncResult<T>(
      * 是否处理成功。
      *
      * @return true 成功 false 失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isSuccess() {
         return getError().isEmpty();
@@ -46,6 +53,8 @@ public record HandleAsyncResult<T>(
      * 是否处理失败。
      *
      * @return true 失败 false 成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isFailure() {
         return getError().isPresent();
@@ -58,6 +67,8 @@ public record HandleAsyncResult<T>(
      * @param error  异常
      * @param <T>    结果类型
      * @return 异步处理结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> HandleAsyncResult<T> of(T result, Throwable error) {
         return new HandleAsyncResult<>(result, error);
@@ -69,6 +80,8 @@ public record HandleAsyncResult<T>(
      * @param result 结果
      * @param <T>    结果类型
      * @return 异步处理结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> HandleAsyncResult<T> success(T result) {
         return new HandleAsyncResult<>(result, null);
@@ -80,6 +93,8 @@ public record HandleAsyncResult<T>(
      * @param error 异常
      * @param <T>   结果类型
      * @return 异步处理结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> HandleAsyncResult<T> failure(Throwable error) {
         return new HandleAsyncResult<>(null, error);

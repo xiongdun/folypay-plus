@@ -21,7 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 枚举格式化转换处理
  *
- * @author Liang
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class ExcelEnumConvert implements Converter<Object> {
@@ -29,16 +30,34 @@ public class ExcelEnumConvert implements Converter<Object> {
     private static final Map<Field, Map<Object, String>> ENUM_MAP_CACHE = new ConcurrentHashMap<>();
     private static final Map<Field, Map<String, Object>> ENUM_REVERSE_MAP_CACHE = new ConcurrentHashMap<>();
 
+    /**
+     * support java type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Class<Object> supportJavaTypeKey() {
         return Object.class;
     }
 
+    /**
+     * support excel type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CellDataTypeEnum supportExcelTypeKey() {
         return null;
     }
 
+    /**
+     * convert to java data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Object convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         cellData.checkEmpty();
@@ -76,6 +95,12 @@ public class ExcelEnumConvert implements Converter<Object> {
         return Convert.convert(contentProperty.getField().getType(), codeValue);
     }
 
+    /**
+     * convert to excel data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public WriteCellData<String> convertToExcelData(Object object, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         if (ObjectUtil.isNull(object)) {

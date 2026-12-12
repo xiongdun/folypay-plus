@@ -8,7 +8,8 @@ import java.util.concurrent.Callable;
 /**
  * Cache 装饰器模式(用于扩展 Caffeine 一级缓存)
  *
- * @author LionLi
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class CaffeineCacheDecorator implements Cache {
 
@@ -22,6 +23,8 @@ public class CaffeineCacheDecorator implements Cache {
      * @param name     缓存名称
      * @param cache    被装饰的缓存实例
      * @param caffeine 本地一级缓存实例
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public CaffeineCacheDecorator(String name, Cache cache, com.github.benmanes.caffeine.cache.Cache<Object, Object> caffeine) {
         this.name = name;
@@ -33,6 +36,8 @@ public class CaffeineCacheDecorator implements Cache {
      * 获取缓存名称。
      *
      * @return 缓存名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String getName() {
@@ -43,6 +48,8 @@ public class CaffeineCacheDecorator implements Cache {
      * 获取底层原生缓存对象。
      *
      * @return 原生缓存对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Object getNativeCache() {
@@ -54,6 +61,8 @@ public class CaffeineCacheDecorator implements Cache {
      *
      * @param key 缓存键
      * @return 唯一键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getUniqueKey(Object key) {
         return name + StringUtils.COLON + key;
@@ -64,6 +73,8 @@ public class CaffeineCacheDecorator implements Cache {
      *
      * @param key 缓存键
      * @return 缓存值包装对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public ValueWrapper get(Object key) {
@@ -77,6 +88,8 @@ public class CaffeineCacheDecorator implements Cache {
      * @param key  缓存键
      * @param type 值类型
      * @return 缓存值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     @Override
@@ -90,6 +103,8 @@ public class CaffeineCacheDecorator implements Cache {
      *
      * @param key   缓存键
      * @param value 缓存值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void put(Object key, Object value) {
@@ -103,6 +118,8 @@ public class CaffeineCacheDecorator implements Cache {
      * @param key   缓存键
      * @param value 缓存值
      * @return 原缓存值包装对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public ValueWrapper putIfAbsent(Object key, Object value) {
@@ -114,6 +131,8 @@ public class CaffeineCacheDecorator implements Cache {
      * 删除缓存值。
      *
      * @param key 缓存键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void evict(Object key) {
@@ -125,6 +144,8 @@ public class CaffeineCacheDecorator implements Cache {
      *
      * @param key 缓存键
      * @return 是否删除成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean evictIfPresent(Object key) {
@@ -137,6 +158,9 @@ public class CaffeineCacheDecorator implements Cache {
 
     /**
      * 清空缓存。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void clear() {
@@ -148,6 +172,8 @@ public class CaffeineCacheDecorator implements Cache {
      * 使缓存整体失效。
      *
      * @return 是否失效成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean invalidate() {
@@ -164,6 +190,8 @@ public class CaffeineCacheDecorator implements Cache {
      * @param key         缓存键
      * @param valueLoader 回调加载器
      * @return 缓存值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     @Override

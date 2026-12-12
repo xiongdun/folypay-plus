@@ -20,7 +20,8 @@ import java.util.List;
 /**
  * 还款计划 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -32,6 +33,9 @@ public class RepayScheduleController extends BaseController {
 
     /**
      * 获取还款计划列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:schedule:list")
     @GetMapping("/list")
@@ -41,6 +45,9 @@ public class RepayScheduleController extends BaseController {
 
     /**
      * 根据借据ID查询还款计划
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:schedule:query")
     @GetMapping("/byLoan/{loanContractId}")
@@ -50,6 +57,9 @@ public class RepayScheduleController extends BaseController {
 
     /**
      * 逾期判定(计算罚息并标记逾期)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:schedule:overdue")
     @Log(title = "还款计划逾期", businessType = BusinessType.UPDATE)

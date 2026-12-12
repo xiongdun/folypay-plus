@@ -22,7 +22,8 @@ import java.util.Map;
 /**
  * 测试Excel功能
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -33,6 +34,9 @@ public class TestExcelController {
 
     /**
      * 单列表多数据
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/exportTemplateOne")
     public void exportTemplateOne(HttpServletResponse response) {
@@ -55,6 +59,9 @@ public class TestExcelController {
 
     /**
      * 多列表多数据
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/exportTemplateMuliti")
     public void exportTemplateMuliti(HttpServletResponse response) {
@@ -94,6 +101,8 @@ public class TestExcelController {
      * 导出下拉框
      *
      * @param response /
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/exportWithOptions")
     public void exportWithOptions(HttpServletResponse response) {
@@ -104,6 +113,8 @@ public class TestExcelController {
      * 自定义导出
      *
      * @param response /
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/customExport")
     public void customExport(HttpServletResponse response) {
@@ -112,6 +123,9 @@ public class TestExcelController {
 
     /**
      * 多个sheet导出
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/exportTemplateMultiSheet")
     public void exportTemplateMultiSheet(HttpServletResponse response) {
@@ -150,6 +164,9 @@ public class TestExcelController {
 
     /**
      * 导入表格
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping(value = "/importWithOptions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public List<ExportDemoVo> importWithOptions(@RequestPart("file") MultipartFile file) throws Exception {
@@ -160,6 +177,12 @@ public class TestExcelController {
         return excelResult.getList();
     }
 
+    /**
+     * TestObj1 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Data
     @AllArgsConstructor
     static class TestObj1 {
@@ -168,6 +191,12 @@ public class TestExcelController {
         private String test3;
     }
 
+    /**
+     * TestObj 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Data
     @AllArgsConstructor
     static class TestObj {

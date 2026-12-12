@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
 /**
  * 流程节点执行记录视图对象 flow_node_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = FlowNodeLog.class)

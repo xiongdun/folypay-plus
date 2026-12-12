@@ -5,7 +5,8 @@ package org.dromara.common.oss.config;
  *
  * @param <T> 配置类型
  * @param <B> 配置构建器类型
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface Config<T, B> {
 

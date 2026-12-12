@@ -7,7 +7,8 @@ import org.dromara.credit.domain.vo.CreditProductVo;
 /**
  * 信贷产品 数据层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface CreditProductMapper extends BaseMapperPlus<CreditProduct, CreditProductVo> {
 

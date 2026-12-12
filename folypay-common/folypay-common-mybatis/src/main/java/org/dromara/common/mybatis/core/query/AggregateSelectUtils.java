@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
 /**
  * 聚合查询字段 SQL 构造工具。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AggregateSelectUtils {
@@ -30,6 +31,8 @@ public final class AggregateSelectUtils {
      * @param current  已有查询字段 SQL
      * @param fragment 新增查询字段 SQL
      * @return 合并后的查询字段 SQL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String appendSelect(String current, String fragment) {
         if (StringUtils.isBlank(current)) {
@@ -45,6 +48,8 @@ public final class AggregateSelectUtils {
      * @param column   字段 SQL
      * @param alias    查询别名
      * @return 聚合查询字段 SQL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String aggregateSelect(SqlAggregateFunction function, String column, String alias) {
         return function.format(column) + " AS " + checkAlias(alias);
@@ -56,6 +61,8 @@ public final class AggregateSelectUtils {
      * @param subquerySql 子查询 SQL
      * @param alias       查询别名
      * @return 子查询字段 SQL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String subquerySelect(String subquerySql, String alias) {
         return "(" + subquerySql + ") AS " + checkAlias(alias);
@@ -66,6 +73,8 @@ public final class AggregateSelectUtils {
      *
      * @param alias 别名字段 Getter
      * @return 查询别名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String aliasName(SFunction<?, ?> alias) {
         LambdaMeta meta = com.baomidou.mybatisplus.core.toolkit.LambdaUtils.extract(alias);
@@ -77,6 +86,8 @@ public final class AggregateSelectUtils {
      *
      * @param alias 查询别名
      * @return 查询别名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String checkAlias(String alias) {
         Assert.isTrue(StringUtils.isNotBlank(alias) && ALIAS_PATTERN.matcher(alias).matches(),

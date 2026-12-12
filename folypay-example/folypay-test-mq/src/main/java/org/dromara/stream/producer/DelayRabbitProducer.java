@@ -7,9 +7,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * @author xbhog
- * @date 2024/05/25 17:15
+ * @author xiongdun
+ * @since 2026/12/12
  **/
+/**
+ * DelayRabbitProducer 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @Component
 public class DelayRabbitProducer {
@@ -17,6 +23,12 @@ public class DelayRabbitProducer {
     @Autowired
     private RabbitTemplate rabbitTemplate;
 
+    /**
+     * send delay message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public void sendDelayMessage(String message, long delay) {
         rabbitTemplate.convertAndSend(
             RabbitTtlQueueConfig.DELAY_EXCHANGE_NAME,

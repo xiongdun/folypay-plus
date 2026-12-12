@@ -7,11 +7,18 @@ import org.dromara.common.core.exception.ServiceException;
 /**
  * LiteFlow 上下文必填校验节点。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @LiteflowComponent("contextRequired")
 public class ContextRequiredComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         if (getFirstContextBean() == null) {

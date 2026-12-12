@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 消息服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -22,6 +23,8 @@ public class RemoteMessageServiceStub implements RemoteMessageService {
      *
      * @param sessionKey session主键 一般为用户id
      * @param message    消息文本
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void publishMessage(List<Long> sessionKey, String message) {
@@ -32,6 +35,12 @@ public class RemoteMessageServiceStub implements RemoteMessageService {
         }
     }
 
+    /**
+     * publish message payload
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void publishMessagePayload(List<Long> userIds, RemotePushPayLoad payload) {
         try {
@@ -45,6 +54,8 @@ public class RemoteMessageServiceStub implements RemoteMessageService {
      * 发布订阅的消息(群发)
      *
      * @param message 消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void publishAll(String message) {
@@ -55,6 +66,12 @@ public class RemoteMessageServiceStub implements RemoteMessageService {
         }
     }
 
+    /**
+     * publish all payload
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void publishAllPayload(RemotePushPayLoad payload) {
         try {

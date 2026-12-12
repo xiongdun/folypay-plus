@@ -25,7 +25,8 @@ import java.util.Map;
 /**
  * 信贷客户 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -33,6 +34,12 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
 
     private final CreditCustomerMapper customerMapper;
 
+    /**
+     * select page customer list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<CreditCustomerVo> selectPageCustomerList(CreditCustomerBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<CreditCustomer> lqw = buildQueryWrapper(bo);
@@ -40,11 +47,23 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select customer by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CreditCustomerVo selectCustomerById(Long customerId) {
         return customerMapper.selectVoById(customerId);
     }
 
+    /**
+     * select customer list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<CreditCustomerVo> selectCustomerList(CreditCustomerBo bo) {
         return customerMapper.selectVoList(buildQueryWrapper(bo));
@@ -63,6 +82,12 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
             .build();
     }
 
+    /**
+     * insert customer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void insertCustomer(CreditCustomerBo bo) {
         if (!checkCurpUnique(bo)) {
@@ -75,6 +100,12 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
         customerMapper.insert(customer);
     }
 
+    /**
+     * update customer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void updateCustomer(CreditCustomerBo bo) {
         if (!checkCurpUnique(bo)) {
@@ -85,11 +116,23 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
         customerMapper.updateById(customer);
     }
 
+    /**
+     * delete customer by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void deleteCustomerByIds(List<Long> customerIds) {
         customerMapper.deleteByIds(customerIds);
     }
 
+    /**
+     * check curp unique
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean checkCurpUnique(CreditCustomerBo bo) {
         boolean exist = customerMapper.lambda()
@@ -99,6 +142,12 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
         return !exist;
     }
 
+    /**
+     * kyc success
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void kycSuccess(Long customerId) {
         CreditCustomer customer = new CreditCustomer();
@@ -108,6 +157,12 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
         customerMapper.updateById(customer);
     }
 
+    /**
+     * kyc fail
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void kycFail(Long customerId) {
         CreditCustomer customer = new CreditCustomer();

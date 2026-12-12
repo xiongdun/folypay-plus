@@ -20,7 +20,8 @@ import java.util.Map;
 /**
  * 用信合同(借据) 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -28,6 +29,12 @@ public class LoanContractServiceImpl extends ServiceImpl<LoanContractMapper, Loa
 
     private final LoanContractMapper loanContractMapper;
 
+    /**
+     * select page contract list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<LoanContractVo> selectPageContractList(LoanContractBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<LoanContract> lqw = buildQueryWrapper(bo);
@@ -35,17 +42,35 @@ public class LoanContractServiceImpl extends ServiceImpl<LoanContractMapper, Loa
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select contract by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public LoanContractVo selectContractById(Long loanContractId) {
         return loanContractMapper.selectVoById(loanContractId);
     }
 
+    /**
+     * select contract by bill no
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public LoanContractVo selectContractByBillNo(String billNo) {
         return loanContractMapper.selectVoOne(QueryBuilder.lambda(LoanContract.class)
             .eq(LoanContract::getBillNo, billNo).build());
     }
 
+    /**
+     * select by credit contract id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<LoanContractVo> selectByCreditContractId(Long creditContractId) {
         return loanContractMapper.selectVoList(QueryBuilder.lambda(LoanContract.class)

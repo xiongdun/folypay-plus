@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * 用信合同业务对象 loan_contract
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = LoanContract.class, reverseConvertGenerate = false)

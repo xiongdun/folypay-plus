@@ -24,7 +24,8 @@ import java.util.List;
 /**
  * 字典 业务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -38,6 +39,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      * @param dictData  查询条件
      * @param pageQuery 分页参数
      * @return 字典数据分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysDictDataVo> selectPageDictDataList(SysDictDataBo dictData, PageQuery pageQuery) {
@@ -51,6 +54,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      *
      * @param dictData 字典数据信息
      * @return 字典数据集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysDictDataVo> selectDictDataList(SysDictDataBo dictData) {
@@ -73,6 +78,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      * @param dictType  字典类型
      * @param dictValue 字典键值
      * @return 字典标签
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectDictLabel(String dictType, String dictValue) {
@@ -89,6 +96,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      *
      * @param dictCode 字典数据ID
      * @return 字典数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysDictDataVo selectDictDataById(Long dictCode) {
@@ -99,6 +108,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      * 批量删除字典数据信息
      *
      * @param dictCodes 需要删除的字典数据ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void deleteDictDataByIds(List<Long> dictCodes) {
@@ -112,6 +123,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      *
      * @param bo 字典数据信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CachePut(cacheNames = CacheNames.SYS_DICT, key = "#bo.dictType")
     @Override
@@ -129,6 +142,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      *
      * @param bo 字典数据信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CachePut(cacheNames = CacheNames.SYS_DICT, key = "#bo.dictType")
     @Override
@@ -146,6 +161,8 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      *
      * @param dict 字典数据
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkDictDataUnique(SysDictDataBo dict) {

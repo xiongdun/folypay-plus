@@ -11,13 +11,17 @@ import org.springframework.stereotype.Service;
  * 默认管理员不过滤
  * 需自行根据业务重写实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Service
 public class SensitiveServiceImpl implements SensitiveService {
 
     /**
      * 是否脱敏
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean isSensitive(String[] roleKey, String[] perms) {

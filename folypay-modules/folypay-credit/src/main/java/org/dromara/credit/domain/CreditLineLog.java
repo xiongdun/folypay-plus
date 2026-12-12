@@ -12,7 +12,8 @@ import java.math.BigDecimal;
 /**
  * 额度变动流水 credit_line_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

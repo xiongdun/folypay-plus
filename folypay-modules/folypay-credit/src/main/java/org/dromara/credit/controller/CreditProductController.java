@@ -23,7 +23,8 @@ import java.util.List;
 /**
  * 信贷产品配置 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -35,6 +36,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 获取产品列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:product:list")
     @GetMapping("/list")
@@ -44,6 +48,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 导出产品列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "信贷产品", businessType = BusinessType.EXPORT)
     @SaCheckPermission("credit:product:export")
@@ -55,6 +62,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 根据产品ID获取详细信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:product:query")
     @GetMapping("/{productId}")
@@ -64,6 +74,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 新增产品
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:product:add")
     @Log(title = "信贷产品", businessType = BusinessType.INSERT)
@@ -76,6 +89,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 修改产品
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:product:edit")
     @Log(title = "信贷产品", businessType = BusinessType.UPDATE)
@@ -88,6 +104,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 产品上架
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:product:edit")
     @Log(title = "信贷产品", businessType = BusinessType.UPDATE)
@@ -99,6 +118,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 产品下架
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:product:edit")
     @Log(title = "信贷产品", businessType = BusinessType.UPDATE)
@@ -110,6 +132,9 @@ public class CreditProductController extends BaseController {
 
     /**
      * 删除产品
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:product:remove")
     @Log(title = "信贷产品", businessType = BusinessType.DELETE)

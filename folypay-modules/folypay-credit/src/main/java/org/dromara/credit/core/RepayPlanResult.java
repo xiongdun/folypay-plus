@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 还款计划生成结果(含计划列表与汇总金额)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RepayPlanResult {

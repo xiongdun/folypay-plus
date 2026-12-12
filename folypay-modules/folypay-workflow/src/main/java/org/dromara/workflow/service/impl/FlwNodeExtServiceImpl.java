@@ -27,7 +27,8 @@ import java.util.stream.Collectors;
 /**
  * 流程设计器-节点扩展属性
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -68,6 +69,8 @@ public class FlwNodeExtServiceImpl implements NodeExtService, IFlwNodeExtService
      * 获取节点扩展属性
      *
      * @return 节点扩展属性列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<NodeExt> getNodeExt() {
@@ -195,6 +198,8 @@ public class FlwNodeExtServiceImpl implements NodeExtService, IFlwNodeExtService
      * @param ext      扩展属性 JSON 字符串
      * @param variable 流程变量
      * @return NodeExtVo 对象，封装按钮权限列表和自定义参数 Map
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public NodeExtVo parseNodeExt(String ext, Map<String, Object> variable) {

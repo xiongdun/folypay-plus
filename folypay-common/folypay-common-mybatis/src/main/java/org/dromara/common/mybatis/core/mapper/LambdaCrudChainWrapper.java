@@ -33,7 +33,8 @@ import java.util.function.Predicate;
  *
  * @param <T> table 泛型
  * @param <V> vo 泛型
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, LambdaCrudChainWrapper<T, V>>
     implements Query<LambdaCrudChainWrapper<T, V>, T, SFunction<T, ?>>,
@@ -48,6 +49,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 构造 Mapper 级 Lambda CRUD 链式包装器。
      *
      * @param crudMapper Mapper 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper(BaseMapperPlus<T, V> crudMapper) {
         this.crudMapper = crudMapper;
@@ -96,6 +99,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param condition 是否选择字段
      * @param columns   查询字段集合
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaCrudChainWrapper<T, V> select(boolean condition, List<SFunction<T, ?>> columns) {
@@ -110,6 +115,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param columns 查询字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @SafeVarargs
@@ -123,6 +130,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param condition 是否选择字段
      * @param columns   查询字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @SafeVarargs
@@ -135,6 +144,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param column 聚合字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectSum(SFunction<T, ?> column) {
         return selectSum(column, AggregateSelectUtils.aliasName(column));
@@ -146,6 +157,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 聚合字段
      * @param alias  查询别名
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectSum(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.SUM, column, alias);
@@ -158,6 +171,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaCrudChainWrapper<T, V> selectSum(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectSum(column, AggregateSelectUtils.aliasName(alias));
@@ -168,6 +183,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param column 聚合字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectMax(SFunction<T, ?> column) {
         return selectMax(column, AggregateSelectUtils.aliasName(column));
@@ -179,6 +196,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 聚合字段
      * @param alias  查询别名
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectMax(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.MAX, column, alias);
@@ -191,6 +210,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaCrudChainWrapper<T, V> selectMax(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectMax(column, AggregateSelectUtils.aliasName(alias));
@@ -201,6 +222,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param column 聚合字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectMin(SFunction<T, ?> column) {
         return selectMin(column, AggregateSelectUtils.aliasName(column));
@@ -212,6 +235,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 聚合字段
      * @param alias  查询别名
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectMin(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.MIN, column, alias);
@@ -224,6 +249,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaCrudChainWrapper<T, V> selectMin(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectMin(column, AggregateSelectUtils.aliasName(alias));
@@ -234,6 +261,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param column 聚合字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectAvg(SFunction<T, ?> column) {
         return selectAvg(column, AggregateSelectUtils.aliasName(column));
@@ -245,6 +274,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 聚合字段
      * @param alias  查询别名
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectAvg(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.AVG, column, alias);
@@ -257,6 +288,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaCrudChainWrapper<T, V> selectAvg(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectAvg(column, AggregateSelectUtils.aliasName(alias));
@@ -267,6 +300,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param column 聚合字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectCount(SFunction<T, ?> column) {
         return selectCount(column, AggregateSelectUtils.aliasName(column));
@@ -278,6 +313,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 聚合字段
      * @param alias  查询别名
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectCount(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.COUNT, column, alias);
@@ -290,6 +327,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaCrudChainWrapper<T, V> selectCount(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectCount(column, AggregateSelectUtils.aliasName(alias));
@@ -300,6 +339,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param alias 查询别名
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectCountAll(String alias) {
         return selectAggregate(SqlAggregateFunction.COUNT, "*", alias);
@@ -311,6 +352,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias 查询别名字段
      * @param <A>   查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaCrudChainWrapper<T, V> selectCountAll(SFunction<A, ?> alias) {
         return selectCountAll(AggregateSelectUtils.aliasName(alias));
@@ -322,6 +365,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 聚合字段
      * @param alias  查询别名
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> selectCountDistinct(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.COUNT, "DISTINCT " + columnToString(column), alias);
@@ -334,6 +379,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaCrudChainWrapper<T, V> selectCountDistinct(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectCountDistinct(column, AggregateSelectUtils.aliasName(alias));
@@ -356,6 +403,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param alias       查询别名
      * @param <S>         子查询实体类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaCrudChainWrapper<T, V> selectSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer, String alias) {
         sqlSelect.setStringValue(AggregateSelectUtils.appendSelect(sqlSelect.getStringValue(),
@@ -372,6 +421,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param <S>         子查询实体类型
      * @param <A>         查询结果类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S, A> LambdaCrudChainWrapper<T, V> selectSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer, SFunction<A, ?> alias) {
         return selectSub(entityClass, consumer, AggregateSelectUtils.aliasName(alias));
@@ -392,6 +443,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaCrudChainWrapper<T, V> eqSub(SFunction<T, ?> column, Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         return super.eqSql(true, column, buildSubQuery(entityClass, consumer));
@@ -412,6 +465,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaCrudChainWrapper<T, V> inSub(SFunction<T, ?> column, Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         return super.inSql(true, column, buildSubQuery(entityClass, consumer));
@@ -425,6 +480,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaCrudChainWrapper<T, V> notInSub(SFunction<T, ?> column, Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         return super.notInSql(true, column, buildSubQuery(entityClass, consumer));
@@ -445,6 +502,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaCrudChainWrapper<T, V> existsSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         return super.exists(true, buildSubQuery(entityClass, consumer));
@@ -457,6 +516,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaCrudChainWrapper<T, V> notExistsSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         return super.notExists(true, buildSubQuery(entityClass, consumer));
@@ -468,6 +529,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param entityClass 实体类型
      * @param predicate   字段过滤条件
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaCrudChainWrapper<T, V> select(Class<T> entityClass, Predicate<TableFieldInfo> predicate) {
@@ -485,6 +548,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 获取查询字段 SQL 片段。
      *
      * @return 查询字段 SQL 片段
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String getSqlSelect() {
@@ -539,6 +604,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param val       字段值
      * @param mapping   参数映射
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaCrudChainWrapper<T, V> set(boolean condition, SFunction<T, ?> column, Object val, String mapping) {
@@ -554,6 +621,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 字段
      * @param value  值
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> setIfPresent(SFunction<T, ?> column, Object value) {
         return set(value != null, column, value);
@@ -565,6 +634,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column 字段
      * @param value  值
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> setIfText(SFunction<T, ?> column, String value) {
         return set(org.dromara.common.core.utils.StringUtils.isNotBlank(value), column, value);
@@ -577,6 +648,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param setSql    SQL 更新片段
      * @param params    SQL 片段参数
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaCrudChainWrapper<T, V> setSql(boolean condition, String setSql, Object... params) {
@@ -590,6 +663,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column    字段
      * @param val       自增值
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaCrudChainWrapper<T, V> setIncrBy(boolean condition, SFunction<T, ?> column, Number val) {
@@ -607,6 +682,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param column    字段
      * @param val       自减值
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaCrudChainWrapper<T, V> setDecrBy(boolean condition, SFunction<T, ?> column, Number val) {
@@ -621,6 +698,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 获取更新 set SQL 片段。
      *
      * @return 更新 set SQL 片段
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String getSqlSet() {
@@ -634,6 +713,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 获取查询条件 Wrapper。
      *
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> getWrapper() {
         return typedThis;
@@ -645,6 +726,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param value  匹配值
      * @param column 字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> findInSet(Object value, SFunction<T, ?> column) {
         return findInSet(true, value, column);
@@ -657,6 +740,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param value     匹配值
      * @param column    字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> findInSet(boolean condition, Object value, SFunction<T, ?> column) {
         return findInSet(condition, value, columnToString(column));
@@ -668,6 +753,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param value  匹配值
      * @param column 字段
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> findInSetIfPresent(Object value, SFunction<T, ?> column) {
         return findInSet(value != null, value, column);
@@ -677,6 +764,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 获取当前 Wrapper。
      *
      * @return this
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaCrudChainWrapper<T, V> build() {
         return typedThis;
@@ -686,6 +775,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 查询实体列表。
      *
      * @return 实体列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public List<T> list() {
         return crudMapper.selectList(typedThis);
@@ -696,6 +787,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param page 分页条件
      * @return 实体分页记录
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public List<T> list(IPage<T> page) {
         return crudMapper.selectList(page, typedThis);
@@ -705,6 +798,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 查询 VO 列表。
      *
      * @return VO 列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public List<V> voList() {
         return crudMapper.selectVoList(typedThis);
@@ -714,6 +809,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 查询单列对象列表。
      *
      * @return 单列对象列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public List<Object> objs() {
         return crudMapper.selectObjs(typedThis);
@@ -725,6 +822,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param mapper 转换函数
      * @param <C>    转换后的类型
      * @return 单列对象列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <C> List<C> objs(Function<? super Object, C> mapper) {
         return crudMapper.selectObjs(typedThis, mapper);
@@ -734,6 +833,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 查询单个实体。
      *
      * @return 实体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public T one() {
         return crudMapper.selectOne(typedThis);
@@ -744,6 +845,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param throwEx 查询到多条时是否抛异常
      * @return 实体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public T one(boolean throwEx) {
         return crudMapper.selectOne(typedThis, throwEx);
@@ -753,6 +856,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 查询单个实体 Optional。
      *
      * @return Optional 实体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<T> oneOpt() {
         return Optional.ofNullable(one());
@@ -762,6 +867,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 查询单个 VO。
      *
      * @return VO
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public V voOne() {
         return crudMapper.selectVoOne(typedThis);
@@ -772,6 +879,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param throwEx 查询到多条时是否抛异常
      * @return VO
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public V voOne(boolean throwEx) {
         return crudMapper.selectVoOne(typedThis, throwEx);
@@ -781,6 +890,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 查询数量。
      *
      * @return 数量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Long count() {
         return crudMapper.selectCount(typedThis);
@@ -790,6 +901,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 判断是否存在。
      *
      * @return 是否存在
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean exists() {
         return crudMapper.exists(typedThis);
@@ -801,6 +914,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param page 分页条件
      * @param <P>  分页类型
      * @return 实体分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <P extends IPage<T>> P page(P page) {
         return crudMapper.selectPage(page, typedThis);
@@ -812,6 +927,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * @param page 分页条件
      * @param <P>  分页类型
      * @return VO 分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <P extends IPage<V>> P voPage(IPage<T> page) {
         return crudMapper.selectVoPage(page, typedThis);
@@ -821,6 +938,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 删除数据。
      *
      * @return 是否删除成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean delete() {
         return deleteCount() > 0;
@@ -830,6 +949,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 删除数据。
      *
      * @return 影响行数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public int deleteCount() {
         return crudMapper.delete(typedThis);
@@ -839,6 +960,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 使用 set 片段更新数据。
      *
      * @return 是否更新成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean update() {
         return updateCount() > 0;
@@ -849,6 +972,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param entity 实体
      * @return 是否更新成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean update(T entity) {
         return updateCount(entity) > 0;
@@ -858,6 +983,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      * 使用 set 片段更新数据。
      *
      * @return 影响行数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public int updateCount() {
         return crudMapper.update(typedThis);
@@ -868,6 +995,8 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
      *
      * @param entity 实体
      * @return 影响行数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public int updateCount(T entity) {
         return crudMapper.update(entity, typedThis);
@@ -887,6 +1016,9 @@ public class LambdaCrudChainWrapper<T, V> extends AbstractLambdaWrapper<T, Lambd
 
     /**
      * 清空当前 Wrapper 状态。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void clear() {

@@ -24,7 +24,8 @@ import static org.mockito.Mockito.when;
 /**
  * 信贷客户域单元测试(唯一校验/CLABE格式/KYC状态机)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class CreditCustomerServiceImplTest {

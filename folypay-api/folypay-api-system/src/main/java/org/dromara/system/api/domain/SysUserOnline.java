@@ -9,7 +9,8 @@ import java.io.Serializable;
 /**
  * 当前在线会话
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor

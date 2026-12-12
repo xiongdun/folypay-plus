@@ -29,7 +29,8 @@ import static org.mockito.Mockito.when;
 /**
  * 授信申请单元测试(审批状态机/生成合同开额度)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class CreditApplyServiceImplTest {

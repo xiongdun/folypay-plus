@@ -25,6 +25,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * MybatisUtilityContractTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-mybatis 工具契约单元测试")
 class MybatisUtilityContractTest {
 

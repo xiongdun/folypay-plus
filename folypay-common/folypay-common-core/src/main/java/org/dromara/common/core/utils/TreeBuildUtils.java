@@ -22,7 +22,8 @@ import java.util.stream.Stream;
 /**
  * 扩展 hutool TreeUtil 封装系统树构建
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TreeBuildUtils extends TreeUtil {
@@ -42,6 +43,8 @@ public class TreeBuildUtils extends TreeUtil {
      * @param <K>        节点ID的类型
      * @param <T>        输入节点的类型
      * @return 构建好的树形结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <K, T> List<T> build(List<T> items, K parentId, Function<T, K> classifier, BiConsumer<T, Map<K, List<T>>> action) {
         Map<K, List<T>> nodeTreeMaps = items.stream().collect(Collectors.groupingBy(classifier));
@@ -57,6 +60,8 @@ public class TreeBuildUtils extends TreeUtil {
      * @param list       节点列表，其中包含了要构建树形结构的所有节点
      * @param nodeParser 解析器，用于将输入节点转换为树节点
      * @return 构建好的树形结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T, K> List<Tree<K>> build(List<T> list, NodeParser<T, K> nodeParser) {
         if (CollUtil.isEmpty(list)) {
@@ -75,6 +80,8 @@ public class TreeBuildUtils extends TreeUtil {
      * @param list       节点列表，其中包含了要构建树形结构的所有节点
      * @param nodeParser 解析器，用于将输入节点转换为树节点
      * @return 构建好的树形结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T, K> List<Tree<K>> build(List<T> list, K parentId, NodeParser<T, K> nodeParser) {
         if (CollUtil.isEmpty(list)) {
@@ -93,6 +100,8 @@ public class TreeBuildUtils extends TreeUtil {
      * @param <T>         原始数据类型（如实体类、DTO 等）
      * @param <K>         节点 ID 类型（如 Long、String）
      * @return 构建完成的树形结构（可能包含多个顶级根节点）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T, K> List<Tree<K>> buildMultiRoot(List<T> list, Function<T, K> getId, Function<T, K> getParentId, NodeParser<T, K> parser) {
         if (CollUtil.isEmpty(list)) {
@@ -112,6 +121,8 @@ public class TreeBuildUtils extends TreeUtil {
      * @param <K>   节点ID的类型
      * @param nodes 节点列表
      * @return 包含所有叶子节点的列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <K> List<Tree<K>> getLeafNodes(List<Tree<K>> nodes) {
         if (CollUtil.isEmpty(nodes)) {
@@ -129,6 +140,8 @@ public class TreeBuildUtils extends TreeUtil {
      * @param joiner      拼接符
      * @param fieldGetter 路径拼接字段
      * @return Map<拼接路径, 原始Tree节点>
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <K> Map<String, Tree<K>> buildTreeNodeMap(List<Tree<K>> trees, String joiner, Function<Tree<K>, CharSequence> fieldGetter) {
         Map<String, Tree<K>> nodeMap = new LinkedHashMap<>();

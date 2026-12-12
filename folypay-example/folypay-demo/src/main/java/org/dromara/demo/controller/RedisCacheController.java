@@ -17,10 +17,16 @@ import java.time.Duration;
 /**
  * spring-cache 演示案例
  *
- * @author Lion Li
+ * @author xiongdun
  */
 // 类级别 缓存统一配置
 //@CacheConfig(cacheNames = CacheNames.DEMO_CACHE)
+/**
+ * RedisCacheController 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/cache")
@@ -39,6 +45,9 @@ public class RedisCacheController {
      * 例如: 数据权限注解 会造成 缓存击穿 与 数据不一致问题
      * <p>
      * cacheNames 命名规则 查看 {@link CacheNames} 注释 支持多参数
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = "demo:cache#60s#10m#20#1", key = "#key", condition = "#key != null")
     @GetMapping("/test1")
@@ -53,6 +62,9 @@ public class RedisCacheController {
      * 它「通常用在新增或者实时更新方法上」
      * <p>
      * cacheNames 命名规则 查看 {@link CacheNames} 注释 支持多参数
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CachePut(cacheNames = CacheNames.DEMO_CACHE, key = "#key", condition = "#key != null")
     @GetMapping("/test2")
@@ -67,6 +79,9 @@ public class RedisCacheController {
      * 「一般用在删除的方法上」
      * <p>
      * cacheNames 命名规则 查看 {@link CacheNames} 注释 支持多参数
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.DEMO_CACHE, key = "#key", condition = "#key != null")
     @GetMapping("/test3")
@@ -78,6 +93,9 @@ public class RedisCacheController {
      * 测试设置过期时间
      * 手动设置过期时间10秒
      * 11秒后获取 判断是否相等
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/test6")
     public R<Boolean> test6(String key, String value) {

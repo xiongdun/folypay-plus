@@ -20,22 +20,40 @@ import java.util.Map;
 /**
  * 测试树表Service业务层处理
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 // @DS("slave") // 切换从库查询
+/**
+ * TestTreeServiceImpl 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @RequiredArgsConstructor
 @Service
 public class TestTreeServiceImpl extends ServiceImpl<TestTreeMapper, TestTree> implements ITestTreeService {
 
     private final TestTreeMapper treeMapper;
 
+    /**
+     * query by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public TestTreeVo queryById(Long id) {
         return treeMapper.selectVoById(id);
     }
 
     // @DS("slave") // 切换从库查询
+    /**
+     * query list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<TestTreeVo> queryList(TestTreeBo bo) {
         LambdaQueryWrapper<TestTree> lqw = buildQueryWrapper(bo);
@@ -54,6 +72,12 @@ public class TestTreeServiceImpl extends ServiceImpl<TestTreeMapper, TestTree> i
         return lqw;
     }
 
+    /**
+     * insert by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean insertByBo(TestTreeBo bo) {
         TestTree add = BeanUtil.toBean(bo, TestTree.class);
@@ -65,6 +89,12 @@ public class TestTreeServiceImpl extends ServiceImpl<TestTreeMapper, TestTree> i
         return flag;
     }
 
+    /**
+     * update by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean updateByBo(TestTreeBo bo) {
         TestTree update = BeanUtil.toBean(bo, TestTree.class);
@@ -81,6 +111,12 @@ public class TestTreeServiceImpl extends ServiceImpl<TestTreeMapper, TestTree> i
         //TODO 做一些数据校验,如唯一约束
     }
 
+    /**
+     * delete with valid by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
         if (isValid) {

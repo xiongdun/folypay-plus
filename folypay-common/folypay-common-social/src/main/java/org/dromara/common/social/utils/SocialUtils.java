@@ -14,7 +14,8 @@ import org.dromara.common.social.config.properties.SocialProperties;
 /**
  * 认证授权工具类
  *
- * @author thiszhc
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class SocialUtils {
 
@@ -29,6 +30,8 @@ public class SocialUtils {
      * @param socialProperties 社交平台配置
      * @return 授权响应
      * @throws AuthException 授权异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static AuthResponse<AuthUser> loginAuth(String source, String code, String state, SocialProperties socialProperties) throws AuthException {
         AuthRequest authRequest = getAuthRequest(source, socialProperties);
@@ -45,6 +48,8 @@ public class SocialUtils {
      * @param socialProperties 社交平台配置
      * @return 授权请求
      * @throws AuthException 授权异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static AuthRequest getAuthRequest(String source, SocialProperties socialProperties) throws AuthException {
         SocialLoginConfigProperties obj = socialProperties.getType().get(source);

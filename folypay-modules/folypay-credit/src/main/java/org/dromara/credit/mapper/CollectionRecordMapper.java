@@ -7,7 +7,8 @@ import org.dromara.credit.domain.vo.CollectionRecordVo;
 /**
  * 催收记录 数据层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface CollectionRecordMapper extends BaseMapperPlus<CollectionRecord, CollectionRecordVo> {
 

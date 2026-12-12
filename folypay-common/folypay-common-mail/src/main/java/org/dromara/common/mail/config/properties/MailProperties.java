@@ -7,7 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * JavaMail 配置属性
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ConfigurationProperties(prefix = "mail")
@@ -78,6 +79,8 @@ public class MailProperties {
      * 转换为 Hutool 邮件账户配置。
      *
      * @return 邮件账户配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailAccount toMailAccount() {
         MailAccount account = new MailAccount();

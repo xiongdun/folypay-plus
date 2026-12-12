@@ -9,7 +9,8 @@ import java.lang.annotation.*;
  * <p>
  * 需搭配 {@link CellMergeStrategy} 策略使用
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)

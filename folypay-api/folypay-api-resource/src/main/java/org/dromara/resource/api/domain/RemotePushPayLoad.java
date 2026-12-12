@@ -11,7 +11,8 @@ import java.io.Serializable;
 /**
  * 远程推送消息体
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RemotePushPayLoad implements Serializable {
@@ -33,6 +34,12 @@ public class RemotePushPayLoad implements Serializable {
 
     private Long timestamp;
 
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static RemotePushPayLoad of(String type, String source, String message, Object data) {
         RemotePushPayLoad payload = new RemotePushPayLoad();
         payload.setType(StringUtils.defaultIfBlank(type, PushTypeEnum.MESSAGE.getType()));
@@ -43,6 +50,12 @@ public class RemotePushPayLoad implements Serializable {
         return payload;
     }
 
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static RemotePushPayLoad of(PushTypeEnum type, PushSourceEnum source, String message, Object data) {
         return of(
             type == null ? null : type.getType(),
@@ -52,6 +65,12 @@ public class RemotePushPayLoad implements Serializable {
         );
     }
 
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static RemotePushPayLoad of(PushTypeEnum type, PushSourceEnum source, String message, Object data, String path) {
         RemotePushPayLoad payload = of(type, source, message, data);
         payload.setPath(path);

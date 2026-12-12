@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
 /**
  * OSS翻译实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AllArgsConstructor
 @TranslationType(type = TransConstant.OSS_ID_TO_URL)
@@ -33,6 +34,8 @@ public class OssUrlTranslationImpl implements TranslationInterface<String> {
      * @param key   OSS ID 或逗号分隔的 ID 字符串
      * @param other 额外参数
      * @return 访问地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String translation(Object key, String other) {
@@ -45,6 +48,8 @@ public class OssUrlTranslationImpl implements TranslationInterface<String> {
      * @param keys  OSS ID 集合
      * @param other 额外参数
      * @return OSS ID 与访问地址映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Object, String> translationBatch(Set<Object> keys, String other) {

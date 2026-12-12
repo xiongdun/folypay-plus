@@ -33,7 +33,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 /**
  * mybatis-plus配置类(下方注释有插件介绍)
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
@@ -43,6 +44,12 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @EnableConfigurationProperties(SqlLogProperties.class)
 public class MybatisPlusConfiguration {
 
+    /**
+     * mybatis plus interceptor
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
@@ -63,6 +70,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 数据权限拦截器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public PlusDataPermissionInterceptor dataPermissionInterceptor() {
         return new PlusDataPermissionInterceptor();
@@ -70,6 +80,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 数据权限切面处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
@@ -79,6 +92,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 分页插件，自动识别数据库类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public PaginationInnerInterceptor paginationInnerInterceptor() {
         PaginationInnerInterceptor paginationInnerInterceptor = new PaginationInnerInterceptor();
@@ -89,6 +105,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 乐观锁插件
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public OptimisticLockerInnerInterceptor optimisticLockerInnerInterceptor() {
         return new OptimisticLockerInnerInterceptor();
@@ -96,6 +115,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 完整 SQL 日志拦截器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @ConditionalOnProperty(prefix = "mybatis-plus.sql-log", name = "enabled", havingValue = "true")
@@ -105,6 +127,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 元对象字段填充控制器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public MetaObjectHandler metaObjectHandler() {
@@ -114,6 +139,9 @@ public class MybatisPlusConfiguration {
     /**
      * 使用网卡信息绑定雪花生成器
      * 防止集群雪花ID重复
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public IdentifierGenerator idGenerator() {
@@ -122,6 +150,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 异常处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public MybatisExceptionHandler mybatisExceptionHandler() {
@@ -130,6 +161,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 数据权限处理实现
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean("sdss")
     public SysDataScopeService sysDataScopeService() {
@@ -138,6 +172,9 @@ public class MybatisPlusConfiguration {
 
     /**
      * 初始化表对象处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public PostInitTableInfoHandler postInitTableInfoHandler() {

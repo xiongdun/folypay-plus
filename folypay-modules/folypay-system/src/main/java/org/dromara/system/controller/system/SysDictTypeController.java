@@ -23,7 +23,8 @@ import java.util.List;
 /**
  * 数据字典信息
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -35,6 +36,9 @@ public class SysDictTypeController extends BaseController {
 
     /**
      * 查询字典类型列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/list")
@@ -44,6 +48,9 @@ public class SysDictTypeController extends BaseController {
 
     /**
      * 导出字典类型列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "字典类型", businessType = BusinessType.EXPORT)
     @SaCheckPermission("system:dict:export")
@@ -57,6 +64,8 @@ public class SysDictTypeController extends BaseController {
      * 查询字典类型详细
      *
      * @param dictId 字典ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dict:query")
     @GetMapping(value = "/{dictId}")
@@ -66,6 +75,9 @@ public class SysDictTypeController extends BaseController {
 
     /**
      * 新增字典类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dict:add")
     @Log(title = "字典类型", businessType = BusinessType.INSERT)
@@ -81,6 +93,9 @@ public class SysDictTypeController extends BaseController {
 
     /**
      * 修改字典类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dict:edit")
     @Log(title = "字典类型", businessType = BusinessType.UPDATE)
@@ -98,6 +113,8 @@ public class SysDictTypeController extends BaseController {
      * 删除字典类型
      *
      * @param dictIds 字典ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dict:remove")
     @Log(title = "字典类型", businessType = BusinessType.DELETE)
@@ -109,6 +126,9 @@ public class SysDictTypeController extends BaseController {
 
     /**
      * 刷新字典缓存
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dict:remove")
     @Log(title = "字典类型", businessType = BusinessType.CLEAN)
@@ -121,6 +141,9 @@ public class SysDictTypeController extends BaseController {
 
     /**
      * 获取字典选择框列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/optionselect")
     public R<List<SysDictTypeVo>> optionselect() {

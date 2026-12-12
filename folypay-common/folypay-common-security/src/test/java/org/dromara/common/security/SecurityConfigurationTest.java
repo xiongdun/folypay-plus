@@ -21,7 +21,8 @@ import static org.mockito.Mockito.mockStatic;
 /**
  * common-security 单元测试（微服务版：网关校验过滤器与 actuator 鉴权）
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @DisplayName("common-security 功能单元测试")
 class SecurityConfigurationTest {

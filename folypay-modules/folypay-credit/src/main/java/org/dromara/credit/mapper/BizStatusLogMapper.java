@@ -7,7 +7,8 @@ import org.dromara.credit.domain.vo.BizStatusLogVo;
 /**
  * 单据状态变更记录 数据层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface BizStatusLogMapper extends BaseMapperPlus<BizStatusLog, BizStatusLogVo> {
 

@@ -6,6 +6,9 @@ import java.lang.annotation.Annotation;
 
 /**
  * 响应字段上下文。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record JsonFieldContext(Object owner, String propertyName, AnnotatedMember member, Object value) {
 
@@ -15,6 +18,8 @@ public record JsonFieldContext(Object owner, String propertyName, AnnotatedMembe
      * @param annotationType 注解类型
      * @param <A>            注解类型
      * @return 注解对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A extends Annotation> A getAnnotation(Class<A> annotationType) {
         return member == null ? null : member.getAnnotation(annotationType);

@@ -11,7 +11,8 @@ import java.util.Arrays;
 /**
  * 访问策略
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -52,6 +53,8 @@ public enum AccessPolicy {
      *
      * @param type 策略类型
      * @return 访问策略
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static AccessPolicy formType(String type) {
         return Arrays.stream(values())

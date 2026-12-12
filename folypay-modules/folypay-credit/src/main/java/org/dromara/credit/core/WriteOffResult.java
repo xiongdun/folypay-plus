@@ -7,7 +7,8 @@ import java.math.BigDecimal;
 /**
  * 核销结果(本次核销的各项已还金额汇总)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class WriteOffResult {
@@ -39,6 +40,9 @@ public class WriteOffResult {
 
     /**
      * 本次核销合计
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public BigDecimal total() {
         return fee.add(overdue).add(interest).add(tax).add(principal);

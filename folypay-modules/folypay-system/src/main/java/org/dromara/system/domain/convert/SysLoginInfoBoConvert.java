@@ -10,7 +10,8 @@ import org.mapstruct.ReportingPolicy;
 /**
  * 登录日志转换器
  *
- * @author zhujie
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface SysLoginInfoBoConvert extends BaseMapper<RemoteLoginInfoBo, SysLoginInfoBo> {

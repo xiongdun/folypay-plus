@@ -23,23 +23,42 @@ import java.util.regex.Pattern;
 /**
  * 字典格式化转换处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class ExcelDictConvert implements Converter<Object> {
 
     private DictService dictService;
 
+    /**
+     * support java type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Class<Object> supportJavaTypeKey() {
         return Object.class;
     }
 
+    /**
+     * support excel type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CellDataTypeEnum supportExcelTypeKey() {
         return null;
     }
 
+    /**
+     * convert to java data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Object convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         ExcelDictFormat anno = getAnnotation(contentProperty.getField());
@@ -54,6 +73,12 @@ public class ExcelDictConvert implements Converter<Object> {
         return Convert.convert(contentProperty.getField().getType(), value);
     }
 
+    /**
+     * convert to excel data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public WriteCellData<String> convertToExcelData(Object object, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         if (ObjectUtil.isNull(object)) {

@@ -17,7 +17,8 @@ import java.util.Map;
 /**
  * 岗位服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -31,6 +32,8 @@ public class RemotePostServiceImpl implements RemotePostService {
      *
      * @param postIds 岗位 ID 列表
      * @return Map，其中 key 为岗位 ID，value 为对应的岗位名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Long, String> selectPostNamesByIds(Collection<Long> postIds) {

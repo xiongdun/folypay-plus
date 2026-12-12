@@ -29,7 +29,8 @@ import java.util.List;
 /**
  * 岗位信息操作处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -42,6 +43,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 获取岗位列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:list")
     @GetMapping("/list")
@@ -51,6 +55,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 导出岗位列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "岗位管理", businessType = BusinessType.EXPORT)
     @SaCheckPermission("system:post:export")
@@ -64,6 +71,8 @@ public class SysPostController extends BaseController {
      * 根据岗位编号获取详细信息
      *
      * @param postId 岗位ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:query")
     @GetMapping(value = "/{postId}")
@@ -73,6 +82,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 新增岗位
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:add")
     @Log(title = "岗位管理", businessType = BusinessType.INSERT)
@@ -89,6 +101,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 修改岗位
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:edit")
     @Log(title = "岗位管理", businessType = BusinessType.UPDATE)
@@ -110,6 +125,8 @@ public class SysPostController extends BaseController {
      * 删除岗位
      *
      * @param postIds 岗位ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:remove")
     @Log(title = "岗位管理", businessType = BusinessType.DELETE)
@@ -123,6 +140,8 @@ public class SysPostController extends BaseController {
      *
      * @param postIds 岗位ID串
      * @param deptId  部门id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:query")
     @GetMapping("/optionselect")
@@ -140,6 +159,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 获取部门树列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:list")
     @GetMapping("/deptTree")

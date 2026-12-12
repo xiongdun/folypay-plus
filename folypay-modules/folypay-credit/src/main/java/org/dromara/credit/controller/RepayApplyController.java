@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.*;
 /**
  * 还款申请 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -30,6 +31,9 @@ public class RepayApplyController extends BaseController {
 
     /**
      * 获取还款申请列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:apply:list")
     @GetMapping("/list")
@@ -39,6 +43,9 @@ public class RepayApplyController extends BaseController {
 
     /**
      * 根据申请ID获取详细信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:apply:query")
     @GetMapping("/{repayApplyId}")
@@ -48,6 +55,9 @@ public class RepayApplyController extends BaseController {
 
     /**
      * 新增还款申请
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:apply:add")
     @Log(title = "还款申请", businessType = BusinessType.INSERT)
@@ -60,6 +70,9 @@ public class RepayApplyController extends BaseController {
 
     /**
      * 扣款(模拟支付通道)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:apply:deduct")
     @Log(title = "还款扣款", businessType = BusinessType.UPDATE)
@@ -71,6 +84,9 @@ public class RepayApplyController extends BaseController {
 
     /**
      * 核销(冲抵计划 + 生成流水 + 恢复额度 + 结清)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:apply:verify")
     @Log(title = "还款核销", businessType = BusinessType.UPDATE)

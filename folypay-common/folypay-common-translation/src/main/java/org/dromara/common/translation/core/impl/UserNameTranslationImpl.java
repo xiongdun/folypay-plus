@@ -20,7 +20,8 @@ import java.util.Set;
 /**
  * 用户名翻译实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AllArgsConstructor
 @TranslationType(type = TransConstant.USER_ID_TO_NAME)
@@ -35,6 +36,8 @@ public class UserNameTranslationImpl implements TranslationInterface<String> {
      * @param key   用户 ID
      * @param other 额外参数
      * @return 用户名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String translation(Object key, String other) {
@@ -52,6 +55,8 @@ public class UserNameTranslationImpl implements TranslationInterface<String> {
      * @param keys  用户 ID 集合
      * @param other 额外参数
      * @return 用户 ID 与用户名映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Object, String> translationBatch(Set<Object> keys, String other) {

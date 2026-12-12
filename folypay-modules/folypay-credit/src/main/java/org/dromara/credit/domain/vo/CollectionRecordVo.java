@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
 /**
  * 催收记录视图对象 collection_record
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CollectionRecord.class)

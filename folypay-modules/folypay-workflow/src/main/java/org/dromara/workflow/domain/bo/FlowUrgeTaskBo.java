@@ -11,7 +11,8 @@ import java.util.List;
 /**
  * 流程变量参数
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowUrgeTaskBo implements Serializable {

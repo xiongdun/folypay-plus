@@ -26,7 +26,8 @@ import java.time.Duration;
 /**
  * 邮件功能
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Validated
@@ -41,6 +42,8 @@ public class SysEmailController extends BaseController {
      * 发送邮箱验证码
      *
      * @param email 邮箱
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/code")
     public R<Void> emailCode(@NotBlank(message = "{user.email.not.blank}") String email) {
@@ -57,6 +60,9 @@ public class SysEmailController extends BaseController {
     /**
      * 邮箱验证码
      * 独立方法避免验证码关闭之后仍然走限流
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RateLimiter(key = "#email", time = 60, count = 1)
     public void emailCodeImpl(String email) {

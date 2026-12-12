@@ -10,7 +10,8 @@ import java.lang.reflect.Method;
 /**
  * 反射工具类. 提供调用getter/setter方法, 访问私有变量, 调用私有方法, 获取泛型类型Class, 被AOP过的真实类等工具函数.
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class ReflectUtils extends ReflectUtil {
@@ -22,6 +23,9 @@ public class ReflectUtils extends ReflectUtil {
     /**
      * 调用Getter方法.
      * 支持多级，如：对象名.对象名.方法
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     public static <E> E invokeGetter(Object obj, String propertyName) {
@@ -36,6 +40,9 @@ public class ReflectUtils extends ReflectUtil {
     /**
      * 调用Setter方法, 仅匹配方法名。
      * 支持多级，如：对象名.对象名.方法
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <E> void invokeSetter(Object obj, String propertyName, E value) {
         Object object = obj;

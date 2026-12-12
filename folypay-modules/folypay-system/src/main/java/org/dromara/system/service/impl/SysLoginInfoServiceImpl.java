@@ -25,7 +25,8 @@ import java.util.Map;
 /**
  * 系统访问日志情况信息 服务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Slf4j
@@ -40,6 +41,8 @@ public class SysLoginInfoServiceImpl extends ServiceImpl<SysLoginInfoMapper, Sys
      * @param loginInfo 查询条件
      * @param pageQuery 分页参数
      * @return 登录日志分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysLoginInfoVo> selectPageLoginInfoList(SysLoginInfoBo loginInfo, PageQuery pageQuery) {
@@ -55,6 +58,8 @@ public class SysLoginInfoServiceImpl extends ServiceImpl<SysLoginInfoMapper, Sys
      * 新增系统登录日志
      *
      * @param bo 访问日志对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void insertLoginInfo(SysLoginInfoBo bo) {
@@ -68,6 +73,8 @@ public class SysLoginInfoServiceImpl extends ServiceImpl<SysLoginInfoMapper, Sys
      *
      * @param loginInfo 访问日志对象
      * @return 登录记录集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysLoginInfoVo> selectLoginInfoList(SysLoginInfoBo loginInfo) {
@@ -90,6 +97,8 @@ public class SysLoginInfoServiceImpl extends ServiceImpl<SysLoginInfoMapper, Sys
      *
      * @param infoIds 需要删除的登录日志ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteLoginInfoByIds(Long[] infoIds) {
@@ -98,6 +107,9 @@ public class SysLoginInfoServiceImpl extends ServiceImpl<SysLoginInfoMapper, Sys
 
     /**
      * 清空系统登录日志
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void cleanLoginInfo() {

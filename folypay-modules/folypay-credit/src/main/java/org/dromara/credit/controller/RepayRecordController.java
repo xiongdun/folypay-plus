@@ -17,7 +17,8 @@ import java.util.List;
 /**
  * 还款流水 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -29,6 +30,9 @@ public class RepayRecordController extends BaseController {
 
     /**
      * 获取还款流水列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:record:list")
     @GetMapping("/list")
@@ -38,6 +42,9 @@ public class RepayRecordController extends BaseController {
 
     /**
      * 根据借据ID查询还款流水
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:repay:record:query")
     @GetMapping("/byLoan/{loanContractId}")

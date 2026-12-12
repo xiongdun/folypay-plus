@@ -15,8 +15,8 @@ import java.util.Map;
 /**
  * 流程监听服务
  *
- * @author may
- * @date 2024-06-02
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -31,6 +31,8 @@ public class FlowProcessEventHandler {
      * @param status   流程状态
      * @param params   办理参数
      * @param submit   当为true时为申请人节点办理
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void processHandler(String flowCode, Instance instance, String status, Map<String, Object> params, boolean submit) {
         log.info("【流程事件发布】流程编码: {}, 业务ID: {}, 流程状态: {}, 节点类型: {}, 节点编码: {}, 节点名称: {}, 是否申请人节点: {}, 参数: {}",
@@ -55,6 +57,8 @@ public class FlowProcessEventHandler {
      * @param instance 实例数据
      * @param nextTask 任务
      * @param params   上一个任务的办理参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void processTaskHandler(String flowCode, Instance instance, Task nextTask, Map<String, Object> params) {
         log.info("【流程任务事件发布】流程编码: {}, 业务ID: {}, 节点类型: {}, 节点编码: {}, 节点名称: {}, 任务ID: {}",
@@ -77,6 +81,8 @@ public class FlowProcessEventHandler {
      *
      * @param flowCode   流程定义编码
      * @param businessId 业务ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void processDeleteHandler(String flowCode, String businessId) {
         log.info("【流程删除事件发布】流程编码: {}, 业务ID: {}", flowCode, businessId);

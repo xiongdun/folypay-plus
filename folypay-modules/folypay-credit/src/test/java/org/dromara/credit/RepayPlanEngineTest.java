@@ -14,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 计息与还款计划引擎单元测试(四种还款方式算法验证)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 class RepayPlanEngineTest {
 

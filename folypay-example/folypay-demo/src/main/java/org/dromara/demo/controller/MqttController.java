@@ -24,7 +24,8 @@ import java.nio.charset.StandardCharsets;
  * 可执行下载其他mqtt服务端搭建
  * 也可使用 mica自带的server搭建 <a href="https://mica-mqtt.dreamlu.net/guide/spring/server.html">...</a>
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -36,22 +37,46 @@ public class MqttController {
     @Autowired
     private MqttClientTemplate client;
 
+    /**
+     * send
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @GetMapping("/send")
     public boolean send() {
         client.publish("/test/client", "测试测试".getBytes(StandardCharsets.UTF_8));
         return true;
     }
 
+    /**
+     * sub qos0
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @MqttClientSubscribe("/test/#")
     public void subQos0(String topic, byte[] payload) {
         log.info("topic:{} payload:{}", topic, new String(payload, StandardCharsets.UTF_8));
     }
 
+    /**
+     * sub qos1
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @MqttClientSubscribe(value = "/qos1/#", qos = MqttQoS.QOS1)
     public void subQos1(String topic, byte[] payload) {
         log.info("topic:{} payload:{}", topic, new String(payload, StandardCharsets.UTF_8));
     }
 
+    /**
+     * thing sub register
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @MqttClientSubscribe("/sys/${productKey}/${deviceName}/thing/sub/register")
     public void thingSubRegister(String topic, byte[] payload) {
         // 1.3.8 开始支持，@MqttClientSubscribe 注解支持 ${} 变量替换，会默认替换成 +
@@ -63,6 +88,12 @@ public class MqttController {
         value = "/test/json",
         deserialize = MqttJsonDeserializer.class // 2.4.5 开始支持 自定义序列化，默认 json 序列化
     )
+    /**
+     * test json
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public void testJson(String topic, MqttPublishMessage message, TestDemo data) {
         // 2.4.5 开始支持，支持 2 到 3 个参数，字段类型映射规则如下
         // String 字符串会默认映射到 topic，

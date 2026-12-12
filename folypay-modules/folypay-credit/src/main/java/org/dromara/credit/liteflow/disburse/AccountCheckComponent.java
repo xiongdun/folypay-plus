@@ -7,11 +7,18 @@ import org.dromara.credit.liteflow.CreditFlowContext;
 /**
  * 放款账户校验(CLABE有效性)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @LiteflowComponent("accountCheck")
 public class AccountCheckComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);

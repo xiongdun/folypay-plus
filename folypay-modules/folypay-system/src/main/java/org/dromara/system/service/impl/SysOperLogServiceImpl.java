@@ -25,7 +25,8 @@ import java.util.Map;
 /**
  * 操作日志 服务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -39,6 +40,8 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
      * @param operLog   查询条件
      * @param pageQuery 分页参数
      * @return 操作日志分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysOperLogVo> selectPageOperLogList(SysOperLogBo operLog, PageQuery pageQuery) {
@@ -78,6 +81,8 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
      * 新增操作日志
      *
      * @param bo 操作日志对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void insertOperlog(SysOperLogBo bo) {
@@ -91,6 +96,8 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
      *
      * @param operLog 操作日志对象
      * @return 操作日志集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysOperLogVo> selectOperLogList(SysOperLogBo operLog) {
@@ -103,6 +110,8 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
      *
      * @param operIds 需要删除的操作日志ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteOperLogByIds(Long[] operIds) {
@@ -114,6 +123,8 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
      *
      * @param operId 操作ID
      * @return 操作日志对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysOperLogVo selectOperLogById(Long operId) {
@@ -122,6 +133,9 @@ public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOper
 
     /**
      * 清空操作日志
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void cleanOperLog() {

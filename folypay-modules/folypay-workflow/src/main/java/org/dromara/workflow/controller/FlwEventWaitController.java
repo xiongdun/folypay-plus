@@ -30,8 +30,8 @@ import java.util.Map;
  * 支持定时启动任务手动补发，以及已死事件等待记录复活；补发不推进等待记录，
  * 定时任务的下次触发时间不受影响。</p>
  *
- * @author may
- * @since 2026/10/21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Validated
@@ -47,6 +47,8 @@ public class FlwEventWaitController extends BaseController {
      *
      * @param bo 查询条件
      * @return 等待记录分页数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:eventWait:list")
     @GetMapping("/list")
@@ -59,6 +61,8 @@ public class FlwEventWaitController extends BaseController {
      *
      * @param bo 查询条件
      * @return 各状态计数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:eventWait:list")
     @GetMapping("/summary")
@@ -71,6 +75,8 @@ public class FlwEventWaitController extends BaseController {
      *
      * @param id 事件等待记录主键
      * @return 等待记录详情
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:eventWait:query")
     @GetMapping("/{id}")
@@ -84,6 +90,8 @@ public class FlwEventWaitController extends BaseController {
      *
      * @param bo 补发参数
      * @return 新建实例主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:eventWait:trigger")
     @Log(title = "定时任务手动补发", businessType = BusinessType.INSERT)
@@ -98,6 +106,8 @@ public class FlwEventWaitController extends BaseController {
      *
      * @param id 事件等待记录主键
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:eventWait:trigger")
     @Log(title = "事件等待记录复活", businessType = BusinessType.UPDATE)

@@ -8,7 +8,8 @@ import java.util.function.Consumer;
 /**
  * 统一推送会话管理器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface PushSessionManager {
 

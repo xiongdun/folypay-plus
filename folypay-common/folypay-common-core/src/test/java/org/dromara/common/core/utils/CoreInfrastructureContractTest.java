@@ -21,6 +21,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+/**
+ * CoreInfrastructureContractTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-core 基础设施契约单元测试")
 class CoreInfrastructureContractTest {
 

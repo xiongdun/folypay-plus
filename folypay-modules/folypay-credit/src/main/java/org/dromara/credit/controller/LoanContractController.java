@@ -17,7 +17,8 @@ import java.util.List;
 /**
  * 用信合同(借据) 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -29,6 +30,9 @@ public class LoanContractController extends BaseController {
 
     /**
      * 获取用信合同列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:contract:list")
     @GetMapping("/list")
@@ -38,6 +42,9 @@ public class LoanContractController extends BaseController {
 
     /**
      * 根据借据ID获取详细信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:contract:query")
     @GetMapping("/{loanContractId}")
@@ -47,6 +54,9 @@ public class LoanContractController extends BaseController {
 
     /**
      * 根据借据编号获取借据
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:contract:query")
     @GetMapping("/byBillNo/{billNo}")
@@ -56,6 +66,9 @@ public class LoanContractController extends BaseController {
 
     /**
      * 根据授信合同ID查询全部借据
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:contract:query")
     @GetMapping("/byCredit/{creditContractId}")

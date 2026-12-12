@@ -14,7 +14,8 @@ import java.time.LocalDateTime;
 /**
  * 额度账户 credit_line
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

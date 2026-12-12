@@ -42,7 +42,8 @@ import java.util.*;
 /**
  * 角色 业务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -59,6 +60,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * @param role      查询条件
      * @param pageQuery 分页参数
      * @return 角色分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysRoleVo> selectPageRoleList(SysRoleBo role, PageQuery pageQuery) {
@@ -71,6 +74,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param role 角色信息
      * @return 角色数据集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysRoleVo> selectRoleList(SysRoleBo role) {
@@ -94,6 +99,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param userId 用户ID
      * @return 角色列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysRoleVo> selectRolesByUserId(Long userId) {
@@ -105,6 +112,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param userId 用户ID
      * @return 角色列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysRoleVo> selectRolesAuthByUserId(Long userId) {
@@ -125,6 +134,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param userId 用户ID
      * @return 权限列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> selectRolePermissionByUserId(Long userId) {
@@ -142,6 +153,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * 查询所有角色
      *
      * @return 角色列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysRoleVo> selectRoleAll() {
@@ -153,6 +166,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param userId 用户ID
      * @return 选中角色ID列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectRoleListByUserId(Long userId) {
@@ -165,6 +180,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param roleId 角色ID
      * @return 角色对象信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysRoleVo selectRoleById(Long roleId) {
@@ -176,6 +193,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param roleIds 角色ID串
      * @return 角色列表信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysRoleVo> selectRoleByIds(List<Long> roleIds) {
@@ -190,6 +209,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param role 角色信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkRoleNameUnique(SysRoleBo role) {
@@ -205,6 +226,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param role 角色信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkRoleKeyUnique(SysRoleBo role) {
@@ -219,6 +242,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * 校验角色是否允许操作
      *
      * @param role 角色信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void checkRoleAllowed(SysRoleBo role) {
@@ -249,6 +274,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * 校验角色是否有数据权限
      *
      * @param roleId 角色id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void checkRoleDataScope(Long roleId) {
@@ -262,6 +289,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * 校验角色是否有数据权限
      *
      * @param roleIds 角色ID列表（支持传单个ID）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void checkRoleDataScope(List<Long> roleIds) {
@@ -279,6 +308,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param roleId 角色ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public long countUserRoleByRoleId(Long roleId) {
@@ -290,6 +321,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param bo 角色信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -306,6 +339,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param bo 角色信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -324,6 +359,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param bo 角色权限参数
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_ROLE_CUSTOM, key = "#bo.roleId")
     @Override
@@ -346,6 +383,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * @param roleId 角色ID
      * @param status 角色状态
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int updateRoleStatus(Long roleId, String status) {
@@ -405,6 +444,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param roleId 角色ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_ROLE_CUSTOM, key = "#roleId")
     @Override
@@ -422,6 +463,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param roleIds 需要删除的角色ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_ROLE_CUSTOM, allEntries = true)
     @Override
@@ -447,6 +490,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      *
      * @param userRole 用户和角色关联信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteAuthUser(SysUserRole userRole) {
@@ -469,6 +514,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * @param roleId  角色ID
      * @param userIds 需要取消授权的用户数据ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteAuthUsers(Long roleId, Long[] userIds) {
@@ -492,6 +539,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * @param roleId  角色ID
      * @param userIds 需要授权的用户数据ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int insertAuthUsers(Long roleId, Long[] userIds) {
@@ -526,6 +575,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * </p>
      *
      * @param roleId 角色ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void cleanOnlineUserByRole(Long roleId) {
@@ -567,6 +618,8 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
      * </p>
      *
      * @param userIds 需要清除的用户ID列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void cleanOnlineUser(List<Long> userIds) {

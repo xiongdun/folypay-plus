@@ -7,11 +7,18 @@ import org.springframework.boot.context.metrics.buffering.BufferingApplicationSt
 /**
  * 网关启动程序
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @SpringBootApplication
 public class FolyPayGatewayApplication {
 
+    /**
+     * main
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(FolyPayGatewayApplication.class);
         application.setApplicationStartup(new BufferingApplicationStartup(2048));

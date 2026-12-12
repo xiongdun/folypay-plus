@@ -10,7 +10,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 字典数据表 sys_dict_data
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data
@@ -64,6 +65,12 @@ public class SysDictData extends BaseEntity {
      */
     private String remark;
 
+    /**
+     * get default
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public boolean getDefault() {
         return SystemConstants.YES.equals(this.isDefault);
     }

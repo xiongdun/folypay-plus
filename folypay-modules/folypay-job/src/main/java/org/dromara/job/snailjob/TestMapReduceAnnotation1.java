@@ -21,13 +21,20 @@ import java.util.stream.IntStream;
  * MapReduce任务 动态分配 分片后合并结果
  * <a href="https://juejin.cn/post/7448551286506913802"></a>
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 @Component
 @JobExecutor(name = "testMapReduceAnnotation1")
 public class TestMapReduceAnnotation1 {
 
+    /**
+     * root map execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @MapExecutor
     public ExecuteResult rootMapExecute(MapArgs mapArgs, MapHandler mapHandler) {
         int partitionSize = 50;
@@ -41,6 +48,12 @@ public class TestMapReduceAnnotation1 {
         return mapHandler.doMap(partition, "doCalc");
     }
 
+    /**
+     * do calc
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @MapExecutor(taskName = "doCalc")
     public ExecuteResult doCalc(MapArgs mapArgs) {
         List<Integer> sourceList = (List<Integer>) mapArgs.getMapResult();
@@ -52,6 +65,12 @@ public class TestMapReduceAnnotation1 {
         return ExecuteResult.success(partitionTotal);
     }
 
+    /**
+     * reduce execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @ReduceExecutor
     public ExecuteResult reduceExecute(ReduceArgs reduceArgs) {
         int reduceTotal = reduceArgs.getMapResult().stream().mapToInt(i -> Integer.parseInt((String) i)).sum();

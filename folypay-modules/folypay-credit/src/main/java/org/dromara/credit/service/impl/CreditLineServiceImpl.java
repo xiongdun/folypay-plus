@@ -25,7 +25,8 @@ import java.math.BigDecimal;
 /**
  * 额度账户 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -34,17 +35,35 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
     private final CreditLineMapper lineMapper;
     private final CreditLineLogMapper lineLogMapper;
 
+    /**
+     * select line by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CreditLineVo selectLineById(Long lineId) {
         return lineMapper.selectVoById(lineId);
     }
 
+    /**
+     * select line by contract id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CreditLineVo selectLineByContractId(Long creditContractId) {
         return lineMapper.selectVoOne(QueryBuilder.lambda(CreditLine.class)
             .eq(CreditLine::getCreditContractId, creditContractId).build());
     }
 
+    /**
+     * select page line list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<CreditLineVo> selectPageLineList(CreditLineBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<CreditLine> lqw = QueryBuilder.lambda(CreditLine.class)
@@ -57,6 +76,12 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * occupy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void occupy(Long lineId, BigDecimal amount, String reason, String refType, String refNo) {
@@ -82,6 +107,12 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         recordLog(line, update, CreditLineChangeTypeEnum.OCCUPY, amount, reason, refType, refNo);
     }
 
+    /**
+     * release
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void release(Long lineId, BigDecimal amount, String reason, String refType, String refNo) {
@@ -101,6 +132,12 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         recordLog(line, update, CreditLineChangeTypeEnum.RELEASE, amount, reason, refType, refNo);
     }
 
+    /**
+     * freeze
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void freeze(Long lineId, String reason) {
@@ -116,6 +153,12 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         recordLog(line, update, CreditLineChangeTypeEnum.FREEZE, BigDecimal.ZERO, reason, null, null);
     }
 
+    /**
+     * unfreeze
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void unfreeze(Long lineId, String reason) {

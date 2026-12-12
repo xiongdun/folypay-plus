@@ -24,7 +24,8 @@ import org.dromara.common.json.utils.JsonUtils;
  * <p>
  * 使用 Lombok 的 @Slf4j 注解简化日志记录
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Activate(group = {CommonConstants.PROVIDER, CommonConstants.CONSUMER}, order = Integer.MAX_VALUE)
@@ -37,6 +38,8 @@ public class DubboRequestFilter implements Filter {
      * @param invocation 调用的具体方法信息
      * @return 调用结果
      * @throws RpcException 如果调用过程中发生异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Result invoke(Invoker<?> invoker, Invocation invocation) throws RpcException {

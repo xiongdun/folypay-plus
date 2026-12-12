@@ -10,7 +10,8 @@ import org.dromara.workflow.domain.bo.CompleteTaskBo;
  * <p>
  * 链路内各节点通过该对象传递任务、实例、办理参数等中间结果，避免组件之间重复查询。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class CompleteTaskContext {

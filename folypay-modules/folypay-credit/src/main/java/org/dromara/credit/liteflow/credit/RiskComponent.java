@@ -7,11 +7,18 @@ import org.dromara.credit.liteflow.CreditFlowContext;
 /**
  * 风控决策(调用风控服务, 模拟默认通过)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @LiteflowComponent("risk")
 public class RiskComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);

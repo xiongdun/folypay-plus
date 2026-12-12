@@ -6,7 +6,8 @@ import lombok.Getter;
 /**
  * 登录类型
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor

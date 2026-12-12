@@ -3,7 +3,8 @@ package org.dromara.common.push.constant;
 /**
  * 模块通用消息常量定义。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface MessageConstants {
 

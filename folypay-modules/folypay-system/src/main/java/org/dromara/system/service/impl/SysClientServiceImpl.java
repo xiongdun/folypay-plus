@@ -30,7 +30,8 @@ import java.util.function.UnaryOperator;
 /**
  * 客户端管理Service业务层处理
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -43,6 +44,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 查询客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysClientVo queryById(Long id) {
@@ -53,6 +57,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 查询客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_CLIENT, key = "#clientId")
     @Override
@@ -64,6 +71,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 查询客户端管理列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysClientVo> queryPageList(SysClientBo bo, PageQuery pageQuery) {
@@ -75,6 +85,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 查询客户端管理列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysClientVo> queryList(SysClientBo bo) {
@@ -96,6 +109,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 新增客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean insertByBo(SysClientBo bo) {
@@ -116,6 +132,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 修改客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_CLIENT, key = "#bo.clientId")
     @Override
@@ -129,6 +148,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 修改状态
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_CLIENT, key = "#clientId")
     @Override
@@ -141,6 +163,9 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
 
     /**
      * 批量删除客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_CLIENT, allEntries = true)
     @Override
@@ -153,6 +178,8 @@ public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient
      *
      * @param client 客户端信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkClickKeyUnique(SysClientBo client) {

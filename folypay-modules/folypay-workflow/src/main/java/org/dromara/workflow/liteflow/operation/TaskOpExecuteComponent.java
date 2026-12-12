@@ -15,13 +15,20 @@ import org.dromara.workflow.domain.context.TaskOperationContext;
 /**
  * 执行委派、转办、加签或减签。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
 @LiteflowComponent("taskOpExecute")
 public class TaskOpExecuteComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         TaskOperationContext context = getContextBean(TaskOperationContext.class);

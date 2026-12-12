@@ -27,8 +27,8 @@ import java.util.List;
 /**
  * 请假
  *
- * @author may
- * @date 2023-07-21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Validated
@@ -41,6 +41,9 @@ public class TestLeaveController extends BaseController {
 
     /**
      * 查询请假列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:leave:list")
     @GetMapping("/list")
@@ -50,6 +53,9 @@ public class TestLeaveController extends BaseController {
 
     /**
      * 导出请假列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:leave:export")
     @Log(title = "请假", businessType = BusinessType.EXPORT)
@@ -63,6 +69,8 @@ public class TestLeaveController extends BaseController {
      * 获取请假详细信息
      *
      * @param id 主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:leave:query")
     @GetMapping("/{id}")
@@ -73,6 +81,9 @@ public class TestLeaveController extends BaseController {
 
     /**
      * 新增请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:leave:add")
     @Log(title = "请假", businessType = BusinessType.INSERT)
@@ -84,6 +95,9 @@ public class TestLeaveController extends BaseController {
 
     /**
      * 提交请假并提交流程
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:leave:add")
     @Log(title = "请假", businessType = BusinessType.INSERT)
@@ -95,6 +109,9 @@ public class TestLeaveController extends BaseController {
 
     /**
      * 修改请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:leave:edit")
     @Log(title = "请假", businessType = BusinessType.UPDATE)
@@ -108,6 +125,8 @@ public class TestLeaveController extends BaseController {
      * 删除请假
      *
      * @param ids 主键串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:leave:remove")
     @Log(title = "请假", businessType = BusinessType.DELETE)

@@ -14,12 +14,19 @@ import java.util.Properties;
 /**
  * Matches when no Spring Cloud Stream binder is provided by external dependencies.
  *
- * @author dromara
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class NoExternalStreamBinderCondition implements Condition {
 
     private static final String BINDER_RESOURCE = "classpath*:META-INF/spring.binders";
 
+    /**
+     * matches
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
         try {

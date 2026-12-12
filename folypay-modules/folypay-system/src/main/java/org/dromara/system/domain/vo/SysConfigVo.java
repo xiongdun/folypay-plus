@@ -16,7 +16,8 @@ import java.time.LocalDateTime;
 /**
  * 参数配置视图对象 sys_config
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ExcelIgnoreUnannotated

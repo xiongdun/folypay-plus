@@ -10,7 +10,8 @@ import java.io.Serial;
 /**
  * 删除流程监听
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -29,6 +30,12 @@ public class ProcessDeleteEvent extends RemoteApplicationEvent {
      */
     private String businessId;
 
+    /**
+     * process delete event
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ProcessDeleteEvent() {
         super(new Object(), SpringUtils.getApplicationName(), DEFAULT_DESTINATION_FACTORY.getDestination(null));
     }

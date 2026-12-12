@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 额度账户视图对象 credit_line
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CreditLine.class)

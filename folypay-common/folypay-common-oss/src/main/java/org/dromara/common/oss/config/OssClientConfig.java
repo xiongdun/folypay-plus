@@ -20,7 +20,8 @@ import java.util.Optional;
 /**
  * S3存储客户端配置
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Builder
@@ -87,6 +88,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 访问端点
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<String> endpoint() {
         return Optional.ofNullable(endpoint);
@@ -94,6 +98,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 自定义域名
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<String> domain() {
         return Optional.ofNullable(domain);
@@ -101,6 +108,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 是否使用HTTPS协议
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean useHttps() {
         return useHttps;
@@ -108,6 +118,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 是否使用路径样式访问（使用域名需要启用路径样式访问）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean usePathStyleAccess() {
         return usePathStyleAccess;
@@ -115,6 +128,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * ACCESS_KEY
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<String> accessKey() {
         return Optional.ofNullable(accessKey);
@@ -122,6 +138,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * SECRET_KEY
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<String> secretKey() {
         return Optional.ofNullable(secretKey);
@@ -129,6 +148,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 存储桶
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<String> bucket() {
         return Optional.ofNullable(bucket);
@@ -136,6 +158,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 存储区域
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<Region> region() {
         return Optional.ofNullable(region);
@@ -143,6 +168,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 前缀
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<String> prefix() {
         return Optional.ofNullable(prefix);
@@ -153,6 +181,8 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
      *
      * @param properties OSS 配置属性
      * @return 客户端配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OssClientConfig formProperties(OssProperties properties) {
         return formPropertiesBuilder(properties).build();
@@ -163,6 +193,8 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
      *
      * @param properties OSS 配置属性
      * @return 客户端配置构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OssClientConfigBuilder formPropertiesBuilder(OssProperties properties) {
         return builder()
@@ -182,6 +214,8 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
      * 获取访问站点URL地址
      *
      * @return 访问站点URL地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getEndpointUrl() {
         return BucketUrlUtil.rebuildUrlHeader(useHttps, getEndpoint());
@@ -191,6 +225,8 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
      * 获取域名URL地址
      *
      * @return 域名URL地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getDomainUrl() {
         return domain()
@@ -205,6 +241,8 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
      * 获取桶URL地址
      *
      * @return 桶URL地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getBucketUrl() {
         // 如果未配置桶，则抛异常
@@ -218,6 +256,8 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
      * 获取桶URL地址
      *
      * @return 桶URL地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getBucketUrl(String bucket) {
         // 云厂商的自定义域名通常是桶绑定的 CDN/映射域名，域名本身已经包含桶信息，不能再拼接桶名。
@@ -317,6 +357,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * ACL访问策略配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public @NonNull AccessControlPolicyConfig accessControlPolicyConfig() {
         return Optional.ofNullable(accessControlPolicyConfig)
@@ -325,6 +368,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * ACL访问策略配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public @NonNull OssAsyncExecutorConfig asyncExecutorConfig() {
         return Optional.ofNullable(asyncExecutorConfig)
@@ -333,6 +379,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 复制S3存储客户端配置对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public OssClientConfig copy() {
@@ -341,6 +390,9 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
 
     /**
      * 转为S3存储客户端配置构建器对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public OssClientConfigBuilder toBuilder() {

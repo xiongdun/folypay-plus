@@ -8,7 +8,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * @author xbhog
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestController
@@ -28,6 +29,9 @@ public class PushMessageController {
 
     /**
      * rabbitmq 普通消息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/rabbit/send")
     public void rabbitSend() {
@@ -36,6 +40,9 @@ public class PushMessageController {
 
     /**
      * rabbitmq 延迟队列消息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/rabbit/sendDelay")
     public void rabbitSendDelay(long delay) {
@@ -45,6 +52,9 @@ public class PushMessageController {
     /**
      * rocketmq 发送消息
      * 需要手动创建相关的Topic和group
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/rocket/send")
     public void rocketSend() {
@@ -53,6 +63,9 @@ public class PushMessageController {
 
     /**
      * rocketmq 事务消息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/rocket/transaction")
     public void rocketTransaction() {
@@ -61,6 +74,9 @@ public class PushMessageController {
 
     /**
      * kafka 发送消息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/kafka/send")
     public void kafkaSend() {

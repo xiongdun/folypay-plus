@@ -36,7 +36,8 @@ import java.io.IOException;
 /**
  * 全局异常处理器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -44,6 +45,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 请求方式不支持
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public R<Void> handleHttpRequestMethodNotSupported(HttpRequestMethodNotSupportedException e,
@@ -55,6 +59,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 业务异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(ServiceException.class)
     public R<Void> handleServiceException(ServiceException e, HttpServletRequest request) {
@@ -65,6 +72,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 认证失败
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ResponseStatus(org.springframework.http.HttpStatus.UNAUTHORIZED)
     @ExceptionHandler(SseException.class)
@@ -76,6 +86,9 @@ public class GlobalExceptionHandler {
 
     /**
      * servlet异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(ServletException.class)
     public R<Void> handleServletException(ServletException e, HttpServletRequest request) {
@@ -86,6 +99,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 业务异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(BaseException.class)
     public R<Void> handleBaseException(BaseException e, HttpServletRequest request) {
@@ -95,6 +111,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 请求路径中缺少必需的路径变量
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(MissingPathVariableException.class)
     public R<Void> handleMissingPathVariableException(MissingPathVariableException e, HttpServletRequest request) {
@@ -105,6 +124,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 请求参数类型不匹配
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public R<Void> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e, HttpServletRequest request) {
@@ -115,6 +137,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 找不到路由
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(NoHandlerFoundException.class)
     public R<Void> handleNoHandlerFoundException(NoHandlerFoundException e, HttpServletRequest request) {
@@ -125,6 +150,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 拦截未知的运行时异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ResponseStatus(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(IOException.class)
@@ -139,6 +167,9 @@ public class GlobalExceptionHandler {
 
     /**
      * sse 连接超时异常 不需要处理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(AsyncRequestTimeoutException.class)
     public void handleRuntimeException(AsyncRequestTimeoutException e) {
@@ -146,6 +177,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 拦截未知的运行时异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(RuntimeException.class)
     public R<Void> handleRuntimeException(RuntimeException e, HttpServletRequest request) {
@@ -157,6 +191,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 系统异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(Exception.class)
     public R<Void> handleException(Exception e, HttpServletRequest request) {
@@ -168,6 +205,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 自定义验证异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(BindException.class)
     public R<Void> handleBindException(BindException e) {
@@ -178,6 +218,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 自定义验证异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(ConstraintViolationException.class)
     public R<Void> constraintViolationException(ConstraintViolationException e) {
@@ -188,6 +231,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 自定义验证异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public R<Void> handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
@@ -198,6 +244,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 方法参数校验异常 用于处理 @Validated 注解
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(HandlerMethodValidationException.class)
     public R<Void> handlerMethodValidationException(HandlerMethodValidationException e) {
@@ -209,6 +258,9 @@ public class GlobalExceptionHandler {
     /**
      * JSON 解析异常（Jackson 在处理 JSON 格式出错时抛出）
      * 可能是请求体格式非法，也可能是服务端反序列化失败
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(JsonParseException.class)
     public R<Void> handleJsonParseException(JsonParseException e, HttpServletRequest request) {
@@ -219,6 +271,9 @@ public class GlobalExceptionHandler {
 
     /**
      * 请求体读取异常（通常是请求参数格式非法、字段类型不匹配等）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public R<Void> handleHttpMessageNotReadableException(HttpMessageNotReadableException e, HttpServletRequest request) {
@@ -228,6 +283,9 @@ public class GlobalExceptionHandler {
 
     /**
      * SpEL 表达式相关异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(ExpressionException.class)
     public R<Void> handleSpelException(ExpressionException e, HttpServletRequest request) {

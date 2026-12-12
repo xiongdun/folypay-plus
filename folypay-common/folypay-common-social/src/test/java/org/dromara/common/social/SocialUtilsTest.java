@@ -24,6 +24,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
+/**
+ * SocialUtilsTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("SocialUtils 本地构造契约单元测试")
 class SocialUtilsTest {
 

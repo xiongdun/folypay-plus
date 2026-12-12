@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 /**
  * 单据状态变更记录视图对象 biz_status_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = BizStatusLog.class)

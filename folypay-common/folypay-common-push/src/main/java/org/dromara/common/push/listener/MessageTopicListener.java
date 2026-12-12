@@ -11,7 +11,8 @@ import org.springframework.core.Ordered;
 /**
  * 统一消息主题订阅监听器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -27,6 +28,8 @@ public class MessageTopicListener implements ApplicationRunner, Ordered {
      * 注册消息订阅，监听消息并分发给对应用户/全局广播
      *
      * @param args 启动参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void run(ApplicationArguments args) {
@@ -53,6 +56,8 @@ public class MessageTopicListener implements ApplicationRunner, Ordered {
      * 执行顺序，优先级设为最高，确保消息订阅最先初始化
      *
      * @return 优先级，值越小越先执行
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int getOrder() {

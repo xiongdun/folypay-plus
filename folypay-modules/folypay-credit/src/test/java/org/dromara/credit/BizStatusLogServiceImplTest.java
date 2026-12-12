@@ -21,7 +21,8 @@ import static org.mockito.Mockito.when;
 /**
  * 单据状态变更记录单元测试(记录与查询)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class BizStatusLogServiceImplTest {

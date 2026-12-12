@@ -31,6 +31,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * LoadBalanceFunctionTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-loadbalance 功能单元测试")
 class LoadBalanceFunctionTest {
 

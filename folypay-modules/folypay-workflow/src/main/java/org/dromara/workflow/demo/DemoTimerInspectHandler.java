@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
  * <p>使用方式：发布含「定时启动」节点的定义（流程编码 {@link #DEMO_FLOW_CODE}），
  * 开启 {@code warm-flow.timer-enabled}。</p>
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Component
@@ -41,6 +42,9 @@ public class DemoTimerInspectHandler implements EventTaskHandler {
 
     /**
      * 定时调度入口（无上下文）：统一处理。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void handle(EventWait wait) {

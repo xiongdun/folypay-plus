@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 流程实例请求对象
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowInstanceBo implements Serializable {

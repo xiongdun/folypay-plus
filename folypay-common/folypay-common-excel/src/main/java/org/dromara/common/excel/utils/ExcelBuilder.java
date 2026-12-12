@@ -42,7 +42,8 @@ import java.util.zip.ZipOutputStream;
 /**
  * Excel 导出构造器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public final class ExcelBuilder<T> {
 
@@ -103,6 +104,8 @@ public final class ExcelBuilder<T> {
      * @param data     导出数据
      * @param headType 表头类型
      * @return 导出构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> ExcelBuilder<T> of(List<T> data, Class<T> headType) {
         return new ExcelBuilder<>(data, headType);
@@ -113,6 +116,8 @@ public final class ExcelBuilder<T> {
      *
      * @param headType 表头类型
      * @return 导出构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> ExcelBuilder<T> writer(Class<T> headType) {
         return new ExcelBuilder<>(null, headType);
@@ -123,6 +128,8 @@ public final class ExcelBuilder<T> {
      *
      * @param templatePath 模板路径
      * @return 模板导出构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static TemplateBuilder template(String templatePath) {
         return new TemplateBuilder(templatePath);
@@ -134,6 +141,8 @@ public final class ExcelBuilder<T> {
      * @param is    文件流
      * @param clazz 接收实体类
      * @return 导入读取构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> ReadBuilder<T> read(InputStream is, Class<T> clazz) {
         return new ReadBuilder<>(is, clazz);
@@ -141,6 +150,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置工作表名称。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> sheetName(String sheetName) {
         this.sheetName = StringUtils.blankToDefault(sheetName, DEFAULT_SHEET_NAME);
@@ -149,6 +161,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置工作表编号。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> sheetNo(Integer sheetNo) {
         this.sheetNo = sheetNo;
@@ -157,6 +172,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 开启单元格合并。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> merge() {
         return merge(true);
@@ -164,6 +182,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置是否合并单元格。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> merge(boolean merge) {
         this.merge = merge;
@@ -172,6 +193,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置下拉选项。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> options(List<DropDownOptions> options) {
         this.options = options;
@@ -180,6 +204,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置导出文件密码。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> password(String password) {
         this.password = password;
@@ -188,6 +215,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置是否写出表头。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> needHead(boolean needHead) {
         this.needHead = needHead;
@@ -196,6 +226,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置是否自动合并多级表头。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> automaticMergeHead(boolean automaticMergeHead) {
         this.automaticMergeHead = automaticMergeHead;
@@ -204,6 +237,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 仅导出指定字段。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> includeFields(Collection<String> includeFields) {
         this.includeFields = includeFields;
@@ -212,6 +248,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 排除指定字段。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> excludeFields(Collection<String> excludeFields) {
         this.excludeFields = excludeFields;
@@ -220,6 +259,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 仅导出指定列索引。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> includeIndexes(Collection<Integer> includeIndexes) {
         this.includeIndexes = includeIndexes;
@@ -228,6 +270,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 排除指定列索引。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> excludeIndexes(Collection<Integer> excludeIndexes) {
         this.excludeIndexes = excludeIndexes;
@@ -236,6 +281,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置是否按 include 列顺序导出。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> orderByIncludeColumn(boolean orderByIncludeColumn) {
         this.orderByIncludeColumn = orderByIncludeColumn;
@@ -244,6 +292,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置固定列宽。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> columnWidth(Integer columnWidth) {
         if (columnWidth != null && columnWidth <= 0) {
@@ -255,6 +306,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 设置固定行高。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> rowHeight(short headRowHeight, short contentRowHeight) {
         if (headRowHeight <= 0 || contentRowHeight <= 0) {
@@ -267,6 +321,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 注册自定义写处理器。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> registerWriteHandler(WriteHandler writeHandler) {
         if (writeHandler == null) {
@@ -281,6 +338,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 注册自定义转换器。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> registerConverter(Converter<?> converter) {
         if (converter == null) {
@@ -295,6 +355,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 开启 ZIP 分页导出。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> zip() {
         return zip(DEFAULT_ZIP_PAGE_SIZE);
@@ -304,6 +367,8 @@ public final class ExcelBuilder<T> {
      * 开启 ZIP 分页导出。
      *
      * @param pageSize 每个 Excel 文件的数据量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelBuilder<T> zip(int pageSize) {
         if (pageSize <= 0) {
@@ -316,6 +381,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 写入 HTTP 响应。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void toResponse(HttpServletResponse response) {
         if (zip) {
@@ -333,6 +401,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 写入输出流。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void toStream(OutputStream outputStream) {
         if (zip) {
@@ -343,6 +414,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 使用自定义写出逻辑写入输出流。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void toStream(OutputStream outputStream, Consumer<ExcelWriterWrapper<T>> consumer) {
         try (ExcelWriter writer = createWriter(outputStream)) {
@@ -354,6 +428,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * 使用自定义写出逻辑写入 HTTP 响应。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void toResponse(HttpServletResponse response, Consumer<ExcelWriterWrapper<T>> consumer) {
         try {
@@ -509,6 +586,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * Excel 导入读取构造器。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static final class ReadBuilder<T> {
 
@@ -547,6 +627,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置是否校验导入数据。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> validate(boolean validate) {
             this.validate = validate;
@@ -555,6 +638,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置解析异常时是否立即终止读取。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> failFast(boolean failFast) {
             this.failFast = failFast;
@@ -563,6 +649,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置自定义导入监听器。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> listener(ExcelListener<T> listener) {
             this.listener = listener;
@@ -571,6 +660,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置读取的工作表编号。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> sheetNo(Integer sheetNo) {
             this.sheetNo = sheetNo;
@@ -579,6 +671,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置读取的工作表名称。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> sheetName(String sheetName) {
             this.sheetName = sheetName;
@@ -587,6 +682,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置表头行数。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> headRowNumber(Integer headRowNumber) {
             if (headRowNumber != null && headRowNumber < 0) {
@@ -598,6 +696,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置是否忽略空行。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> ignoreEmptyRow(boolean ignoreEmptyRow) {
             this.ignoreEmptyRow = ignoreEmptyRow;
@@ -606,6 +707,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置读取文件密码。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> password(String password) {
             this.password = password;
@@ -614,6 +718,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置是否自动 trim 字符串。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> autoTrim(boolean autoTrim) {
             this.autoTrim = autoTrim;
@@ -622,6 +729,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置是否自动 strip 字符串。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> autoStrip(boolean autoStrip) {
             this.autoStrip = autoStrip;
@@ -630,6 +740,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置最多读取行数。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> numRows(Integer numRows) {
             if (numRows != null && numRows <= 0) {
@@ -641,6 +754,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 注册自定义转换器。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ReadBuilder<T> registerConverter(Converter<?> converter) {
             if (converter == null) {
@@ -655,6 +771,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 读取Excel并返回对象集合。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public List<T> doReadSync() {
             return createSheetBuilder(createReaderBuilder(null)).doReadSync();
@@ -662,6 +781,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 读取Excel并返回解析结果。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ExcelResult<T> doRead() {
             ExcelListener<T> readListener = listener;
@@ -674,6 +796,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 读取所有工作表并返回解析结果。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ExcelResult<T> doReadAll() {
             ExcelListener<T> readListener = listener;
@@ -686,6 +811,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 读取所有工作表并返回对象集合。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public List<T> doReadAllSync() {
             return createReaderBuilder(null).doReadAllSync();
@@ -742,6 +870,9 @@ public final class ExcelBuilder<T> {
 
     /**
      * Excel 模板导出构造器。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static final class TemplateBuilder {
 
@@ -759,6 +890,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置下载文件名。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public TemplateBuilder filename(String filename) {
             this.filename = StringUtils.blankToDefault(filename, DEFAULT_SHEET_NAME);
@@ -767,6 +901,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置单表多数据模板数据，模板格式为 {.属性}。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public <T> TemplateBuilder data(List<T> data) {
             this.mode = TemplateMode.LIST;
@@ -776,6 +913,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置多表多数据模板数据，模板格式为 {key.属性}。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public TemplateBuilder multiList(Map<String, Object> data) {
             this.mode = TemplateMode.MULTI_LIST;
@@ -785,6 +925,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 设置多 sheet 模板数据，模板格式为 {key.属性}。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public TemplateBuilder multiSheet(List<Map<String, Object>> data) {
             this.mode = TemplateMode.MULTI_SHEET;
@@ -794,6 +937,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 写入 HTTP 响应。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public void toResponse(HttpServletResponse response) {
             try {
@@ -808,6 +954,9 @@ public final class ExcelBuilder<T> {
 
         /**
          * 写入输出流。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public void toStream(OutputStream outputStream) {
             validateData();
@@ -877,6 +1026,12 @@ public final class ExcelBuilder<T> {
             }
         }
 
+        /**
+         * TemplateMode 枚举
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         private enum TemplateMode {
             LIST,
             MULTI_LIST,

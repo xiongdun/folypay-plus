@@ -16,7 +16,8 @@ import java.util.List;
 /**
  * 菜单权限表 sys_menu
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data
@@ -124,6 +125,9 @@ public class SysMenu extends BaseEntity {
 
     /**
      * 获取路由名称
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getRouteName() {
         String routerName = StringUtils.capitalize(path);
@@ -136,6 +140,9 @@ public class SysMenu extends BaseEntity {
 
     /**
      * 获取路由地址
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getRouterPath() {
         String routerPath = this.path;
@@ -157,6 +164,9 @@ public class SysMenu extends BaseEntity {
 
     /**
      * 获取组件信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getComponentInfo() {
         String component = SystemConstants.LAYOUT;
@@ -172,6 +182,9 @@ public class SysMenu extends BaseEntity {
 
     /**
      * 是否为菜单内部跳转
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isMenuFrame() {
         return Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_MENU.equals(menuType) && isFrame.equals(SystemConstants.NO);
@@ -179,6 +192,9 @@ public class SysMenu extends BaseEntity {
 
     /**
      * 是否为内链组件
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isInnerLink() {
         return isFrame.equals(SystemConstants.NO) && StringUtils.ishttp(path);
@@ -186,6 +202,9 @@ public class SysMenu extends BaseEntity {
 
     /**
      * 是否为parent_view组件
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isParentView() {
         return !Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_DIR.equals(menuType);
@@ -193,6 +212,9 @@ public class SysMenu extends BaseEntity {
 
     /**
      * 内链域名特殊字符替换
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String innerLinkReplaceEach(String path) {
         return StringUtils.replaceEach(path, new String[]{Constants.HTTP, Constants.HTTPS, Constants.WWW, ".", StringUtils.COLON},

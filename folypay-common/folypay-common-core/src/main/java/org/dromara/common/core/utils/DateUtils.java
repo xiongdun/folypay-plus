@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * 时间工具类
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class DateUtils extends DateUtil {
@@ -26,6 +27,8 @@ public class DateUtils extends DateUtil {
      * @param start 开始时间(支持 Date/LocalDateTime)
      * @param end   结束时间(支持 Date/LocalDateTime)
      * @return 时分秒格式时间差
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String formatBetweenBySecond(Object start, Object end) {
         return formatTimeBetween(start, end, BetweenFormatter.Level.SECOND);
@@ -38,6 +41,8 @@ public class DateUtils extends DateUtil {
      * @param endDate   结束时间
      * @param level     精度级别
      * @return 格式化时长
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String formatTimeBetween(Object startDate, Object endDate, BetweenFormatter.Level level) {
         // 非空校验
@@ -62,6 +67,8 @@ public class DateUtils extends DateUtil {
      * @param endDate   结束日期
      * @param maxValue  最大时间跨度限制值
      * @param unit      时间单位
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void validateDateRange(Object startDate, Object endDate, int maxValue, TimeUnit unit) {
         // 基础非空校验
@@ -99,6 +106,8 @@ public class DateUtils extends DateUtil {
      *
      * @param date 日期时间
      * @return 时间段描述
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getTodayHour(Date date) {
         int hour = hour(date, true);
@@ -131,6 +140,8 @@ public class DateUtils extends DateUtil {
      *
      * @param date 日期时间
      * @return 格式化后的时间描述
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String formatFriendlyTime(Date date) {
         if (date == null) {

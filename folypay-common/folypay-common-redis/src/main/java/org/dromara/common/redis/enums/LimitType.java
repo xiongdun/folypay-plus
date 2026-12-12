@@ -3,7 +3,8 @@ package org.dromara.common.redis.enums;
 /**
  * 限流类型
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 public enum LimitType {

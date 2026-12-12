@@ -9,6 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+/**
+ * TOrderTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @SpringBootTest
 @Tag("exclude")
 class TOrderTest {

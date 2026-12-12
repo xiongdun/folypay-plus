@@ -15,7 +15,8 @@ import java.util.Map;
 /**
  * 通知公告业务对象 sys_notice
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

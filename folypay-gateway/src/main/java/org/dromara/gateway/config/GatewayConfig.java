@@ -17,14 +17,27 @@ import java.util.Locale;
 /**
  * 网关配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Configuration
 public class GatewayConfig {
 
+    /**
+     * locale resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public LocaleResolver localeResolver() {
         return new LocaleResolver() {
+            /**
+             * resolve locale
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public Locale resolveLocale(HttpServletRequest request) {
                 String language = request.getHeader("content-language");
@@ -39,6 +52,12 @@ public class GatewayConfig {
                 return Locale.forLanguageTag(language.replace('_', '-'));
             }
 
+            /**
+             * set locale
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public void setLocale(HttpServletRequest request, HttpServletResponse response, Locale locale) {
                 // noop
@@ -46,6 +65,12 @@ public class GatewayConfig {
         };
     }
 
+    /**
+     * cors filter registration bean
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public FilterRegistrationBean<CorsFilter> corsFilterRegistrationBean() {
         CorsConfiguration config = new CorsConfiguration();

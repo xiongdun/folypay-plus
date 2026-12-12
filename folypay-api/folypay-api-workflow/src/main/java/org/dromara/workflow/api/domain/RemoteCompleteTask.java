@@ -12,7 +12,8 @@ import java.util.Objects;
 /**
  * 办理任务请求对象
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RemoteCompleteTask implements Serializable {
@@ -65,6 +66,12 @@ public class RemoteCompleteTask implements Serializable {
      */
     private String ext;
 
+    /**
+     * get variables
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public Map<String, Object> getVariables() {
         if (variables == null) {
             variables = new HashMap<>(16);

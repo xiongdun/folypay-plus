@@ -16,7 +16,8 @@ import java.util.Map;
  * @param contentEncoding
  * @param contentLanguage
  * @param metadata
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record GetObjectResult(
     String key,
@@ -31,6 +32,12 @@ public record GetObjectResult(
     Map<String, String> metadata
 ) {
 
+    /**
+     * form
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static GetObjectResult form(String key, String eTag, LocalDateTime lastModified, long size
         , String contentType, String contentDisposition, String contentRange, String contentEncoding, String contentLanguage
         , Map<String, String> metadata) {

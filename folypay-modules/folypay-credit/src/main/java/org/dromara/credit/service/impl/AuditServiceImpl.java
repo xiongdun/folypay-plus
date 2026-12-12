@@ -24,7 +24,8 @@ import java.util.Map;
 /**
  * 审计回放 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -37,6 +38,12 @@ public class AuditServiceImpl implements IAuditService {
     private final CollectionRecordMapper collectionRecordMapper;
     private final LoanContractMapper loanContractMapper;
 
+    /**
+     * trace
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Map<String, Object> trace(String bizType, String bizNo) {
         Map<String, Object> result = new LinkedHashMap<>();

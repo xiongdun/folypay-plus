@@ -22,7 +22,8 @@ import static org.mockito.Mockito.when;
 /**
  * 信贷产品域单元测试(唯一校验/上下架状态机)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class CreditProductServiceImplTest {

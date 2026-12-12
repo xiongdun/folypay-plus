@@ -10,7 +10,8 @@ import java.time.LocalDateTime;
 /**
  * 流程实例视图
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowInstanceVo {

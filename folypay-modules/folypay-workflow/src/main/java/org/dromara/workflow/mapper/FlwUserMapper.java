@@ -6,6 +6,9 @@ import org.dromara.warm.flow.orm.entity.FlowUser;
 
 /**
  * 流程用户查询 Mapper
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface FlwUserMapper extends BaseMapperPlus<FlowUser, FlowUser>, MPJBaseMapper<FlowUser> {
 

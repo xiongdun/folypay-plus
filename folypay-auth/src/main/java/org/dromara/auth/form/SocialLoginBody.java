@@ -8,7 +8,8 @@ import org.dromara.common.core.domain.model.LoginBody;
 /**
  * 三方登录对象
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

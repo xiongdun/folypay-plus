@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 用户与角色关联表 数据层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SysUserRoleMapper extends BaseMapperPlus<SysUserRole, SysUserRole> {
 

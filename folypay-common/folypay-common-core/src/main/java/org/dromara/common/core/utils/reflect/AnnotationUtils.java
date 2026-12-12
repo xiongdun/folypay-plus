@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * 注解工具类
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -26,6 +27,8 @@ public final class AnnotationUtils extends AnnotationUtil {
      * @param annotationEle      {@link AnnotatedElement}，可以是Class、Method、Field、Constructor、ReflectPermission
      * @param annotationTypeName 注解类型名称
      * @return 注解对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     public static Annotation getAnnotation(AnnotatedElement annotationEle, String annotationTypeName) {
@@ -44,6 +47,8 @@ public final class AnnotationUtils extends AnnotationUtil {
      * @param annotationTypeName 注解类型名称
      * @return 注解对象所有属性键值
      * @throws UtilException 调用注解中的方法时执行异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     public static Dict getAnnotationValueMap(AnnotatedElement annotationEle, String annotationTypeName) throws UtilException {

@@ -11,7 +11,8 @@ import java.util.Date;
 /**
  * 自定义 Date 类型反序列化处理器（支持多种格式）
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class CustomDateDeserializer extends ValueDeserializer<Date> {
 
@@ -21,6 +22,8 @@ public class CustomDateDeserializer extends ValueDeserializer<Date> {
      * @param p    JSON 解析器，用于获取字符串值
      * @param ctxt 上下文环境（可用于获取更多配置）
      * @return 转换后的 Date 对象，若为空字符串返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Date deserialize(JsonParser p, DeserializationContext ctxt) {

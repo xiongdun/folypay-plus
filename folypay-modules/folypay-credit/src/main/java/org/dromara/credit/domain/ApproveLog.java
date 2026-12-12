@@ -11,7 +11,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 审批记录 approve_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

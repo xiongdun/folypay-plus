@@ -33,6 +33,9 @@ import java.util.Map;
  * 访问路径 {@code /actuator/dynamicDatasource}（需按 actuator 惯例显式暴露）。
  * <p>
  * 刻意不返回 URL / 用户名等连接串信息——URL 可能携带凭据，状态盘点不需要它们。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Endpoint(id = "dynamicDatasource")
 public class DynamicDataSourceEndpoint {
@@ -40,11 +43,23 @@ public class DynamicDataSourceEndpoint {
     private final ObjectProvider<DataSource> dataSources;
     private final DynamicDataSourceProperties properties;
 
+    /**
+     * dynamic data source endpoint
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public DynamicDataSourceEndpoint(ObjectProvider<DataSource> dataSources, DynamicDataSourceProperties properties) {
         this.dataSources = dataSources;
         this.properties = properties;
     }
 
+    /**
+     * summary
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @ReadOperation
     public Map<String, Object> summary() {
         Map<String, Object> result = new LinkedHashMap<>();

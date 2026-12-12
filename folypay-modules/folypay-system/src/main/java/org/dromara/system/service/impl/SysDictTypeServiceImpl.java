@@ -33,7 +33,8 @@ import java.util.Map;
 /**
  * 字典 业务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -48,6 +49,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      * @param dictType  查询条件
      * @param pageQuery 分页参数
      * @return 字典类型分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysDictTypeVo> selectPageDictTypeList(SysDictTypeBo dictType, PageQuery pageQuery) {
@@ -61,6 +64,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      *
      * @param dictType 字典类型信息
      * @return 字典类型集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysDictTypeVo> selectDictTypeList(SysDictTypeBo dictType) {
@@ -82,6 +87,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      * 根据所有字典类型
      *
      * @return 字典类型集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysDictTypeVo> selectDictTypeAll() {
@@ -93,6 +100,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      *
      * @param dictType 字典类型
      * @return 字典数据集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_DICT, key = "#dictType")
     @Override
@@ -106,6 +115,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      *
      * @param dictId 字典类型ID
      * @return 字典类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysDictTypeVo selectDictTypeById(Long dictId) {
@@ -117,6 +128,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      *
      * @param dictType 字典类型
      * @return 字典类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_DICT_TYPE, key = "#dictType")
     @Override
@@ -128,6 +141,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      * 批量删除字典类型信息
      *
      * @param dictIds 需要删除的字典ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void deleteDictTypeByIds(List<Long> dictIds) {
@@ -147,6 +162,9 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
 
     /**
      * 重置字典缓存数据
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void resetDictCache() {
@@ -159,6 +177,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      *
      * @param bo 字典类型信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CachePut(cacheNames = CacheNames.SYS_DICT, key = "#bo.dictType")
     @Override
@@ -177,6 +197,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      *
      * @param bo 字典类型信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CachePut(cacheNames = CacheNames.SYS_DICT, key = "#bo.dictType")
     @Override
@@ -201,6 +223,8 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      *
      * @param dictType 字典类型
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkDictTypeUnique(SysDictTypeBo dictType) {

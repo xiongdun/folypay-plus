@@ -7,11 +7,18 @@ import org.dromara.credit.liteflow.CreditFlowContext;
 /**
  * 还款渠道处理(SPEI/OXXO/CARD)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @LiteflowComponent("channel")
 public class RepayChannelComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);

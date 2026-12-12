@@ -30,7 +30,8 @@ import java.util.List;
 /**
  * 文件上传 控制层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -42,6 +43,9 @@ public class SysOssController extends BaseController {
 
     /**
      * 查询OSS对象存储列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:oss:list")
     @GetMapping("/list")
@@ -53,6 +57,8 @@ public class SysOssController extends BaseController {
      * 查询OSS对象基于id串
      *
      * @param ossIds OSS对象ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:oss:query")
     @GetMapping("/listByIds/{ossIds}")
@@ -65,6 +71,8 @@ public class SysOssController extends BaseController {
      * 上传OSS对象存储
      *
      * @param file 文件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:oss:upload")
     @Log(title = "OSS对象存储", businessType = BusinessType.INSERT)
@@ -83,6 +91,8 @@ public class SysOssController extends BaseController {
      *
      * @param ossId OSS对象ID
      * @throws IOException IO 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:oss:download")
     @GetMapping("/download/{ossId}")
@@ -94,6 +104,8 @@ public class SysOssController extends BaseController {
      * 删除OSS对象存储
      *
      * @param ossIds OSS对象ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:oss:remove")
     @Log(title = "OSS对象存储", businessType = BusinessType.DELETE)

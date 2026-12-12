@@ -7,11 +7,18 @@ import org.dromara.credit.liteflow.CreditFlowContext;
 /**
  * 授信生效(生成授信合同并开立额度账户)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @LiteflowComponent("creditEffect")
 public class CreditEffectComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);

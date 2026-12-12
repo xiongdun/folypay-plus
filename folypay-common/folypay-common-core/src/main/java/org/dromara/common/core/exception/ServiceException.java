@@ -11,7 +11,8 @@ import java.io.Serial;
 /**
  * 业务异常（支持占位符 {} ）
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -37,10 +38,22 @@ public final class ServiceException extends RuntimeException {
      */
     private String detailMessage;
 
+    /**
+     * service exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ServiceException(String message) {
         this.message = message;
     }
 
+    /**
+     * service exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ServiceException(String message, Integer code) {
         this.message = message;
         this.code = code;
@@ -51,26 +64,52 @@ public final class ServiceException extends RuntimeException {
      *
      * @param message 错误消息
      * @param cause   根因
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ServiceException(String message, Throwable cause) {
         super(cause);
         this.message = message;
     }
 
+    /**
+     * service exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ServiceException(String message, Object... args) {
         this.message = StrFormatter.format(message, args);
     }
 
+    /**
+     * get message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getMessage() {
         return message;
     }
 
+    /**
+     * set message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ServiceException setMessage(String message) {
         this.message = message;
         return this;
     }
 
+    /**
+     * set detail message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ServiceException setDetailMessage(String detailMessage) {
         this.detailMessage = detailMessage;
         return this;

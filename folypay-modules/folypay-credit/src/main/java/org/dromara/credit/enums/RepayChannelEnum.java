@@ -6,7 +6,8 @@ import lombok.Getter;
 /**
  * 还款渠道
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor

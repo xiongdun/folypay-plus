@@ -14,7 +14,8 @@ import static de.codecentric.boot.admin.server.domain.values.StatusInfo.*;
 /**
  * 自定义事件通知处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Component

@@ -13,8 +13,8 @@ import java.util.Map;
 /**
  * 操作日志记录业务对象 sys_oper_log
  *
- * @author Michelle.Chung
- * @date 2023-02-07
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data
@@ -22,6 +22,12 @@ import java.util.Map;
     @AutoMapper(target = SysOperLog.class, reverseConvertGenerate = false),
     @AutoMapper(target = OperLogEvent.class)
 })
+/**
+ * SysOperLogBo 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 public class SysOperLogBo {
 
     /**

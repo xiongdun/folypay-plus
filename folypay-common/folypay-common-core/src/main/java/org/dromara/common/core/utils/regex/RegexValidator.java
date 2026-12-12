@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
  * 正则字段校验器
  * 主要验证字段非空、是否为满足指定格式等
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class RegexValidator extends Validator {
@@ -58,6 +59,8 @@ public class RegexValidator extends Validator {
      *
      * @param value 要验证的账号
      * @return 如果账号符合规则，返回 true；否则，返回 false。
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isAccount(CharSequence value) {
         return isMatchRegex(ACCOUNT, value);
@@ -71,6 +74,8 @@ public class RegexValidator extends Validator {
      * @param <T>      CharSequence 的子类型
      * @return 如果验证通过，返回输入的账号
      * @throws ValidateException 如果验证失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T extends CharSequence> T validateAccount(T value, String errorMsg) throws ValidateException {
         if (!isAccount(value)) {
@@ -84,6 +89,8 @@ public class RegexValidator extends Validator {
      *
      * @param value 要验证的状态
      * @return 如果状态符合规则，返回 true；否则，返回 false。
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isStatus(CharSequence value) {
         return isMatchRegex(STATUS, value);
@@ -97,6 +104,8 @@ public class RegexValidator extends Validator {
      * @param <T>      CharSequence 的子类型
      * @return 如果验证通过，返回输入的状态
      * @throws ValidateException 如果验证失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T extends CharSequence> T validateStatus(T value, String errorMsg) throws ValidateException {
         if (!isStatus(value)) {

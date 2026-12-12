@@ -20,8 +20,9 @@ import org.springframework.context.annotation.Bean;
 /**
  * 加解密配置
  *
- * @author 老马
+ * @author xiongdun
  * @version 4.6.0
+ * @since 2026/12/12
  */
 @AutoConfiguration(after = MybatisPlusAutoConfiguration.class)
 @EnableConfigurationProperties({EncryptorProperties.class, MybatisPlusProperties.class})
@@ -37,6 +38,8 @@ public class EncryptorAutoConfiguration {
      *
      * @param mybatisPlusProperties MyBatis-Plus 配置
      * @return 字段加解密管理器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public EncryptorManager encryptorManager(MybatisPlusProperties mybatisPlusProperties) {
@@ -48,6 +51,8 @@ public class EncryptorAutoConfiguration {
      * 创建加密上下文工厂。
      *
      * @return 加密上下文工厂
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public EncryptContextFactory encryptContextFactory() {
@@ -60,6 +65,8 @@ public class EncryptorAutoConfiguration {
      * @param encryptorManager      加解密管理器
      * @param encryptContextFactory 加密上下文工厂
      * @return 加密字段处理器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public EncryptedFieldProcessor encryptedFieldProcessor(EncryptorManager encryptorManager, EncryptContextFactory encryptContextFactory) {
@@ -71,6 +78,8 @@ public class EncryptorAutoConfiguration {
      *
      * @param encryptedFieldProcessor 加密字段处理器
      * @return MyBatis 入参加密拦截器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public MybatisEncryptInterceptor mybatisEncryptInterceptor(EncryptedFieldProcessor encryptedFieldProcessor) {
@@ -82,6 +91,8 @@ public class EncryptorAutoConfiguration {
      *
      * @param encryptedFieldProcessor 加密字段处理器
      * @return MyBatis 出参解密拦截器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public MybatisDecryptInterceptor mybatisDecryptInterceptor(EncryptedFieldProcessor encryptedFieldProcessor) {

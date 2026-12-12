@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Snail AI OpenAPI 控制器
  *
- * @author opensnail
- * @date 2026-04-25
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Validated
@@ -40,6 +40,9 @@ public class SnailAiController extends BaseController {
 
     /**
      * 注册当前登录用户并返回 OpenAPI 用户信息。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/user/register")
     public R<OpenApiUserVO> registerCurrentUser() {

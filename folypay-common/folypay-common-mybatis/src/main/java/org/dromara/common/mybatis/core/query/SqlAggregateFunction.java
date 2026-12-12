@@ -3,7 +3,8 @@ package org.dromara.common.mybatis.core.query;
 /**
  * SQL 标准聚合函数。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public enum SqlAggregateFunction {
 
@@ -43,6 +44,8 @@ public enum SqlAggregateFunction {
      *
      * @param expression 函数入参表达式
      * @return 聚合函数 SQL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String format(String expression) {
         return name + "(" + expression + ")";

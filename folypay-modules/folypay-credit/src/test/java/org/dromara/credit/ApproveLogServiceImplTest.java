@@ -21,7 +21,8 @@ import static org.mockito.Mockito.when;
 /**
  * 审批记录单元测试(记录与查询)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class ApproveLogServiceImplTest {

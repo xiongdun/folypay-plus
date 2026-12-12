@@ -20,7 +20,8 @@ import java.util.Arrays;
 /**
  * 用信申请 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -32,6 +33,9 @@ public class LoanApplyController extends BaseController {
 
     /**
      * 获取用信申请列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:apply:list")
     @GetMapping("/list")
@@ -41,6 +45,9 @@ public class LoanApplyController extends BaseController {
 
     /**
      * 根据申请ID获取详细信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:apply:query")
     @GetMapping("/{loanApplyId}")
@@ -50,6 +57,9 @@ public class LoanApplyController extends BaseController {
 
     /**
      * 新增用信申请
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:apply:add")
     @Log(title = "用信申请", businessType = BusinessType.INSERT)
@@ -62,6 +72,9 @@ public class LoanApplyController extends BaseController {
 
     /**
      * 修改用信申请
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:apply:edit")
     @Log(title = "用信申请", businessType = BusinessType.UPDATE)
@@ -74,6 +87,9 @@ public class LoanApplyController extends BaseController {
 
     /**
      * 用信审批通过
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:apply:approve")
     @Log(title = "用信审批", businessType = BusinessType.UPDATE)
@@ -85,6 +101,9 @@ public class LoanApplyController extends BaseController {
 
     /**
      * 放款(生成借据与还款计划并占用额度)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:apply:disburse")
     @Log(title = "用信放款", businessType = BusinessType.UPDATE)
@@ -96,6 +115,9 @@ public class LoanApplyController extends BaseController {
 
     /**
      * 删除用信申请
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:loan:apply:remove")
     @Log(title = "用信申请", businessType = BusinessType.DELETE)

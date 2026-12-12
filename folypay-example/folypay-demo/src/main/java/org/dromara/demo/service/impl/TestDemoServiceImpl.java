@@ -24,8 +24,8 @@ import java.util.Map;
 /**
  * 测试单表Service业务层处理
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -33,11 +33,23 @@ public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> i
 
     private final TestDemoMapper demoMapper;
 
+    /**
+     * query by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public TestDemoVo queryById(Long id) {
         return demoMapper.selectVoById(id);
     }
 
+    /**
+     * query page list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<TestDemoVo> queryPageList(TestDemoBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<TestDemo> lqw = buildQueryWrapper(bo);
@@ -47,6 +59,9 @@ public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> i
 
     /**
      * 自定义分页查询
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<TestDemoVo> customPageList(TestDemoBo bo, PageQuery pageQuery) {
@@ -55,6 +70,12 @@ public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> i
         return PageResult.build(result.getRecords(), result.getTotal());
     }
 
+    /**
+     * query list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<TestDemoVo> queryList(TestDemoBo bo) {
         return demoMapper.selectVoList(buildQueryWrapper(bo));
@@ -73,6 +94,12 @@ public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> i
         return lqw;
     }
 
+    /**
+     * insert by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean insertByBo(TestDemoBo bo) {
         TestDemo add = BeanUtil.toBean(bo, TestDemo.class);
@@ -84,6 +111,12 @@ public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> i
         return flag;
     }
 
+    /**
+     * update by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean updateByBo(TestDemoBo bo) {
         TestDemo update = BeanUtil.toBean(bo, TestDemo.class);
@@ -100,6 +133,12 @@ public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> i
         //TODO 做一些数据校验,如唯一约束
     }
 
+    /**
+     * delete with valid by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
         if (isValid) {
@@ -112,6 +151,12 @@ public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> i
         return demoMapper.deleteByIds(ids) > 0;
     }
 
+    /**
+     * save batch
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean saveBatch(List<TestDemo> list) {
         return demoMapper.insertBatch(list);

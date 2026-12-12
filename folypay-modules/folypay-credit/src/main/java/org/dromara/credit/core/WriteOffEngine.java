@@ -12,7 +12,8 @@ import java.util.List;
  * 还款核销引擎
  * 按 费用 -> 罚息 -> 利息 -> 税费 -> 本金 顺序冲抵, 更新计划已还与剩余, 输出核销明细
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 public class WriteOffEngine {
@@ -23,6 +24,8 @@ public class WriteOffEngine {
      * @param schedules 待还计划(按期次升序)
      * @param amount    本次核销金额
      * @return 核销明细(各项已还汇总)
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public WriteOffResult writeOff(List<RepaySchedule> schedules, BigDecimal amount) {
         WriteOffResult result = new WriteOffResult();

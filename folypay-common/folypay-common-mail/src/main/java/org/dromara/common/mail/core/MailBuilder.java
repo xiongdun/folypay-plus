@@ -16,6 +16,9 @@ import java.util.*;
 
 /**
  * 邮件发送构建器。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public final class MailBuilder {
 
@@ -52,6 +55,8 @@ public final class MailBuilder {
      * 创建邮件构建器，默认使用配置文件中的邮件账户。
      *
      * @return 邮件构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static MailBuilder of() {
         return new MailBuilder();
@@ -62,6 +67,8 @@ public final class MailBuilder {
      *
      * @param mailAccount 邮件账户
      * @return 邮件构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static MailBuilder of(MailAccount mailAccount) {
         return new MailBuilder().account(mailAccount);
@@ -72,6 +79,8 @@ public final class MailBuilder {
      *
      * @param mailAccount 邮件账户
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder account(MailAccount mailAccount) {
         this.mailAccount = Objects.requireNonNull(mailAccount, "mailAccount must not be null");
@@ -84,6 +93,8 @@ public final class MailBuilder {
      *
      * @param from 发件人
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder from(String from) {
         this.from = from;
@@ -96,6 +107,8 @@ public final class MailBuilder {
      *
      * @param user 用户名
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder user(String user) {
         this.user = user;
@@ -108,6 +121,8 @@ public final class MailBuilder {
      *
      * @param pass 密码或授权码
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder pass(String pass) {
         this.pass = pass;
@@ -120,6 +135,8 @@ public final class MailBuilder {
      *
      * @param addresses 收件人
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder to(String addresses) {
         this.tos.addAll(splitAddress(addresses));
@@ -131,6 +148,8 @@ public final class MailBuilder {
      *
      * @param addresses 收件人集合
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder to(Collection<String> addresses) {
         this.tos.addAll(normalizeAddresses(addresses));
@@ -142,6 +161,8 @@ public final class MailBuilder {
      *
      * @param addresses 抄送人
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder cc(String addresses) {
         this.ccs.addAll(splitAddress(addresses));
@@ -153,6 +174,8 @@ public final class MailBuilder {
      *
      * @param addresses 抄送人集合
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder cc(Collection<String> addresses) {
         this.ccs.addAll(normalizeAddresses(addresses));
@@ -164,6 +187,8 @@ public final class MailBuilder {
      *
      * @param addresses 密送人
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder bcc(String addresses) {
         this.bccs.addAll(splitAddress(addresses));
@@ -175,6 +200,8 @@ public final class MailBuilder {
      *
      * @param addresses 密送人集合
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder bcc(Collection<String> addresses) {
         this.bccs.addAll(normalizeAddresses(addresses));
@@ -186,6 +213,8 @@ public final class MailBuilder {
      *
      * @param subject 标题
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder subject(String subject) {
         this.subject = subject;
@@ -197,6 +226,8 @@ public final class MailBuilder {
      *
      * @param content 正文
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder text(String content) {
         this.content = content;
@@ -209,6 +240,8 @@ public final class MailBuilder {
      *
      * @param content 正文
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder html(String content) {
         this.content = content;
@@ -222,6 +255,8 @@ public final class MailBuilder {
      * @param content 正文
      * @param html    是否 HTML
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder content(String content, boolean html) {
         this.content = content;
@@ -235,6 +270,8 @@ public final class MailBuilder {
      * @param cid         图片 cid
      * @param inputStream 图片输入流
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder image(String cid, InputStream inputStream) {
         if (StrUtil.isNotBlank(cid) && inputStream != null) {
@@ -248,6 +285,8 @@ public final class MailBuilder {
      *
      * @param imageMap 图片 cid 与输入流映射
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder images(Map<String, InputStream> imageMap) {
         if (MapUtil.isNotEmpty(imageMap)) {
@@ -261,6 +300,8 @@ public final class MailBuilder {
      *
      * @param files 附件列表
      * @return 当前构建器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MailBuilder files(File... files) {
         this.files = files == null ? new File[0] : files;
@@ -271,6 +312,8 @@ public final class MailBuilder {
      * 发送邮件。
      *
      * @return message-id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String send() {
         validate();

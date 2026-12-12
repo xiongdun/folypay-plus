@@ -23,6 +23,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+/**
+ * TranslationImplementationsTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("内置翻译实现单元测试")
 class TranslationImplementationsTest {
 

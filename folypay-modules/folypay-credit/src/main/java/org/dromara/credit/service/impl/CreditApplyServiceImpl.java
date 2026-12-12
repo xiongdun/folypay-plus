@@ -36,7 +36,8 @@ import java.util.Map;
 /**
  * 授信申请 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -47,6 +48,12 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     private final CreditLineMapper lineMapper;
     private final CreditProductMapper productMapper;
 
+    /**
+     * select page apply list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<CreditApplyVo> selectPageApplyList(CreditApplyBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<CreditApply> lqw = buildQueryWrapper(bo);
@@ -54,6 +61,12 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select apply by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CreditApplyVo selectApplyById(Long applyId) {
         return applyMapper.selectVoById(applyId);
@@ -72,6 +85,12 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             .build();
     }
 
+    /**
+     * insert apply
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void insertApply(CreditApplyBo bo) {
         CreditApply apply = MapstructUtils.convert(bo, CreditApply.class);
@@ -81,17 +100,35 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         applyMapper.insert(apply);
     }
 
+    /**
+     * update apply
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void updateApply(CreditApplyBo bo) {
         CreditApply apply = MapstructUtils.convert(bo, CreditApply.class);
         applyMapper.updateById(apply);
     }
 
+    /**
+     * delete apply by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void deleteApplyByIds(List<Long> applyIds) {
         applyMapper.deleteByIds(applyIds);
     }
 
+    /**
+     * approve
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void approve(CreditApplyBo bo) {
@@ -149,6 +186,12 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         lineMapper.insert(line);
     }
 
+    /**
+     * reject
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void reject(CreditApplyBo bo) {

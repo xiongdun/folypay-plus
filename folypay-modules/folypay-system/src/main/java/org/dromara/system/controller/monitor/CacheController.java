@@ -16,7 +16,8 @@ import java.util.*;
 /**
  * 缓存监控
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -27,6 +28,9 @@ public class CacheController {
 
     /**
      * 获取缓存监控列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:cache:list")
     @GetMapping()
@@ -59,6 +63,8 @@ public class CacheController {
      * @param info         信息
      * @param dbSize       数据库
      * @param commandStats 命令统计
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record CacheListInfoVo(Properties info, Long dbSize, List<Map<String, String>> commandStats) {}
 

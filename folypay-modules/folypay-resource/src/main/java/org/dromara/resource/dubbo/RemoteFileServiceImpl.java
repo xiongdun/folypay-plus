@@ -25,7 +25,8 @@ import java.util.List;
 /**
  * 文件请求处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Service
@@ -40,6 +41,8 @@ public class RemoteFileServiceImpl implements RemoteFileService {
      *
      * @param ossIds ossId串逗号分隔
      * @return url串逗号分隔
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectUrlByIds(String ossIds) {
@@ -51,6 +54,8 @@ public class RemoteFileServiceImpl implements RemoteFileService {
      *
      * @param ossIds ossId串逗号分隔
      * @return 列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteFile> selectByIds(String ossIds) {

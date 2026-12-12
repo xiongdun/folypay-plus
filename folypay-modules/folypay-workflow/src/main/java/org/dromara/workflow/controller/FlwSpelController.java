@@ -25,8 +25,8 @@ import java.util.List;
 /**
  * 流程spel表达式定义
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Validated
@@ -39,6 +39,9 @@ public class FlwSpelController extends BaseController {
 
     /**
      * 查询流程spel表达式定义列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:spel:list")
     @GetMapping("/list")
@@ -50,6 +53,8 @@ public class FlwSpelController extends BaseController {
      * 获取流程spel表达式定义详细信息
      *
      * @param id 主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:spel:query")
     @GetMapping("/{id}")
@@ -59,6 +64,9 @@ public class FlwSpelController extends BaseController {
 
     /**
      * 新增流程spel表达式定义
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:spel:add")
     @Log(title = "流程spel表达式定义", businessType = BusinessType.INSERT)
@@ -70,6 +78,9 @@ public class FlwSpelController extends BaseController {
 
     /**
      * 修改流程spel表达式定义
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:spel:edit")
     @Log(title = "流程spel表达式定义", businessType = BusinessType.UPDATE)
@@ -83,6 +94,8 @@ public class FlwSpelController extends BaseController {
      * 删除流程spel表达式定义
      *
      * @param ids 主键串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:spel:remove")
     @Log(title = "流程spel表达式定义", businessType = BusinessType.DELETE)

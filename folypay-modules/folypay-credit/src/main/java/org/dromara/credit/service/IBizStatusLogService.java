@@ -7,7 +7,8 @@ import java.util.List;
 /**
  * 单据状态变更记录 服务层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface IBizStatusLogService {
 

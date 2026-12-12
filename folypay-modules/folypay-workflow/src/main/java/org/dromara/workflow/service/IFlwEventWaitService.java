@@ -12,8 +12,8 @@ import java.util.Map;
  * <p>数据来自引擎 flow_event_wait，提供查询、状态统计、已死记录复活与定时启动任务的手动补发。
  * 手动补发只创建一次实例，不读取也不推进等待记录，定时任务的下次触发时间不受影响。</p>
  *
- * @author may
- * @since 2026/10/21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface IFlwEventWaitService {
 

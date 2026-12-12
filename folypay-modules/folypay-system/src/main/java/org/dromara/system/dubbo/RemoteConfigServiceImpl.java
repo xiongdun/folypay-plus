@@ -13,7 +13,8 @@ import java.util.List;
 /**
  * 配置服务
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -24,12 +25,21 @@ public class RemoteConfigServiceImpl implements RemoteConfigService {
 
     /**
      * 获取注册开关
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean selectRegisterEnabled() {
         return configService.selectRegisterEnabled();
     }
 
+    /**
+     * get config value
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getConfigValue(String configKey) {
         return configService.selectConfigByKey(configKey);
@@ -40,6 +50,8 @@ public class RemoteConfigServiceImpl implements RemoteConfigService {
      *
      * @param configKey 参数 key
      * @return Dict 对象，如果配置为空或无法解析，返回空 Dict
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Dict getConfigMap(String configKey) {
@@ -52,6 +64,8 @@ public class RemoteConfigServiceImpl implements RemoteConfigService {
      *
      * @param configKey 参数 key
      * @return Dict 列表，如果配置为空或无法解析，返回空列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Dict> getConfigArrayMap(String configKey) {
@@ -65,6 +79,8 @@ public class RemoteConfigServiceImpl implements RemoteConfigService {
      * @param configKey 参数 key
      * @param clazz     目标对象类型
      * @return 对象实例，如果配置为空或无法解析，返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> T getConfigObject(String configKey, Class<T> clazz) {
@@ -78,6 +94,8 @@ public class RemoteConfigServiceImpl implements RemoteConfigService {
      * @param configKey 参数 key
      * @param clazz     目标元素类型
      * @return 指定类型列表，如果配置为空或无法解析，返回空列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> List<T> getConfigArray(String configKey, Class<T> clazz) {

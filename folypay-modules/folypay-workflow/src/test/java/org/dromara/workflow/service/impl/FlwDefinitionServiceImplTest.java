@@ -7,6 +7,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * FlwDefinitionServiceImplTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class FlwDefinitionServiceImplTest {
 
     @Test

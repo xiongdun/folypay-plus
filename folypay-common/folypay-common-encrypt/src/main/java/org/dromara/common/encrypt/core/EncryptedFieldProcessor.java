@@ -11,7 +11,8 @@ import java.util.*;
 /**
  * 加密字段处理器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class EncryptedFieldProcessor {
@@ -24,6 +25,8 @@ public class EncryptedFieldProcessor {
      *
      * @param encryptorManager 加解密管理器
      * @param contextFactory   加密上下文工厂
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public EncryptedFieldProcessor(EncryptorManager encryptorManager, EncryptContextFactory contextFactory) {
         this.encryptorManager = encryptorManager;
@@ -35,6 +38,8 @@ public class EncryptedFieldProcessor {
      *
      * @param sourceObject 待加密对象
      * @return 原始字段快照
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public List<FieldSnapshot> encrypt(Object sourceObject) {
         List<FieldSnapshot> snapshots = new ArrayList<>();
@@ -52,6 +57,8 @@ public class EncryptedFieldProcessor {
      * 解密对象字段。
      *
      * @param sourceObject 待解密对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void decrypt(Object sourceObject) {
         handle(sourceObject, Collections.newSetFromMap(new IdentityHashMap<>()), (target, field, value) ->
@@ -90,6 +97,12 @@ public class EncryptedFieldProcessor {
         }
     }
 
+    /**
+     * FieldHandler 接口
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @FunctionalInterface
     private interface FieldHandler {
 
@@ -98,11 +111,17 @@ public class EncryptedFieldProcessor {
 
     /**
      * 字段原始值快照。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record FieldSnapshot(Object target, Field field, Object value) {
 
         /**
          * 恢复原始字段值。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public void restore() {
             try {

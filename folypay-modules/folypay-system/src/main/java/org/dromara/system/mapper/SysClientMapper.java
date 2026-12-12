@@ -7,7 +7,8 @@ import org.dromara.system.domain.vo.SysClientVo;
 /**
  * 授权管理Mapper接口
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SysClientMapper extends BaseMapperPlus<SysClient, SysClientVo> {
 

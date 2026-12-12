@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * 字典服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteDictService {
 

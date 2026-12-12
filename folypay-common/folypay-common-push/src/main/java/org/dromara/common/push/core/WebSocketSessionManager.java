@@ -26,7 +26,8 @@ import static org.dromara.common.push.constant.MessageConstants.MESSAGE_TOPIC;
 /**
  * WebSocket 会话管理器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class WebSocketSessionManager implements PushSessionManager {
@@ -41,6 +42,9 @@ public class WebSocketSessionManager implements PushSessionManager {
     /**
      * 构造函数
      * 初始化定时任务：每60秒执行一次会话监控，自动清理无效连接
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public WebSocketSessionManager(ScheduledExecutorService scheduledExecutorService, MessageProperties messageProperties) {
         scheduledExecutorService.scheduleWithFixedDelay(
@@ -57,6 +61,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      * @param userId  用户ID
      * @param token   客户端唯一标识（区分不同设备/终端）
      * @param session WebSocket会话对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void connect(Long userId, String token, WebSocketSession session) {
         Map<String, WebSocketSession> sessions = USER_TOKEN_SESSIONS.computeIfAbsent(userId, key -> new ConcurrentHashMap<>());
@@ -73,6 +79,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      *
      * @param userId 用户ID
      * @param token  客户端唯一标识
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void disconnect(Long userId, String token) {
         disconnect(userId, token, CloseStatus.NORMAL);
@@ -84,6 +92,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      * @param userId 用户ID
      * @param token  客户端唯一标识
      * @param status 关闭状态码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void disconnect(Long userId, String token, CloseStatus status) {
         if (userId == null || token == null) {
@@ -105,6 +115,9 @@ public class WebSocketSessionManager implements PushSessionManager {
     /**
      * 会话监控定时任务
      * 定期清理已关闭、失效的WebSocket会话，防止内存泄漏
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void sessionMonitor() {
         List<Long> toRemoveUsers = new ArrayList<>();
@@ -148,6 +161,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      * 注册消息消费者，监听Redis消息推送
      *
      * @param consumer 消息消费逻辑
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void subscribeMessage(Consumer<PushDTO> consumer) {
@@ -159,6 +174,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      *
      * @param userId  目标用户ID
      * @param payload 消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessage(Long userId, PushPayloadDTO payload) {
@@ -190,6 +207,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      * 向所有在线用户广播消息
      *
      * @param payload 消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessage(PushPayloadDTO payload) {
@@ -208,6 +227,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      * 支持集群环境下的分布式消息推送
      *
      * @param pushDTO 推送消息封装对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void publishMessage(PushDTO pushDTO) {
@@ -226,6 +247,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      * 全局广播消息（所有用户）
      *
      * @param payload 消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void publishAll(PushPayloadDTO payload) {
@@ -237,6 +260,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      * 用于维持WebSocket长连接存活
      *
      * @param session WebSocket会话
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void sendPongMessage(WebSocketSession session) {
         sendMessage(session, new PongMessage());
@@ -247,6 +272,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      *
      * @param session WebSocket会话
      * @param message 文本内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void sendMessage(WebSocketSession session, String message) {
         sendMessage(session, new TextMessage(message));
@@ -278,6 +305,8 @@ public class WebSocketSessionManager implements PushSessionManager {
      *
      * @param session 待关闭的会话
      * @param status  关闭状态码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void closeSession(WebSocketSession session, CloseStatus status) {
         if (session == null) {

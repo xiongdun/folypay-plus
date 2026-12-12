@@ -7,7 +7,8 @@ import org.dromara.credit.domain.vo.LoanContractVo;
 /**
  * 用信合同 数据层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface LoanContractMapper extends BaseMapperPlus<LoanContract, LoanContractVo> {
 

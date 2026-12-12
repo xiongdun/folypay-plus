@@ -33,7 +33,8 @@ import java.util.StringJoiner;
 /**
  * 防止重复提交(参考美团GTIS防重系统)
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Aspect
 public class RepeatSubmitAspect {
@@ -45,6 +46,8 @@ public class RepeatSubmitAspect {
      *
      * @param point        切点
      * @param repeatSubmit 防重复提交注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Before("@annotation(repeatSubmit)")
     public void doBefore(JoinPoint point, RepeatSubmit repeatSubmit) throws Throwable {
@@ -81,6 +84,8 @@ public class RepeatSubmitAspect {
      * 处理完请求后执行
      *
      * @param joinPoint 切点
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @AfterReturning(pointcut = "@annotation(repeatSubmit)", returning = "jsonResult")
     public void doAfterReturning(JoinPoint joinPoint, RepeatSubmit repeatSubmit, Object jsonResult) {
@@ -102,6 +107,8 @@ public class RepeatSubmitAspect {
      *
      * @param joinPoint 切点
      * @param e         异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @AfterThrowing(value = "@annotation(repeatSubmit)", throwing = "e")
     public void doAfterThrowing(JoinPoint joinPoint, RepeatSubmit repeatSubmit, Exception e) {
@@ -146,6 +153,8 @@ public class RepeatSubmitAspect {
      *
      * @param o 对象信息。
      * @return 如果是需要过滤的对象，则返回true；否则返回false。
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("rawtypes")
     public boolean isFilterObject(final Object o) {

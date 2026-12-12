@@ -14,7 +14,8 @@ import java.util.List;
 /**
  * 单据状态变更记录 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -22,6 +23,12 @@ public class BizStatusLogServiceImpl extends ServiceImpl<BizStatusLogMapper, Biz
 
     private final BizStatusLogMapper bizStatusLogMapper;
 
+    /**
+     * record
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void record(String bizType, Long bizId, String bizNo, String field, String fromStatus, String toStatus, String reason, String operator) {
         BizStatusLog log = new BizStatusLog();
@@ -36,6 +43,12 @@ public class BizStatusLogServiceImpl extends ServiceImpl<BizStatusLogMapper, Biz
         bizStatusLogMapper.insert(log);
     }
 
+    /**
+     * select by biz
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<BizStatusLogVo> selectByBiz(String bizType, String bizNo) {
         return bizStatusLogMapper.selectVoList(QueryBuilder.lambda(BizStatusLog.class)

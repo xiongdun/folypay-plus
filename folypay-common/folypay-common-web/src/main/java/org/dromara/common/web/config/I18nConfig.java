@@ -9,11 +9,18 @@ import org.springframework.web.servlet.LocaleResolver;
 /**
  * 国际化配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration(before = WebMvcAutoConfiguration.class)
 public class I18nConfig {
 
+    /**
+     * locale resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public LocaleResolver localeResolver() {
         return new I18nLocaleResolver();

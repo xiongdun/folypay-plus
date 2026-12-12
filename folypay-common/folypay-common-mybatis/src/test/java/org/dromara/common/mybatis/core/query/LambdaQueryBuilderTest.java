@@ -20,6 +20,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * LambdaQueryBuilderTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("LambdaQueryBuilder 单元测试")
 class LambdaQueryBuilderTest {
 
@@ -322,6 +328,12 @@ class LambdaQueryBuilderTest {
         assertTrue(wrapper.getParamNameValuePairs().isEmpty());
     }
 
+    /**
+     * TestEntity 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("test_entity")
     private static class TestEntity {
         @TableId
@@ -336,6 +348,8 @@ class LambdaQueryBuilderTest {
          * 返回测试实体主键，供 Lambda 字段解析。
          *
          * @return 主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getId() {
             return id;
@@ -345,6 +359,8 @@ class LambdaQueryBuilderTest {
          * 返回测试实体名称，供 Lambda 字段解析。
          *
          * @return 名称
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getName() {
             return name;
@@ -354,6 +370,8 @@ class LambdaQueryBuilderTest {
          * 返回测试实体分数，供 Lambda 字段解析。
          *
          * @return 分数
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Integer getScore() {
             return score;
@@ -363,12 +381,20 @@ class LambdaQueryBuilderTest {
          * 返回测试实体备注，供 Lambda 字段解析。
          *
          * @return 备注
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getRemark() {
             return remark;
         }
     }
 
+    /**
+     * TestRelation 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("test_relation")
     private static class TestRelation {
         @TableId
@@ -383,6 +409,8 @@ class LambdaQueryBuilderTest {
          * 返回关联记录主键，供 Lambda 字段解析。
          *
          * @return 主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getId() {
             return id;
@@ -392,6 +420,8 @@ class LambdaQueryBuilderTest {
          * 返回关联记录所属主键，供关联子查询字段解析。
          *
          * @return 所属主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getOwnerId() {
             return ownerId;
@@ -401,6 +431,8 @@ class LambdaQueryBuilderTest {
          * 返回关联记录状态，供子查询参数条件解析。
          *
          * @return 状态
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getState() {
             return state;
@@ -410,6 +442,8 @@ class LambdaQueryBuilderTest {
          * 返回关联记录分值，供聚合子查询字段解析。
          *
          * @return 分值
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Integer getPoints() {
             return points;

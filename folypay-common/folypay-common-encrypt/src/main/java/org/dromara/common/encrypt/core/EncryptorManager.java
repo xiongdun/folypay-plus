@@ -28,8 +28,9 @@ import java.util.stream.Collectors;
 /**
  * 加密管理类
  *
- * @author 老马
+ * @author xiongdun
  * @version 4.6.0
+ * @since 2026/12/12
  */
 @Slf4j
 public class EncryptorManager {
@@ -48,6 +49,8 @@ public class EncryptorManager {
      * 构造方法传入类加密字段缓存
      *
      * @param typeAliasesPackage 实体类包
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public EncryptorManager(String typeAliasesPackage) {
         scanEncryptClasses(typeAliasesPackage);
@@ -56,6 +59,9 @@ public class EncryptorManager {
 
     /**
      * 获取类加密字段缓存
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Set<Field> getFieldCache(Class<?> sourceClazz) {
         if (sourceClazz == null || sourceClazz.isPrimitive() || sourceClazz.isArray()
@@ -71,6 +77,8 @@ public class EncryptorManager {
      * 注册加密执行者到缓存
      *
      * @param encryptContext 加密执行者需要的相关配置参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public IEncryptor registAndGetEncryptor(EncryptContext encryptContext) {
         EncryptorCacheKey key = EncryptorCacheKey.of(encryptContext);
@@ -82,6 +90,8 @@ public class EncryptorManager {
      * 移除缓存中的加密执行者
      *
      * @param encryptContext 加密执行者需要的相关配置参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void removeEncryptor(EncryptContext encryptContext) {
         this.encryptorMap.remove(EncryptorCacheKey.of(encryptContext));
@@ -92,6 +102,8 @@ public class EncryptorManager {
      *
      * @param value          待加密的值
      * @param encryptContext 加密相关的配置信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String encrypt(String value, EncryptContext encryptContext) {
         if (StringUtils.startsWith(value, Constants.ENCRYPT_HEADER)) {
@@ -107,6 +119,8 @@ public class EncryptorManager {
      *
      * @param value          待解密的值
      * @param encryptContext 加密相关的配置信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String decrypt(String value, EncryptContext encryptContext) {
         if (!StringUtils.startsWith(value, Constants.ENCRYPT_HEADER)) {
@@ -169,6 +183,12 @@ public class EncryptorManager {
         return fieldSet;
     }
 
+    /**
+     * EncryptorCacheKey 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record EncryptorCacheKey(
         AlgorithmType algorithm,
         EncodeType encode,

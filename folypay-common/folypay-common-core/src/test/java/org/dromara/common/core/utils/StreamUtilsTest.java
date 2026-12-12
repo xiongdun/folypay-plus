@@ -10,6 +10,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * StreamUtilsTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("StreamUtils 单元测试")
 class StreamUtilsTest {
 
@@ -96,6 +102,12 @@ class StreamUtilsTest {
         assertEquals("null:R3", result.get(3L));
     }
 
+    /**
+     * TestItem 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record TestItem(Long id, String value) {
     }
 

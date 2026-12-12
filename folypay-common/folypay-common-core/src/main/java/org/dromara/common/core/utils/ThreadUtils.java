@@ -15,13 +15,17 @@ import java.util.function.Supplier;
 /**
  * 线程工具
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class ThreadUtils {
 
     /**
      * 批量执行任务
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void virtualInvokeAll(Runnable... runnableList) {
         List<Future<?>> callableList = new ArrayList<>();
@@ -48,6 +52,8 @@ public class ThreadUtils {
      * @param supplierList 任务列表
      * @param <T>          返回值类型
      * @return 按提交顺序返回的任务结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public static <T> List<T> virtualSubmitAll(Supplier<T>... supplierList) {
@@ -60,6 +66,8 @@ public class ThreadUtils {
      * @param supplierList 任务列表
      * @param <T>          返回值类型
      * @return 按提交顺序返回的任务结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> List<T> virtualSubmitAll(Collection<? extends Supplier<T>> supplierList) {
         List<Future<T>> futureList = new ArrayList<>();

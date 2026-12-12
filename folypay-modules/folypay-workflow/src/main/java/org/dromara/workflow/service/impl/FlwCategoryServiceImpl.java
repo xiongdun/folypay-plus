@@ -31,7 +31,8 @@ import java.util.*;
 /**
  * 流程分类Service业务层处理
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -46,6 +47,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param categoryId 主键
      * @return 流程分类
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowCategoryVo queryById(Long categoryId) {
@@ -66,6 +69,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param categoryId 流程分类ID
      * @return 流程分类名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#categoryId")
     @Override
@@ -85,6 +90,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param categoryIds 流程分类ID
      * @return 流程分类名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Long, String> selectCategoryNameByIds(Set<Long> categoryIds) {
@@ -104,6 +111,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param bo 查询条件
      * @return 流程分类列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowCategoryVo> queryList(FlowCategoryBo bo) {
@@ -116,6 +125,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param category 流程分类信息
      * @return 流程分类树信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Tree<String>> selectCategoryTreeList(FlowCategoryBo category) {
@@ -139,6 +150,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      * 工作流查询分类
      *
      * @return 分类树结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<org.dromara.warm.flow.core.dto.Tree> queryCategory() {
@@ -155,6 +168,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param category 流程分类信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkCategoryNameUnique(FlowCategoryBo category) {
@@ -171,6 +186,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param categoryId 流程分类ID
      * @return 结果 true 存在 false 不存在
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkCategoryExistDefinition(Long categoryId) {
@@ -184,6 +201,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param categoryId 流程分类ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean hasChildByCategoryId(Long categoryId) {
@@ -204,6 +223,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param bo 流程分类
      * @return 是否新增成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int insertByBo(FlowCategoryBo bo) {
@@ -221,6 +242,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param bo 流程分类
      * @return 是否修改成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#bo.categoryId")
     @Override
@@ -278,6 +301,8 @@ public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowC
      *
      * @param categoryId 主键
      * @return 是否删除成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#categoryId")
     @Override

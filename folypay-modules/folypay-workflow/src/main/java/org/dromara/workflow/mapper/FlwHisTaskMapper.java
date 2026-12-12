@@ -18,6 +18,9 @@ import java.util.Map;
 
 /**
  * 历史任务查询 Mapper
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface FlwHisTaskMapper extends BaseMapperPlus<FlowHisTask, FlowHisTaskVo>, MPJBaseMapper<FlowHisTask> {
 

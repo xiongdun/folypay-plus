@@ -21,7 +21,8 @@ import java.util.Map;
 /**
  * 催收记录 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -29,6 +30,12 @@ public class CollectionRecordServiceImpl extends ServiceImpl<CollectionRecordMap
 
     private final CollectionRecordMapper collectionRecordMapper;
 
+    /**
+     * select page list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<CollectionRecordVo> selectPageList(CollectionRecordBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<CollectionRecord> lqw = buildQueryWrapper(bo);
@@ -36,12 +43,24 @@ public class CollectionRecordServiceImpl extends ServiceImpl<CollectionRecordMap
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * insert record
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void insertRecord(CollectionRecordBo bo) {
         CollectionRecord record = MapstructUtils.convert(bo, CollectionRecord.class);
         collectionRecordMapper.insert(record);
     }
 
+    /**
+     * select by loan contract id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<CollectionRecordVo> selectByLoanContractId(Long loanContractId) {
         return collectionRecordMapper.selectVoList(QueryBuilder.lambda(CollectionRecord.class)

@@ -14,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 还款核销引擎单元测试(顺序冲抵/部分还款/结清)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 class WriteOffEngineTest {
 

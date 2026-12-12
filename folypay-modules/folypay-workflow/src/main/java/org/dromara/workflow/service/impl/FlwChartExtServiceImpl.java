@@ -48,7 +48,8 @@ import java.util.stream.Collectors;
 /**
  * 流程图提示信息
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -72,6 +73,8 @@ public class FlwChartExtServiceImpl implements ChartExtService {
      * 设置流程图提示信息
      *
      * @param defJson 流程定义json对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void execute(DefJson defJson) {
@@ -161,6 +164,8 @@ public class FlwChartExtServiceImpl implements ChartExtService {
      * 初始化流程图提示信息
      *
      * @param defJson 流程定义json对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void initPromptContent(DefJson defJson) {
@@ -316,6 +321,8 @@ public class FlwChartExtServiceImpl implements ChartExtService {
      *
      * @param instanceId 流程实例ID
      * @return 历史任务列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public List<FlowHisTask> getHisTaskGroupedByNode(Long instanceId) {
         return flowHisTaskMapper.selectList(QueryBuilder.lambda(FlowHisTask.class)

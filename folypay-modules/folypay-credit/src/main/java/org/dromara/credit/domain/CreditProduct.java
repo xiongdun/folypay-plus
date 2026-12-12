@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 信贷产品配置表 credit_product
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

@@ -26,7 +26,8 @@ import java.util.List;
 /**
  * 流程分类
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Validated
@@ -39,6 +40,9 @@ public class FlwCategoryController extends BaseController {
 
     /**
      * 查询流程分类列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:category:list")
     @GetMapping("/list")
@@ -49,6 +53,9 @@ public class FlwCategoryController extends BaseController {
 
     /**
      * 导出流程分类列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:category:export")
     @Log(title = "流程分类", businessType = BusinessType.EXPORT)
@@ -62,6 +69,8 @@ public class FlwCategoryController extends BaseController {
      * 获取流程分类详细信息
      *
      * @param categoryId 主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:category:query")
     @GetMapping("/{categoryId}")
@@ -71,6 +80,9 @@ public class FlwCategoryController extends BaseController {
 
     /**
      * 新增流程分类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:category:add")
     @Log(title = "流程分类", businessType = BusinessType.INSERT)
@@ -85,6 +97,9 @@ public class FlwCategoryController extends BaseController {
 
     /**
      * 修改流程分类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:category:edit")
     @Log(title = "流程分类", businessType = BusinessType.UPDATE)
@@ -104,6 +119,8 @@ public class FlwCategoryController extends BaseController {
      * 删除流程分类
      *
      * @param categoryId 主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:category:remove")
     @Log(title = "流程分类", businessType = BusinessType.DELETE)
@@ -125,6 +142,8 @@ public class FlwCategoryController extends BaseController {
      * 获取流程分类树列表
      *
      * @param categoryBo 流程分类
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/categoryTree")
     public R<List<Tree<String>>> categoryTree(FlowCategoryBo categoryBo) {

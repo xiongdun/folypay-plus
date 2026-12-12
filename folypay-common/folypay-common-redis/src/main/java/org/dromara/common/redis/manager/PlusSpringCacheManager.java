@@ -40,8 +40,9 @@ import java.util.concurrent.ConcurrentMap;
  * 修改 RedissonSpringCacheManager 源码
  * 重写 cacheName 处理方法 支持多参数
  *
- * @author Nikita Koksharov
+ * @author xiongdun
  *
+ * @since 2026/12/12
  */
 @SuppressWarnings("unchecked")
 public class PlusSpringCacheManager implements CacheManager {
@@ -59,6 +60,9 @@ public class PlusSpringCacheManager implements CacheManager {
 
     /**
      * Creates CacheManager supplied by Redisson instance
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public PlusSpringCacheManager() {
         this(null);
@@ -68,6 +72,8 @@ public class PlusSpringCacheManager implements CacheManager {
      * Creates CacheManager supplied by Redisson instance
      *
      * @param caffeine 本地一级缓存实例
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public PlusSpringCacheManager(com.github.benmanes.caffeine.cache.Cache<Object, Object> caffeine) {
         this.caffeine = caffeine;
@@ -80,6 +86,8 @@ public class PlusSpringCacheManager implements CacheManager {
      * Default is <code>true</code>
      *
      * @param allowNullValues stores if <code>true</code>
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setAllowNullValues(boolean allowNullValues) {
         this.allowNullValues = allowNullValues;
@@ -92,6 +100,8 @@ public class PlusSpringCacheManager implements CacheManager {
      * Default is <code>false</code>
      *
      * @param transactionAware cache is transaction aware if <code>true</code>
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setTransactionAware(boolean transactionAware) {
         this.transactionAware = transactionAware;
@@ -104,6 +114,8 @@ public class PlusSpringCacheManager implements CacheManager {
      * `null` parameter setups dynamic mode
      *
      * @param names of caches
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setCacheNames(Collection<String> names) {
         if (names != null) {
@@ -120,6 +132,8 @@ public class PlusSpringCacheManager implements CacheManager {
      * Set cache config mapped by cache name
      *
      * @param config object
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setConfig(Map<String, ? extends CacheConfig> config) {
         if (config == null) {
@@ -133,6 +147,12 @@ public class PlusSpringCacheManager implements CacheManager {
         return new CacheConfig();
     }
 
+    /**
+     * get cache
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Cache getCache(String name) {
         String cacheName = name;
@@ -244,6 +264,12 @@ public class PlusSpringCacheManager implements CacheManager {
         return cache;
     }
 
+    /**
+     * get cache names
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Collection<String> getCacheNames() {
         return Collections.unmodifiableSet(configMap.keySet());

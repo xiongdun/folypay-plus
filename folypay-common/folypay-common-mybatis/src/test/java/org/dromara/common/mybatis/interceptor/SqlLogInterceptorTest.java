@@ -23,6 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * SqlLogInterceptorTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class SqlLogInterceptorTest {
 
     @Test
@@ -74,6 +80,12 @@ class SqlLogInterceptorTest {
         assertFalse(interceptor.isIgnoredTableSql("select * from flow_event_wait_history"));
     }
 
+    /**
+     * LogMapper 接口
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     interface LogMapper {
         @Select("SELECT id FROM flow_event_wait")
         Long eventWaitId();

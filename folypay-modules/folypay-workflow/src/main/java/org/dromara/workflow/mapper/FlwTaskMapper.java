@@ -17,8 +17,8 @@ import java.util.Map;
 /**
  * 任务信息Mapper接口
  *
- * @author may
- * @date 2024-03-02
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface FlwTaskMapper extends BaseMapperPlus<FlowTask, FlowTaskVo>, MPJBaseMapper<FlowTask> {
 

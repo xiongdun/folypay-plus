@@ -13,7 +13,8 @@ import java.util.Optional;
  *
  * @param enabled      是否启用ACL
  * @param accessPolicy 访问策略
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Builder
 public record AccessControlPolicyConfig(
@@ -32,17 +33,35 @@ public record AccessControlPolicyConfig(
         .accessPolicy(AccessPolicy.PUBLIC_READ_WRITE)
         .build();
 
+    /**
+     * access policy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public @NonNull AccessPolicy accessPolicy() {
         return Optional.ofNullable(accessPolicy)
             .orElse(AccessPolicy.PUBLIC_READ_WRITE);
     }
 
+    /**
+     * copy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public AccessControlPolicyConfig copy() {
         return toBuilder().build();
     }
 
+    /**
+     * to builder
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public AccessControlPolicyConfigBuilder toBuilder() {
         return builder()

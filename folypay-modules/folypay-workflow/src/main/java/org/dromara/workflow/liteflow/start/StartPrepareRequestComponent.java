@@ -19,7 +19,8 @@ import static org.dromara.workflow.common.constant.FlowConstant.*;
 /**
  * 准备流程启动请求。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -28,6 +29,12 @@ public class StartPrepareRequestComponent extends NodeComponent {
 
     private final FlowInstanceMapper flowInstanceMapper;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         StartProcessContext context = getContextBean(StartProcessContext.class);

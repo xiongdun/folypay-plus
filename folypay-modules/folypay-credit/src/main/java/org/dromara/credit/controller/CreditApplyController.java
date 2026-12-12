@@ -20,7 +20,8 @@ import java.util.Arrays;
 /**
  * 授信申请 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -32,6 +33,9 @@ public class CreditApplyController extends BaseController {
 
     /**
      * 获取授信申请列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:apply:list")
     @GetMapping("/list")
@@ -41,6 +45,9 @@ public class CreditApplyController extends BaseController {
 
     /**
      * 根据申请ID获取详细信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:apply:query")
     @GetMapping("/{applyId}")
@@ -50,6 +57,9 @@ public class CreditApplyController extends BaseController {
 
     /**
      * 新增授信申请
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:apply:add")
     @Log(title = "授信申请", businessType = BusinessType.INSERT)
@@ -62,6 +72,9 @@ public class CreditApplyController extends BaseController {
 
     /**
      * 修改授信申请
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:apply:edit")
     @Log(title = "授信申请", businessType = BusinessType.UPDATE)
@@ -74,6 +87,9 @@ public class CreditApplyController extends BaseController {
 
     /**
      * 授信审批通过(生成合同并开额度)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:apply:approve")
     @Log(title = "授信审批", businessType = BusinessType.UPDATE)
@@ -85,6 +101,9 @@ public class CreditApplyController extends BaseController {
 
     /**
      * 授信审批拒绝
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:apply:approve")
     @Log(title = "授信审批", businessType = BusinessType.UPDATE)
@@ -96,6 +115,9 @@ public class CreditApplyController extends BaseController {
 
     /**
      * 删除授信申请
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:apply:remove")
     @Log(title = "授信申请", businessType = BusinessType.DELETE)

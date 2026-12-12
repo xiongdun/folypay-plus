@@ -7,6 +7,9 @@ import java.io.Serializable;
 
 /**
  * 角色菜单权限视图
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class SysRoleMenuPermVo implements Serializable {

@@ -5,12 +5,18 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
 
 /**
- * @author guangxin
- * @date 2023/1/18
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration(after = RedisConfiguration.class)
 public class RateLimiterConfig {
 
+    /**
+     * rate limiter aspect
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public RateLimiterAspect rateLimiterAspect() {
         return new RateLimiterAspect();

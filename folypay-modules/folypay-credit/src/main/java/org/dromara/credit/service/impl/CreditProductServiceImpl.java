@@ -23,7 +23,8 @@ import java.util.Map;
 /**
  * 信贷产品 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -31,6 +32,12 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
 
     private final CreditProductMapper productMapper;
 
+    /**
+     * select page product list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<CreditProductVo> selectPageProductList(CreditProductBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<CreditProduct> lqw = buildQueryWrapper(bo);
@@ -38,11 +45,23 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select product by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CreditProductVo selectProductById(Long productId) {
         return productMapper.selectVoById(productId);
     }
 
+    /**
+     * select product list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<CreditProductVo> selectProductList(CreditProductBo bo) {
         return productMapper.selectVoList(buildQueryWrapper(bo));
@@ -60,6 +79,12 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
             .build();
     }
 
+    /**
+     * insert product
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void insertProduct(CreditProductBo bo) {
         if (!checkProductCodeUnique(bo)) {
@@ -70,6 +95,12 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
         productMapper.insert(product);
     }
 
+    /**
+     * update product
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void updateProduct(CreditProductBo bo) {
         if (!checkProductCodeUnique(bo)) {
@@ -79,11 +110,23 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
         productMapper.updateById(product);
     }
 
+    /**
+     * delete product by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void deleteProductByIds(List<Long> productIds) {
         productMapper.deleteByIds(productIds);
     }
 
+    /**
+     * check product code unique
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean checkProductCodeUnique(CreditProductBo bo) {
         boolean exist = productMapper.lambda()
@@ -93,11 +136,23 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
         return !exist;
     }
 
+    /**
+     * on shelf
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void onShelf(Long productId) {
         updateBizStatus(productId, ProductStatusEnum.ON_SHELF);
     }
 
+    /**
+     * off shelf
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void offShelf(Long productId) {
         updateBizStatus(productId, ProductStatusEnum.OFF_SHELF);

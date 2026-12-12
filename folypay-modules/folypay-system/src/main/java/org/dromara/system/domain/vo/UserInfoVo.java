@@ -9,7 +9,8 @@ import java.util.Set;
 /**
  * 登录用户信息
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class UserInfoVo implements Serializable {

@@ -5,7 +5,8 @@ import org.dromara.system.api.domain.vo.RemoteClientVo;
 /**
  * 客户端服务
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteClientService {
 

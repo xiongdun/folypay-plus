@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * 审批记录业务对象 approve_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = ApproveLog.class, reverseConvertGenerate = false)

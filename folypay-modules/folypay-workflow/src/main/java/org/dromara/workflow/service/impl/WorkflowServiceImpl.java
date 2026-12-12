@@ -34,7 +34,8 @@ import java.util.Map;
 /**
  * 通用 工作流服务实现
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -50,6 +51,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      *
      * @param businessIds 业务id
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean deleteInstance(List<String> businessIds) {
@@ -60,6 +63,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * 获取当前流程状态
      *
      * @param taskId 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String getBusinessStatusByTaskId(Long taskId) {
@@ -71,6 +76,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * 获取当前流程状态
      *
      * @param businessId 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String getBusinessStatus(String businessId) {
@@ -83,6 +90,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      *
      * @param instanceId 流程实例id
      * @param variables  流程变量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void setVariable(Long instanceId, Map<String, Object> variables) {
@@ -93,6 +102,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * 获取流程变量
      *
      * @param instanceId 流程实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Object> instanceVariable(Long instanceId) {
@@ -104,6 +115,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      *
      * @param businessId 业务id
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Long getInstanceIdByBusinessId(String businessId) {
@@ -115,6 +128,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * 启动流程
      *
      * @param startProcess 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteStartProcessReturn startWorkFlow(RemoteStartProcess startProcess) {
@@ -127,6 +142,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * completeTask.getVariables().put("ignore", true);
      *
      * @param completeTask 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean completeTask(RemoteCompleteTask completeTask) {
@@ -138,6 +155,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      *
      * @param taskId  任务ID
      * @param message 办理意见
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean completeTask(Long taskId, String message) {
@@ -153,6 +172,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * 启动流程并办理第一个任务
      *
      * @param startProcess 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean startCompleteTask(RemoteStartProcess startProcess) {
@@ -177,6 +198,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      *
      * @param request 消息启动参数，业务 ID 由调用方提供
      * @return 新建流程实例 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -193,6 +216,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      *
      * @param request 消息事件参数
      * @return 流程实例 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -209,6 +234,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      *
      * @param request 定时启动参数，业务 ID 留空时生成数字雪花 ID
      * @return 新建流程实例 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -229,6 +256,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * @param errorCode    错误码，精确匹配优先于通配
      * @param errorMessage 错误描述
      * @return 错误事件已被处理时返回 true
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -243,6 +272,8 @@ public class WorkflowServiceImpl implements WorkflowService {
      * @param errorCode    错误码，精确匹配优先于通配
      * @param errorMessage 错误描述
      * @return 错误事件已被处理时返回 true
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

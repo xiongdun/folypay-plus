@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 还款申请视图对象 repay_apply
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = RepayApply.class)

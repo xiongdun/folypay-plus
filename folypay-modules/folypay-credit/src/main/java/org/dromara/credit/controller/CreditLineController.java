@@ -19,7 +19,8 @@ import java.math.BigDecimal;
 /**
  * 额度账户 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -31,6 +32,9 @@ public class CreditLineController extends BaseController {
 
     /**
      * 获取额度账户列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:line:list")
     @GetMapping("/list")
@@ -40,6 +44,9 @@ public class CreditLineController extends BaseController {
 
     /**
      * 根据额度账户ID获取详细信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:line:query")
     @GetMapping("/{lineId}")
@@ -49,6 +56,9 @@ public class CreditLineController extends BaseController {
 
     /**
      * 根据授信合同ID获取额度账户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:line:query")
     @GetMapping("/byContract/{creditContractId}")
@@ -58,6 +68,9 @@ public class CreditLineController extends BaseController {
 
     /**
      * 占用额度
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:line:edit")
     @Log(title = "额度占用", businessType = BusinessType.UPDATE)
@@ -72,6 +85,9 @@ public class CreditLineController extends BaseController {
 
     /**
      * 释放额度
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:line:edit")
     @Log(title = "额度释放", businessType = BusinessType.UPDATE)
@@ -86,6 +102,9 @@ public class CreditLineController extends BaseController {
 
     /**
      * 冻结额度
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:line:edit")
     @Log(title = "额度冻结", businessType = BusinessType.UPDATE)
@@ -97,6 +116,9 @@ public class CreditLineController extends BaseController {
 
     /**
      * 解冻额度
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:line:edit")
     @Log(title = "额度解冻", businessType = BusinessType.UPDATE)

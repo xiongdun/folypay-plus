@@ -13,7 +13,8 @@ import java.util.Map;
 /**
  * 催收记录业务对象 collection_record
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CollectionRecord.class, reverseConvertGenerate = false)

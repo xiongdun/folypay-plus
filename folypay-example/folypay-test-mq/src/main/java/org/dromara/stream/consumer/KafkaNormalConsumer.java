@@ -6,14 +6,26 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * @author xbhog
- * @date 2024/05/19 18:04
+ * @author xiongdun
+ * @since 2026/12/12
  **/
+/**
+ * KafkaNormalConsumer 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @Component
 public class KafkaNormalConsumer {
 
     //默认获取最后一条消息
+    /**
+     * timi kafka
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @KafkaListener(topics = "test-topic", groupId = "test-group-id")
     public void timiKafka(ConsumerRecord<String, String> record) {
         Object key = record.key();

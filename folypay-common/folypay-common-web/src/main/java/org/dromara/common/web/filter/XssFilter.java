@@ -14,14 +14,27 @@ import java.util.List;
 /**
  * 防止XSS攻击的过滤器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class XssFilter implements Filter {
 
+    /**
+     * init
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void init(FilterConfig filterConfig) {
     }
 
+    /**
+     * do filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
         throws IOException, ServletException {
@@ -53,6 +66,12 @@ public class XssFilter implements Filter {
         return StringUtils.matches(url, excludeUrls);
     }
 
+    /**
+     * destroy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void destroy() {
 

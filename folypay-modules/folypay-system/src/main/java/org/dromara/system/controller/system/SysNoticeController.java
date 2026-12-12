@@ -27,7 +27,8 @@ import java.util.Map;
 /**
  * 公告 信息操作处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -43,6 +44,9 @@ public class SysNoticeController extends BaseController {
 
     /**
      * 获取通知公告列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:notice:list")
     @GetMapping("/list")
@@ -54,6 +58,8 @@ public class SysNoticeController extends BaseController {
      * 根据通知公告编号获取详细信息
      *
      * @param noticeId 公告ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:notice:query")
     @GetMapping(value = "/{noticeId}")
@@ -63,6 +69,9 @@ public class SysNoticeController extends BaseController {
 
     /**
      * 新增通知公告
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:notice:add")
     @Log(title = "通知公告", businessType = BusinessType.INSERT)
@@ -93,6 +102,9 @@ public class SysNoticeController extends BaseController {
 
     /**
      * 修改通知公告
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:notice:edit")
     @Log(title = "通知公告", businessType = BusinessType.UPDATE)
@@ -106,6 +118,8 @@ public class SysNoticeController extends BaseController {
      * 删除通知公告
      *
      * @param noticeIds 公告ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:notice:remove")
     @Log(title = "通知公告", businessType = BusinessType.DELETE)

@@ -8,7 +8,8 @@ import lombok.NoArgsConstructor;
 /**
  * 脱敏工具类
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class DesensitizedUtils extends DesensitizedUtil {
@@ -21,6 +22,8 @@ public class DesensitizedUtils extends DesensitizedUtil {
      * @param suffixVisible 后面可见长度
      * @param maskLength    中间掩码长度（固定显示多少 *，如果总长度不足则自动缩减）
      * @return 脱敏后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String mask(String value, int prefixVisible, int suffixVisible, int maskLength) {
         if (StrUtil.isBlank(value)) {
@@ -61,6 +64,8 @@ public class DesensitizedUtils extends DesensitizedUtil {
      * @param prefixVisible 前面可见长度（推荐0~4）
      * @param suffixVisible 后面可见长度（推荐0~4）
      * @return 脱敏后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String maskHighSecurity(String value, int prefixVisible, int suffixVisible) {
         if (StrUtil.isBlank(value)) {

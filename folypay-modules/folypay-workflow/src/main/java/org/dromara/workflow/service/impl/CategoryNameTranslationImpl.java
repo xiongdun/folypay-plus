@@ -17,7 +17,8 @@ import java.util.Set;
 /**
  * 流程分类名称翻译实现
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -34,6 +35,8 @@ public class CategoryNameTranslationImpl implements TranslationInterface<String>
      * @param key   流程分类 ID
      * @param other 额外参数
      * @return 流程分类名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String translation(Object key, String other) {
@@ -46,6 +49,8 @@ public class CategoryNameTranslationImpl implements TranslationInterface<String>
      * @param keys  流程分类 ID 集合
      * @param other 额外参数
      * @return 流程分类 ID 与分类名称映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Object, String> translationBatch(Set<Object> keys, String other) {

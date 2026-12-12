@@ -6,9 +6,15 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * @author xbhog
- * @date 2024/05/19 18:02
+ * @author xiongdun
+ * @since 2026/12/12
  **/
+/**
+ * KafkaNormalProducer 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @Component
 public class KafkaNormalProducer {
@@ -16,6 +22,12 @@ public class KafkaNormalProducer {
     @Autowired
     private KafkaTemplate<String, String> kafkaTemplate;
 
+    /**
+     * send kafka msg
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public void sendKafkaMsg() {
         kafkaTemplate.send("test-topic", "hello", "kafkaTest");
     }

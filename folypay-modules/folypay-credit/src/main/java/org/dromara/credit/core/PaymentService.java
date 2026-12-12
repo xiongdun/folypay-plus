@@ -6,7 +6,8 @@ import java.math.BigDecimal;
  * 支付通道服务(放款/扣款)
  * 本地模拟实现, 预留真实支付通道(SPEI/OXXO/CARD)扩展点
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface PaymentService {
 

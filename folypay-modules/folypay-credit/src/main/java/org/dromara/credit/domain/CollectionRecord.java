@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
 /**
  * 催收记录 collection_record
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

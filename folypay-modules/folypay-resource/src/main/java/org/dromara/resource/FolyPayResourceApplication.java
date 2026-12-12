@@ -9,11 +9,18 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 /**
  * 资源服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @EnableDubbo
 @SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})
 public class FolyPayResourceApplication {
+    /**
+     * main
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(FolyPayResourceApplication.class);
         application.setApplicationStartup(new BufferingApplicationStartup(2048));

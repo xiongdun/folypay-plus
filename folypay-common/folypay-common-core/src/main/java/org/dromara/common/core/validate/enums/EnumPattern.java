@@ -14,8 +14,8 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 /**
  * 自定义枚举校验
  *
- * @author 秋辞未寒
- * @date 2024-12-09
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Documented
 @Target({METHOD, FIELD, ANNOTATION_TYPE, CONSTRUCTOR, PARAMETER, TYPE_USE})
@@ -41,6 +41,12 @@ public @interface EnumPattern {
 
     Class<? extends Payload>[] payload() default {};
 
+    /**
+     * List 注解
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Documented
     @Target({METHOD, FIELD, ANNOTATION_TYPE, CONSTRUCTOR, PARAMETER, TYPE_USE})
     @Retention(RUNTIME)

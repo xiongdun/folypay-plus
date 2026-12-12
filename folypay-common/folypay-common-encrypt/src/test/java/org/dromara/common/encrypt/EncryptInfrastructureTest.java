@@ -28,6 +28,12 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * EncryptInfrastructureTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-encrypt 基础设施单元测试")
 class EncryptInfrastructureTest {
 
@@ -140,6 +146,12 @@ class EncryptInfrastructureTest {
 
 }
 
+/**
+ * TestSecretEntity 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class TestSecretEntity {
 
     @EncryptField(algorithm = AlgorithmType.BASE64)

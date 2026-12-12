@@ -7,7 +7,8 @@ import org.dromara.resource.domain.vo.SysMessageVo;
 /**
  * 消息记录Mapper接口
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SysMessageMapper extends BaseMapperPlus<SysMessage, SysMessageVo> {
 }

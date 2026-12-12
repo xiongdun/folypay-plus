@@ -14,7 +14,8 @@ import java.time.LocalDateTime;
 /**
  * 用户对象导出VO
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

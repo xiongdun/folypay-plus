@@ -9,7 +9,8 @@ import java.io.Serializable;
 /**
  * 用户登录对象
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class LoginBody implements Serializable {

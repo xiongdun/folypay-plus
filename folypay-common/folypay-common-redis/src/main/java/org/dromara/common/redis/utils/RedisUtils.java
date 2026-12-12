@@ -18,8 +18,9 @@ import java.util.stream.Stream;
 /**
  * redis 工具类
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.1.0 新增
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 @SuppressWarnings(value = {"rawtypes"})
@@ -35,6 +36,8 @@ public class RedisUtils {
      * @param rate         速率
      * @param rateInterval 速率间隔
      * @return -1 表示失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static long rateLimiter(String key, RateType rateType, int rate, int rateInterval) {
         return rateLimiter(key, rateType, rate, rateInterval, 0);
@@ -49,6 +52,8 @@ public class RedisUtils {
      * @param rateInterval 速率间隔
      * @param timeout      超时时间
      * @return -1 表示失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static long rateLimiter(String key, RateType rateType, int rate, int rateInterval, int timeout) {
         RRateLimiter rateLimiter = CLIENT.getRateLimiter(key);
@@ -62,6 +67,9 @@ public class RedisUtils {
 
     /**
      * 获取客户端实例
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static RedissonClient getClient() {
         return CLIENT;
@@ -73,6 +81,8 @@ public class RedisUtils {
      * @param channelKey 通道key
      * @param msg        发送数据
      * @param consumer   自定义处理
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void publish(String channelKey, T msg, Consumer<T> consumer) {
         RTopic topic = CLIENT.getTopic(channelKey);
@@ -87,6 +97,8 @@ public class RedisUtils {
      *
      * @param channelKey 通道key
      * @param msg        发送数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void publish(String channelKey, T msg) {
         RTopic topic = CLIENT.getTopic(channelKey);
@@ -99,6 +111,8 @@ public class RedisUtils {
      * @param channelKey 通道key
      * @param clazz      消息类型
      * @param consumer   自定义处理
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void subscribe(String channelKey, Class<T> clazz, Consumer<T> consumer) {
         subscribeAndGetListenerId(channelKey, clazz, consumer);
@@ -111,6 +125,8 @@ public class RedisUtils {
      * @param clazz      消息类型
      * @param consumer   自定义处理
      * @return 监听器 ID，可用于取消订阅
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> int subscribeAndGetListenerId(String channelKey, Class<T> clazz, Consumer<T> consumer) {
         RTopic topic = CLIENT.getTopic(channelKey);
@@ -122,6 +138,8 @@ public class RedisUtils {
      *
      * @param channelKey 通道key
      * @param listenerId 监听器 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void unsubscribe(String channelKey, int listenerId) {
         RTopic topic = CLIENT.getTopic(channelKey);
@@ -133,6 +151,8 @@ public class RedisUtils {
      *
      * @param key   缓存的键值
      * @param value 缓存的值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void setCacheObject(final String key, final T value) {
         setCacheObject(key, value, false);
@@ -144,7 +164,8 @@ public class RedisUtils {
      * @param key       缓存的键值
      * @param value     缓存的值
      * @param isSaveTtl 是否保留TTL有效期(例如: set之前ttl剩余90 set之后还是为90)
-     * @since Redis 6.X 以上使用 setAndKeepTTL 兼容 5.X 方案
+     * @since 2026/12/12
+     * @author xiongdun
      */
     public static <T> void setCacheObject(final String key, final T value, final boolean isSaveTtl) {
         RBucket<T> bucket = CLIENT.getBucket(key);
@@ -170,6 +191,8 @@ public class RedisUtils {
      * @param key      缓存的键值
      * @param value    缓存的值
      * @param duration 时间
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void setCacheObject(final String key, final T value, final Duration duration) {
         RBucket<T> bucket = CLIENT.getBucket(key);
@@ -182,6 +205,8 @@ public class RedisUtils {
      * @param key   缓存的键值
      * @param value 缓存的值
      * @return set成功或失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> boolean setObjectIfAbsent(final String key, final T value, final Duration duration) {
         RBucket<T> bucket = CLIENT.getBucket(key);
@@ -194,6 +219,8 @@ public class RedisUtils {
      * @param key   缓存的键值
      * @param value 缓存的值
      * @return set成功或失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> boolean setObjectIfExists(final String key, final T value, final Duration duration) {
         RBucket<T> bucket = CLIENT.getBucket(key);
@@ -207,6 +234,8 @@ public class RedisUtils {
      *
      * @param key      缓存的键值
      * @param listener 监听器配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void addObjectListener(final String key, final ObjectListener listener) {
         RBucket<T> result = CLIENT.getBucket(key);
@@ -219,6 +248,8 @@ public class RedisUtils {
      * @param key     Redis键
      * @param timeout 超时时间
      * @return true=设置成功；false=设置失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean expire(final String key, final long timeout) {
         return expire(key, Duration.ofSeconds(timeout));
@@ -230,6 +261,8 @@ public class RedisUtils {
      * @param key      Redis键
      * @param duration 超时时间
      * @return true=设置成功；false=设置失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean expire(final String key, final Duration duration) {
         RBucket rBucket = CLIENT.getBucket(key);
@@ -241,6 +274,8 @@ public class RedisUtils {
      *
      * @param key 缓存键值
      * @return 缓存键值对应的数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T getCacheObject(final String key) {
         RBucket<T> rBucket = CLIENT.getBucket(key);
@@ -252,6 +287,8 @@ public class RedisUtils {
      *
      * @param key 缓存键值
      * @return 剩余存活时间
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> long getTimeToLive(final String key) {
         RBucket<T> rBucket = CLIENT.getBucket(key);
@@ -262,6 +299,8 @@ public class RedisUtils {
      * 删除单个对象
      *
      * @param key 缓存的键值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean deleteObject(final String key) {
         if (key == null) {
@@ -274,6 +313,8 @@ public class RedisUtils {
      * 删除集合对象
      *
      * @param collection 多个对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void deleteObject(final Collection<?> collection) {
         if (collection == null || collection.isEmpty()) {
@@ -288,6 +329,8 @@ public class RedisUtils {
      * 检查缓存对象是否存在
      *
      * @param key 缓存的键值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isExistsObject(final String key) {
         return CLIENT.getBucket(key).isExists();
@@ -299,6 +342,8 @@ public class RedisUtils {
      * @param key      缓存的键值
      * @param dataList 待缓存的List数据
      * @return 缓存的对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> boolean setCacheList(final String key, final List<T> dataList) {
         RList<T> rList = CLIENT.getList(key);
@@ -311,6 +356,8 @@ public class RedisUtils {
      * @param key  缓存的键值
      * @param data 待缓存的数据
      * @return 缓存的对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> boolean addCacheList(final String key, final T data) {
         RList<T> rList = CLIENT.getList(key);
@@ -324,6 +371,8 @@ public class RedisUtils {
      *
      * @param key      缓存的键值
      * @param listener 监听器配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void addListListener(final String key, final ObjectListener listener) {
         RList<T> rList = CLIENT.getList(key);
@@ -335,6 +384,8 @@ public class RedisUtils {
      *
      * @param key 缓存的键值
      * @return 缓存键值对应的数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> List<T> getCacheList(final String key) {
         RList<T> rList = CLIENT.getList(key);
@@ -348,6 +399,8 @@ public class RedisUtils {
      * @param form 起始下标
      * @param to   截止下标
      * @return 缓存键值对应的数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> List<T> getCacheListRange(final String key, int form, int to) {
         RList<T> rList = CLIENT.getList(key);
@@ -360,6 +413,8 @@ public class RedisUtils {
      * @param key     缓存键值
      * @param dataSet 缓存的数据
      * @return 缓存数据的对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> boolean setCacheSet(final String key, final Set<T> dataSet) {
         RSet<T> rSet = CLIENT.getSet(key);
@@ -372,6 +427,8 @@ public class RedisUtils {
      * @param key  缓存的键值
      * @param data 待缓存的数据
      * @return 缓存的对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> boolean addCacheSet(final String key, final T data) {
         RSet<T> rSet = CLIENT.getSet(key);
@@ -385,6 +442,8 @@ public class RedisUtils {
      *
      * @param key      缓存的键值
      * @param listener 监听器配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void addSetListener(final String key, final ObjectListener listener) {
         RSet<T> rSet = CLIENT.getSet(key);
@@ -396,6 +455,8 @@ public class RedisUtils {
      *
      * @param key 缓存的key
      * @return set对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> Set<T> getCacheSet(final String key) {
         RSet<T> rSet = CLIENT.getSet(key);
@@ -407,6 +468,8 @@ public class RedisUtils {
      *
      * @param key     缓存的键值
      * @param dataMap 缓存的数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void setCacheMap(final String key, final Map<String, T> dataMap) {
         if (dataMap != null) {
@@ -422,6 +485,8 @@ public class RedisUtils {
      *
      * @param key      缓存的键值
      * @param listener 监听器配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void addMapListener(final String key, final ObjectListener listener) {
         RMap<String, T> rMap = CLIENT.getMap(key);
@@ -433,6 +498,8 @@ public class RedisUtils {
      *
      * @param key 缓存的键值
      * @return map对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> Map<String, T> getCacheMap(final String key) {
         RMap<String, T> rMap = CLIENT.getMap(key);
@@ -444,6 +511,8 @@ public class RedisUtils {
      *
      * @param key 缓存的键值
      * @return key列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> Set<String> getCacheMapKeySet(final String key) {
         RMap<String, T> rMap = CLIENT.getMap(key);
@@ -456,6 +525,8 @@ public class RedisUtils {
      * @param key   Redis键
      * @param hKey  Hash键
      * @param value 值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void setCacheMapValue(final String key, final String hKey, final T value) {
         RMap<String, T> rMap = CLIENT.getMap(key);
@@ -468,6 +539,8 @@ public class RedisUtils {
      * @param key  Redis键
      * @param hKey Hash键
      * @return Hash中的对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T getCacheMapValue(final String key, final String hKey) {
         RMap<String, T> rMap = CLIENT.getMap(key);
@@ -480,6 +553,8 @@ public class RedisUtils {
      * @param key  Redis键
      * @param hKey Hash键
      * @return Hash中的对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T delCacheMapValue(final String key, final String hKey) {
         RMap<String, T> rMap = CLIENT.getMap(key);
@@ -491,6 +566,8 @@ public class RedisUtils {
      *
      * @param key   Redis键
      * @param hKeys Hash键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> void delMultiCacheMapValue(final String key, final Set<String> hKeys) {
         RBatch batch = CLIENT.createBatch();
@@ -507,6 +584,8 @@ public class RedisUtils {
      * @param key   Redis键
      * @param hKeys Hash键集合
      * @return Hash对象集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <K, V> Map<K, V> getMultiCacheMapValue(final String key, final Set<K> hKeys) {
         RMap<K, V> rMap = CLIENT.getMap(key);
@@ -518,6 +597,8 @@ public class RedisUtils {
      *
      * @param key   Redis键
      * @param value 值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void setAtomicValue(String key, long value) {
         RAtomicLong atomic = CLIENT.getAtomicLong(key);
@@ -529,6 +610,8 @@ public class RedisUtils {
      *
      * @param key Redis键
      * @return 当前值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static long getAtomicValue(String key) {
         RAtomicLong atomic = CLIENT.getAtomicLong(key);
@@ -540,6 +623,8 @@ public class RedisUtils {
      *
      * @param key Redis键
      * @return 当前值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static long incrAtomicValue(String key) {
         RAtomicLong atomic = CLIENT.getAtomicLong(key);
@@ -551,6 +636,8 @@ public class RedisUtils {
      *
      * @param key Redis键
      * @return 当前值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static long decrAtomicValue(String key) {
         RAtomicLong atomic = CLIENT.getAtomicLong(key);
@@ -569,6 +656,8 @@ public class RedisUtils {
      * @param pattern 字符串前缀
      * @return 对象列表
      * @see KeysScanOptions
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Collection<String> keys(final String pattern) {
         return keys(KeysScanOptions.defaults().pattern(pattern).chunkSize(1000));
@@ -585,6 +674,8 @@ public class RedisUtils {
      *                        type-设置键的类型(默认为null,查询全部类型)
      *                        </P>
      * @see KeysScanOptions
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Collection<String> keys(final KeysScanOptions keysScanOptions) {
         Stream<String> keysStream = CLIENT.getKeys().getKeysStream(keysScanOptions);
@@ -595,6 +686,8 @@ public class RedisUtils {
      * 删除缓存的基本对象列表(全局匹配忽略租户 自行拼接租户id)
      *
      * @param pattern 字符串前缀
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void deleteKeys(final String pattern) {
         CLIENT.getKeys().deleteByPattern(pattern);
@@ -604,6 +697,8 @@ public class RedisUtils {
      * 检查redis中是否存在key
      *
      * @param key 键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Boolean hasKey(String key) {
         RKeys rKeys = CLIENT.getKeys();

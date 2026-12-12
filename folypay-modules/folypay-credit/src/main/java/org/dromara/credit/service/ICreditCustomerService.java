@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * 信贷客户 服务层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ICreditCustomerService {
 

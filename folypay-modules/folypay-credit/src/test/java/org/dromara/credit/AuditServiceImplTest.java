@@ -27,7 +27,8 @@ import static org.mockito.Mockito.when;
 /**
  * 审计回放单元测试(全链路留痕聚合)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class AuditServiceImplTest {

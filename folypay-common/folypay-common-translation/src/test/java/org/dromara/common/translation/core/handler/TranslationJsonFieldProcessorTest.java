@@ -17,6 +17,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * TranslationJsonFieldProcessorTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("TranslationJsonFieldProcessor 单元测试")
 class TranslationJsonFieldProcessorTest {
 
@@ -135,6 +141,12 @@ class TranslationJsonFieldProcessorTest {
         return fieldContext;
     }
 
+    /**
+     * RecordingTranslation 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TranslationType(type = "test")
     private static class RecordingTranslation implements TranslationInterface<String> {
 
@@ -150,6 +162,8 @@ class TranslationJsonFieldProcessorTest {
          * @param key   翻译键
          * @param other 额外参数
          * @return 单值翻译结果
+         * @author xiongdun
+         * @since 2026/12/12
          */
         @Override
         public String translation(Object key, String other) {
@@ -166,6 +180,8 @@ class TranslationJsonFieldProcessorTest {
          * @param keys  翻译键集合
          * @param other 额外参数
          * @return 批量翻译结果
+         * @author xiongdun
+         * @since 2026/12/12
          */
         @Override
         public Map<Object, String> translationBatch(Set<Object> keys, String other) {
@@ -180,6 +196,12 @@ class TranslationJsonFieldProcessorTest {
 
     }
 
+    /**
+     * SourceOwner 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class SourceOwner {
 
         private final Long sourceId;
@@ -197,6 +219,8 @@ class TranslationJsonFieldProcessorTest {
          * 返回 Translation.mapper 需要读取的源 ID。
          *
          * @return 翻译源 ID
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getSourceId() {
             return sourceId;

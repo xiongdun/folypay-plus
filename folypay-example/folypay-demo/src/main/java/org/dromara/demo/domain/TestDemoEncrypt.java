@@ -6,6 +6,12 @@ import lombok.EqualsAndHashCode;
 import org.dromara.common.encrypt.annotation.EncryptField;
 import org.dromara.common.encrypt.enums.AlgorithmType;
 
+/**
+ * TestDemoEncrypt 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("test_demo")

@@ -28,7 +28,8 @@ import org.dromara.system.api.model.LoginUser;
  * 多用户体系 针对 多种用户类型 但权限控制不一致
  * 可以组成 多用户类型表与多设备类型 分别控制权限
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class LoginHelper {
@@ -49,6 +50,8 @@ public class LoginHelper {
      *
      * @param loginUser 登录用户信息
      * @param model     配置参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void login(LoginUser loginUser, SaLoginParameter model) {
         model = ObjectUtil.defaultIfNull(model, new SaLoginParameter());
@@ -95,6 +98,9 @@ public class LoginHelper {
 
     /**
      * 获取用户(多级缓存)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T extends LoginUser> T getLoginUser() {
         try {
@@ -106,6 +112,9 @@ public class LoginHelper {
 
     /**
      * 获取用户基于token
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T extends LoginUser> T getLoginUser(String token) {
         if (StringUtils.isBlank(token)) {
@@ -136,6 +145,9 @@ public class LoginHelper {
 
     /**
      * 获取用户id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Long getUserId() {
         return Convert.toLong(getExtra(USER_KEY));
@@ -143,6 +155,9 @@ public class LoginHelper {
 
     /**
      * 获取用户id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getUserIdStr() {
         return Convert.toStr(getExtra(USER_KEY));
@@ -150,6 +165,9 @@ public class LoginHelper {
 
     /**
      * 获取用户账户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getUsername() {
         return Convert.toStr(getExtra(USER_NAME_KEY));
@@ -157,6 +175,9 @@ public class LoginHelper {
 
     /**
      * 获取部门ID
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Long getDeptId() {
         return Convert.toLong(getExtra(DEPT_KEY));
@@ -164,6 +185,9 @@ public class LoginHelper {
 
     /**
      * 获取部门名
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDeptName() {
         return Convert.toStr(getExtra(DEPT_NAME_KEY));
@@ -171,6 +195,9 @@ public class LoginHelper {
 
     /**
      * 获取部门类别编码
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDeptCategory() {
         return Convert.toStr(getExtra(DEPT_CATEGORY_KEY));
@@ -193,6 +220,9 @@ public class LoginHelper {
 
     /**
      * 获取用户类型
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static UserType getUserType() {
         String loginType = StpUtil.getLoginIdAsString();
@@ -204,6 +234,8 @@ public class LoginHelper {
      *
      * @param userId 用户ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isSuperAdmin(Long userId) {
         return SystemConstants.SUPER_ADMIN_USER_ID.equals(userId);
@@ -213,6 +245,8 @@ public class LoginHelper {
      * 是否为超级管理员
      *
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isSuperAdmin() {
         return isSuperAdmin(getUserId());
@@ -222,6 +256,8 @@ public class LoginHelper {
      * 检查当前用户是否已登录
      *
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isLogin() {
         return StpUtil.isLogin();

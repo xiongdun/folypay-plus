@@ -8,7 +8,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 验证码配置
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @Configuration

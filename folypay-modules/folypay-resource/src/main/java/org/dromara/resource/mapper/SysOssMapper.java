@@ -7,7 +7,8 @@ import org.dromara.resource.domain.vo.SysOssVo;
 /**
  * 文件上传 数据层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SysOssMapper extends BaseMapperPlus<SysOss, SysOssVo> {
 

@@ -9,7 +9,8 @@ import java.math.BigDecimal;
 /**
  * 远程额度账户DTO
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RemoteCreditLine implements Serializable {

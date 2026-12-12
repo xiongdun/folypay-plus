@@ -13,8 +13,8 @@ import java.util.Set;
 /**
  * 自定义枚举校验注解实现
  *
- * @author 秋辞未寒
- * @date 2024-12-09
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class EnumPatternValidator implements ConstraintValidator<EnumPattern, Object> {
 
@@ -32,6 +32,8 @@ public class EnumPatternValidator implements ConstraintValidator<EnumPattern, Ob
      * 初始化枚举允许值集合。
      *
      * @param annotation 枚举校验注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void initialize(EnumPattern annotation) {
@@ -61,6 +63,8 @@ public class EnumPatternValidator implements ConstraintValidator<EnumPattern, Ob
      * @param value                      待校验值
      * @param constraintValidatorContext 校验上下文
      * @return true 校验通过 false 校验失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean isValid(Object value, ConstraintValidatorContext constraintValidatorContext) {

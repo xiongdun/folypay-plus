@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Redis 发布订阅 演示案例
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -22,6 +23,8 @@ public class RedisPubSubController {
      *
      * @param key   通道Key
      * @param value 发送内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/pub")
     public R<Void> pub(String key, String value) {
@@ -35,6 +38,8 @@ public class RedisPubSubController {
      * 订阅消息
      *
      * @param key 通道Key
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/sub")
     public R<Void> sub(String key) {

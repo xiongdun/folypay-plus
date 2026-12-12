@@ -36,7 +36,8 @@ import java.util.*;
  * <p>
  * 即只有前1000行的数据可以用下拉框，超出的自行通过限制数据量的形式，第二次输出
  *
- * @author Emil.Zhang
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class ExcelDownHandler implements SheetWriteHandler {
@@ -69,6 +70,8 @@ public class ExcelDownHandler implements SheetWriteHandler {
      * 构造 Excel 下拉选处理器。
      *
      * @param options 外部指定的下拉选项
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ExcelDownHandler(List<DropDownOptions> options) {
         this.dropDownOptions = options;
@@ -84,6 +87,9 @@ public class ExcelDownHandler implements SheetWriteHandler {
      * 2.或者在调用ExcelBuilder时指定了可选项，将依据传入的可选项做下拉
      * <p>
      * 3.二者并存，注意调用方式
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void afterSheetCreate(WriteWorkbookHolder writeWorkbookHolder, WriteSheetHolder writeSheetHolder) {

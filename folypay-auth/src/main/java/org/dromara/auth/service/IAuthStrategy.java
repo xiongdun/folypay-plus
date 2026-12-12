@@ -13,7 +13,8 @@ import java.util.function.Consumer;
 /**
  * 授权策略
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface IAuthStrategy {
 

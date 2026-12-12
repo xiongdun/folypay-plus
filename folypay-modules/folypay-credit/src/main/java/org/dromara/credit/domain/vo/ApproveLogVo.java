@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 /**
  * 审批记录视图对象 approve_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = ApproveLog.class)

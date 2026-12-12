@@ -6,8 +6,8 @@ import com.aizuda.snailjob.model.dto.ExecuteResult;
 import org.springframework.stereotype.Component;
 
 /**
- * @author opensnail
- * @date 2024-05-17
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 public class TestClassJobExecutor extends AbstractJobExecutor {

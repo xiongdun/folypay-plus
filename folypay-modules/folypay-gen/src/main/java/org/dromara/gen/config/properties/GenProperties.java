@@ -7,7 +7,8 @@ import org.springframework.stereotype.Component;
 /**
  * 代码生成配置属性
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @Component

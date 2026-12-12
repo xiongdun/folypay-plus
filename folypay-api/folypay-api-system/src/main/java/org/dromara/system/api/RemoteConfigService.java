@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 配置服务
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteConfigService {
 

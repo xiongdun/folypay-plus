@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.*;
 /**
  * 授信合同 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -27,6 +28,9 @@ public class CreditContractController extends BaseController {
 
     /**
      * 获取授信合同列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:contract:list")
     @GetMapping("/list")
@@ -36,6 +40,9 @@ public class CreditContractController extends BaseController {
 
     /**
      * 根据合同ID获取详细信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:contract:query")
     @GetMapping("/{contractId}")
@@ -45,6 +52,9 @@ public class CreditContractController extends BaseController {
 
     /**
      * 根据授信申请ID获取合同
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:grant:contract:query")
     @GetMapping("/byApply/{applyId}")

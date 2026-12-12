@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 删除流程实例 LiteFlow 上下文。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class InstanceDeleteContext {
@@ -44,14 +45,32 @@ public class InstanceDeleteContext {
      */
     private boolean result;
 
+    /**
+     * by business ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static InstanceDeleteContext byBusinessIds(List<String> businessIds) {
         return new InstanceDeleteContext(businessIds, null, false);
     }
 
+    /**
+     * by instance ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static InstanceDeleteContext byInstanceIds(Collection<Long> instanceIds) {
         return new InstanceDeleteContext(null, instanceIds, false);
     }
 
+    /**
+     * by history instance ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static InstanceDeleteContext byHistoryInstanceIds(Collection<Long> instanceIds) {
         return new InstanceDeleteContext(null, instanceIds, true);
     }

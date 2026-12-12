@@ -8,14 +8,26 @@ import org.springframework.messaging.Message;
 import org.springframework.stereotype.Component;
 
 /**
- * @author xbhog
- * @date 2024/06/01 17:05
+ * @author xiongdun
+ * @since 2026/12/12
  **/
+/**
+ * TranscationRocketListener 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @Component
 @RocketMQTransactionListener
 public class TranscationRocketListener implements RocketMQLocalTransactionListener {
 
+    /**
+     * execute local transaction
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public RocketMQLocalTransactionState executeLocalTransaction(Message message, Object o) {
         log.info("执行本地事务");
@@ -35,6 +47,12 @@ public class TranscationRocketListener implements RocketMQLocalTransactionListen
         return RocketMQLocalTransactionState.UNKNOWN;
     }
 
+    /**
+     * check local transaction
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public RocketMQLocalTransactionState checkLocalTransaction(Message message) {
         log.info("【监听器】检查本地交易===>{}", message);

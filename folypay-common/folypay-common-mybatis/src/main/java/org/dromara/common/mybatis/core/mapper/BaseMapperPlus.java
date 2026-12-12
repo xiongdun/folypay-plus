@@ -30,8 +30,8 @@ import java.util.function.Function;
  *
  * @param <T> table 泛型
  * @param <V> vo 泛型
- * @author Lion Li
- * @since 2021-05-13
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @SuppressWarnings("unchecked")
 public interface BaseMapperPlus<T, V> extends BaseMapper<T> {

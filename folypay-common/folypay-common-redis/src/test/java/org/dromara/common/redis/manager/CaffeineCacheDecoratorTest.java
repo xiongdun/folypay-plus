@@ -8,6 +8,12 @@ import org.springframework.cache.concurrent.ConcurrentMapCache;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * CaffeineCacheDecoratorTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("CaffeineCacheDecorator 单元测试")
 class CaffeineCacheDecoratorTest {
 

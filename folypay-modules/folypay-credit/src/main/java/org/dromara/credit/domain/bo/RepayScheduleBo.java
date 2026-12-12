@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * 还款计划业务对象 repay_schedule
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = RepaySchedule.class, reverseConvertGenerate = false)

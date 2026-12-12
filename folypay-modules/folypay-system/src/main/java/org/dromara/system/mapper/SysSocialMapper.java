@@ -7,7 +7,8 @@ import org.dromara.system.domain.vo.SysSocialVo;
 /**
  * 社会化关系Mapper接口
  *
- * @author thiszhc
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SysSocialMapper extends BaseMapperPlus<SysSocial, SysSocialVo> {
 

@@ -15,7 +15,8 @@ import org.springframework.stereotype.Service;
 /**
  * 信贷服务远程接口实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Service
 @DubboService
@@ -25,11 +26,23 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     private final ICreditLineService creditLineService;
     private final ILoanContractService loanContractService;
 
+    /**
+     * ping
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String ping() {
         return "folypay-credit 信贷服务 Dubbo 连通正常";
     }
 
+    /**
+     * get line by contract id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public RemoteCreditLine getLineByContractId(Long creditContractId) {
         CreditLineVo vo = creditLineService.selectLineByContractId(creditContractId);
@@ -41,6 +54,12 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
         return remote;
     }
 
+    /**
+     * get loan by bill no
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public RemoteLoanContract getLoanByBillNo(String billNo) {
         LoanContractVo vo = loanContractService.selectContractByBillNo(billNo);

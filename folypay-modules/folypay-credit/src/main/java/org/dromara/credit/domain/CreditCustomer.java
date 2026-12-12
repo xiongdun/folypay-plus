@@ -14,7 +14,8 @@ import java.time.LocalDateTime;
 /**
  * 信贷客户信息表 credit_customer
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

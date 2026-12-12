@@ -2,6 +2,9 @@ package org.dromara.common.json.enhance;
 
 /**
  * 响应字段处理器。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface JsonFieldProcessor {
 

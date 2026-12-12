@@ -5,8 +5,9 @@ package org.dromara.common.sensitive.core;
  * 默认管理员不过滤
  * 需自行根据业务重写实现
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.6.0
+ * @since 2026/12/12
  */
 public interface SensitiveService {
 

@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
  * 通过该组件统一管理流程定义中的spel表达式
  * </p>
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -26,6 +27,9 @@ public class SpelRuleComponent {
 
     /**
      * 通过发起人部门id获取部门负责人
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Long selectDeptLeaderById(Long initiatorDeptId) {
         Long leaderId = deptService.selectDeptLeaderById(initiatorDeptId);

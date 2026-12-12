@@ -12,6 +12,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * ExcelFunctionTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-excel 功能单元测试")
 class ExcelFunctionTest {
 
@@ -77,6 +83,12 @@ class ExcelFunctionTest {
             "华北_2", List.of("北京_21")), result.getNextOptions());
     }
 
+    /**
+     * OptionNode 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record OptionNode(Long id, Long parentId, String label) {
     }
 }

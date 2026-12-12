@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * 信贷流程上下文(在各审批节点间传递业务数据)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class CreditFlowContext {

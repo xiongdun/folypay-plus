@@ -13,7 +13,8 @@ import java.util.Map;
 /**
  * 流程节点执行记录业务对象 flow_node_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = FlowNodeLog.class, reverseConvertGenerate = false)

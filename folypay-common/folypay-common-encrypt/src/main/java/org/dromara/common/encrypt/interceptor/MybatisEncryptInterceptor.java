@@ -13,13 +13,19 @@ import java.util.Properties;
 /**
  * 入参加密拦截器
  *
- * @author Lion Li
+ * @author xiongdun
  */
 @Intercepts({@Signature(
     type = ParameterHandler.class,
     method = "setParameters",
     args = {PreparedStatement.class})
 })
+/**
+ * MybatisEncryptInterceptor 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @AllArgsConstructor
 public class MybatisEncryptInterceptor implements Interceptor {
 
@@ -31,6 +37,8 @@ public class MybatisEncryptInterceptor implements Interceptor {
      * @param invocation 拦截调用信息
      * @return MyBatis 执行结果
      * @throws Throwable 拦截处理异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
@@ -56,6 +64,8 @@ public class MybatisEncryptInterceptor implements Interceptor {
      *
      * @param target 目标对象
      * @return 包装后的对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Object plugin(Object target) {
@@ -66,6 +76,8 @@ public class MybatisEncryptInterceptor implements Interceptor {
      * 设置插件属性。
      *
      * @param properties 插件属性
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void setProperties(Properties properties) {

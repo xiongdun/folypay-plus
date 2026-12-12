@@ -9,10 +9,17 @@ import java.lang.reflect.Proxy;
 /**
  * 数据权限匹配切点
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class DataPermissionPointcut extends StaticMethodMatcherPointcut {
 
+    /**
+     * matches
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean matches(Method method, Class<?> targetClass) {
         // 优先匹配方法

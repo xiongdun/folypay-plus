@@ -11,7 +11,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * 文件处理工具类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class FileUtils extends FileUtil {
@@ -21,6 +22,8 @@ public class FileUtils extends FileUtil {
      *
      * @param response     响应对象
      * @param realFileName 真实文件名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void setAttachmentResponseHeader(HttpServletResponse response, String realFileName) {
         String percentEncodedFileName = percentEncode(realFileName);
@@ -35,6 +38,8 @@ public class FileUtils extends FileUtil {
      *
      * @param s 需要百分号编码的字符串
      * @return 百分号编码后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String percentEncode(String s) {
         String encode = URLEncoder.encode(s, StandardCharsets.UTF_8);

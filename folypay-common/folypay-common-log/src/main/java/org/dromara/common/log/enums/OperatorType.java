@@ -3,7 +3,8 @@ package org.dromara.common.log.enums;
 /**
  * 操作人类别
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public enum OperatorType {
     /**

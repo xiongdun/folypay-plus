@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * 社会化关系服务
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteSocialService {
 

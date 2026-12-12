@@ -20,7 +20,8 @@ import java.util.List;
 /**
  * 催收记录 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -32,6 +33,9 @@ public class CollectionRecordController extends BaseController {
 
     /**
      * 获取催收记录列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:collection:list")
     @GetMapping("/list")
@@ -41,6 +45,9 @@ public class CollectionRecordController extends BaseController {
 
     /**
      * 根据借据ID查询催收时间线
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:collection:query")
     @GetMapping("/byLoan/{loanContractId}")
@@ -50,6 +57,9 @@ public class CollectionRecordController extends BaseController {
 
     /**
      * 新增催收记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:collection:add")
     @Log(title = "催收记录", businessType = BusinessType.INSERT)

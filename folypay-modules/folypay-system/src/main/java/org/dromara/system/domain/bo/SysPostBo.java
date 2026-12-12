@@ -15,7 +15,8 @@ import java.util.Map;
 /**
  * 岗位信息业务对象 sys_post
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

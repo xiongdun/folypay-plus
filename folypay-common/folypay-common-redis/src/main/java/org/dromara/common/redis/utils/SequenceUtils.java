@@ -18,8 +18,8 @@ import java.time.temporal.TemporalAccessor;
 /**
  * 发号器工具类
  *
- * @author 秋辞未寒
- * @date 2024-12-10
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class SequenceUtils {
@@ -62,6 +62,8 @@ public class SequenceUtils {
      * @param initValue  ID初始值
      * @param stepValue  ID步长
      * @return ID生成器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static RIdGenerator getIdGenerator(String key, Duration expireTime, long initValue, long stepValue) {
         RIdGenerator idGenerator = REDISSON_CLIENT.getIdGenerator(key);
@@ -81,6 +83,8 @@ public class SequenceUtils {
      * @param key        业务key
      * @param expireTime 过期时间
      * @return ID生成器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static RIdGenerator getIdGenerator(String key, Duration expireTime) {
         return getIdGenerator(key, expireTime, DEFAULT_INIT_VALUE, DEFAULT_STEP_VALUE);
@@ -94,6 +98,8 @@ public class SequenceUtils {
      * @param initValue  ID初始值
      * @param stepValue  ID步长
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static long getNextId(String key, Duration expireTime, long initValue, long stepValue) {
         return getIdGenerator(key, expireTime, initValue, stepValue).nextId();
@@ -105,6 +111,8 @@ public class SequenceUtils {
      * @param key        业务key
      * @param expireTime 过期时间
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static long getNextId(String key, Duration expireTime) {
         return getIdGenerator(key, expireTime).nextId();
@@ -118,6 +126,8 @@ public class SequenceUtils {
      * @param initValue  ID初始值
      * @param stepValue  ID步长
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getNextIdString(String key, Duration expireTime, long initValue, long stepValue) {
         return Convert.toStr(getNextId(key, expireTime, initValue, stepValue));
@@ -129,6 +139,8 @@ public class SequenceUtils {
      * @param key        业务key
      * @param expireTime 过期时间
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getNextIdString(String key, Duration expireTime) {
         return Convert.toStr(getNextId(key, expireTime));
@@ -141,6 +153,8 @@ public class SequenceUtils {
      * @param expireTime 过期时间
      * @param width      位数，不足左补0
      * @return 补零后的唯一id字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getPaddedNextIdString(String key, Duration expireTime, Integer width) {
         return StringUtils.leftPad(getNextIdString(key, expireTime), width, '0');
@@ -151,6 +165,8 @@ public class SequenceUtils {
      *
      * @return 唯一id
      * @deprecated 请使用 {@link #getDateId(String)} 或 {@link #getDateId(String, boolean)}、{@link #getDateId(String, boolean, int)}，确保不同业务的ID连续性
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Deprecated
     public static String getDateId() {
@@ -162,6 +178,8 @@ public class SequenceUtils {
      *
      * @param prefix 业务前缀
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateId(String prefix) {
         return getDateId(prefix, true);
@@ -173,6 +191,8 @@ public class SequenceUtils {
      * @param prefix       业务前缀
      * @param isWithPrefix id是否携带业务前缀
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateId(String prefix, boolean isWithPrefix) {
         return getDateId(prefix, isWithPrefix, -1);
@@ -184,6 +204,8 @@ public class SequenceUtils {
      * @param prefix       业务前缀
      * @param isWithPrefix id是否携带业务前缀
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getPaddedDateId(String prefix, boolean isWithPrefix) {
         return getDateId(prefix, isWithPrefix, DEFAULT_MIN_ID_CAPACITY_BITS);
@@ -196,6 +218,8 @@ public class SequenceUtils {
      * @param isWithPrefix      id是否携带业务前缀
      * @param minIdCapacityBits 最小ID容量位数，小于该位数的ID，左补0（小于等于0表示不启用补位）
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateId(String prefix, boolean isWithPrefix, int minIdCapacityBits) {
         return getDateId(prefix, isWithPrefix, minIdCapacityBits, LocalDate.now());
@@ -209,6 +233,8 @@ public class SequenceUtils {
      * @param minIdCapacityBits 最小ID容量位数，小于该位数的ID，左补0（小于等于0表示不启用补位）
      * @param time              时间
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateId(String prefix, boolean isWithPrefix, int minIdCapacityBits, LocalDate time) {
         return getDateId(prefix, isWithPrefix, minIdCapacityBits, time, DEFAULT_INIT_VALUE, DEFAULT_STEP_VALUE);
@@ -224,6 +250,8 @@ public class SequenceUtils {
      * @param initValue         ID初始值
      * @param stepValue         ID步长
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateId(String prefix, boolean isWithPrefix, int minIdCapacityBits, LocalDate time, long initValue, long stepValue) {
         return getDatePatternId(prefix, isWithPrefix, minIdCapacityBits, time, DatePattern.PURE_DATE_FORMATTER, DEFAULT_EXPIRE_TIME_DAY, initValue, stepValue);
@@ -234,6 +262,8 @@ public class SequenceUtils {
      *
      * @return 唯一id
      * @deprecated 请使用 {@link #getDateTimeId(String)} 或 {@link #getDateTimeId(String, boolean)}、{@link #getDateTimeId(String, boolean, int)}，确保不同业务的ID连续性
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Deprecated
     public static String getDateTimeId() {
@@ -245,6 +275,8 @@ public class SequenceUtils {
      *
      * @param prefix 业务前缀
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateTimeId(String prefix) {
         return getDateTimeId(prefix, true);
@@ -256,6 +288,8 @@ public class SequenceUtils {
      * @param prefix       业务前缀
      * @param isWithPrefix id是否携带业务前缀
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateTimeId(String prefix, boolean isWithPrefix) {
         return getDateTimeId(prefix, isWithPrefix, -1);
@@ -267,6 +301,8 @@ public class SequenceUtils {
      * @param prefix       业务前缀
      * @param isWithPrefix id是否携带业务前缀
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getPaddedDateTimeId(String prefix, boolean isWithPrefix) {
         return getDateTimeId(prefix, isWithPrefix, DEFAULT_MIN_ID_CAPACITY_BITS);
@@ -279,6 +315,8 @@ public class SequenceUtils {
      * @param isWithPrefix      id是否携带业务前缀
      * @param minIdCapacityBits 最小ID容量位数，小于该位数的ID，左补0（小于等于0表示不启用补位）
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateTimeId(String prefix, boolean isWithPrefix, int minIdCapacityBits) {
         return getDateTimeId(prefix, isWithPrefix, minIdCapacityBits, LocalDateTime.now());
@@ -292,6 +330,8 @@ public class SequenceUtils {
      * @param minIdCapacityBits 最小ID容量位数，小于该位数的ID，左补0（小于等于0表示不启用补位）
      * @param time              时间
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateTimeId(String prefix, boolean isWithPrefix, int minIdCapacityBits, LocalDateTime time) {
         return getDateTimeId(prefix, isWithPrefix, minIdCapacityBits, time, DEFAULT_INIT_VALUE, DEFAULT_STEP_VALUE);
@@ -306,6 +346,8 @@ public class SequenceUtils {
      * @param initValue         ID初始值
      * @param stepValue         ID步长
      * @return 唯一id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDateTimeId(String prefix, boolean isWithPrefix, int minIdCapacityBits, LocalDateTime time, long initValue, long stepValue) {
         return getDatePatternId(prefix, isWithPrefix, minIdCapacityBits, time, DatePattern.PURE_DATETIME_FORMATTER, DEFAULT_EXPIRE_TIME_MINUTE, initValue, stepValue);

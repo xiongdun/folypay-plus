@@ -16,7 +16,8 @@ import org.springframework.stereotype.Service;
 /**
  * 操作日志记录
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -30,6 +31,8 @@ public class RemoteLogServiceImpl implements RemoteLogService {
      * 保存系统日志
      *
      * @param remoteOperLogBo 日志实体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Async
     @Override
@@ -42,6 +45,8 @@ public class RemoteLogServiceImpl implements RemoteLogService {
      * 保存访问记录
      *
      * @param remoteLoginInfoBo 访问实体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Async
     @Override

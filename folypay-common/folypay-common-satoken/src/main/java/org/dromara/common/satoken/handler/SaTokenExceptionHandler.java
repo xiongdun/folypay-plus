@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * SaToken异常处理器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -30,6 +31,8 @@ public class SaTokenExceptionHandler {
      * @param e       异常信息
      * @param request 当前请求
      * @return 统一失败响应
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler({NotPermissionException.class, NotRoleException.class})
     public R<Void> handleNotAccessException(RuntimeException e, HttpServletRequest request) {
@@ -45,6 +48,8 @@ public class SaTokenExceptionHandler {
      * @param e       异常信息
      * @param request 当前请求
      * @return 统一失败响应
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(NotLoginException.class)
     public ResponseEntity<?> handleNotLoginException(NotLoginException e, HttpServletRequest request) {

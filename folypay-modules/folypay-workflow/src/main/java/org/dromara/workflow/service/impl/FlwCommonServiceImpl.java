@@ -39,7 +39,8 @@ import static org.dromara.workflow.common.constant.FlowConstant.PATH_TASK_WAITIN
 /**
  * 工作流工具
  *
- * @author LionLi
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -63,6 +64,8 @@ public class FlwCommonServiceImpl implements IFlwCommonService {
      * @param instId      流程实例ID
      * @param messageType 消息类型列表
      * @param message     消息内容，为空则使用默认消息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessage(String flowName, Long instId, List<String> messageType, String message) {
@@ -91,12 +94,20 @@ public class FlwCommonServiceImpl implements IFlwCommonService {
      * @param message     消息内容
      * @param subject     邮件标题
      * @param userList    接收用户列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessage(List<String> messageType, String message, String subject, List<RemoteUserVo> userList) {
         sendMessage(messageType, message, subject, userList, null);
     }
 
+    /**
+     * send result message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void sendResultMessage(String flowName, BusinessStatusEnum status, List<String> messageType, List<RemoteUserVo> userList) {
         if (status == null || CollUtil.isEmpty(messageType) || CollUtil.isEmpty(userList)) {
@@ -106,6 +117,12 @@ public class FlwCommonServiceImpl implements IFlwCommonService {
         sendMessage(messageType, message, DEFAULT_SUBJECT, userList, PATH_MY_DOCUMENT);
     }
 
+    /**
+     * send message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void sendMessage(List<String> messageType, String message, String subject, List<RemoteUserVo> userList, String path) {
         if (CollUtil.isEmpty(messageType) || CollUtil.isEmpty(userList)) {
@@ -158,6 +175,8 @@ public class FlwCommonServiceImpl implements IFlwCommonService {
      *
      * @param definitionId 流程定义id
      * @return 申请人节点编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String applyNodeCode(Long definitionId) {

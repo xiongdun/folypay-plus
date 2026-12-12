@@ -15,7 +15,8 @@ import java.util.Set;
 /**
  * Excel 部门下拉选项数据源
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @RequiredArgsConstructor
@@ -25,6 +26,8 @@ public class DeptExcelOptions implements ExcelOptionsProvider {
      * 获取下拉选项数据
      *
      * @return 下拉选项列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> getOptions() {

@@ -9,7 +9,8 @@ import org.dromara.common.core.utils.SpringUtils;
 /**
  * ID 生成工具类
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class IdGeneratorUtil {
@@ -23,6 +24,8 @@ public final class IdGeneratorUtil {
      * </p>
      *
      * @return 字符串格式主键 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String nextId() {
         return GENERATOR.nextId(null).toString();
@@ -35,6 +38,8 @@ public final class IdGeneratorUtil {
      * </p>
      *
      * @return Long 类型主键 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Long nextLongId() {
         return GENERATOR.nextId(null).longValue();
@@ -47,6 +52,8 @@ public final class IdGeneratorUtil {
      * </p>
      *
      * @return Number 类型主键 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Number nextNumberId() {
         return GENERATOR.nextId(null);
@@ -60,6 +67,8 @@ public final class IdGeneratorUtil {
      *
      * @param entity 实体对象
      * @return Number 类型主键 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Number nextId(Object entity) {
         return GENERATOR.nextId(entity);
@@ -73,6 +82,8 @@ public final class IdGeneratorUtil {
      *
      * @param entity 实体对象
      * @return 字符串格式主键 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String nextStringId(Object entity) {
         return GENERATOR.nextId(entity).toString();
@@ -85,6 +96,8 @@ public final class IdGeneratorUtil {
      * </p>
      *
      * @return 32 位 UUID 字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String nextUUID() {
         return IdWorker.get32UUID();
@@ -98,6 +111,8 @@ public final class IdGeneratorUtil {
      *
      * @param entity 实体对象
      * @return 32 位 UUID 字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String nextUUID(Object entity) {
         return GENERATOR.nextUUID(entity);
@@ -111,6 +126,8 @@ public final class IdGeneratorUtil {
      *
      * @param prefix 自定义前缀
      * @return 带前缀的字符串主键 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String nextIdWithPrefix(String prefix) {
         return prefix + nextId();
@@ -121,6 +138,8 @@ public final class IdGeneratorUtil {
      *
      * @param prefix 前缀
      * @return prefix + UUID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String nextUUIDWithPrefix(String prefix) {
         return prefix + nextUUID();

@@ -32,6 +32,9 @@ import java.util.function.Consumer;
 
 /**
  * 模板引擎工具
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -74,6 +77,8 @@ public class TemplateEngineUtils {
      *
      * @param contextInit 模板上下文初始化函数
      * @return 模板上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Dict buildContext(Consumer<Dict> contextInit) {
         Dict context = new Dict();
@@ -86,6 +91,8 @@ public class TemplateEngineUtils {
      *
      * @param genTable 代码生成业务表对象
      * @return 模板上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Dict buildContext(GenTable genTable) {
         // 构建上下文
@@ -227,6 +234,8 @@ public class TemplateEngineUtils {
      * @param context   模板上下文
      * @param genTable  代码生成业务表对象
      * @param paramsObj 已解析的 options 参数（避免重复解析）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void setTreeContext(Dict context, GenTable genTable, Dict paramsObj) {
         String treeCode = getTreeCode(paramsObj);
@@ -273,6 +282,8 @@ public class TemplateEngineUtils {
      * 获取模板信息
      *
      * @return 模板列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<PathNamedTemplate> getTemplateList(String tplCategory, String dsName) {
         return getTemplateList(tplCategory, dsName, GenConstants.FRONTEND_TYPE_VUE);
@@ -285,6 +296,8 @@ public class TemplateEngineUtils {
      * @param dsName       数据源名称
      * @param frontendType 前端模板类型
      * @return 模板列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<PathNamedTemplate> getTemplateList(String tplCategory, String dsName, String frontendType) {
         List<PathNamedTemplate> templates = new ArrayList<>();
@@ -342,6 +355,8 @@ public class TemplateEngineUtils {
      * @param template 模板路径
      * @param genTable 代码生成业务表对象
      * @return 模板对应的目标文件相对路径
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getFileName(String template, GenTable genTable) {
         // 文件名称
@@ -509,6 +524,8 @@ public class TemplateEngineUtils {
      *
      * @param packageName 包名称
      * @return 包前缀名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getPackagePrefix(String packageName) {
         int lastIndex = packageName.lastIndexOf(".");
@@ -520,6 +537,8 @@ public class TemplateEngineUtils {
      *
      * @param genTable 业务表对象
      * @return 返回需要导入的包列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static HashSet<String> getImportList(GenTable genTable) {
         List<GenTableColumn> columns = genTable.getColumns();
@@ -550,6 +569,8 @@ public class TemplateEngineUtils {
      *
      * @param genTable 业务表对象
      * @return 返回字典组
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDicts(GenTable genTable) {
         List<GenTableColumn> columns = genTable.getColumns();
@@ -563,6 +584,8 @@ public class TemplateEngineUtils {
      *
      * @param dicts   字典列表
      * @param columns 列集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void addDicts(Set<String> dicts, List<GenTableColumn> columns) {
         for (GenTableColumn column : columns) {
@@ -580,6 +603,8 @@ public class TemplateEngineUtils {
      * @param moduleName   模块名称
      * @param businessName 业务名称
      * @return 返回权限前缀
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getPermissionPrefix(String moduleName, String businessName) {
         return StringUtils.format("{}:{}", moduleName, businessName);
@@ -590,6 +615,8 @@ public class TemplateEngineUtils {
      *
      * @param paramsObj 生成其他选项
      * @return 上级菜单ID字段
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getParentMenuId(Dict paramsObj) {
         if (CollUtil.isNotEmpty(paramsObj) && paramsObj.containsKey(GenConstants.PARENT_MENU_ID)
@@ -604,6 +631,8 @@ public class TemplateEngineUtils {
      *
      * @param paramsObj 生成其他选项
      * @return 树编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getTreeCode(Map<String, Object> paramsObj) {
         if (CollUtil.isNotEmpty(paramsObj) && paramsObj.containsKey(GenConstants.TREE_CODE)) {
@@ -617,6 +646,8 @@ public class TemplateEngineUtils {
      *
      * @param paramsObj 生成其他选项
      * @return 树父编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getTreeParentCode(Dict paramsObj) {
         if (CollUtil.isNotEmpty(paramsObj) && paramsObj.containsKey(GenConstants.TREE_PARENT_CODE)) {
@@ -630,6 +661,8 @@ public class TemplateEngineUtils {
      *
      * @param paramsObj 生成其他选项
      * @return 树名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getTreeName(Dict paramsObj) {
         if (CollUtil.isNotEmpty(paramsObj) && paramsObj.containsKey(GenConstants.TREE_NAME)) {
@@ -644,6 +677,8 @@ public class TemplateEngineUtils {
      * @param paramsObj        其他选项
      * @param treeParentColumn 父节点字段
      * @return 树根节点值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getTreeRootValue(Dict paramsObj, GenTableColumn treeParentColumn) {
         String defaultValue = "0";

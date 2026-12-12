@@ -72,7 +72,8 @@ import static org.dromara.workflow.common.constant.FlowConstant.*;
 /**
  * 任务 服务层实现
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -112,6 +113,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 启动任务
      *
      * @param startProcessBo 启动流程参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -126,6 +129,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 办理任务
      *
      * @param completeTaskBo 办理任务参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -141,6 +146,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param task         任务信息
      * @param flowCopyList 抄送人
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void setCopy(Task task, List<FlowCopyBo> flowCopyList) {
@@ -169,6 +176,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowTaskVo> pageByTaskWait(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
@@ -182,6 +191,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowHisTaskVo> pageByTaskFinish(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
@@ -194,6 +205,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowTaskVo> pageByAllTaskWait(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
@@ -225,6 +238,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowHisTaskVo> pageByAllTaskFinish(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
@@ -237,6 +252,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowTaskVo> pageByTaskCopy(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
@@ -256,6 +273,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 驳回任务
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -300,6 +319,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param taskId      任务id
      * @param nowNodeCode 当前节点
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Node> getBackTaskNode(Long taskId, String nowNodeCode) {
@@ -432,6 +453,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 终止任务
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -459,6 +482,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 按照任务id查询任务
      *
      * @param taskIdList 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowTask> selectByIdList(List<Long> taskIdList) {
@@ -471,6 +496,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 按照任务id查询任务
      *
      * @param taskId 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowTaskVo selectById(Long taskId) {
@@ -524,6 +551,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 获取下一节点信息
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowNode> getNextNodeList(FlowNextNodeBo bo) {
@@ -570,6 +599,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param taskId 任务id
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowHisTask selectHisTaskById(Long taskId) {
@@ -582,6 +613,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 按照实例id查询任务
      *
      * @param instanceId 流程实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowTask> selectByInstId(Long instanceId) {
@@ -594,6 +627,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 按照实例id查询任务
      *
      * @param instanceIds 流程实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowTask> selectByInstIds(List<Long> instanceIds) {
@@ -607,6 +642,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param instanceId 流程实例ID
      * @return true 表示任务已全部结束；false 表示仍有任务存在
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean isTaskEnd(Long instanceId) {
@@ -621,6 +658,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param bo            参数
      * @param taskOperation 操作类型，委派 delegateTask、转办 transferTask、加签 addSignature、减签 reductionSignature
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -635,6 +674,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param taskIdList 任务id
      * @param userId     用户id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -662,6 +703,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 获取当前任务的所有办理人
      *
      * @param taskIds 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteUserVo> currentTaskAllUser(List<Long> taskIds) {
@@ -737,6 +780,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      *
      * @param nodeCode     节点编码
      * @param definitionId 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowNode getByNodeCode(String nodeCode, Long definitionId) {
@@ -750,6 +795,8 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
      * 催办任务
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean urgeTask(FlowUrgeTaskBo bo) {

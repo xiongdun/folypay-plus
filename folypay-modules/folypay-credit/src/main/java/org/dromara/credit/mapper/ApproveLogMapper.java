@@ -7,7 +7,8 @@ import org.dromara.credit.domain.vo.ApproveLogVo;
 /**
  * 审批记录 数据层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ApproveLogMapper extends BaseMapperPlus<ApproveLog, ApproveLogVo> {
 

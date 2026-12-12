@@ -10,7 +10,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 岗位表 sys_post
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

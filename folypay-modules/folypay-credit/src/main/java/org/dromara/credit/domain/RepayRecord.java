@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 还款流水 repay_record
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

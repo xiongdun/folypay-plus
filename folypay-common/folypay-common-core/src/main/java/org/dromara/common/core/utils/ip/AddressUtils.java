@@ -10,7 +10,8 @@ import org.dromara.common.core.utils.StringUtils;
 /**
  * 获取地址类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -26,6 +27,8 @@ public class AddressUtils {
      *
      * @param ip IP 地址
      * @return 真实地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getRealAddressByIP(String ip) {
         // 处理空串并过滤HTML标签

@@ -12,8 +12,8 @@ import java.util.Date;
  * <p>字段来自引擎 flow_event_wait；flowName / businessId 由服务层按定义与实例主键装配，
  * eventTypeName / statusName 为展示文案。</p>
  *
- * @author may
- * @since 2026/10/21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowEventWaitVo implements Serializable {

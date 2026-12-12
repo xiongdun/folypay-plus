@@ -47,7 +47,8 @@ import java.util.List;
 /**
  * 用户信息
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -62,6 +63,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 获取用户列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:list")
     @GetMapping("/list")
@@ -71,6 +75,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 导出用户列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "用户管理", businessType = BusinessType.EXPORT)
     @SaCheckPermission("system:user:export")
@@ -85,6 +92,8 @@ public class SysUserController extends BaseController {
      *
      * @param file          导入文件
      * @param updateSupport 是否更新已存在数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "用户管理", businessType = BusinessType.IMPORT)
     @SaCheckPermission("system:user:import")
@@ -98,6 +107,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 获取导入模板
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/importTemplate")
     public void importTemplate(HttpServletResponse response) {
@@ -108,6 +120,8 @@ public class SysUserController extends BaseController {
      * 获取用户信息
      *
      * @return 用户信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/getInfo")
     public R<UserInfoVo> getInfo() {
@@ -128,6 +142,8 @@ public class SysUserController extends BaseController {
      * 根据用户编号获取详细信息
      *
      * @param userId 用户ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:query")
     @GetMapping(value = {"/", "/{userId}"})
@@ -155,6 +171,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 新增用户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:add")
     @Log(title = "用户管理", businessType = BusinessType.INSERT)
@@ -175,6 +194,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 修改用户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:edit")
     @Log(title = "用户管理", businessType = BusinessType.UPDATE)
@@ -198,6 +220,8 @@ public class SysUserController extends BaseController {
      * 删除用户
      *
      * @param userIds 角色ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:remove")
     @Log(title = "用户管理", businessType = BusinessType.DELETE)
@@ -214,6 +238,8 @@ public class SysUserController extends BaseController {
      *
      * @param userIds 用户ID串
      * @param deptId  部门ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:query")
     @GetMapping("/optionselect")
@@ -224,6 +250,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 重置密码
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ApiEncrypt
     @SaCheckPermission("system:user:resetPwd")
@@ -239,6 +268,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 状态修改
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:edit")
     @Log(title = "用户管理", businessType = BusinessType.UPDATE)
@@ -252,6 +284,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 解锁用户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:edit")
     @Log(title = "用户解锁", businessType = BusinessType.OTHER)
@@ -275,6 +310,8 @@ public class SysUserController extends BaseController {
      * 根据用户编号获取授权角色
      *
      * @param userId 用户ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:query")
     @GetMapping("/authRole/{userId}")
@@ -293,6 +330,8 @@ public class SysUserController extends BaseController {
      *
      * @param userId  用户Id
      * @param roleIds 角色ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:edit")
     @Log(title = "用户管理", businessType = BusinessType.GRANT)
@@ -306,6 +345,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 获取部门树列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:list")
     @GetMapping("/deptTree")
@@ -315,6 +357,9 @@ public class SysUserController extends BaseController {
 
     /**
      * 获取部门下的所有用户信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:list")
     @GetMapping("/list/dept/{deptId}")

@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * 消息盒子视图对象
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class SysMessageBoxVo implements Serializable {

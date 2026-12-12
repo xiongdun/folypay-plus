@@ -18,12 +18,16 @@ import java.util.function.Function;
 /**
  * sa-token 权限管理实现类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class SaPermissionImpl implements StpInterface {
 
     /**
      * 获取菜单权限列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
@@ -32,6 +36,9 @@ public class SaPermissionImpl implements StpInterface {
 
     /**
      * 获取角色权限列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {

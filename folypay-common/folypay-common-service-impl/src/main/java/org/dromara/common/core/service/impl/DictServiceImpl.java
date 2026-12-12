@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
 /**
  * 字典服务服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Service
 public class DictServiceImpl implements DictService {
@@ -36,6 +37,8 @@ public class DictServiceImpl implements DictService {
      * @param dictValue 字典值
      * @param separator 分隔符
      * @return 字典标签
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     @Override
@@ -64,6 +67,8 @@ public class DictServiceImpl implements DictService {
      * @param dictLabel 字典标签
      * @param separator 分隔符
      * @return 字典值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     @Override
@@ -90,6 +95,8 @@ public class DictServiceImpl implements DictService {
      *
      * @param dictType 字典类型
      * @return dictValue为key，dictLabel为值组成的Map
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, String> getAllDictByDictType(String dictType) {

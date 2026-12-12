@@ -7,7 +7,8 @@ import java.lang.annotation.*;
 /**
  * 限流注解
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

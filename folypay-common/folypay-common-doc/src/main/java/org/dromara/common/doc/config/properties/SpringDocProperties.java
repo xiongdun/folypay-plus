@@ -15,7 +15,8 @@ import java.util.List;
 /**
  * swagger 配置属性
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ConfigurationProperties(prefix = "springdoc")
@@ -58,6 +59,9 @@ public class SpringDocProperties {
      * @see io.swagger.v3.oas.models.info.Info
      * <p>
      * 为了 springboot 自动生产配置提示信息，所以这里复制一个类出来
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Data
     public static class InfoProperties {

@@ -11,7 +11,8 @@ import java.util.Map;
 /**
  * 总体流程监听
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -65,6 +66,12 @@ public class ProcessEvent extends RemoteApplicationEvent {
      */
     private Boolean submit;
 
+    /**
+     * process event
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ProcessEvent() {
         super(new Object(), SpringUtils.getApplicationName(), DEFAULT_DESTINATION_FACTORY.getDestination(null));
     }

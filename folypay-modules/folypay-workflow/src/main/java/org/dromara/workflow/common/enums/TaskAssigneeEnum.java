@@ -12,7 +12,8 @@ import java.util.stream.Collectors;
 /**
  * 任务分配人枚举
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -55,6 +56,8 @@ public enum TaskAssigneeEnum {
      * @param desc 描述，用于匹配对应的枚举项
      * @return TaskAssigneeEnum 返回对应的枚举类型
      * @throws ServiceException 如果未找到匹配的枚举项
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static TaskAssigneeEnum fromDesc(String desc) {
         for (TaskAssigneeEnum type : values()) {
@@ -74,6 +77,8 @@ public enum TaskAssigneeEnum {
      * @param code 代码，用于匹配对应的枚举项
      * @return TaskAssigneeEnum 返回对应的枚举类型
      * @throws IllegalArgumentException 如果未找到匹配的枚举项
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static TaskAssigneeEnum fromCode(String code) {
         for (TaskAssigneeEnum type : values()) {
@@ -91,6 +96,8 @@ public enum TaskAssigneeEnum {
      * </p>
      *
      * @return List<String> 返回所有办理人类型的描述列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> getAssigneeTypeList() {
         return Arrays.stream(values())
@@ -105,6 +112,8 @@ public enum TaskAssigneeEnum {
      * </p>
      *
      * @return List<String> 返回所有办理人类型的代码列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> getAssigneeCodeList() {
         return Arrays.stream(values())
@@ -116,6 +125,8 @@ public enum TaskAssigneeEnum {
      * 判断当前办理人类型是否需要调用部门服务（deptService）
      *
      * @return 如果类型是 USER、DEPT 或 POST，则返回 true；否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean needsDeptService() {
         return this == USER || this == DEPT || this == POST;
@@ -126,6 +137,8 @@ public enum TaskAssigneeEnum {
      *
      * @param value 待判断字符串
      * @return 是否为 SPEL 表达式
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isSpelExpression(String value) {
         if (value == null) {

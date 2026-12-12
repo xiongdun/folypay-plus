@@ -23,7 +23,8 @@ import java.util.List;
 /**
  * 信贷客户 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -35,6 +36,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * 获取客户列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:customer:list")
     @GetMapping("/list")
@@ -44,6 +48,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * 导出客户列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "信贷客户", businessType = BusinessType.EXPORT)
     @SaCheckPermission("credit:customer:export")
@@ -55,6 +62,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * 根据客户ID获取详细信息(敏感字段脱敏)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:customer:query")
     @GetMapping("/{customerId}")
@@ -64,6 +74,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * 客户进件
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:customer:add")
     @Log(title = "信贷客户", businessType = BusinessType.INSERT)
@@ -76,6 +89,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * 修改客户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:customer:edit")
     @Log(title = "信贷客户", businessType = BusinessType.UPDATE)
@@ -88,6 +104,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * KYC认证通过
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:customer:edit")
     @Log(title = "信贷客户KYC", businessType = BusinessType.UPDATE)
@@ -99,6 +118,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * KYC认证失败
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:customer:edit")
     @Log(title = "信贷客户KYC", businessType = BusinessType.UPDATE)
@@ -110,6 +132,9 @@ public class CreditCustomerController extends BaseController {
 
     /**
      * 删除客户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:customer:remove")
     @Log(title = "信贷客户", businessType = BusinessType.DELETE)

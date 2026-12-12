@@ -8,7 +8,8 @@ import java.lang.annotation.*;
 /**
  * JSON 格式校验注解
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Documented
 @Target({ElementType.METHOD, ElementType.FIELD})

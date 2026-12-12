@@ -15,9 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
  * 默认管理员不过滤
  * 需自行根据业务重写实现
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.6.0
  * @see org.dromara.common.sensitive.core.SensitiveService
+ * @since 2026/12/12
  */
 @RestController
 @RequestMapping("/sensitive")
@@ -25,6 +26,9 @@ public class TestSensitiveController extends BaseController {
 
     /**
      * 测试数据脱敏
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/test")
     public R<TestSensitive> test() {
@@ -37,6 +41,12 @@ public class TestSensitiveController extends BaseController {
         return R.ok(testSensitive);
     }
 
+    /**
+     * TestSensitive 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Data
     static class TestSensitive {
 

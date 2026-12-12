@@ -11,7 +11,8 @@ import java.util.List;
 /**
  * 客户端管理Service接口
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ISysClientService {
 

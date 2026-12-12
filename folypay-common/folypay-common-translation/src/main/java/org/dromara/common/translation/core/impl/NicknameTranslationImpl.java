@@ -16,7 +16,8 @@ import java.util.*;
 /**
  * 用户昵称翻译实现
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AllArgsConstructor
 @TranslationType(type = TransConstant.USER_ID_TO_NICKNAME)
@@ -31,6 +32,8 @@ public class NicknameTranslationImpl implements TranslationInterface<String> {
      * @param key   用户 ID 或逗号分隔的 ID 字符串
      * @param other 额外参数
      * @return 用户昵称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String translation(Object key, String other) {
@@ -61,6 +64,8 @@ public class NicknameTranslationImpl implements TranslationInterface<String> {
      * @param keys  用户 ID 集合
      * @param other 额外参数
      * @return 用户 ID 与用户昵称映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Object, String> translationBatch(Set<Object> keys, String other) {

@@ -16,7 +16,8 @@ import java.util.List;
 /**
  * 部门表 sys_dept
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

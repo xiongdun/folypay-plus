@@ -7,7 +7,8 @@ import lombok.NoArgsConstructor;
 /**
  * 风控决策结果
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor
@@ -24,10 +25,22 @@ public class RiskResult {
      */
     private String result;
 
+    /**
+     * pass
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static RiskResult pass(Integer score) {
         return new RiskResult(score, "PASS");
     }
 
+    /**
+     * reject
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static RiskResult reject(Integer score) {
         return new RiskResult(score, "REJECT");
     }

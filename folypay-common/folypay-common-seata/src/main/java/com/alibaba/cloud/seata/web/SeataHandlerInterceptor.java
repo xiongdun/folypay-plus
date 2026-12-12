@@ -25,19 +25,27 @@ import org.slf4j.LoggerFactory;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
- * @author xiaojing
+ * @author xiongdun
  * <p>
  * Seata HandlerInterceptor, Convert Seata information into
  * @see io.seata.core.context.RootContext from http request's header in
  * {@link org.springframework.web.servlet.HandlerInterceptor#preHandle(HttpServletRequest, HttpServletResponse, Object)},
  * And clean up Seata information after servlet method invocation in
  * {@link org.springframework.web.servlet.HandlerInterceptor#afterCompletion(HttpServletRequest, HttpServletResponse, Object, Exception)}
+ *
+ * @since 2026/12/12
  */
 public class SeataHandlerInterceptor implements HandlerInterceptor {
 
     private static final Logger log = LoggerFactory
         .getLogger(SeataHandlerInterceptor.class);
 
+    /**
+     * pre handle
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response,
                              Object handler) {
@@ -57,6 +65,12 @@ public class SeataHandlerInterceptor implements HandlerInterceptor {
         return true;
     }
 
+    /**
+     * after completion
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response,
                                 Object handler, Exception e) {

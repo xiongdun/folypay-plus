@@ -5,7 +5,8 @@ import com.github.yulichang.toolkit.JoinWrappers;
 /**
  * MyBatis-Plus 查询构造器入口。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public final class QueryBuilder {
 
@@ -18,6 +19,8 @@ public final class QueryBuilder {
      * @param entityClass 实体类型
      * @param <T>         实体类型
      * @return Lambda 查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> LambdaQueryBuilder<T> lambda(Class<T> entityClass) {
         return new LambdaQueryBuilder<>(new AggregateLambdaQueryWrapper<>(entityClass));
@@ -29,6 +32,8 @@ public final class QueryBuilder {
      * @param entityClass 主表实体类型
      * @param <T>         主表实体类型
      * @return MPJ Lambda 联表查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> LambdaJoinQueryBuilder<T> lambdaJoin(Class<T> entityClass) {
         return new LambdaJoinQueryBuilder<>(JoinWrappers.lambda(entityClass));
@@ -41,6 +46,8 @@ public final class QueryBuilder {
      * @param entityClass 主表实体类型
      * @param <T>         主表实体类型
      * @return MPJ Lambda 联表查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> LambdaJoinQueryBuilder<T> lambdaJoin(String alias, Class<T> entityClass) {
         return new LambdaJoinQueryBuilder<>(JoinWrappers.lambda(alias, entityClass));

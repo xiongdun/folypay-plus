@@ -20,7 +20,8 @@ import java.util.Map;
 /**
  * 还款流水 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -28,6 +29,12 @@ public class RepayRecordServiceImpl extends ServiceImpl<RepayRecordMapper, Repay
 
     private final RepayRecordMapper recordMapper;
 
+    /**
+     * select page record list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<RepayRecordVo> selectPageRecordList(RepayRecordBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<RepayRecord> lqw = buildQueryWrapper(bo);
@@ -35,6 +42,12 @@ public class RepayRecordServiceImpl extends ServiceImpl<RepayRecordMapper, Repay
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select by loan contract id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<RepayRecordVo> selectByLoanContractId(Long loanContractId) {
         return recordMapper.selectVoList(QueryBuilder.lambda(RepayRecord.class)

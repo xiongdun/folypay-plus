@@ -11,7 +11,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 单据状态变更记录 biz_status_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

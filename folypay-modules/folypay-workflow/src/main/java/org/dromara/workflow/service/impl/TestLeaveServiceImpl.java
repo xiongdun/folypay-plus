@@ -45,8 +45,8 @@ import java.util.Map;
 /**
  * 请假Service业务层处理
  *
- * @author may
- * @date 2023-07-21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -63,6 +63,8 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
      *
      * @param leaveDays 待判断的变量（可不传自行返回true或false）
      * @return boolean
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean eval(Integer leaveDays) {
         if (leaveDays < 2) {
@@ -73,6 +75,9 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
 
     /**
      * 查询请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public TestLeaveVo queryById(Long id) {
@@ -92,6 +97,9 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
 
     /**
      * 查询请假列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<TestLeaveVo> queryPageList(TestLeaveBo bo, PageQuery pageQuery) {
@@ -102,6 +110,9 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
 
     /**
      * 查询请假列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<TestLeaveVo> queryList(TestLeaveBo bo) {
@@ -120,6 +131,9 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
 
     /**
      * 新增请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public TestLeaveVo insertByBo(TestLeaveBo bo) {
@@ -138,6 +152,12 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
         return MapstructUtils.convert(add, TestLeaveVo.class);
     }
 
+    /**
+     * submit and flow start
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Transactional(rollbackFor = Exception.class)
     @Override
     public TestLeaveVo submitAndFlowStart(TestLeaveBo bo) {
@@ -171,6 +191,9 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
 
     /**
      * 修改请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public TestLeaveVo updateByBo(TestLeaveBo bo) {
@@ -181,6 +204,9 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
 
     /**
      * 批量删除请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -196,6 +222,8 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
      * 兼容演示流程 demo_ 与原请假流程 leave 前缀。
      *
      * @param processEvent 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener(condition = "#processEvent.flowCode.startsWith('demo') || #processEvent.flowCode.startsWith('leave')")
     public void processHandler(ProcessEvent processEvent) {
@@ -241,6 +269,8 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
      * }
      *
      * @param processTaskEvent 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener(condition = "#processTaskEvent.flowCode.startsWith('demo') || #processTaskEvent.flowCode.startsWith('leave')")
     public void processTaskHandler(ProcessTaskEvent processTaskEvent) {
@@ -253,6 +283,8 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
      * 兼容演示流程 demo_ 与原请假流程 leave 前缀。
      *
      * @param processDeleteEvent 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener(condition = "#processDeleteEvent.flowCode.startsWith('demo') || #processDeleteEvent.flowCode.startsWith('leave')")
     public void processDeleteHandler(ProcessDeleteEvent processDeleteEvent) {

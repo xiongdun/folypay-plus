@@ -7,7 +7,8 @@ import org.dromara.credit.domain.vo.CreditLineLogVo;
 /**
  * 额度变动流水 数据层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface CreditLineLogMapper extends BaseMapperPlus<CreditLineLog, CreditLineLogVo> {
 

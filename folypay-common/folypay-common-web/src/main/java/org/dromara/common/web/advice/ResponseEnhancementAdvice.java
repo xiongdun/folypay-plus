@@ -13,6 +13,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
  * 响应体统一增强拦截器。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RestControllerAdvice
 @RequiredArgsConstructor
@@ -20,12 +23,24 @@ public class ResponseEnhancementAdvice implements ResponseBodyAdvice<Object> {
 
     private final JsonValueEnhancer jsonValueEnhancer;
 
+    /**
+     * supports
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean supports(@NonNull MethodParameter returnType,
                             @NonNull Class<? extends HttpMessageConverter<?>> converterType) {
         return jsonValueEnhancer.supports(converterType);
     }
 
+    /**
+     * before body write
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Object beforeBodyWrite(Object body,
                                   @NonNull MethodParameter returnType,

@@ -60,7 +60,8 @@ import java.util.*;
 /**
  * 流程实例 服务层实现
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -84,6 +85,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      *
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowInstanceVo> selectRunningInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
@@ -98,6 +101,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      *
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowInstanceVo> selectFinishInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
@@ -112,6 +117,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      *
      * @param businessId 业务id
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstanceVo queryByBusinessId(Long businessId) {
@@ -172,6 +179,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 根据业务id查询流程实例
      *
      * @param businessId 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstance selectInstByBusinessId(String businessId) {
@@ -185,6 +194,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 按照实例id查询流程实例
      *
      * @param instanceId 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstance selectInstById(Long instanceId) {
@@ -195,6 +206,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 按照实例id查询流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowInstance> selectInstListByIdList(List<Long> instanceIds) {
@@ -205,6 +218,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 按照业务id删除流程实例
      *
      * @param businessIds 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -218,6 +233,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 按照实例id删除流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -231,6 +248,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 按照实例id删除已完成的流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -244,6 +263,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 撤销流程
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -278,6 +299,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      *
      * @param instanceBo 流程实例
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowInstanceVo> selectCurrentInstanceList(FlowInstanceBo instanceBo, PageQuery pageQuery) {
@@ -291,6 +314,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 获取流程图,流程记录
      *
      * @param businessId 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Object> flowHisTaskList(String businessId) {
@@ -303,6 +328,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * @param instanceId 流程实例 ID，可为空
      * @param businessId 业务 ID，可为空
      * @return 流程图与办理记录
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Object> flowHisTaskList(Long instanceId, String businessId) {
@@ -366,6 +393,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      *
      * @param instanceId 实例id
      * @param status     状态
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void updateStatus(Long instanceId, String status) {
@@ -378,6 +407,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 获取流程变量
      *
      * @param instanceId 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Object> instanceVariable(Long instanceId) {
@@ -396,6 +427,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 设置流程变量
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -419,6 +452,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      *
      * @param instanceId 实例id
      * @param variable   流程变量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void setVariable(Long instanceId, Map<String, Object> variable) {
@@ -433,6 +468,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 按任务id查询实例
      *
      * @param taskId 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstance selectByTaskId(Long taskId) {
@@ -452,6 +489,8 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
      * 作废流程
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

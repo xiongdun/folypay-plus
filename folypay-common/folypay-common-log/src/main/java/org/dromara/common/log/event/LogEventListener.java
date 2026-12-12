@@ -23,7 +23,8 @@ import org.springframework.stereotype.Component;
 /**
  * 异步调用日志服务
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @Slf4j
@@ -36,6 +37,9 @@ public class LogEventListener {
 
     /**
      * 保存系统日志记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void saveLog(OperLogEvent operLogEvent) {
@@ -45,6 +49,9 @@ public class LogEventListener {
 
     /**
      * 保存系统访问记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void saveLoginInfo(LoginInfoEvent loginInfoEvent) {

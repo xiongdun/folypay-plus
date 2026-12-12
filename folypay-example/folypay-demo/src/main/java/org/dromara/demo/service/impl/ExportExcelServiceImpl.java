@@ -24,12 +24,19 @@ import java.util.stream.Collectors;
 /**
  * 导出下拉框Excel示例
  *
- * @author Emil.Zhang
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Service
 @RequiredArgsConstructor
 public class ExportExcelServiceImpl implements IExportExcelService {
 
+    /**
+     * export with options
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void exportWithOptions(HttpServletResponse response) {
         // 创建表格数据，业务中一般通过数据库查询
@@ -211,6 +218,12 @@ public class ExportExcelServiceImpl implements IExportExcelService {
         });
     }
 
+    /**
+     * custom export
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void customExport(HttpServletResponse response) {
         ExcelBuilder.writer(ExportDemoVo.class).sheetName("自定义导出").toResponse(response, wrapper -> {
@@ -265,6 +278,9 @@ public class ExportExcelServiceImpl implements IExportExcelService {
 
     /**
      * 模拟的数据库省市县
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Data
     private static class DemoCityData {
@@ -285,6 +301,12 @@ public class ExportExcelServiceImpl implements IExportExcelService {
          */
         private DemoCityData pData;
 
+        /**
+         * demo city data
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public DemoCityData(Integer id, Integer pid, String name) {
             this.id = id;
             this.pid = pid;

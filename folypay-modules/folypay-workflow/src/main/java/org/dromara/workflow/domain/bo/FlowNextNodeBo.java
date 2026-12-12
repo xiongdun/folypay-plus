@@ -11,7 +11,8 @@ import java.util.Objects;
 /**
  * 下一节点信息
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowNextNodeBo implements Serializable {
@@ -28,6 +29,12 @@ public class FlowNextNodeBo implements Serializable {
      */
     private Map<String, Object> variables;
 
+    /**
+     * get variables
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public Map<String, Object> getVariables() {
         if (variables == null) {
             return new HashMap<>(16);

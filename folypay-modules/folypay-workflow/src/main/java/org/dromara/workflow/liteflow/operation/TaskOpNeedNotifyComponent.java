@@ -9,12 +9,19 @@ import org.dromara.workflow.domain.context.TaskOperationContext;
 /**
  * 判断任务操作后是否进入消息通知分支。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @LiteflowComponent("taskOpNeedNotify")
 public class TaskOpNeedNotifyComponent extends NodeBooleanComponent {
 
+    /**
+     * process boolean
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean processBoolean() {
         TaskOperationContext context = getContextBean(TaskOperationContext.class);

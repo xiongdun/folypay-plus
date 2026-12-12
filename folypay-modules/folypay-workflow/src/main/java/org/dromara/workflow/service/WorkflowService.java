@@ -13,7 +13,8 @@ import java.util.Map;
 /**
  * 通用 工作流服务
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface WorkflowService {
 

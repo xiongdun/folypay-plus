@@ -30,7 +30,8 @@ import java.time.Duration;
 /**
  * 验证码操作处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Validated
@@ -42,6 +43,9 @@ public class CaptchaController {
 
     /**
      * 生成验证码
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/code")
     public R<CaptchaVo> getCode() {
@@ -57,6 +61,9 @@ public class CaptchaController {
     /**
      * 生成验证码
      * 独立方法避免验证码关闭之后仍然走限流
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     public CaptchaVo getCodeImpl() {

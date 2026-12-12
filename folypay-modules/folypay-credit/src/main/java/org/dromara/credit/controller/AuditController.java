@@ -16,7 +16,8 @@ import java.util.Map;
 /**
  * 审计回放 信息操作处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -28,6 +29,9 @@ public class AuditController extends BaseController {
 
     /**
      * 按业务单据回放全链路留痕(节点执行/审批/状态变更/额度流水/催收)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("credit:audit:trace")
     @GetMapping("/trace/{bizType}/{bizNo}")

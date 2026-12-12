@@ -5,7 +5,8 @@ import lombok.Data;
 /**
  * 验证码信息
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class CaptchaVo {

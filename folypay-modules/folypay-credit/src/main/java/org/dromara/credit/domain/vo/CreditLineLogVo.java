@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
 /**
  * 额度变动流水视图对象 credit_line_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CreditLineLog.class)

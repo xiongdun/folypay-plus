@@ -19,7 +19,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * 解密请求参数工具类
  *
- * @author wdhcr
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class DecryptRequestBodyWrapper extends HttpServletRequestWrapper {
 
@@ -32,6 +33,8 @@ public class DecryptRequestBodyWrapper extends HttpServletRequestWrapper {
      * @param privateKey RSA 私钥
      * @param headerFlag 加密密钥请求头
      * @throws IOException 读取请求体异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public DecryptRequestBodyWrapper(HttpServletRequest request, String privateKey, String headerFlag) throws IOException {
         super(request);
@@ -48,6 +51,12 @@ public class DecryptRequestBodyWrapper extends HttpServletRequestWrapper {
         body = decryptBody.getBytes(StandardCharsets.UTF_8);
     }
 
+    /**
+     * get reader
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public BufferedReader getReader() {
         Charset charset = Charset.forName(getCharacterEncoding());
@@ -55,46 +64,100 @@ public class DecryptRequestBodyWrapper extends HttpServletRequestWrapper {
     }
 
 
+    /**
+     * get content length
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public int getContentLength() {
         return body.length;
     }
 
+    /**
+     * get content length long
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public long getContentLengthLong() {
         return body.length;
     }
 
+    /**
+     * get content type
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getContentType() {
         return MediaType.APPLICATION_JSON_VALUE;
     }
 
 
+    /**
+     * get input stream
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public ServletInputStream getInputStream() {
         final ByteArrayInputStream bais = new ByteArrayInputStream(body);
         return new ServletInputStream() {
+            /**
+             * read
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public int read() {
                 return bais.read();
             }
 
+            /**
+             * available
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public int available() {
                 return bais.available();
             }
 
+            /**
+             * is finished
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public boolean isFinished() {
                 return bais.available() == 0;
             }
 
+            /**
+             * is ready
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public boolean isReady() {
                 return true;
             }
 
+            /**
+             * set read listener
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public void setReadListener(ReadListener readListener) {
 

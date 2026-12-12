@@ -22,7 +22,8 @@ import static org.mockito.Mockito.when;
 /**
  * 还款计划单元测试(逾期判定与罚息计算)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class RepayScheduleServiceImplTest {

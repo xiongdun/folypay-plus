@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
 /**
  * 用户信息视图对象 sys_user
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class ProfileUserVo implements Serializable {

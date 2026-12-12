@@ -13,8 +13,14 @@ import java.util.concurrent.*;
 /**
  * 线程池配置
  *
- * @author Lion Li
+ * @author xiongdun
  **/
+/**
+ * ThreadPoolConfig 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @AutoConfiguration
 public class ThreadPoolConfig {
@@ -58,6 +64,9 @@ public class ThreadPoolConfig {
      * 如果超时, 则调用shutdownNow, 取消在workQueue中Pending的任务,并中断所有阻塞函数.
      * 如果仍然超時，則強制退出.
      * 另对在shutdown时线程本身被调用中断做了处理.
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PreDestroy
     public void destroy() {
@@ -85,6 +94,9 @@ public class ThreadPoolConfig {
 
     /**
      * 打印线程异常信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void printException(Runnable r, Throwable t) {
         if (t == null && r instanceof Future<?> future) {

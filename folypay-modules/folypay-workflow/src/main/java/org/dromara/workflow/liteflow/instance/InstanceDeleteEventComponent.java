@@ -21,7 +21,8 @@ import java.util.function.Function;
 /**
  * 校验实例删除权限并发布业务删除事件。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -32,6 +33,12 @@ public class InstanceDeleteEventComponent extends NodeComponent {
     private final DefService defService;
     private final FlowProcessEventHandler flowProcessEventHandler;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         InstanceDeleteContext context = getContextBean(InstanceDeleteContext.class);

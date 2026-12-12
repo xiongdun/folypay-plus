@@ -15,7 +15,8 @@ import java.net.UnknownHostException;
 /**
  * 增强网络相关工具类
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -26,6 +27,8 @@ public class NetUtils extends NetUtil {
      *
      * @param ip IP地址
      * @return 是否为IPv6地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isIPv6(String ip) {
         try {
@@ -49,6 +52,8 @@ public class NetUtils extends NetUtil {
      *
      * @param ip IP地址
      * @return 是否为内网地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isInnerIPv6(String ip) {
         try {
@@ -78,6 +83,8 @@ public class NetUtils extends NetUtil {
      *
      * @param ip IP地址
      * @return 是否为IPv4地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isIPv4(String ip) {
         return RegexUtils.isMatch(PatternPool.IPV4, ip);
@@ -89,6 +96,8 @@ public class NetUtils extends NetUtil {
      * @param rule     IP规则
      * @param clientIp 客户端IP
      * @return 是否匹配
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isMatchIpRule(String rule, String clientIp) {
         if (StringUtils.isBlank(rule) || StringUtils.isBlank(clientIp)) {
@@ -117,6 +126,8 @@ public class NetUtils extends NetUtil {
      * @param cidr     CIDR规则
      * @param clientIp 客户端IP
      * @return 是否命中
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isMatchCidr(String cidr, String clientIp) {
         try {

@@ -16,6 +16,9 @@ import java.util.*;
 
 /**
  * 翻译响应处理器。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Order(0)
@@ -40,6 +43,8 @@ public class TranslationJsonFieldProcessor implements JsonFieldProcessor {
      * 构造翻译响应处理器。
      *
      * @param translations 翻译实现列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public TranslationJsonFieldProcessor(List<TranslationInterface<?>> translations) {
         Map<String, TranslationInterface<?>> map = new LinkedHashMap<>(translations.size());
@@ -57,6 +62,8 @@ public class TranslationJsonFieldProcessor implements JsonFieldProcessor {
      *
      * @param fieldContext 字段上下文
      * @return true 需要处理 false 无需处理
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean supports(JsonFieldContext fieldContext) {
@@ -68,6 +75,8 @@ public class TranslationJsonFieldProcessor implements JsonFieldProcessor {
      *
      * @param fieldContext 字段上下文
      * @param context      响应增强上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void collect(JsonFieldContext fieldContext, JsonEnhancementContext context) {
@@ -88,6 +97,8 @@ public class TranslationJsonFieldProcessor implements JsonFieldProcessor {
      * 根据收集到的原始值执行批量翻译，并将翻译结果写入响应增强上下文。
      *
      * @param context 响应增强上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void prepare(JsonEnhancementContext context) {
@@ -118,6 +129,8 @@ public class TranslationJsonFieldProcessor implements JsonFieldProcessor {
      * @param value        当前字段值
      * @param context      响应增强上下文
      * @return 翻译后的字段值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Object process(JsonFieldContext fieldContext, Object value, JsonEnhancementContext context) {
@@ -188,6 +201,8 @@ public class TranslationJsonFieldProcessor implements JsonFieldProcessor {
      *
      * @param type  翻译类型
      * @param other 额外参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     private record TranslationBatchKey(String type, String other) {
     }

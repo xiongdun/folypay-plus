@@ -7,7 +7,8 @@ import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
  * 支持追加聚合查询字段的 Lambda 查询包装器。
  *
  * @param <T> 实体类型
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 class AggregateLambdaQueryWrapper<T> extends LambdaQueryWrapper<T> {
 
@@ -75,6 +76,12 @@ class AggregateLambdaQueryWrapper<T> extends LambdaQueryWrapper<T> {
         return columnToString(column);
     }
 
+    /**
+     * get sql select
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getSqlSelect() {
         if (aggregateSqlSelect != null) {
@@ -83,6 +90,12 @@ class AggregateLambdaQueryWrapper<T> extends LambdaQueryWrapper<T> {
         return super.getSqlSelect();
     }
 
+    /**
+     * clear
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void clear() {
         super.clear();

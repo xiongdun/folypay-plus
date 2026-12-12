@@ -5,7 +5,8 @@ import java.io.Serial;
 /**
  * S3对象存储异常
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class S3StorageException extends RuntimeException {
 
@@ -16,6 +17,8 @@ public class S3StorageException extends RuntimeException {
      * 使用异常消息构造 S3 对象存储异常。
      *
      * @param message 异常消息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public S3StorageException(String message) {
         super(message);
@@ -26,6 +29,8 @@ public class S3StorageException extends RuntimeException {
      *
      * @param message 异常消息
      * @param cause   异常原因
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public S3StorageException(String message, Throwable cause) {
         super(message, cause);
@@ -35,6 +40,8 @@ public class S3StorageException extends RuntimeException {
      * 使用异常原因构造 S3 对象存储异常。
      *
      * @param cause 异常原因
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public S3StorageException(Throwable cause) {
         super(cause);
@@ -47,6 +54,8 @@ public class S3StorageException extends RuntimeException {
      * @param cause              异常原因
      * @param enableSuppression  是否启用抑制
      * @param writableStackTrace 是否写入堆栈
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public S3StorageException(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
         super(message, cause, enableSuppression, writableStackTrace);
@@ -57,6 +66,8 @@ public class S3StorageException extends RuntimeException {
      *
      * @param message 异常消息
      * @return S3 对象存储异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static S3StorageException form(String message) {
         return new S3StorageException(message);
@@ -68,6 +79,8 @@ public class S3StorageException extends RuntimeException {
      * @param message 异常消息
      * @param cause   异常原因
      * @return S3 对象存储异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static S3StorageException form(String message, Throwable cause) {
         return new S3StorageException(message, cause);
@@ -78,6 +91,8 @@ public class S3StorageException extends RuntimeException {
      *
      * @param cause 异常原因
      * @return S3 对象存储异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static S3StorageException form(Throwable cause) {
         return new S3StorageException(cause);
@@ -91,6 +106,8 @@ public class S3StorageException extends RuntimeException {
      * @param enableSuppression  是否启用抑制
      * @param writableStackTrace 是否写入堆栈
      * @return S3 对象存储异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static S3StorageException form(String message, Throwable cause, boolean enableSuppression, boolean writableStackTrace) {
         return new S3StorageException(message, cause, enableSuppression, writableStackTrace);

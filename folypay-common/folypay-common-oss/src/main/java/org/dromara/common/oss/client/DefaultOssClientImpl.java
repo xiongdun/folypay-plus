@@ -21,7 +21,8 @@ import java.util.concurrent.Executors;
 /**
  * 默认S3存储客户端实现类。
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class DefaultOssClientImpl extends AbstractOssClientImpl {
 
@@ -30,6 +31,8 @@ public class DefaultOssClientImpl extends AbstractOssClientImpl {
      *
      * @param clientId 客户端 ID
      * @param config   S3 存储客户端配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public DefaultOssClientImpl(String clientId, OssClientConfig config) {
         super(clientId, config);

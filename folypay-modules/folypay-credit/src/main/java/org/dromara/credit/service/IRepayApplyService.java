@@ -8,7 +8,8 @@ import org.dromara.credit.domain.vo.RepayApplyVo;
 /**
  * 还款申请 服务层
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface IRepayApplyService {
 

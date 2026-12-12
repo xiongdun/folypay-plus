@@ -15,8 +15,8 @@ import java.util.List;
 /**
  * 社会化关系Service业务层处理
  *
- * @author thiszhc
- * @date 2023-06-12
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -29,6 +29,8 @@ public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial
      *
      * @param id 社会化关系的唯一标识符
      * @return 返回与给定ID对应的SysSocialVo对象，如果未找到则返回null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysSocialVo queryById(String id) {
@@ -40,6 +42,8 @@ public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial
      *
      * @param bo 用于过滤查询条件的SysSocialBo对象
      * @return 返回符合条件的SysSocialVo对象列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysSocialVo> queryList(SysSocialBo bo) {
@@ -55,6 +59,8 @@ public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial
      *
      * @param userId 用户的唯一标识符
      * @return 返回与给定用户ID相关联的SysSocialVo对象列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysSocialVo> queryListByUserId(Long userId) {
@@ -66,6 +72,8 @@ public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial
      *
      * @param bo 包含新增授权关系信息的SysSocialBo对象
      * @return 返回新增操作的结果，成功返回true，失败返回false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean insertByBo(SysSocialBo bo) {
@@ -87,6 +95,8 @@ public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial
      *
      * @param bo 包含更新信息的SysSocialBo对象
      * @return 返回更新操作的结果，成功返回true，失败返回false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean updateByBo(SysSocialBo bo) {
@@ -107,6 +117,8 @@ public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial
      *
      * @param id 要删除的社会化关系的唯一标识符
      * @return 返回删除操作的结果，成功返回true，失败返回false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean deleteWithValidById(Long id) {
@@ -118,6 +130,8 @@ public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial
      *
      * @param authId 认证ID
      * @return 返回包含SysSocial和用户信息的SysSocialVo对象列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysSocialVo> selectByAuthId(String authId) {

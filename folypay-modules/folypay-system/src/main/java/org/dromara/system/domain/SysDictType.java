@@ -9,7 +9,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 字典类型表 sys_dict_type
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

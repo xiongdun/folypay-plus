@@ -15,7 +15,8 @@ import java.util.Optional;
  * Spring AI 已经负责 MCP Client 的创建、初始化与连接管理，本模板只做项目内常用调用封装，
  * 避免业务模块直接遍历 `McpSyncClient` 或重复处理返回结构。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 public class McpClientTemplate {
@@ -26,6 +27,8 @@ public class McpClientTemplate {
      * 查询所有已连接 MCP Server 的工具列表。
      *
      * @return Server 名称与工具名称列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, List<String>> listTools() {
         Map<String, List<String>> result = new LinkedHashMap<>();
@@ -44,6 +47,8 @@ public class McpClientTemplate {
      * @param toolName  工具名称
      * @param arguments 工具参数
      * @return 各 Server 的工具调用结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, McpToolCallResult> callTool(String toolName, Map<String, Object> arguments) {
         Map<String, McpToolCallResult> result = new LinkedHashMap<>();
@@ -61,6 +66,8 @@ public class McpClientTemplate {
      * @param toolName   工具名称
      * @param arguments  工具参数
      * @return 工具调用结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<McpToolCallResult> callTool(String serverName, String toolName, Map<String, Object> arguments) {
         return findClient(serverName)
@@ -72,6 +79,8 @@ public class McpClientTemplate {
      *
      * @param uri 资源地址
      * @return 各 Server 的资源内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, McpResourceReadResult> readResource(String uri) {
         Map<String, McpResourceReadResult> result = new LinkedHashMap<>();
@@ -88,6 +97,8 @@ public class McpClientTemplate {
      * @param serverName Server 名称
      * @param uri        资源地址
      * @return 资源内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<McpResourceReadResult> readResource(String serverName, String uri) {
         return findClient(serverName)
@@ -99,6 +110,8 @@ public class McpClientTemplate {
      *
      * @param serverName Server 名称
      * @return MCP Client
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Optional<McpSyncClient> findClient(String serverName) {
         return mcpSyncClients.stream()
@@ -110,6 +123,8 @@ public class McpClientTemplate {
      * 查询已连接的 MCP Client。
      *
      * @return MCP Client 列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public List<McpSyncClient> getClients() {
         return mcpSyncClients;

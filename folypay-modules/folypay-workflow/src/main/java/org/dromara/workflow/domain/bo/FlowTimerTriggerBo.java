@@ -11,8 +11,8 @@ import java.util.Map;
  * <p>只对 TIMER_START 事件的等待记录生效；补发只创建一次实例，不读取也不推进等待记录，
  * 定时任务的下次触发时间不受影响。</p>
  *
- * @author may
- * @since 2026/10/21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowTimerTriggerBo implements Serializable {

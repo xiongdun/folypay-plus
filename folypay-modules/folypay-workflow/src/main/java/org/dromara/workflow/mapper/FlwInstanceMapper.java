@@ -9,8 +9,8 @@ import org.dromara.workflow.domain.vo.FlowInstanceVo;
 /**
  * 实例信息Mapper接口
  *
- * @author may
- * @date 2024-03-02
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface FlwInstanceMapper extends MPJBaseMapper<FlowInstance> {
 

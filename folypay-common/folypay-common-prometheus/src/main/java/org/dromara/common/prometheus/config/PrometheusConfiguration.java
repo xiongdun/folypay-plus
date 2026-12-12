@@ -9,11 +9,18 @@ import org.springframework.context.annotation.Bean;
 /**
  * prometheus 配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 public class PrometheusConfiguration {
 
+    /**
+     * configurer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public MeterRegistryCustomizer<MeterRegistry> configurer(@Value("${spring.application.name}") String applicationName) {
         return (registry) -> registry.config().commonTags("application", applicationName);

@@ -8,6 +8,12 @@ import java.lang.reflect.Field;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * EnumPatternValidatorTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("EnumPatternValidator 单元测试")
 class EnumPatternValidatorTest {
 
@@ -51,6 +57,12 @@ class EnumPatternValidatorTest {
         return validator;
     }
 
+    /**
+     * Status 枚举
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private enum Status {
         ENABLED(1), DISABLED(2);
 
@@ -69,12 +81,20 @@ class EnumPatternValidatorTest {
          * 返回供枚举校验器读取的测试状态码。
          *
          * @return 状态码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Integer getCode() {
             return code;
         }
     }
 
+    /**
+     * ValidationTarget 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class ValidationTarget {
         @EnumPattern(type = Status.class, fieldName = "code")
         private Integer status;

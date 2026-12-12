@@ -16,8 +16,8 @@ import java.util.List;
 /**
  * 社会化关系
  *
- * @author thiszhc
- * @date 2023-06-16
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -29,6 +29,9 @@ public class SysSocialController extends BaseController {
 
     /**
      * 查询社会化关系列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/list")
     public R<List<SysSocialVo>> list() {

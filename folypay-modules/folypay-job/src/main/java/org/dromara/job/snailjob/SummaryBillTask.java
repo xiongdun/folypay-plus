@@ -15,12 +15,19 @@ import java.math.BigDecimal;
  * DAG工作流任务-模拟汇总账单任务
  * <a href="https://juejin.cn/post/7487860254114644019"></a>
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @JobExecutor(name = "summaryBillTask")
 public class SummaryBillTask {
 
+    /**
+     * job execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ExecuteResult jobExecute(JobArgs jobArgs) throws InterruptedException {
         // 获得微信账单
         BigDecimal wechatAmount = BigDecimal.valueOf(0);

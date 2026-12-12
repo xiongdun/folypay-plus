@@ -19,8 +19,9 @@ import java.util.Set;
 /**
  * Excel 导入监听
  *
- * @author Yjoioooo
- * @author Lion Li
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @NoArgsConstructor
@@ -50,6 +51,8 @@ public class DefaultExcelListener<T> extends AnalysisEventListener<T> implements
      * 构造 Excel 导入监听器。
      *
      * @param isValidate 是否执行 Validator 校验
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public DefaultExcelListener(boolean isValidate) {
         this.isValidate = isValidate;
@@ -60,6 +63,8 @@ public class DefaultExcelListener<T> extends AnalysisEventListener<T> implements
      *
      * @param isValidate 是否执行 Validator 校验
      * @param failFast   发生异常时是否立即终止读取
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public DefaultExcelListener(boolean isValidate, boolean failFast) {
         this.isValidate = isValidate;
@@ -71,6 +76,8 @@ public class DefaultExcelListener<T> extends AnalysisEventListener<T> implements
      *
      * @param exception ExcelDataConvertException
      * @param context   Excel 上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void onException(Exception exception, AnalysisContext context) throws Exception {
@@ -103,12 +110,24 @@ public class DefaultExcelListener<T> extends AnalysisEventListener<T> implements
         }
     }
 
+    /**
+     * invoke head map
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void invokeHeadMap(Map<Integer, String> headMap, AnalysisContext context) {
         this.headMap = headMap;
         log.debug("解析到一条表头数据: {}", JsonUtils.toJsonString(headMap));
     }
 
+    /**
+     * invoke
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void invoke(T data, AnalysisContext context) {
         if (isValidate) {
@@ -117,11 +136,23 @@ public class DefaultExcelListener<T> extends AnalysisEventListener<T> implements
         excelResult.getList().add(data);
     }
 
+    /**
+     * do after all analysed
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void doAfterAllAnalysed(AnalysisContext context) {
         log.debug("所有数据解析完成！");
     }
 
+    /**
+     * get excel result
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public ExcelResult<T> getExcelResult() {
         return excelResult;

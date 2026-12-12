@@ -3,7 +3,8 @@ package org.dromara.workflow.common.enums;
 /**
  * 节点扩展属性枚举
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface NodeExtEnum {
 

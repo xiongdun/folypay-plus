@@ -3,7 +3,8 @@ package org.dromara.common.translation.constant;
 /**
  * 翻译常量
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface TransConstant {
 

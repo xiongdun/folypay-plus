@@ -6,7 +6,8 @@ import lombok.Data;
 /**
  * 登录验证信息
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class LoginVo {

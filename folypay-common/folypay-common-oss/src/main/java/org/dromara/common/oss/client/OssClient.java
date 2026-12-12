@@ -38,7 +38,8 @@ import java.util.function.Function;
  * 另一套通过无前缀方法使用默认存储桶。
  * </p>
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface OssClient extends AutoCloseable {
 

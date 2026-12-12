@@ -40,7 +40,8 @@ import java.util.Set;
 /**
  * 全局任务办理监听
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Component
@@ -58,6 +59,8 @@ public class WorkflowGlobalListener implements GlobalListener {
      * 创建监听器，任务创建时执行
      *
      * @param listenerVariable 监听器变量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void create(ListenerVariable listenerVariable) {
@@ -68,6 +71,8 @@ public class WorkflowGlobalListener implements GlobalListener {
      * 开始监听器，任务开始办理时执行
      *
      * @param listenerVariable 监听器变量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void start(ListenerVariable listenerVariable) {
@@ -88,6 +93,8 @@ public class WorkflowGlobalListener implements GlobalListener {
      * 分派监听器，动态修改代办任务信息
      *
      * @param listenerVariable 监听器变量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void assignment(ListenerVariable listenerVariable) {
@@ -158,6 +165,8 @@ public class WorkflowGlobalListener implements GlobalListener {
      * 完成监听器，当前任务完成后执行
      *
      * @param listenerVariable 监听器变量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void finish(ListenerVariable listenerVariable) {

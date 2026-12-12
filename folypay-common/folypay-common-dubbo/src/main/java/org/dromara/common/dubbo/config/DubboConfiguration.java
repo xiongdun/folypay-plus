@@ -11,6 +11,9 @@ import org.springframework.context.annotation.PropertySource;
 
 /**
  * dubbo 配置类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @EnableConfigurationProperties(DubboCustomProperties.class)
@@ -26,6 +29,9 @@ public class DubboConfiguration {
 
     /**
      * dubbo自定义IP注入(避免IP不正确问题)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public BeanFactoryPostProcessor customBeanFactoryPostProcessor() {
@@ -34,6 +40,9 @@ public class DubboConfiguration {
 
     /**
      * 异常处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public DubboExceptionHandler dubboExceptionHandler() {

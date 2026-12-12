@@ -11,6 +11,8 @@ import java.util.List;
  * @param instanceId  流程实例 ID
  * @param messageType 消息类型
  * @param notice      通知内容
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record WorkflowTaskMessageEvent(String flowName, Long instanceId, List<String> messageType, String notice) {
 

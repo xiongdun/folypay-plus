@@ -22,7 +22,8 @@ import java.util.List;
 /**
  * 操作日志记录
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -34,6 +35,9 @@ public class SysOperlogController extends BaseController {
 
     /**
      * 获取操作日志记录列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:operlog:list")
     @GetMapping("/list")
@@ -43,6 +47,9 @@ public class SysOperlogController extends BaseController {
 
     /**
      * 导出操作日志记录列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "操作日志", businessType = BusinessType.EXPORT)
     @SaCheckPermission("monitor:operlog:export")
@@ -56,6 +63,8 @@ public class SysOperlogController extends BaseController {
      * 批量删除操作日志记录
      *
      * @param operIds 日志ids
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "操作日志", businessType = BusinessType.DELETE)
     @SaCheckPermission("monitor:operlog:remove")
@@ -66,6 +75,9 @@ public class SysOperlogController extends BaseController {
 
     /**
      * 清理操作日志记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:operlog:remove")
     @Log(title = "操作日志", businessType = BusinessType.CLEAN)

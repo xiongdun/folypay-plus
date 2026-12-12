@@ -15,7 +15,8 @@ import java.util.Arrays;
 /**
  * 邮件发送案例
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -29,6 +30,8 @@ public class MailSendController {
      * @param to      接收人
      * @param subject 标题
      * @param text    内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/sendSimpleMessage")
     public R<Void> sendSimpleMessage(String to, String subject, String text) {
@@ -42,6 +45,8 @@ public class MailSendController {
      * @param to      接收人
      * @param subject 标题
      * @param text    内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/sendMessageWithAttachment")
     public R<Void> sendMessageWithAttachment(String to, String subject, String text) {
@@ -56,6 +61,8 @@ public class MailSendController {
      * @param to      接收人
      * @param subject 标题
      * @param text    内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/sendMessageWithAttachments")
     public R<Void> sendMessageWithAttachments(String to, String subject, String text) {

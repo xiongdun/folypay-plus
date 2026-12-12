@@ -4,6 +4,9 @@ import lombok.Data;
 
 /**
  * 文档实体
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class Document {

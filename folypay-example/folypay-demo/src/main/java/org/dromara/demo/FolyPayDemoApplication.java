@@ -7,10 +7,17 @@ import org.springframework.boot.context.metrics.buffering.BufferingApplicationSt
 /**
  * 演示模块
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @SpringBootApplication
 public class FolyPayDemoApplication {
+    /**
+     * main
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(FolyPayDemoApplication.class);
         application.setApplicationStartup(new BufferingApplicationStartup(2048));

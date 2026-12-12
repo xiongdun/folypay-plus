@@ -17,7 +17,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 /**
  * SSE 控制器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RestController
 @ConditionalOnMessageTransport("sse")
@@ -30,6 +31,8 @@ public class SseController implements DisposableBean {
      * 建立当前登录用户的 SSE 连接。
      *
      * @return SSE 发射器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping(value = "${message.path:/resource/message}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter connect(HttpServletResponse response) {
@@ -43,6 +46,8 @@ public class SseController implements DisposableBean {
      * 关闭当前登录用户的 SSE 连接。
      *
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaIgnore
     @GetMapping(value = "${message.path:/resource/message}/close")
@@ -96,6 +101,8 @@ public class SseController implements DisposableBean {
      * 容器销毁时释放资源占位实现。
      *
      * @throws Exception 销毁异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void destroy() throws Exception {

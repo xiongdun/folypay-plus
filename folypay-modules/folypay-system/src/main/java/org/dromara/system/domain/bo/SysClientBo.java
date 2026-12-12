@@ -17,7 +17,8 @@ import java.util.Map;
 /**
  * 授权管理业务对象 sys_client
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = SysClient.class, reverseConvertGenerate = false)

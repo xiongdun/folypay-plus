@@ -12,7 +12,8 @@ import org.dromara.workflow.domain.bo.TaskOperationBo;
  * <p>
  * 用于在委派、转办、加签、减签链路中传递操作类型、任务、节点和办理参数。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class TaskOperationContext {

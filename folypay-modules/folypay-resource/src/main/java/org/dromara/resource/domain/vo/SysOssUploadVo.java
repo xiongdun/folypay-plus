@@ -8,7 +8,8 @@ import java.io.Serializable;
 /**
  * 上传对象信息
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class SysOssUploadVo implements Serializable {

@@ -11,7 +11,8 @@ import java.util.Base64;
 /**
  * Actuator Basic Auth 认证过滤器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class ActuatorAuthFilter implements Filter {
 
@@ -29,6 +30,8 @@ public class ActuatorAuthFilter implements Filter {
      *
      * @param username 认证用户名
      * @param password 认证密码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public ActuatorAuthFilter(String username, String password) {
         this.username = username;
@@ -43,6 +46,8 @@ public class ActuatorAuthFilter implements Filter {
      * @param filterChain     过滤器链
      * @throws IOException      IO 异常
      * @throws ServletException Servlet 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) throws IOException, ServletException {
@@ -77,6 +82,8 @@ public class ActuatorAuthFilter implements Filter {
      * 初始化过滤器。
      *
      * @param filterConfig 过滤器配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void init(FilterConfig filterConfig) {
@@ -84,6 +91,9 @@ public class ActuatorAuthFilter implements Filter {
 
     /**
      * 销毁过滤器。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void destroy() {

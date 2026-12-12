@@ -24,7 +24,8 @@ import static org.mockito.Mockito.when;
 /**
  * 额度账户单元测试(占用/释放/冻结/可用额度校验)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class CreditLineServiceImplTest {

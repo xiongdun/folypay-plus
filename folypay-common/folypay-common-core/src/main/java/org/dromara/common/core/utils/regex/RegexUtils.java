@@ -9,7 +9,8 @@ import org.dromara.common.core.constant.RegexConstants;
 /**
  * 正则相关工具类
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RegexUtils extends ReUtil {
@@ -21,6 +22,8 @@ public final class RegexUtils extends ReUtil {
      * @param regex        用于匹配的正则表达式，可以使用 {@link RegexConstants} 中定义的常量
      * @param defaultInput 如果没有匹配时返回的默认值
      * @return 如果找到匹配的部分，则返回匹配的部分，否则返回默认值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String extractFromString(String input, String regex, String defaultInput) {
         try {

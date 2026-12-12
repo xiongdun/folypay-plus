@@ -13,7 +13,8 @@ import java.util.Map;
 /**
  * 额度变动流水业务对象 credit_line_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CreditLineLog.class, reverseConvertGenerate = false)

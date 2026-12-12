@@ -12,7 +12,8 @@ import java.io.Serial;
 /**
  * 基础异常
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -42,22 +43,52 @@ public class BaseException extends RuntimeException {
      */
     private String defaultMessage;
 
+    /**
+     * base exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public BaseException(String module, String code, Object[] args) {
         this(module, code, args, null);
     }
 
+    /**
+     * base exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public BaseException(String module, String defaultMessage) {
         this(module, null, null, defaultMessage);
     }
 
+    /**
+     * base exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public BaseException(String code, Object[] args) {
         this(null, code, args, null);
     }
 
+    /**
+     * base exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public BaseException(String defaultMessage) {
         this(null, null, null, defaultMessage);
     }
 
+    /**
+     * get message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getMessage() {
         String message = null;

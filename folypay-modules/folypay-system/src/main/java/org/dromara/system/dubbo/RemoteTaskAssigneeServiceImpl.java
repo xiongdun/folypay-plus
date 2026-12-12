@@ -29,7 +29,8 @@ import java.util.Map;
 /**
  * 工作流设计器获取任务执行人
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -47,6 +48,8 @@ public class RemoteTaskAssigneeServiceImpl implements RemoteTaskAssigneeService 
      *
      * @param taskQuery 查询条件
      * @return 办理人
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteTaskAssigneeVo selectRolesByTaskAssigneeList(RemoteTaskAssigneeBo taskQuery) {
@@ -70,6 +73,8 @@ public class RemoteTaskAssigneeServiceImpl implements RemoteTaskAssigneeService 
      *
      * @param taskQuery 查询条件
      * @return 办理人
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteTaskAssigneeVo selectPostsByTaskAssigneeList(RemoteTaskAssigneeBo taskQuery) {
@@ -94,6 +99,8 @@ public class RemoteTaskAssigneeServiceImpl implements RemoteTaskAssigneeService 
      *
      * @param taskQuery 查询条件
      * @return 办理人
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteTaskAssigneeVo selectDeptsByTaskAssigneeList(RemoteTaskAssigneeBo taskQuery) {
@@ -118,6 +125,8 @@ public class RemoteTaskAssigneeServiceImpl implements RemoteTaskAssigneeService 
      *
      * @param taskQuery 查询条件
      * @return 办理人
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteTaskAssigneeVo selectUsersByTaskAssigneeList(RemoteTaskAssigneeBo taskQuery) {

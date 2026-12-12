@@ -9,7 +9,8 @@ import java.io.Serializable;
 /**
  * 社会化关系业务对象 sys_social
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor

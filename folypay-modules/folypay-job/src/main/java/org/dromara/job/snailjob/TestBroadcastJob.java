@@ -13,7 +13,8 @@ import org.springframework.stereotype.Component;
  * 广播任务
  * <a href="https://juejin.cn/post/7422948006150438950"></a>
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Component
@@ -23,6 +24,12 @@ public class TestBroadcastJob {
     @Value("${snail-job.port}")
     private int clientPort;
 
+    /**
+     * job execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ExecuteResult jobExecute(JobArgs jobArgs) {
         int randomInt = RandomUtil.randomInt(100);
         log.info("随机数: {}", randomInt);

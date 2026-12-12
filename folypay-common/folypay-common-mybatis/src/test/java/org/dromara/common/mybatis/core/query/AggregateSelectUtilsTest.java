@@ -7,6 +7,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * AggregateSelectUtilsTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("AggregateSelectUtils 单元测试")
 class AggregateSelectUtilsTest {
 
@@ -47,6 +53,12 @@ class AggregateSelectUtilsTest {
         assertThrows(RuntimeException.class, () -> AggregateSelectUtils.checkAlias("total value"));
     }
 
+    /**
+     * TestEntity 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class TestEntity {
 
         private Long totalValue;
@@ -55,6 +67,8 @@ class AggregateSelectUtilsTest {
          * 提供 Lambda 属性解析使用的测试 getter。
          *
          * @return 测试聚合值
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getTotalValue() {
             return totalValue;

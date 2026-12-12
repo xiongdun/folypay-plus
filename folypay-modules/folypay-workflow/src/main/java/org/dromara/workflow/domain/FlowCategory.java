@@ -15,8 +15,8 @@ import java.util.List;
 /**
  * 流程分类对象 wf_category
  *
- * @author may
- * @date 2023-06-27
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

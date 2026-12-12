@@ -18,7 +18,8 @@ import java.time.LocalDateTime;
  * LiteFlow 节点执行留痕切面
  * 在每个审批节点执行前后自动记录 flow_node_log(节点/单据/耗时/结果/失败原因), 实现可审计
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Aspect
@@ -30,6 +31,9 @@ public class FlowNodeLogAspect {
 
     /**
      * 拦截所有 LiteFlow 节点的 process 执行, 记录节点执行日志
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Around("execution(* com.yomahub.liteflow.core.NodeComponent.process())")
     public Object around(ProceedingJoinPoint pjp) throws Throwable {

@@ -15,7 +15,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 /**
  * api 解密自动配置
  *
- * @author wdhcr
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ApiDecryptProperties.class)
@@ -37,6 +38,12 @@ public class ApiDecryptAutoConfiguration {
         order = FilterRegistrationBean.HIGHEST_PRECEDENCE,
         dispatcherTypes = DispatcherType.REQUEST
     )
+    /**
+     * crypto filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public CryptoFilter cryptoFilter(ApiDecryptProperties properties,
                                      RequestMappingHandlerMapping requestMappingHandlerMapping,
                                      HandlerExceptionResolver handlerExceptionResolver) {

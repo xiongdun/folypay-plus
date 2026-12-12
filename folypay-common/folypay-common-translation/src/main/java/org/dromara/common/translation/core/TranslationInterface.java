@@ -11,7 +11,8 @@ import java.util.function.Function;
 /**
  * 翻译接口 (实现类需标注 {@link TranslationType} 注解标明翻译类型)
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface TranslationInterface<T> {
 

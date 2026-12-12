@@ -16,7 +16,8 @@ import java.util.Set;
 /**
  * 字典翻译实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AllArgsConstructor
 @TranslationType(type = TransConstant.DICT_TYPE_TO_LABEL)
@@ -30,6 +31,8 @@ public class DictTypeTranslationImpl implements TranslationInterface<String> {
      * @param key   字典值
      * @param other 字典类型
      * @return 字典标签
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String translation(Object key, String other) {
@@ -45,6 +48,8 @@ public class DictTypeTranslationImpl implements TranslationInterface<String> {
      * @param keys  字典值集合
      * @param other 字典类型
      * @return 字典值与字典标签映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Object, String> translationBatch(Set<Object> keys, String other) {

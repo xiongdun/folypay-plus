@@ -17,9 +17,9 @@ import java.util.Map;
 /**
  * 对象存储配置业务对象 sys_oss_config
  *
- * @author Lion Li
- * @author 孤舟烟雨
- * @date 2021-08-13
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = SysOssConfig.class, reverseConvertGenerate = false)

@@ -26,7 +26,8 @@ import java.util.Map;
 /**
  * 还款计划 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -34,6 +35,12 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
 
     private final RepayScheduleMapper scheduleMapper;
 
+    /**
+     * select page schedule list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<RepayScheduleVo> selectPageScheduleList(RepayScheduleBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<RepaySchedule> lqw = buildQueryWrapper(bo);
@@ -41,6 +48,12 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select by loan contract id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<RepayScheduleVo> selectByLoanContractId(Long loanContractId) {
         return scheduleMapper.selectVoList(QueryBuilder.lambda(RepaySchedule.class)
@@ -49,6 +62,12 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
             .build());
     }
 
+    /**
+     * overdue
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void overdue(Long scheduleId, BigDecimal overdueRate, BigDecimal lateFee) {
         RepaySchedule s = scheduleMapper.selectById(scheduleId);

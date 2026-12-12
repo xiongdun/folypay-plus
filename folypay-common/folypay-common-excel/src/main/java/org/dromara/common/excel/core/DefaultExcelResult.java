@@ -9,8 +9,9 @@ import java.util.List;
 /**
  * 默认excel返回对象
  *
- * @author Yjoioooo
- * @author Lion Li
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class DefaultExcelResult<T> implements ExcelResult<T> {
 
@@ -26,26 +27,56 @@ public class DefaultExcelResult<T> implements ExcelResult<T> {
     @Setter
     private List<String> errorList;
 
+    /**
+     * default excel result
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public DefaultExcelResult() {
         this.list = new ArrayList<>();
         this.errorList = new ArrayList<>();
     }
 
+    /**
+     * default excel result
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public DefaultExcelResult(List<T> list, List<String> errorList) {
         this.list = list;
         this.errorList = errorList;
     }
 
+    /**
+     * default excel result
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public DefaultExcelResult(ExcelResult<T> excelResult) {
         this.list = excelResult.getList();
         this.errorList = excelResult.getErrorList();
     }
 
+    /**
+     * get list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<T> getList() {
         return list;
     }
 
+    /**
+     * get error list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<String> getErrorList() {
         return errorList;
@@ -55,6 +86,8 @@ public class DefaultExcelResult<T> implements ExcelResult<T> {
      * 获取导入回执
      *
      * @return 导入回执
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String getAnalysis() {

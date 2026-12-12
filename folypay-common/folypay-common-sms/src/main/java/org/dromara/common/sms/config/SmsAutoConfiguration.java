@@ -11,11 +11,18 @@ import org.springframework.context.annotation.Primary;
 /**
  * 短信配置类
  *
- * @author Feng
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration(after = {RedisConfiguration.class})
 public class SmsAutoConfiguration {
 
+    /**
+     * sms dao
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Primary
     @Bean
     public SmsDao smsDao() {
@@ -24,6 +31,9 @@ public class SmsAutoConfiguration {
 
     /**
      * 异常处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SmsExceptionHandler smsExceptionHandler() {

@@ -27,7 +27,8 @@ import java.util.List;
 /**
  * 公告 服务层实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -42,6 +43,8 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
      * @param notice    查询条件
      * @param pageQuery 分页参数
      * @return 通知公告分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysNoticeVo> selectPageNoticeList(SysNoticeBo notice, PageQuery pageQuery) {
@@ -55,6 +58,8 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
      *
      * @param noticeId 公告ID
      * @return 公告信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysNoticeVo selectNoticeById(Long noticeId) {
@@ -66,6 +71,8 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
      *
      * @param notice 公告信息
      * @return 公告集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysNoticeVo> selectNoticeList(SysNoticeBo notice) {
@@ -91,6 +98,8 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
      *
      * @param bo 公告信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int insertNotice(SysNoticeBo bo) {
@@ -105,6 +114,8 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
      *
      * @param bo 公告信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int updateNotice(SysNoticeBo bo) {
@@ -117,6 +128,8 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
      *
      * @param noticeId 公告ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteNoticeById(Long noticeId) {
@@ -128,6 +141,8 @@ public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice
      *
      * @param noticeIds 需要删除的公告ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteNoticeByIds(Long[] noticeIds) {

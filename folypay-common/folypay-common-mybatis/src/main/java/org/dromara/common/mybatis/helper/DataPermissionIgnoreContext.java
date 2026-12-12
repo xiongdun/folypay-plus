@@ -13,6 +13,9 @@ import java.util.Deque;
 
 /**
  * 数据权限忽略状态适配器。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class DataPermissionIgnoreContext {

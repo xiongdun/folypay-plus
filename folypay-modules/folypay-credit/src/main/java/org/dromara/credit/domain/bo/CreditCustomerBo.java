@@ -15,7 +15,8 @@ import java.util.Map;
 /**
  * 信贷客户业务对象 credit_customer
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CreditCustomer.class, reverseConvertGenerate = false)

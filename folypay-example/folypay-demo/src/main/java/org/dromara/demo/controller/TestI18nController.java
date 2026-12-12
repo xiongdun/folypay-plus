@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 测试国际化
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RestController
@@ -29,6 +30,8 @@ public class TestI18nController {
      * 测试使用 user.register.success
      *
      * @param code 国际化code
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping()
     public R<Void> get(String code) {
@@ -40,6 +43,9 @@ public class TestI18nController {
      * 不传值 分别查看异常返回
      * <p>
      * 测试使用 not.null
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/test1")
     public R<Void> test1(@NotBlank(message = "{not.null}") String str) {
@@ -51,12 +57,21 @@ public class TestI18nController {
      * 不传值 分别查看异常返回
      * <p>
      * 测试使用 not.null
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/test2")
     public R<TestI18nBo> test2(@Validated TestI18nBo bo) {
         return R.ok(bo);
     }
 
+    /**
+     * TestI18nBo 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Data
     public static class TestI18nBo {
 

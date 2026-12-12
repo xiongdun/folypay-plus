@@ -16,8 +16,8 @@ import java.util.List;
  * 事件类型留空时按 {@link #timerOnly} 决定是否只查定时类事件。数据来自引擎 flow_event_wait，
  * 本对象只读，不含写操作字段。</p>
  *
- * @author may
- * @since 2026/10/21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowEventWaitBo implements Serializable {
@@ -97,6 +97,8 @@ public class FlowEventWaitBo implements Serializable {
      * 转换为引擎查询条件。
      *
      * @return 引擎只读查询条件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public EventWaitQuery toQuery() {
         EventWaitQuery query = new EventWaitQuery();

@@ -9,6 +9,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * PlusSpringCacheManagerTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("PlusSpringCacheManager 单元测试")
 class PlusSpringCacheManagerTest {
 

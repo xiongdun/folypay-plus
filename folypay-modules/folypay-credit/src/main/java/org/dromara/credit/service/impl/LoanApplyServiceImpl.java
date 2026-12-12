@@ -36,7 +36,8 @@ import java.util.Map;
 /**
  * 用信申请 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -49,6 +50,12 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
     private final ICreditLineService lineService;
     private final RepayPlanEngine repayPlanEngine;
 
+    /**
+     * select page apply list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<LoanApplyVo> selectPageApplyList(LoanApplyBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<LoanApply> lqw = buildQueryWrapper(bo);
@@ -56,6 +63,12 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select apply by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public LoanApplyVo selectApplyById(Long loanApplyId) {
         return applyMapper.selectVoById(loanApplyId);
@@ -74,6 +87,12 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             .build();
     }
 
+    /**
+     * insert apply
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void insertApply(LoanApplyBo bo) {
         LoanApply apply = MapstructUtils.convert(bo, LoanApply.class);
@@ -83,17 +102,35 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         applyMapper.insert(apply);
     }
 
+    /**
+     * update apply
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void updateApply(LoanApplyBo bo) {
         LoanApply apply = MapstructUtils.convert(bo, LoanApply.class);
         applyMapper.updateById(apply);
     }
 
+    /**
+     * delete apply by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void deleteApplyByIds(List<Long> loanApplyIds) {
         applyMapper.deleteByIds(loanApplyIds);
     }
 
+    /**
+     * approve
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void approve(LoanApplyBo bo) {
         LoanApply apply = applyMapper.selectById(bo.getLoanApplyId());
@@ -111,6 +148,12 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         applyMapper.updateById(apply);
     }
 
+    /**
+     * disburse
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void disburse(Long loanApplyId) {

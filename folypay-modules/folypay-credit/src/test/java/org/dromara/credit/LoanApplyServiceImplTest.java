@@ -33,7 +33,8 @@ import static org.mockito.Mockito.when;
 /**
  * 用信申请单元测试(审批/放款/额度联动)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class LoanApplyServiceImplTest {

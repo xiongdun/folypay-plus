@@ -25,7 +25,8 @@ import java.util.Map;
 /**
  * 消息记录服务实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -69,6 +70,8 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
      *
      * @param userId 用户ID
      * @return 分类消息盒子数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysMessageBoxVo queryMessageBox(Long userId) {
@@ -84,6 +87,8 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
      *
      * @param payload 消息推送体
      * @return 回填消息ID后的消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PushPayloadDTO storeAll(PushPayloadDTO payload) {
@@ -96,6 +101,8 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
      * @param userIds 用户ID集合
      * @param payload 消息推送体
      * @return 回填消息ID后的消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PushPayloadDTO storeUsers(List<Long> userIds, PushPayloadDTO payload) {

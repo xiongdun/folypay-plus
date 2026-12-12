@@ -11,7 +11,8 @@ import java.lang.reflect.Field;
 /**
  * 加密上下文工厂。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class EncryptContextFactory {
 
@@ -21,6 +22,8 @@ public class EncryptContextFactory {
      * 构造加密上下文工厂。
      *
      * @param defaultProperties 默认加密配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public EncryptContextFactory(EncryptorProperties defaultProperties) {
         this.defaultProperties = defaultProperties;
@@ -31,6 +34,8 @@ public class EncryptContextFactory {
      *
      * @param field 加密字段
      * @return 加密上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public EncryptContext create(Field field) {
         EncryptField encryptField = field.getAnnotation(EncryptField.class);

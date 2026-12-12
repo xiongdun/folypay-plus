@@ -23,7 +23,8 @@ import java.util.List;
  * WebSocket 请求处理器
  * 处理WebSocket连接建立、消息接收、异常、断开等全生命周期事件
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Slf4j
@@ -44,6 +45,8 @@ public class PlusWebSocketHandler extends AbstractWebSocketHandler {
      * 校验用户登录信息，注册会话
      *
      * @param session WebSocket会话
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
@@ -121,6 +124,9 @@ public class PlusWebSocketHandler extends AbstractWebSocketHandler {
     /**
      * 传输异常处理
      * 记录异常日志
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
@@ -137,6 +143,9 @@ public class PlusWebSocketHandler extends AbstractWebSocketHandler {
     /**
      * 连接关闭后触发
      * 注销用户会话
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
@@ -156,6 +165,9 @@ public class PlusWebSocketHandler extends AbstractWebSocketHandler {
     /**
      * 是否支持分片消息
      * 关闭：不支持分片传输
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean supportsPartialMessages() {

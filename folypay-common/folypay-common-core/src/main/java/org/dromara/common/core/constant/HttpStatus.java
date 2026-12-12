@@ -3,7 +3,8 @@ package org.dromara.common.core.constant;
 /**
  * 返回状态码
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface HttpStatus {
     /**

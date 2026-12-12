@@ -33,7 +33,8 @@ import static org.mockito.Mockito.when;
 /**
  * 还款申请单元测试(扣款核销分离/核销/恢复额度/结清)
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ExtendWith(MockitoExtension.class)
 class RepayApplyServiceImplTest {

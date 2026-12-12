@@ -16,7 +16,8 @@ import java.util.stream.Collectors;
 /**
  * 对接 prometheus
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestController
@@ -28,6 +29,9 @@ public class PrometheusController {
 
     /**
      * 从注册中心获取所有服务组装成 prometheus 的数据结构
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/sd")
     public List<Map<String, Object>> sd() {
@@ -61,6 +65,8 @@ public class PrometheusController {
      * 接收 prometheus 报警消息
      *
      * @param message 消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/alerts")
     public ResponseEntity<Void> alerts(@RequestBody String message) {

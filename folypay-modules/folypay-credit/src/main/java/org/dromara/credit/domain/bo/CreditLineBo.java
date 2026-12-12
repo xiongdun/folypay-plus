@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * 额度账户业务对象 credit_line
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CreditLine.class, reverseConvertGenerate = false)

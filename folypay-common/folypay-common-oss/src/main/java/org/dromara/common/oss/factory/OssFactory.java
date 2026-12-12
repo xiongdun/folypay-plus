@@ -20,7 +20,8 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * S3存储客户端工厂
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class OssFactory {
@@ -30,6 +31,9 @@ public class OssFactory {
 
     /**
      * 获取默认实例
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OssClient instance() {
         // 获取redis 默认类型
@@ -42,6 +46,9 @@ public class OssFactory {
 
     /**
      * 根据类型获取实例
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OssClient instance(String configKey) {
         if (StringUtils.isBlank(configKey)) {
@@ -73,6 +80,9 @@ public class OssFactory {
 
     /**
      * 移除实例
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean remove(String configKey) {
         if (StringUtils.isBlank(configKey)) {

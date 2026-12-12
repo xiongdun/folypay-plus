@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 用信申请 loan_apply
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

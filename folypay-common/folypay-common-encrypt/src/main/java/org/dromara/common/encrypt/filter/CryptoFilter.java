@@ -22,7 +22,8 @@ import java.io.IOException;
 /**
  * Crypto 过滤器
  *
- * @author wdhcr
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class CryptoFilter implements Filter {
     private final ApiDecryptProperties properties;
@@ -35,6 +36,8 @@ public class CryptoFilter implements Filter {
      * @param properties                   API 解密配置
      * @param requestMappingHandlerMapping 请求映射处理器
      * @param handlerExceptionResolver     异常处理器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public CryptoFilter(ApiDecryptProperties properties,
                         RequestMappingHandlerMapping requestMappingHandlerMapping,
@@ -46,6 +49,12 @@ public class CryptoFilter implements Filter {
         EncryptUtils.validateRsaPrivateKey(properties.getPrivateKey());
     }
 
+    /**
+     * do filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
         HttpServletRequest servletRequest = (HttpServletRequest) request;
@@ -116,6 +125,12 @@ public class CryptoFilter implements Filter {
         return null;
     }
 
+    /**
+     * destroy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void destroy() {
     }

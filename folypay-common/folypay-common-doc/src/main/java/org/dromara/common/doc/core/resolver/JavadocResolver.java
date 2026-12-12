@@ -8,8 +8,9 @@ import org.springframework.web.method.HandlerMethod;
 /**
  * Javadoc解析器接口
  *
- * @author echo
- * @author 秋辞未寒
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface JavadocResolver extends Comparable<JavadocResolver>, Ordered {
 

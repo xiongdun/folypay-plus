@@ -16,13 +16,20 @@ import org.springframework.stereotype.Component;
  * 当前实现只落日志，够演示与排查用；接真实中间件时在这里改成发 MQ / 调用外部接口，
  * 注意本方法与流程状态更新在同一事务边界内，需要可靠投递请自行引入 Outbox。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
 @Component
 public class WorkflowEventPublisher implements EventPublisher {
 
+    /**
+     * publish
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void publish(EventMessage message) {
         log.info("收到流程消息事件: eventName={}, eventType={}, definitionId={}, instanceId={}, nodeCode={}, payload={}",

@@ -14,7 +14,8 @@ import static org.dromara.common.core.constant.HttpStatus.SUCCESS;
  * 响应信息主体
  *
  * @param <T> 响应数据的泛型类型
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor
@@ -43,6 +44,8 @@ public class R<T> implements Serializable {
      *
      * @param <T> 响应数据的泛型类型
      * @return 成功响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> ok() {
         return restResult(null, SUCCESS, "操作成功");
@@ -54,6 +57,8 @@ public class R<T> implements Serializable {
      * @param data 业务数据
      * @param <T>  响应数据的泛型类型
      * @return 成功响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> ok(T data) {
         return restResult(data, SUCCESS, "操作成功");
@@ -65,6 +70,8 @@ public class R<T> implements Serializable {
      * @param data 业务数据
      * @param <T>  响应数据的泛型类型
      * @return 成功响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> data(T data) {
         return restResult(data, SUCCESS, "操作成功");
@@ -76,6 +83,8 @@ public class R<T> implements Serializable {
      * @param msg 自定义提示信息
      * @param <T> 响应数据的泛型类型
      * @return 成功响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> ok(String msg) {
         return restResult(null, SUCCESS, msg);
@@ -88,6 +97,8 @@ public class R<T> implements Serializable {
      * @param data 业务数据
      * @param <T>  响应数据的泛型类型
      * @return 成功响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> ok(String msg, T data) {
         return restResult(data, SUCCESS, msg);
@@ -98,6 +109,8 @@ public class R<T> implements Serializable {
      *
      * @param <T> 响应数据的泛型类型
      * @return 失败响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> fail() {
         return restResult(null, ERROR, "操作失败");
@@ -109,6 +122,8 @@ public class R<T> implements Serializable {
      * @param msg 自定义提示信息
      * @param <T> 响应数据的泛型类型
      * @return 失败响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> fail(String msg) {
         return restResult(null, ERROR, msg);
@@ -120,6 +135,8 @@ public class R<T> implements Serializable {
      * @param data 业务数据
      * @param <T>  响应数据的泛型类型
      * @return 失败响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> fail(T data) {
         return restResult(data, ERROR, "操作失败");
@@ -132,6 +149,8 @@ public class R<T> implements Serializable {
      * @param data 业务数据
      * @param <T>  响应数据的泛型类型
      * @return 失败响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> fail(String msg, T data) {
         return restResult(data, ERROR, msg);
@@ -144,6 +163,8 @@ public class R<T> implements Serializable {
      * @param msg  自定义提示信息
      * @param <T>  响应数据的泛型类型
      * @return 失败响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> fail(int code, String msg) {
         return restResult(null, code, msg);
@@ -155,6 +176,8 @@ public class R<T> implements Serializable {
      * @param msg 自定义提示信息
      * @param <T> 响应数据的泛型类型
      * @return 警告响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> warn(String msg) {
         return restResult(null, HttpStatus.WARN, msg);
@@ -167,6 +190,8 @@ public class R<T> implements Serializable {
      * @param data 业务数据
      * @param <T>  响应数据的泛型类型
      * @return 警告响应结果对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> R<T> warn(String msg, T data) {
         return restResult(data, HttpStatus.WARN, msg);
@@ -195,6 +220,8 @@ public class R<T> implements Serializable {
      * @param ret 响应结果对象
      * @param <T> 响应数据的泛型类型
      * @return true=失败，false=成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> Boolean isError(R<T> ret) {
         return !isSuccess(ret);
@@ -206,6 +233,8 @@ public class R<T> implements Serializable {
      * @param ret 响应结果对象
      * @param <T> 响应数据的泛型类型
      * @return true=成功，false=失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> Boolean isSuccess(R<T> ret) {
         return ret != null && SUCCESS == ret.getCode();

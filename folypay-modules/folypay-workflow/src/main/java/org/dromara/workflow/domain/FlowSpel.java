@@ -12,8 +12,8 @@ import java.io.Serial;
 /**
  * 流程spel表达式定义对象 flow_spel
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

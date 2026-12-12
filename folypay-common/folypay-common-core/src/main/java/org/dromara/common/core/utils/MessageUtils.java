@@ -9,7 +9,8 @@ import org.springframework.context.i18n.LocaleContextHolder;
 /**
  * 获取i18n资源文件
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class MessageUtils {
@@ -22,6 +23,8 @@ public class MessageUtils {
      * @param code 消息键
      * @param args 参数
      * @return 获取国际化翻译值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String message(String code, Object... args) {
         try {

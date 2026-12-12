@@ -16,7 +16,8 @@ import java.util.List;
 /**
  * 字典服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -31,6 +32,8 @@ public class RemoteDictServiceImpl implements RemoteDictService {
      * @param dictType 字典类型
      * @return RemoteDictTypeVo
      * @see org.dromara.system.domain.convert.SysDictTypeVoConvert
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteDictTypeVo selectDictTypeByType(String dictType) {
@@ -44,6 +47,8 @@ public class RemoteDictServiceImpl implements RemoteDictService {
      * @param dictType 字典类型
      * @return 字典数据集合信息
      * @see org.dromara.system.domain.convert.SysDictDataVoConvert
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteDictDataVo> selectDictDataByType(String dictType) {

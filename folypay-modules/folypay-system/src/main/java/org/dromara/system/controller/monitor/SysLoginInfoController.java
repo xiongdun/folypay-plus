@@ -25,7 +25,8 @@ import java.util.List;
 /**
  * 系统访问记录
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -37,6 +38,9 @@ public class SysLoginInfoController extends BaseController {
 
     /**
      * 获取系统访问记录列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:logininfo:list")
     @GetMapping("/list")
@@ -46,6 +50,9 @@ public class SysLoginInfoController extends BaseController {
 
     /**
      * 导出系统访问记录列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "登录日志", businessType = BusinessType.EXPORT)
     @SaCheckPermission("monitor:logininfo:export")
@@ -59,6 +66,8 @@ public class SysLoginInfoController extends BaseController {
      * 批量删除登录日志
      *
      * @param infoIds 日志ids
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:logininfo:remove")
     @Log(title = "登录日志", businessType = BusinessType.DELETE)
@@ -69,6 +78,9 @@ public class SysLoginInfoController extends BaseController {
 
     /**
      * 清理系统访问记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:logininfo:remove")
     @Log(title = "登录日志", businessType = BusinessType.CLEAN)
@@ -79,6 +91,12 @@ public class SysLoginInfoController extends BaseController {
         return R.ok();
     }
 
+    /**
+     * unlock
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @SaCheckPermission("monitor:logininfo:unlock")
     @Log(title = "账户解锁", businessType = BusinessType.OTHER)
     @RepeatSubmit()

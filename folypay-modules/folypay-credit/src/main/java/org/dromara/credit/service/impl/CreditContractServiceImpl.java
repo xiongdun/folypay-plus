@@ -19,7 +19,8 @@ import java.util.Map;
 /**
  * 授信合同 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -27,6 +28,12 @@ public class CreditContractServiceImpl extends ServiceImpl<CreditContractMapper,
 
     private final CreditContractMapper contractMapper;
 
+    /**
+     * select page contract list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<CreditContractVo> selectPageContractList(CreditContractBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<CreditContract> lqw = buildQueryWrapper(bo);
@@ -34,11 +41,23 @@ public class CreditContractServiceImpl extends ServiceImpl<CreditContractMapper,
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select contract by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CreditContractVo selectContractById(Long contractId) {
         return contractMapper.selectVoById(contractId);
     }
 
+    /**
+     * select contract by apply id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CreditContractVo selectContractByApplyId(Long applyId) {
         return contractMapper.selectVoOne(QueryBuilder.lambda(CreditContract.class)

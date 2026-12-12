@@ -39,7 +39,8 @@ import java.util.Map;
 /**
  * 还款申请 服务层实现
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -52,6 +53,12 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
     private final ICreditLineService lineService;
     private final WriteOffEngine writeOffEngine;
 
+    /**
+     * select page apply list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<RepayApplyVo> selectPageApplyList(RepayApplyBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<RepayApply> lqw = buildQueryWrapper(bo);
@@ -59,6 +66,12 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * select apply by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public RepayApplyVo selectApplyById(Long repayApplyId) {
         return applyMapper.selectVoById(repayApplyId);
@@ -77,6 +90,12 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
             .build();
     }
 
+    /**
+     * insert apply
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void insertApply(RepayApplyBo bo) {
         RepayApply apply = MapstructUtils.convert(bo, RepayApply.class);
@@ -87,6 +106,12 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         applyMapper.insert(apply);
     }
 
+    /**
+     * deduct
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void deduct(Long repayApplyId) {
         RepayApply apply = applyMapper.selectById(repayApplyId);
@@ -99,6 +124,12 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         applyMapper.updateById(apply);
     }
 
+    /**
+     * verify
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void verify(Long repayApplyId) {

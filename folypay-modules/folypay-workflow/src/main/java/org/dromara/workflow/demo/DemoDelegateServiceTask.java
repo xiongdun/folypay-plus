@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
  * 节点配置写 {@code {"type":"delegateExpression","expression":"#{@demoDelegateServiceTask}"}}，
  * 引擎按 SpEL 从容器取出本 Bean 后调用 {@code execute}。Bean 名即表达式里的名字，改名会打断已发布的定义。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -24,6 +25,12 @@ public class DemoDelegateServiceTask implements ServiceTaskHandler {
 
     private final DemoOrderService demoOrderService;
 
+    /**
+     * execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void execute(ServiceTaskContext context) {
         log.info("服务任务[delegateExpression 模式]开始执行: instanceId={}, nodeCode={}",

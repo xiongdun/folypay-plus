@@ -16,12 +16,19 @@ import java.math.BigDecimal;
  * DAG工作流任务-模拟支付宝账单任务
  * <a href="https://juejin.cn/post/7487860254114644019"></a>
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @JobExecutor(name = "alipayBillTask")
 public class AlipayBillTask {
 
+    /**
+     * job execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ExecuteResult jobExecute(JobArgs jobArgs) throws InterruptedException {
         BillDTO billDTO = new BillDTO();
         billDTO.setBillId(23456789L);

@@ -6,7 +6,8 @@ import lombok.Getter;
 /**
  * 信贷产品状态
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor

@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * WebSocket 握手拦截器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class PlusWebSocketInterceptor implements HandshakeInterceptor {
 
@@ -23,6 +24,8 @@ public class PlusWebSocketInterceptor implements HandshakeInterceptor {
      *
      * @param attributes 用于传递到 WebSocketSession 的属性集合
      * @return 是否允许握手（true=允许，false=拒绝）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler wsHandler,
@@ -37,6 +40,9 @@ public class PlusWebSocketInterceptor implements HandshakeInterceptor {
     /**
      * 握手完成后触发
      * 此处无需处理，留空即可
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler wsHandler, Exception exception) {

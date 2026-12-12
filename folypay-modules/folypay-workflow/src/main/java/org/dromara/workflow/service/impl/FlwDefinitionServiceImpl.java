@@ -46,7 +46,8 @@ import java.util.List;
 /**
  * 流程定义 服务层实现
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -67,6 +68,8 @@ public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, 
      * @param flowDefinition 流程定义信息
      * @param pageQuery      分页
      * @return 返回分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowDefinitionVo> queryList(FlowDefinition flowDefinition, PageQuery pageQuery) {
@@ -83,6 +86,8 @@ public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, 
      * @param flowDefinition 流程定义信息
      * @param pageQuery      分页
      * @return 返回分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowDefinitionVo> unPublishList(FlowDefinition flowDefinition, PageQuery pageQuery) {
@@ -108,6 +113,8 @@ public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, 
      * 发布流程定义
      *
      * @param id 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -139,6 +146,8 @@ public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, 
      * 导入流程定义
      *
      * @param file 文件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -160,6 +169,8 @@ public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, 
      * @param id       流程定义id
      * @param response 响应
      * @throws IOException 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void exportDef(Long id, HttpServletResponse response) throws IOException {
@@ -177,6 +188,8 @@ public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, 
      * 删除流程定义
      *
      * @param ids 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

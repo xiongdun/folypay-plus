@@ -31,7 +31,8 @@ import java.util.List;
 /**
  * 角色信息
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -45,6 +46,9 @@ public class SysRoleController extends BaseController {
 
     /**
      * 获取角色信息列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:list")
     @GetMapping("/list")
@@ -54,6 +58,9 @@ public class SysRoleController extends BaseController {
 
     /**
      * 导出角色信息列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "角色管理", businessType = BusinessType.EXPORT)
     @SaCheckPermission("system:role:export")
@@ -67,6 +74,8 @@ public class SysRoleController extends BaseController {
      * 根据角色编号获取详细信息
      *
      * @param roleId 角色ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:query")
     @GetMapping(value = "/{roleId}")
@@ -77,6 +86,9 @@ public class SysRoleController extends BaseController {
 
     /**
      * 新增角色
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:add")
     @Log(title = "角色管理", businessType = BusinessType.INSERT)
@@ -98,6 +110,8 @@ public class SysRoleController extends BaseController {
      *
      * @param role 角色参数
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:edit")
     @Log(title = "角色管理", businessType = BusinessType.UPDATE)
@@ -124,6 +138,8 @@ public class SysRoleController extends BaseController {
      *
      * @param role 角色参数
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:edit")
     @Log(title = "角色管理", businessType = BusinessType.UPDATE)
@@ -141,6 +157,9 @@ public class SysRoleController extends BaseController {
 
     /**
      * 状态修改
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:edit")
     @Log(title = "角色管理", businessType = BusinessType.UPDATE)
@@ -160,6 +179,8 @@ public class SysRoleController extends BaseController {
      * 删除角色
      *
      * @param roleIds 角色ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:remove")
     @Log(title = "角色管理", businessType = BusinessType.DELETE)
@@ -172,6 +193,8 @@ public class SysRoleController extends BaseController {
      * 获取角色选择框列表
      *
      * @param roleIds 角色ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:query")
     @GetMapping("/optionselect")
@@ -181,6 +204,9 @@ public class SysRoleController extends BaseController {
 
     /**
      * 查询已分配用户角色列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:list")
     @GetMapping("/authUser/allocatedList")
@@ -190,6 +216,9 @@ public class SysRoleController extends BaseController {
 
     /**
      * 查询未分配用户角色列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:list")
     @GetMapping("/authUser/unallocatedList")
@@ -199,6 +228,9 @@ public class SysRoleController extends BaseController {
 
     /**
      * 取消授权用户
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:edit")
     @Log(title = "角色管理", businessType = BusinessType.GRANT)
@@ -213,6 +245,8 @@ public class SysRoleController extends BaseController {
      *
      * @param roleId  角色ID
      * @param userIds 用户ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:edit")
     @Log(title = "角色管理", businessType = BusinessType.GRANT)
@@ -227,6 +261,8 @@ public class SysRoleController extends BaseController {
      *
      * @param roleId  角色ID
      * @param userIds 用户ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:edit")
     @Log(title = "角色管理", businessType = BusinessType.GRANT)
@@ -241,6 +277,8 @@ public class SysRoleController extends BaseController {
      * 获取对应角色部门树列表
      *
      * @param roleId 角色ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:role:list")
     @GetMapping(value = "/deptTree/{roleId}")
@@ -256,6 +294,8 @@ public class SysRoleController extends BaseController {
      *
      * @param checkedKeys 选中部门列表
      * @param depts       下拉树结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record DeptTreeSelectVo(List<Long> checkedKeys, List<Tree<Long>> depts) {
     }

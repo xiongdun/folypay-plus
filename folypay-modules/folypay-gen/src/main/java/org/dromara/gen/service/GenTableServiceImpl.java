@@ -46,7 +46,8 @@ import java.util.zip.ZipOutputStream;
 /**
  * 业务 服务层实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -63,6 +64,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      *
      * @param tableId 业务字段编号
      * @return 业务字段集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<GenTableColumn> selectGenTableColumnListByTableId(Long tableId) {
@@ -77,6 +80,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      *
      * @param id 业务ID
      * @return 业务信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GenTable selectGenTableById(Long id) {
@@ -91,6 +96,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * @param genTable  业务表筛选条件
      * @param pageQuery 分页参数
      * @return 业务表分页结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<GenTable> selectPageGenTableList(GenTable genTable, PageQuery pageQuery) {
@@ -123,6 +130,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * @param genTable  包含查询条件的GenTable对象
      * @param pageQuery 包含分页信息的PageQuery对象
      * @return 包含分页结果的TableDataInfo对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DS("#genTable.dataName")
     @Override
@@ -191,6 +200,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * @param tableNames 表名称组
      * @param dataName   数据源名称
      * @return 数据库表集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DS("#dataName")
     @Override
@@ -224,6 +235,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * 修改业务
      *
      * @param genTable 业务信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -241,6 +254,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * 删除业务对象
      *
      * @param tableIds 需要删除的数据ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -257,6 +272,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      *
      * @param tableList 导入表列表
      * @param dataName  数据源名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DSTransactional
     @Override
@@ -292,6 +309,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * @param tableName 表名称
      * @param dataName  数据源名称
      * @return 列信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DS("#dataName")
     @Override
@@ -321,6 +340,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      *
      * @param tableId 表编号
      * @return 预览数据列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, String> previewCode(Long tableId) {
@@ -337,6 +358,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      *
      * @param tableId 表名称
      * @return 数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public byte[] downloadCode(Long tableId) {
@@ -353,6 +376,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * 同步数据库
      *
      * @param tableId 表名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DSTransactional
     @Override
@@ -406,6 +431,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      *
      * @param tableIds 表ID数组
      * @return 数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public byte[] downloadCode(String[] tableIds) {
@@ -466,6 +493,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * 修改保存参数校验
      *
      * @param genTable 业务信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void validateEdit(GenTable genTable) {
@@ -586,6 +615,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * 设置主键列信息
      *
      * @param table 业务表信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setPkColumn(GenTable table) {
         if (CollUtil.isEmpty(table.getColumns())) {
@@ -607,6 +638,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * 设置代码生成其他选项值
      *
      * @param genTable 设置后的生成对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setTableFromOptions(GenTable genTable) {
         Dict paramsObj = JsonUtils.parseMap(genTable.getOptions());
@@ -652,6 +685,8 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
      * @param table     生成表信息
      * @param context   模板上下文
      * @param templates 待渲染模板
+     * @author xiongdun
+     * @since 2026/12/12
      */
     private record RenderContext(GenTable table, Dict context, List<PathNamedTemplate> templates) {
     }

@@ -8,7 +8,8 @@ import java.lang.annotation.Target;
 /**
  * 批注
  *
- * @author guzhouyanyu
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Target({ElementType.FIELD})
 @Retention(RetentionPolicy.RUNTIME)

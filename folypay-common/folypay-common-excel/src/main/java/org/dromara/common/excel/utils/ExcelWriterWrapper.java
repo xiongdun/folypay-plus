@@ -17,8 +17,9 @@ import java.util.function.Supplier;
  * <br>
  * 提供了一组与 ExcelWriter 一一对应的写出方法，避免直接提供 ExcelWriter 而导致的一些不可控问题（比如提前关闭了IO流等）
  *
- * @author 秋辞未寒
+ * @author xiongdun
  * @see ExcelWriter
+ * @since 2026/12/12
  */
 public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
 
@@ -27,6 +28,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param data       数据集合
      * @param writeSheet 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void write(Collection<T> data, WriteSheet writeSheet) {
         excelWriter.write(data, writeSheet);
@@ -37,6 +40,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param supplier   数据提供器
      * @param writeSheet 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void write(Supplier<Collection<T>> supplier, WriteSheet writeSheet) {
         excelWriter.write(supplier.get(), writeSheet);
@@ -48,6 +53,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * @param data       数据集合
      * @param writeSheet 工作表
      * @param writeTable 表格
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void write(Collection<T> data, WriteSheet writeSheet, WriteTable writeTable) {
         excelWriter.write(data, writeSheet, writeTable);
@@ -59,6 +66,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * @param supplier   数据提供器
      * @param writeSheet 工作表
      * @param writeTable 表格
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void write(Supplier<Collection<T>> supplier, WriteSheet writeSheet, WriteTable writeTable) {
         excelWriter.write(supplier.get(), writeSheet, writeTable);
@@ -69,6 +78,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param data       填充数据
      * @param writeSheet 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void fill(Object data, WriteSheet writeSheet) {
         excelWriter.fill(data, writeSheet);
@@ -80,6 +91,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * @param data       填充数据
      * @param fillConfig 填充配置
      * @param writeSheet 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void fill(Object data, FillConfig fillConfig, WriteSheet writeSheet) {
         excelWriter.fill(data, fillConfig, writeSheet);
@@ -90,6 +103,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param supplier   数据提供器
      * @param writeSheet 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void fill(Supplier<Object> supplier, WriteSheet writeSheet) {
         excelWriter.fill(supplier, writeSheet);
@@ -101,6 +116,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * @param supplier   数据提供器
      * @param fillConfig 填充配置
      * @param writeSheet 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void fill(Supplier<Object> supplier, FillConfig fillConfig, WriteSheet writeSheet) {
         excelWriter.fill(supplier, fillConfig, writeSheet);
@@ -110,6 +127,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * 获取写出上下文。
      *
      * @return 写出上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public WriteContext writeContext() {
         return excelWriter.writeContext();
@@ -120,6 +139,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param excelWriter ExcelWriter
      * @return ExcelWriterWrapper
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> ExcelWriterWrapper<T> of(ExcelWriter excelWriter) {
         return new ExcelWriterWrapper<>(excelWriter);
@@ -131,6 +152,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * @param sheetNo   工作表编号
      * @param sheetName 工作表名称
      * @return 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static WriteSheet buildSheet(Integer sheetNo, String sheetName) {
         return sheetBuilder(sheetNo, sheetName).build();
@@ -141,6 +164,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param sheetNo 工作表编号
      * @return 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static WriteSheet buildSheet(Integer sheetNo) {
         return sheetBuilder(sheetNo).build();
@@ -151,6 +176,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param sheetName 工作表名称
      * @return 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static WriteSheet buildSheet(String sheetName) {
         return sheetBuilder(sheetName).build();
@@ -160,6 +187,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * 创建工作表。
      *
      * @return 工作表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static WriteSheet buildSheet() {
         return sheetBuilder().build();
@@ -171,6 +200,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * @param sheetNo   工作表编号
      * @param sheetName 工作表名称
      * @return 工作表构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static ExcelWriterSheetBuilder sheetBuilder(Integer sheetNo, String sheetName) {
         return FesodSheet.writerSheet(sheetNo, sheetName);
@@ -181,6 +212,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param sheetNo 工作表编号
      * @return 工作表构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static ExcelWriterSheetBuilder sheetBuilder(Integer sheetNo) {
         return FesodSheet.writerSheet(sheetNo);
@@ -191,6 +224,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param sheetName 工作表名称
      * @return 工作表构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static ExcelWriterSheetBuilder sheetBuilder(String sheetName) {
         return FesodSheet.writerSheet(sheetName);
@@ -200,6 +235,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * 创建工作表构造器。
      *
      * @return 工作表构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static ExcelWriterSheetBuilder sheetBuilder() {
         return FesodSheet.writerSheet();
@@ -210,6 +247,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param tableNo 表格编号
      * @return 表格
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static WriteTable buildTable(Integer tableNo) {
         return tableBuilder(tableNo).build();
@@ -219,6 +258,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * 创建表格。
      *
      * @return 表格
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static WriteTable buildTable() {
         return tableBuilder().build();
@@ -229,6 +270,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      *
      * @param tableNo 表格编号
      * @return 表格构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static ExcelWriterTableBuilder tableBuilder(Integer tableNo) {
         return FesodSheet.writerTable(tableNo);
@@ -238,6 +281,8 @@ public record ExcelWriterWrapper<T>(ExcelWriter excelWriter) {
      * 创建表格构造器。
      *
      * @return 表格构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static ExcelWriterTableBuilder tableBuilder() {
         return FesodSheet.writerTable();

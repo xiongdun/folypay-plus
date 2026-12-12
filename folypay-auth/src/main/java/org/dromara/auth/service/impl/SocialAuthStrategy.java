@@ -29,7 +29,8 @@ import java.util.List;
 /**
  * 第三方授权策略
  *
- * @author thiszhc is 三三
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Service("social" + IAuthStrategy.BASE_NAME)
@@ -48,6 +49,8 @@ public class SocialAuthStrategy implements IAuthStrategy {
      *
      * @param body   登录信息
      * @param client 客户端信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LoginVo login(String body, RemoteClientVo client) {

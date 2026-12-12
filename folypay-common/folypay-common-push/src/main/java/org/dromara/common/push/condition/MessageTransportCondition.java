@@ -11,7 +11,8 @@ import java.util.Map;
 /**
  * 消息推送传输方式条件判断。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class MessageTransportCondition implements Condition {
 
@@ -21,6 +22,8 @@ public class MessageTransportCondition implements Condition {
      * @param context  条件上下文
      * @param metadata 注解元数据
      * @return 是否匹配
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {

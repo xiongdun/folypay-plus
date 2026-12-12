@@ -11,7 +11,8 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * swagger3 用法示例
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RestController
 @RequestMapping("/swagger/demo")
@@ -22,6 +23,8 @@ public class Swagger3DemoController {
      * 必须使用 @RequestPart 注解标注为文件
      *
      * @param file 文件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<String> upload(@RequestPart("file") MultipartFile file) {

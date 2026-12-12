@@ -4,7 +4,8 @@ package org.dromara.workflow.common.constant;
 /**
  * 工作流常量
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface FlowConstant {
 

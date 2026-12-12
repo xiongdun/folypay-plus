@@ -3,7 +3,8 @@ package org.dromara.system.api;
 /**
  * 数据权限服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteDataScopeService {
 

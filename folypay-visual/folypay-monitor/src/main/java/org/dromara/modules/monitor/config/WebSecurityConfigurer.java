@@ -15,7 +15,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 /**
  * admin 监控 安全配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @EnableWebSecurity
 @Configuration
@@ -23,10 +24,22 @@ public class WebSecurityConfigurer {
 
     private final String adminContextPath;
 
+    /**
+     * web security configurer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public WebSecurityConfigurer(AdminServerProperties adminServerProperties) {
         this.adminContextPath = adminServerProperties.getContextPath();
     }
 
+    /**
+     * filter chain
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception {
         SavedRequestAwareAuthenticationSuccessHandler successHandler = new SavedRequestAwareAuthenticationSuccessHandler();

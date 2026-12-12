@@ -18,12 +18,19 @@ import static org.dromara.workflow.common.constant.FlowConstant.*;
 /**
  * 加载流程定义并补齐启动变量。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @LiteflowComponent("startPrepareInstance")
 public class StartPrepareInstanceComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         StartProcessContext context = getContextBean(StartProcessContext.class);

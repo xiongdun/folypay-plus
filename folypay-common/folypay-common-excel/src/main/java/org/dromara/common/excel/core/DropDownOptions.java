@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
  * <h1>Excel下拉可选项</h1>
  * 注意：为确保下拉框解析正确，传值务必使用createOptionValue()做为值的拼接
  *
- * @author Emil.Zhang
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AllArgsConstructor
@@ -57,6 +58,9 @@ public class DropDownOptions {
 
     /**
      * 创建只有一级的下拉选
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public DropDownOptions(int index, List<String> options) {
         this.index = index;
@@ -69,6 +73,8 @@ public class DropDownOptions {
      *
      * @param vars 可选值内包含的参数
      * @return 合规的可选值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String createOptionValue(Object... vars) {
         StringBuilder stringBuffer = new StringBuilder();
@@ -92,6 +98,8 @@ public class DropDownOptions {
      * 校验级联下拉选项值是否可作为 Excel 名称管理器名称。
      *
      * @param optionValue 选项值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void validateOptionValue(String optionValue) {
         if (StrUtil.isBlank(optionValue)) {
@@ -113,6 +121,8 @@ public class DropDownOptions {
      *
      * @param option 经过处理后的合理的可选项
      * @return 原始的参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> analyzeOptionValue(String option) {
         return StrUtil.split(option, DELIMITER, true, true);
@@ -129,6 +139,8 @@ public class DropDownOptions {
      * @param sonHowToGetParentIdFunction 子类如何获取父类的唯一标识
      * @param howToBuildEveryOption       如何生成下拉选内容
      * @return 级联下拉选项
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> DropDownOptions buildLinkedOptions(List<T> parentList,
                                                          int parentIndex,

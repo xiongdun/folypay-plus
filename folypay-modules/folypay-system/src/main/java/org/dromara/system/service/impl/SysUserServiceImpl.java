@@ -38,7 +38,8 @@ import java.util.*;
 /**
  * 用户 业务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -52,6 +53,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     private final SysUserRoleMapper userRoleMapper;
     private final SysUserPostMapper userPostMapper;
 
+    /**
+     * select page user list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<SysUserVo> selectPageUserList(SysUserBo user, PageQuery pageQuery) {
         Page<SysUserVo> page = userMapper.selectPageUserList(pageQuery.build(), this.buildQueryWrapper(user));
@@ -63,6 +70,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 用户信息集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysUserExportVo> selectUserExportList(SysUserBo user) {
@@ -97,6 +106,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 用户信息集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysUserVo> selectAllocatedList(SysUserBo user, PageQuery pageQuery) {
@@ -109,6 +120,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 用户信息集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysUserVo> selectUnallocatedList(SysUserBo user, PageQuery pageQuery) {
@@ -122,6 +135,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userName 用户名
      * @return 用户对象信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysUserVo selectUserByUserName(String userName) {
@@ -133,6 +148,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param phoneNumber 手机号
      * @return 用户对象信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysUserVo selectUserByPhoneNumber(String phoneNumber) {
@@ -144,6 +161,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户ID
      * @return 用户对象信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysUserVo selectUserById(Long userId) {
@@ -161,6 +180,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * @param userIds 用户ID串
      * @param deptId  部门id
      * @return 用户列表信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysUserVo> selectUserByIds(List<Long> userIds, Long deptId) {
@@ -177,6 +198,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectUserRoleGroup(Long userId) {
@@ -192,6 +215,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectUserPostGroup(Long userId) {
@@ -207,6 +232,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkUserNameUnique(SysUserBo user) {
@@ -221,6 +248,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * 校验手机号码是否唯一
      *
      * @param user 用户信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkPhoneUnique(SysUserBo user) {
@@ -235,6 +264,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * 校验email是否唯一
      *
      * @param user 用户信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkEmailUnique(SysUserBo user) {
@@ -249,6 +280,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * 校验用户是否允许操作
      *
      * @param userId 用户ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void checkUserAllowed(Long userId) {
@@ -261,6 +294,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * 校验用户是否有数据权限
      *
      * @param userId 用户id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void checkUserDataScope(Long userId) {
@@ -280,6 +315,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -300,6 +337,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean registerUser(SysUserBo user) {
@@ -314,6 +353,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @CacheEvict(cacheNames = CacheNames.SYS_NICKNAME, key = "#user.userId")
@@ -337,6 +378,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId  用户ID
      * @param roleIds 角色组
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -350,6 +393,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * @param userId 用户ID
      * @param status 账号状态
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int updateUserStatus(Long userId, String status) {
@@ -364,6 +409,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param user 用户信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_NICKNAME, key = "#user.userId")
     @Override
@@ -384,6 +431,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * @param userId   用户ID
      * @param password 密码
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int resetUserPwd(Long userId, String password) {
@@ -487,6 +536,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -508,6 +559,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userIds 需要删除的用户ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -534,6 +587,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param deptId 部门ID
      * @return 用户信息集合信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysUserVo> selectUserListByDept(Long deptId) {
@@ -543,6 +598,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             .build());
     }
 
+    /**
+     * select user ids by role ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<Long> selectUserIdsByRoleIds(Collection<Long> roleIds) {
         if (CollUtil.isEmpty(roleIds)) {
@@ -561,6 +622,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param deptIds 部门ids
      * @return 用户ids
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectUserIdsByDeptIds(Collection<Long> deptIds) {
@@ -580,6 +643,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param postIds 岗位ids
      * @return 用户ids
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectUserIdsByPostIds(Collection<Long> postIds) {
@@ -599,6 +664,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户ID
      * @return 用户账户
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_USER_NAME, key = "#userId")
     @Override
@@ -615,6 +682,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户ID
      * @return 用户昵称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Cacheable(cacheNames = CacheNames.SYS_NICKNAME, key = "#userId")
@@ -626,6 +695,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         return ObjectUtils.notNullGetter(sysUser, SysUser::getNickName);
     }
 
+    /**
+     * select nickname by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String selectNicknameByIds(String userIds) {
         List<String> list = new ArrayList<>();
@@ -643,6 +718,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户id
      * @return 用户手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectPhonenumberById(Long userId) {
@@ -658,6 +735,8 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      *
      * @param userId 用户id
      * @return 用户邮箱
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectEmailById(Long userId) {

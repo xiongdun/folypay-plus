@@ -6,7 +6,8 @@ import lombok.Getter;
 /**
  * 推送消息类型枚举
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor

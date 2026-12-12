@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * 单据状态变更记录业务对象 biz_status_log
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = BizStatusLog.class, reverseConvertGenerate = false)

@@ -12,7 +12,8 @@ import java.util.Map;
  * <p>
  * 用于封装从扩展属性 JSON 中解析出的按钮权限和自定义参数。
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class NodeExtVo implements Serializable {

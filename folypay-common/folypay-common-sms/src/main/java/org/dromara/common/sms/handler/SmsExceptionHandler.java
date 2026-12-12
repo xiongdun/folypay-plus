@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * SMS异常处理器
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -19,6 +20,9 @@ public class SmsExceptionHandler {
 
     /**
      * sms异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(SmsBlendException.class)
     public R<Void> handleSmsBlendException(SmsBlendException e, HttpServletRequest request) {

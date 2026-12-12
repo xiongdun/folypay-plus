@@ -41,7 +41,8 @@ import java.util.Map;
 /**
  * 部门管理 服务实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -57,6 +58,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      * @param dept      部门信息
      * @param pageQuery 分页对象
      * @return 部门信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysDeptVo> selectPageDeptList(SysDeptBo dept, PageQuery pageQuery) {
@@ -69,6 +72,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param dept 部门信息
      * @return 部门信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysDeptVo> selectDeptList(SysDeptBo dept) {
@@ -81,6 +86,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param bo 部门信息
      * @return 部门树信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Tree<Long>> selectDeptTreeList(SysDeptBo bo) {
@@ -114,6 +121,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param depts 部门列表
      * @return 下拉树结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Tree<Long>> buildDeptTreeSelect(List<SysDeptVo> depts) {
@@ -138,6 +147,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param roleId 角色ID
      * @return 选中部门列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectDeptListByRoleId(Long roleId) {
@@ -150,6 +161,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param deptId 部门ID
      * @return 部门信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_DEPT, key = "#deptId")
     @Override
@@ -171,6 +184,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param deptIds 部门id串
      * @return 部门列表信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysDeptVo> selectDeptByIds(List<Long> deptIds) {
@@ -188,6 +203,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param deptIds 部门ID串逗号分隔
      * @return 部门名称串逗号分隔
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectDeptNameByIds(String deptIds) {
@@ -206,6 +223,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param deptId 部门ID
      * @return 子部门数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public long selectNormalChildrenDeptById(Long deptId) {
@@ -220,6 +239,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param deptId 部门ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean hasChildByDeptId(Long deptId) {
@@ -231,6 +252,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param deptId 部门ID
      * @return 结果 true 存在 false 不存在
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkDeptExistUser(Long deptId) {
@@ -242,6 +265,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param dept 部门信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkDeptNameUnique(SysDeptBo dept) {
@@ -257,6 +282,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      * 校验部门是否有数据权限
      *
      * @param deptId 部门id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void checkDeptDataScope(Long deptId) {
@@ -276,6 +303,8 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
      *
      * @param bo 部门信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, allEntries = true)
     @Override
@@ -303,6 +332,12 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT, key = "#bo.deptId"),
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, allEntries = true)
     })
+    /**
+     * update dept
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int updateDept(SysDeptBo bo) {
@@ -382,6 +417,12 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT, key = "#deptId"),
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, allEntries = true)
     })
+    /**
+     * delete dept by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public int deleteDeptById(Long deptId) {
         return deptMapper.deleteById(deptId);

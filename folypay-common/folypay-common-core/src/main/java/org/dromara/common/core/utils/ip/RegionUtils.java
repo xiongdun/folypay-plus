@@ -18,7 +18,8 @@ import java.time.Duration;
  * 参考地址：<a href="https://gitee.com/lionsoul/ip2region/tree/master/binding/java">ip2region xdb java 查询客户端实现</a>
  * xdb数据库文件下载：<a href="https://gitee.com/lionsoul/ip2region/tree/master/data">ip2region data</a>
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -88,6 +89,8 @@ public class RegionUtils {
      * 根据IP地址离线获取城市
      *
      * @param ipString ip地址字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getRegion(String ipString) {
         try {
@@ -107,6 +110,8 @@ public class RegionUtils {
      * 根据IP地址离线获取城市
      *
      * @param ipBytes ip地址字节数组
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getRegion(byte[] ipBytes) {
         try {
@@ -123,6 +128,9 @@ public class RegionUtils {
 
     /**
      * 关闭Ip2Region服务
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void close() {
         if (ip2Region == null) {
@@ -139,6 +147,8 @@ public class RegionUtils {
      * 关闭Ip2Region服务
      *
      * @param timeout 关闭超时时间
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void close(final Duration timeout) {
         if (ip2Region == null) {

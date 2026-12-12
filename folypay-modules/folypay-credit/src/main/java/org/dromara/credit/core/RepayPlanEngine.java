@@ -17,7 +17,8 @@ import java.util.List;
  * 支持: 等额本息/等额本金/先息后本/随借随还, 金额两位小数, 末期尾差调整
  * 日利率=年利率/360, 月利率=年利率/12
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 public class RepayPlanEngine {
@@ -32,6 +33,8 @@ public class RepayPlanEngine {
      * @param contract 用信合同(本金/利率/期数/还款方式/放款时间)
      * @param taxRate  IVA税率(小数, 无则按0)
      * @param feeRate  服务手续费率(小数, 无则按0)
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public RepayPlanResult generate(LoanContract contract, BigDecimal taxRate, BigDecimal feeRate) {
         BigDecimal tax = taxRate == null ? BigDecimal.ZERO : taxRate;

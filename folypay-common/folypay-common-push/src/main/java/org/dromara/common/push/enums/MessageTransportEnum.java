@@ -8,7 +8,8 @@ import java.util.Arrays;
 /**
  * 消息推送传输方式。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -36,6 +37,8 @@ public enum MessageTransportEnum {
      *
      * @param transport 传输方式字符串
      * @return 是否匹配
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean matches(String transport) {
         return code.equalsIgnoreCase(transport);
@@ -47,6 +50,8 @@ public enum MessageTransportEnum {
      *
      * @param transport 传输方式字符串
      * @return 对应的消息传输枚举
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static MessageTransportEnum of(String transport) {
         return Arrays.stream(values())

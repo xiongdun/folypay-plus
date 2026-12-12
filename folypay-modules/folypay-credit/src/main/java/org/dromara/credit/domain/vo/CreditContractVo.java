@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 授信合同视图对象 credit_contract
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = CreditContract.class)
