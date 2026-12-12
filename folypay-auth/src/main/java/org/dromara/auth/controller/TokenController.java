@@ -93,7 +93,7 @@ public class TokenController {
 
         Long userId = LoginHelper.getUserId();
         scheduledExecutorService.schedule(() -> {
-            remoteMessageService.publishMessage(List.of(userId), DateUtils.getTodayHour(new Date()) + "好，欢迎登录 FolyPay-Cloud-Plus 后台管理系统");
+            remoteMessageService.publishMessage(List.of(userId), DateUtils.getTodayHour(new Date()) + "好，欢迎登录 folypay-plus 后台管理系统");
         }, 5, TimeUnit.SECONDS);
         return R.ok(loginVo);
     }

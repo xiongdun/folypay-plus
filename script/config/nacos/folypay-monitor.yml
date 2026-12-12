@@ -7,7 +7,7 @@ spring:
   boot:
     admin:
       ui:
-        title: FolyPay-Cloud-Plus服务监控中心
+        title: folypay-plus服务监控中心
       discovery:
         # seata 不具有健康检查的能力 防止报错排除掉
         ignored-services: folypay-seata-server
