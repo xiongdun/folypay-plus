@@ -67,6 +67,36 @@
             <artifactId>folypay-common-service-impl</artifactId>
         </dependency>
 
+        <!-- FolyPay Common Mybatis -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>folypay-common-mybatis</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Liteflow(审批节点编排) -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>folypay-common-liteflow</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Excel(导入导出) -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>folypay-common-excel</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Sensitive(数据脱敏) -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>folypay-common-sensitive</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Encrypt(数据加解密) -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>folypay-common-encrypt</artifactId>
+        </dependency>
+
         <!-- FolyPay Api System -->
         <dependency>
             <groupId>org.dromara</groupId>

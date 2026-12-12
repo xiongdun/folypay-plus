@@ -1,0 +1,47 @@
+package org.dromara.credit.service.impl;
+
+import lombok.RequiredArgsConstructor;
+import org.dromara.common.mybatis.core.query.QueryBuilder;
+import org.dromara.credit.domain.BizStatusLog;
+import org.dromara.credit.domain.vo.BizStatusLogVo;
+import org.dromara.credit.mapper.BizStatusLogMapper;
+import org.dromara.credit.service.IBizStatusLogService;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/**
+ * 单据状态变更记录 服务层实现
+ *
+ * @author folypay
+ */
+@RequiredArgsConstructor
+@Service
+public class BizStatusLogServiceImpl implements IBizStatusLogService {
+
+    private final BizStatusLogMapper bizStatusLogMapper;
+
+    @Override
+    public void record(String bizType, Long bizId, String bizNo, String field, String fromStatus, String toStatus, String reason, String operator) {
+        BizStatusLog log = new BizStatusLog();
+        log.setBizType(bizType);
+        log.setBizId(bizId);
+        log.setBizNo(bizNo);
+        log.setField(field);
+        log.setFromStatus(fromStatus);
+        log.setToStatus(toStatus);
+        log.setChangeReason(reason);
+        log.setOperator(operator);
+        bizStatusLogMapper.insert(log);
+    }
+
+    @Override
+    public List<BizStatusLogVo> selectByBiz(String bizType, String bizNo) {
+        return bizStatusLogMapper.selectVoList(QueryBuilder.lambda(BizStatusLog.class)
+            .eq(BizStatusLog::getBizType, bizType)
+            .eq(BizStatusLog::getBizNo, bizNo)
+            .orderByAsc(BizStatusLog::getLogId)
+            .build());
+    }
+
+}

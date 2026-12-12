@@ -1,0 +1,14 @@
+package org.dromara.credit.mapper;
+
+import org.dromara.common.mybatis.core.mapper.BaseMapperPlus;
+import org.dromara.credit.domain.RepayRecord;
+import org.dromara.credit.domain.vo.RepayRecordVo;
+
+/**
+ * 还款流水 数据层
+ *
+ * @author folypay
+ */
+public interface RepayRecordMapper extends BaseMapperPlus<RepayRecord, RepayRecordVo> {
+
+}

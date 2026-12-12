@@ -1,0 +1,28 @@
+package org.dromara.credit.core.impl;
+
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import org.dromara.credit.core.PaymentService;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+
+/**
+ * 支付通道本地模拟实现
+ * 直接返回成功与模拟通道流水号, 接入真实支付通道时以新实现替换本 Bean
+ *
+ * @author folypay
+ */
+@Service
+public class MockPaymentServiceImpl implements PaymentService {
+
+    @Override
+    public String disburse(String clabe, BigDecimal amount, String billNo) {
+        return "SIM-SPEI-" + IdWorker.getId();
+    }
+
+    @Override
+    public String deduct(String clabe, BigDecimal amount, String applyNo) {
+        return "SIM-PAY-" + IdWorker.getId();
+    }
+
+}

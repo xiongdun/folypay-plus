@@ -1,0 +1,40 @@
+package org.dromara.credit.service;
+
+import org.dromara.common.core.domain.PageResult;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.credit.domain.bo.RepayApplyBo;
+import org.dromara.credit.domain.vo.RepayApplyVo;
+
+/**
+ * 还款申请 服务层
+ *
+ * @author folypay
+ */
+public interface IRepayApplyService {
+
+    /**
+     * 分页查询还款申请列表
+     */
+    PageResult<RepayApplyVo> selectPageApplyList(RepayApplyBo bo, PageQuery pageQuery);
+
+    /**
+     * 根据申请ID查询还款申请
+     */
+    RepayApplyVo selectApplyById(Long repayApplyId);
+
+    /**
+     * 新增还款申请(默认待扣款/待核销)
+     */
+    void insertApply(RepayApplyBo bo);
+
+    /**
+     * 扣款(模拟支付通道): 流程状态转为成功, 业务状态保持待核销
+     */
+    void deduct(Long repayApplyId);
+
+    /**
+     * 核销: 按计划冲抵 + 生成还款流水 + 恢复额度 + 结清 + 更新为已核销
+     */
+    void verify(Long repayApplyId);
+
+}

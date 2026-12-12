@@ -1,5 +1,8 @@
 package org.dromara.credit.api;
 
+import org.dromara.credit.api.domain.RemoteCreditLine;
+import org.dromara.credit.api.domain.RemoteLoanContract;
+
 /**
  * 信贷服务远程接口
  *
@@ -13,5 +16,21 @@ public interface RemoteCreditService {
      * @return 服务标识与状态信息
      */
     String ping();
+
+    /**
+     * 根据授信合同ID查询额度账户
+     *
+     * @param creditContractId 授信合同ID
+     * @return 额度账户信息
+     */
+    RemoteCreditLine getLineByContractId(Long creditContractId);
+
+    /**
+     * 根据借据编号查询用信合同(借据)
+     *
+     * @param billNo 借据编号
+     * @return 用信合同信息
+     */
+    RemoteLoanContract getLoanByBillNo(String billNo);
 
 }

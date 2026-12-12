@@ -1,0 +1,30 @@
+package org.dromara.credit.service;
+
+import org.dromara.common.core.domain.PageResult;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.credit.domain.bo.CreditContractBo;
+import org.dromara.credit.domain.vo.CreditContractVo;
+
+/**
+ * 授信合同 服务层
+ *
+ * @author folypay
+ */
+public interface ICreditContractService {
+
+    /**
+     * 分页查询授信合同列表
+     */
+    PageResult<CreditContractVo> selectPageContractList(CreditContractBo bo, PageQuery pageQuery);
+
+    /**
+     * 根据合同ID查询授信合同
+     */
+    CreditContractVo selectContractById(Long contractId);
+
+    /**
+     * 根据授信申请ID查询授信合同
+     */
+    CreditContractVo selectContractByApplyId(Long applyId);
+
+}

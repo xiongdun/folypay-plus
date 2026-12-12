@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow>
+    <!--
+        信贷各环节可配置审批链(节点可插拔/排序/开关)
+        节点通过 @LiteflowComponent("节点id") 注册, 在此编排执行顺序
+    -->
+
+    <!-- 授信审批链: OCR->KYC->黑名单->征信->反欺诈->风控->额度测算->授信生效 -->
+    <chain name="credit_audit_chain">
+        THEN(ocr, kyc, blacklist, buro, antiFraud, risk, creditLimit, creditEffect);
+    </chain>
+
+    <!-- 用信审批链: 额度校验->黑名单->风控->利率试算->用信生效 -->
+    <chain name="loan_audit_chain">
+        THEN(lineCheck, blacklist, risk, loanRate, loanEffect);
+    </chain>
+
+    <!-- 放款链: 账户校验->支付放款->生成还款计划->额度占用 -->
+    <chain name="disburse_chain">
+        THEN(accountCheck, payment, repayPlan, lineOccupy);
+    </chain>
+
+    <!-- 还款核销链: 渠道处理->支付扣款->核销->额度释放->结清 -->
+    <chain name="repay_chain">
+        THEN(channel, payment, writeOff, lineRelease, settle);
+    </chain>
+
+    <!-- 贷后链: 逾期判定->催收 -->
+    <chain name="postloan_chain">
+        THEN(overdue, collection);
+    </chain>
+</flow>

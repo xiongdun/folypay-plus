@@ -1,0 +1,135 @@
+package org.dromara.credit.domain;
+
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import org.dromara.common.mybatis.core.domain.BaseEntity;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/**
+ * 用信申请 loan_apply
+ *
+ * @author folypay
+ */
+@Data
+@EqualsAndHashCode(callSuper = true)
+@TableName("loan_apply")
+public class LoanApply extends BaseEntity {
+
+    /**
+     * 主键
+     */
+    @TableId(value = "loan_apply_id")
+    private Long loanApplyId;
+
+    /**
+     * 用信申请编号
+     */
+    private String applyNo;
+
+    /**
+     * 关联授信合同ID
+     */
+    private Long creditContractId;
+
+    /**
+     * 额度账户ID
+     */
+    private Long lineId;
+
+    /**
+     * 客户ID
+     */
+    private Long customerId;
+
+    /**
+     * 产品ID
+     */
+    private Long productId;
+
+    /**
+     * 借款金额
+     */
+    private BigDecimal loanAmount;
+
+    /**
+     * 币种
+     */
+    private String currency;
+
+    /**
+     * 借款期数
+     */
+    private Integer loanTerm;
+
+    /**
+     * 还款方式
+     */
+    private String repayMethod;
+
+    /**
+     * 执行年利率
+     */
+    private BigDecimal interestRate;
+
+    /**
+     * 借款用途
+     */
+    private String purpose;
+
+    /**
+     * 进件渠道
+     */
+    private String applyChannel;
+
+    /**
+     * 设备指纹
+     */
+    private String deviceId;
+
+    /**
+     * 审批人
+     */
+    private String approver;
+
+    /**
+     * 审批时间
+     */
+    private LocalDateTime approveTime;
+
+    /**
+     * 审批意见
+     */
+    private String approveOpinion;
+
+    /**
+     * 合作方请求流水号
+     */
+    private String partnerReqNo;
+
+    /**
+     * 流程状态
+     */
+    private String processStatus;
+
+    /**
+     * 业务状态
+     */
+    private String bizStatus;
+
+    /**
+     * 备注
+     */
+    private String remark;
+
+    /**
+     * 删除标志(0存在 1删除)
+     */
+    @TableLogic
+    private String delFlag;
+
+}

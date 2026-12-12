@@ -1,0 +1,94 @@
+package org.dromara.credit.domain;
+
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import org.dromara.common.mybatis.core.domain.BaseEntity;
+
+import java.time.LocalDateTime;
+
+/**
+ * 催收记录 collection_record
+ *
+ * @author folypay
+ */
+@Data
+@EqualsAndHashCode(callSuper = true)
+@TableName("collection_record")
+public class CollectionRecord extends BaseEntity {
+
+    /**
+     * 主键
+     */
+    @TableId(value = "record_id")
+    private Long recordId;
+
+    /**
+     * 关联用信合同ID
+     */
+    private Long loanContractId;
+
+    /**
+     * 客户ID
+     */
+    private Long customerId;
+
+    /**
+     * 逾期还款计划ID
+     */
+    private Long scheduleId;
+
+    /**
+     * 逾期天数
+     */
+    private Integer overdueDays;
+
+    /**
+     * 催收方式
+     */
+    private String collectionType;
+
+    /**
+     * 催收人/机构
+     */
+    private String collector;
+
+    /**
+     * 催收结果
+     */
+    private String collectionResult;
+
+    /**
+     * 承诺还款日
+     */
+    private LocalDateTime promiseDate;
+
+    /**
+     * 催收内容
+     */
+    private String content;
+
+    /**
+     * 附件(OSS)
+     */
+    private String attachmentUrl;
+
+    /**
+     * 下次跟进时间
+     */
+    private LocalDateTime nextFollowTime;
+
+    /**
+     * 备注
+     */
+    private String remark;
+
+    /**
+     * 删除标志(0存在 1删除)
+     */
+    @TableLogic
+    private String delFlag;
+
+}

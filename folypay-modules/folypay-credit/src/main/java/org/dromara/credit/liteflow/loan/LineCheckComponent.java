@@ -1,0 +1,29 @@
+package org.dromara.credit.liteflow.loan;
+
+import com.yomahub.liteflow.annotation.LiteflowComponent;
+import com.yomahub.liteflow.core.NodeComponent;
+import org.dromara.credit.liteflow.CreditFlowContext;
+
+/**
+ * 额度校验(可用额度充足且状态正常)
+ *
+ * @author folypay
+ */
+@LiteflowComponent("lineCheck")
+public class LineCheckComponent extends NodeComponent {
+
+    @Override
+    public void process() {
+        CreditFlowContext context = getContextBean(CreditFlowContext.class);
+        if (context.getCreditLine() != null) {
+            if (!"NORMAL".equals(context.getCreditLine().getBizStatus())) {
+                throw new org.dromara.common.core.exception.ServiceException("额度状态不可用");
+            }
+            if (context.getLoanApply() != null
+                && context.getCreditLine().getAvailableAmount().compareTo(context.getLoanApply().getLoanAmount()) < 0) {
+                throw new org.dromara.common.core.exception.ServiceException("可用额度不足");
+            }
+        }
+    }
+
+}
