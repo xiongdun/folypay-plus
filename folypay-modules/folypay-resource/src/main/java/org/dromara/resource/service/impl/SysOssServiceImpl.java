@@ -6,6 +6,7 @@ import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.constant.CacheNames;
 import org.dromara.common.core.domain.PageResult;
@@ -51,7 +52,7 @@ import java.util.function.Supplier;
  */
 @RequiredArgsConstructor
 @Service
-public class SysOssServiceImpl implements ISysOssService {
+public class SysOssServiceImpl extends ServiceImpl<SysOssMapper, SysOss> implements ISysOssService {
 
     private final SysOssMapper ossMapper;
 
@@ -78,7 +79,7 @@ public class SysOssServiceImpl implements ISysOssService {
      * @return 包含 SysOssVo 对象的列表
      */
     @Override
-    public List<SysOssVo> listByIds(Collection<Long> ossIds) {
+    public List<SysOssVo> selectVoByIds(Collection<Long> ossIds) {
         SysOssServiceImpl ossService = SpringUtils.getAopProxy(this);
         List<Supplier<SysOssVo>> suppliers = ossIds.stream().map(id -> (Supplier<SysOssVo>) () -> {
             SysOssVo vo = ossService.getById(id);

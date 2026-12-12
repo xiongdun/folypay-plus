@@ -54,7 +54,7 @@ public class RemoteFileServiceImpl implements RemoteFileService {
      */
     @Override
     public List<RemoteFile> selectByIds(String ossIds) {
-        List<SysOssVo> sysOssVos = sysOssService.listByIds(StringUtils.splitTo(ossIds, Convert::toLong));
+        List<SysOssVo> sysOssVos = sysOssService.selectVoByIds(StringUtils.splitTo(ossIds, Convert::toLong));
         return MapstructUtils.convert(sysOssVos, RemoteFile.class);
     }
 }

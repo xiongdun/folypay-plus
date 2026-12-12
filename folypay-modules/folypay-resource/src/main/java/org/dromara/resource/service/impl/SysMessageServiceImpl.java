@@ -3,6 +3,7 @@ package org.dromara.resource.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.enums.PushSourceEnum;
 import org.dromara.common.core.enums.PushTypeEnum;
@@ -28,7 +29,7 @@ import java.util.Map;
  */
 @RequiredArgsConstructor
 @Service
-public class SysMessageServiceImpl implements ISysMessageService {
+public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage> implements ISysMessageService {
 
     /**
      * 全局广播用户标识（所有用户可见）

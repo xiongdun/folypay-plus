@@ -5,6 +5,7 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.lang.tree.Tree;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.constant.SystemConstants;
 import org.dromara.common.core.exception.ServiceException;
@@ -35,7 +36,7 @@ import java.util.*;
 @ConditionalOnEnable
 @RequiredArgsConstructor
 @Service
-public class FlwCategoryServiceImpl implements IFlwCategoryService, CategoryService {
+public class FlwCategoryServiceImpl extends ServiceImpl<FlwCategoryMapper, FlowCategory> implements IFlwCategoryService, CategoryService {
 
     private final DefService defService;
     private final FlwCategoryMapper categoryMapper;

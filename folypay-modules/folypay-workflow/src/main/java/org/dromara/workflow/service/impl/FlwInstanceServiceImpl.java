@@ -6,6 +6,7 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +66,7 @@ import java.util.*;
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class FlwInstanceServiceImpl implements IFlwInstanceService {
+public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowInstance> implements IFlwInstanceService {
 
     private static final String DELETE_INSTANCE_CHAIN = "deleteInstanceChain";
 

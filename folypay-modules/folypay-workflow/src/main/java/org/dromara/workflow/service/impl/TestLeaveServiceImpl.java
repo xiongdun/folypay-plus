@@ -6,6 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.PageResult;
@@ -51,7 +52,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 @Service
 @Slf4j
-public class TestLeaveServiceImpl implements ITestLeaveService {
+public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave> implements ITestLeaveService {
 
     private final TestLeaveMapper leaveMapper;
     private final WorkflowService workflowService;

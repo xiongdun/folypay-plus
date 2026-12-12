@@ -3,6 +3,7 @@ package org.dromara.credit.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.exception.ServiceException;
@@ -39,7 +40,7 @@ import java.util.Map;
  */
 @RequiredArgsConstructor
 @Service
-public class CreditApplyServiceImpl implements ICreditApplyService {
+public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, CreditApply> implements ICreditApplyService {
 
     private final CreditApplyMapper applyMapper;
     private final CreditContractMapper contractMapper;

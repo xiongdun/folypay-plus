@@ -1,5 +1,6 @@
 package org.dromara.system.service.impl;
 
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.system.domain.SysSocial;
@@ -19,7 +20,7 @@ import java.util.List;
  */
 @RequiredArgsConstructor
 @Service
-public class SysSocialServiceImpl implements ISysSocialService {
+public class SysSocialServiceImpl extends ServiceImpl<SysSocialMapper, SysSocial> implements ISysSocialService {
 
     private final SysSocialMapper socialMapper;
 

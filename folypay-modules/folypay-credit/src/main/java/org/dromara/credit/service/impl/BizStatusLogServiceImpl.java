@@ -1,5 +1,6 @@
 package org.dromara.credit.service.impl;
 
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
 import org.dromara.credit.domain.BizStatusLog;
@@ -17,7 +18,7 @@ import java.util.List;
  */
 @RequiredArgsConstructor
 @Service
-public class BizStatusLogServiceImpl implements IBizStatusLogService {
+public class BizStatusLogServiceImpl extends ServiceImpl<BizStatusLogMapper, BizStatusLog> implements IBizStatusLogService {
 
     private final BizStatusLogMapper bizStatusLogMapper;
 

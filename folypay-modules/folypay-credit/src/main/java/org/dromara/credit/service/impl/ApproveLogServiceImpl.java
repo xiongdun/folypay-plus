@@ -1,5 +1,6 @@
 package org.dromara.credit.service.impl;
 
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
 import org.dromara.credit.domain.ApproveLog;
@@ -17,7 +18,7 @@ import java.util.List;
  */
 @RequiredArgsConstructor
 @Service
-public class ApproveLogServiceImpl implements IApproveLogService {
+public class ApproveLogServiceImpl extends ServiceImpl<ApproveLogMapper, ApproveLog> implements IApproveLogService {
 
     private final ApproveLogMapper approveLogMapper;
 

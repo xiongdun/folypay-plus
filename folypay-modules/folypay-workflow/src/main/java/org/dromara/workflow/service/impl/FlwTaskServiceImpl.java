@@ -8,6 +8,7 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.lock.annotation.Lock4j;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -77,7 +78,7 @@ import static org.dromara.workflow.common.constant.FlowConstant.*;
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class FlwTaskServiceImpl implements IFlwTaskService {
+public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> implements IFlwTaskService {
 
     private static final String START_PROCESS_CHAIN = "startProcessChain";
     private static final String COMPLETE_TASK_CHAIN = "completeTaskChain";

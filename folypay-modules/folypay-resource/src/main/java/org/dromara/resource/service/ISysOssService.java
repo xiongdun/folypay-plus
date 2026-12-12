@@ -34,7 +34,7 @@ public interface ISysOssService {
      * @param ossIds 一组文件在数据库中的唯一标识集合
      * @return 包含 SysOssVo 对象的列表
      */
-    List<SysOssVo> listByIds(Collection<Long> ossIds);
+    List<SysOssVo> selectVoByIds(Collection<Long> ossIds);
 
     /**
      * 根据一组 ossIds 获取对应文件的 URL 列表

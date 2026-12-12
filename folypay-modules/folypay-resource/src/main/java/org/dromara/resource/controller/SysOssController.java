@@ -57,7 +57,7 @@ public class SysOssController extends BaseController {
     @SaCheckPermission("system:oss:query")
     @GetMapping("/listByIds/{ossIds}")
     public R<List<SysOssVo>> listByIds(@NotEmpty(message = "主键不能为空") @PathVariable Long[] ossIds) {
-        List<SysOssVo> list = ossService.listByIds(Arrays.asList(ossIds));
+        List<SysOssVo> list = ossService.selectVoByIds(Arrays.asList(ossIds));
         return R.ok(list);
     }
 

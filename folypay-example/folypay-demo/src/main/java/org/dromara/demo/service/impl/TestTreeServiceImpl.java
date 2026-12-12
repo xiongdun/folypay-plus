@@ -3,6 +3,7 @@ package org.dromara.demo.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.demo.domain.TestTree;
@@ -25,7 +26,7 @@ import java.util.Map;
 // @DS("slave") // 切换从库查询
 @RequiredArgsConstructor
 @Service
-public class TestTreeServiceImpl implements ITestTreeService {
+public class TestTreeServiceImpl extends ServiceImpl<TestTreeMapper, TestTree> implements ITestTreeService {
 
     private final TestTreeMapper treeMapper;
 
