@@ -36,7 +36,7 @@ scrape_configs:
       username: ruoyi
       password: 123456
 
-  - job_name: FolyPay-Cloud-Plus
+  - job_name: folypay-plus
     honor_timestamps: true
     scrape_interval: 15s
     scrape_timeout: 10s

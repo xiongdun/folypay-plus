@@ -8,9 +8,9 @@
     <artifactId>folypay-plus</artifactId>
     <version>${revision}</version>
 
-    <name>FolyPay-Cloud-Plus</name>
-    <url>https://gitee.com/dromara/FolyPay-Cloud-Plus</url>
-    <description>Dromara FolyPay-Cloud-Plus微服务系统</description>
+    <name>folypay-plus</name>
+    <url>https://github.com/xiongdun/folypay-plus.git</url>
+    <description>Dromara folypay-plus微服务系统</description>
 
     <properties>
         <!-- 项目基础配置 -->
