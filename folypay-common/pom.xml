@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>org.dromara</groupId>
+        <artifactId>folypay-plus</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <modules>
+        <module>folypay-common-bom</module>
+        <module>folypay-common-alibaba-bom</module>
+        <module>folypay-common-log</module>
+        <module>folypay-common-service-impl</module>
+        <module>folypay-common-excel</module>
+        <module>folypay-common-core</module>
+        <module>folypay-common-redis</module>
+        <module>folypay-common-doc</module>
+        <module>folypay-common-security</module>
+        <module>folypay-common-satoken</module>
+        <module>folypay-common-web</module>
+        <module>folypay-common-mybatis</module>
+        <module>folypay-common-job</module>
+        <module>folypay-common-dubbo</module>
+        <module>folypay-common-seata</module>
+        <module>folypay-common-loadbalancer</module>
+        <module>folypay-common-oss</module>
+        <module>folypay-common-mail</module>
+        <module>folypay-common-sms</module>
+        <module>folypay-common-logstash</module>
+        <module>folypay-common-elasticsearch</module>
+        <module>folypay-common-skylog</module>
+        <module>folypay-common-prometheus</module>
+        <module>folypay-common-translation</module>
+        <module>folypay-common-sensitive</module>
+        <module>folypay-common-json</module>
+        <module>folypay-common-encrypt</module>
+        <module>folypay-common-push</module>
+        <module>folypay-common-liteflow</module>
+        <module>folypay-common-social</module>
+        <module>folypay-common-nacos</module>
+        <module>folypay-common-bus</module>
+        <module>folypay-common-ai</module>
+        <module>folypay-common-mqtt</module>
+        <module>folypay-common-mcp</module>
+    </modules>
+
+    <artifactId>folypay-common</artifactId>
+    <packaging>pom</packaging>
+
+    <description>
+        folypay-common通用模块
+    </description>
+
+</project>

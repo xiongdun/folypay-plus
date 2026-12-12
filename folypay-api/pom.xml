@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>org.dromara</groupId>
+        <artifactId>folypay-plus</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <modules>
+        <module>folypay-api-bom</module>
+        <module>folypay-api-system</module>
+        <module>folypay-api-resource</module>
+        <module>folypay-api-workflow</module>
+        <module>folypay-api-mall</module>
+        <module>folypay-api-credit</module>
+        <module>folypay-api-risk</module>
+    </modules>
+
+    <artifactId>folypay-api</artifactId>
+    <packaging>pom</packaging>
+
+    <description>
+        folypay-api系统接口
+    </description>
+
+</project>
