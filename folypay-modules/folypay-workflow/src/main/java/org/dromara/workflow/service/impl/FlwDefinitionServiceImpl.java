@@ -6,6 +6,7 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.io.IoUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,13 +46,14 @@ import java.util.List;
 /**
  * 流程定义 服务层实现
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
+public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, FlowDefinition> implements IFlwDefinitionService {
 
     private final DefService defService;
     private final FlowDefinitionMapper flowDefinitionMapper;
@@ -66,6 +68,8 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
      * @param flowDefinition 流程定义信息
      * @param pageQuery      分页
      * @return 返回分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowDefinitionVo> queryList(FlowDefinition flowDefinition, PageQuery pageQuery) {
@@ -82,6 +86,8 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
      * @param flowDefinition 流程定义信息
      * @param pageQuery      分页
      * @return 返回分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowDefinitionVo> unPublishList(FlowDefinition flowDefinition, PageQuery pageQuery) {
@@ -107,6 +113,8 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
      * 发布流程定义
      *
      * @param id 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -130,7 +138,7 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
 
     static boolean requiresAssignee(FlowNode node, String applyNodeCode) {
         return NodeType.BETWEEN.getKey().equals(node.getNodeType())
-            && !applyNodeCode.equals(node.getNodeCode())
+            && StringUtils.notEquals(applyNodeCode, node.getNodeCode())
             && StringUtils.isBlank(node.getEventType());
     }
 
@@ -138,6 +146,8 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
      * 导入流程定义
      *
      * @param file 文件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -159,6 +169,8 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
      * @param id       流程定义id
      * @param response 响应
      * @throws IOException 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void exportDef(Long id, HttpServletResponse response) throws IOException {
@@ -176,6 +188,8 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
      * 删除流程定义
      *
      * @param ids 流程定义id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

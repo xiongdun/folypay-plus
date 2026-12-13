@@ -31,7 +31,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Minimal Redis Stream binder used by Spring Cloud Bus.
  *
- * @author dromara
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, ConsumerProperties, ProducerProperties> {
@@ -42,6 +43,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
 
     private final RedisBusProperties properties;
 
+    /**
+     * redis message channel binder
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public RedisMessageChannelBinder(RedissonClient redissonClient, RedisBusProperties properties) {
         this.redissonClient = redissonClient;
         this.properties = properties;
@@ -131,6 +138,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
         }
     }
 
+    /**
+     * RedisBusMessage 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static class RedisBusMessage implements Serializable {
 
         @Serial
@@ -144,48 +157,114 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
 
         private String lastError;
 
+        /**
+         * redis bus message
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public RedisBusMessage() {
         }
 
+        /**
+         * redis bus message
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public RedisBusMessage(Object payload, Map<String, Object> headers) {
             this.payload = payload;
             this.headers = headers == null ? Map.of() : headers;
         }
 
+        /**
+         * get payload
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public Object getPayload() {
             return payload;
         }
 
+        /**
+         * set payload
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public void setPayload(Object payload) {
             this.payload = payload;
         }
 
+        /**
+         * get headers
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public Map<String, Object> getHeaders() {
             return headers;
         }
 
+        /**
+         * set headers
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public void setHeaders(Map<String, Object> headers) {
             this.headers = headers == null ? Map.of() : headers;
         }
 
+        /**
+         * get attempts
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public int getAttempts() {
             return attempts;
         }
 
+        /**
+         * set attempts
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public void setAttempts(int attempts) {
             this.attempts = attempts;
         }
 
+        /**
+         * get last error
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public String getLastError() {
             return lastError;
         }
 
+        /**
+         * set last error
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public void setLastError(String lastError) {
             this.lastError = lastError;
         }
 
     }
 
+    /**
+     * AbstractRedisBinding 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private abstract static class AbstractRedisBinding implements Binding<MessageChannel> {
 
         private final String name;
@@ -197,26 +276,56 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
             this.target = target;
         }
 
+        /**
+         * get name
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public String getName() {
             return name;
         }
 
+        /**
+         * start
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void start() {
             running.set(true);
         }
 
+        /**
+         * stop
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void stop() {
             running.set(false);
         }
 
+        /**
+         * is running
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public boolean isRunning() {
             return running.get();
         }
 
+        /**
+         * unbind
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void unbind() {
             stop();
@@ -228,6 +337,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
 
     }
 
+    /**
+     * RedisConsumerBinding 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class RedisConsumerBinding extends AbstractRedisBinding {
 
         private final RStream<String, Object> stream;
@@ -253,6 +368,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
             this.executor = Executors.newSingleThreadExecutor(threadFactory);
         }
 
+        /**
+         * start
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void start() {
             if (isRunning()) {
@@ -262,6 +383,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
             executor.execute(this::poll);
         }
 
+        /**
+         * stop
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void stop() {
             super.stop();
@@ -337,6 +464,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
             log.warn("Redis bus message retry scheduled, group: {}, attempts: {}", groupName, attempts, e);
         }
 
+        /**
+         * unbind
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void unbind() {
             try {
@@ -347,6 +480,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
             stop();
         }
 
+        /**
+         * is input
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public boolean isInput() {
             return true;
@@ -354,6 +493,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
 
     }
 
+    /**
+     * RedisProducerBinding 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class RedisProducerBinding extends AbstractRedisBinding {
 
         private final SubscribableChannel channel;
@@ -365,6 +510,12 @@ public class RedisMessageChannelBinder extends AbstractBinder<MessageChannel, Co
             this.handler = handler;
         }
 
+        /**
+         * unbind
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void unbind() {
             channel.unsubscribe(handler);

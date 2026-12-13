@@ -8,16 +8,34 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
+/**
+ * ActuatorAuthFilter 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 public class ActuatorAuthFilter implements Filter {
 
     private final String username;
     private final String password;
 
+    /**
+     * actuator auth filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ActuatorAuthFilter(String username, String password) {
         this.username = username;
         this.password = password;
     }
 
+    /**
+     * do filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) throws IOException, ServletException {
         HttpServletRequest request = (HttpServletRequest) servletRequest;
@@ -53,10 +71,22 @@ public class ActuatorAuthFilter implements Filter {
         filterChain.doFilter(request, response);
     }
 
+    /**
+     * init
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void init(FilterConfig filterConfig) {
     }
 
+    /**
+     * destroy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void destroy() {
     }

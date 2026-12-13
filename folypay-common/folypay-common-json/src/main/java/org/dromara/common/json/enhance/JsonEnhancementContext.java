@@ -9,6 +9,9 @@ import java.util.function.Supplier;
 
 /**
  * 单次响应增强上下文。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 public class JsonEnhancementContext {
@@ -23,6 +26,8 @@ public class JsonEnhancementContext {
      * 构造响应增强上下文。
      *
      * @param jsonMapper JSON 映射器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public JsonEnhancementContext(JsonMapper jsonMapper) {
         this.jsonMapper = jsonMapper;
@@ -34,6 +39,8 @@ public class JsonEnhancementContext {
      * @param key 属性键
      * @param <T> 属性值类型
      * @return 属性值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key) {
@@ -47,6 +54,8 @@ public class JsonEnhancementContext {
      * @param supplier 属性值创建器
      * @param <T>      属性值类型
      * @return 属性值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     public <T> T getOrCreateAttribute(String key, Supplier<T> supplier) {
@@ -59,6 +68,8 @@ public class JsonEnhancementContext {
      *
      * @param key   属性键
      * @param value 属性值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setAttribute(String key, Object value) {
         attributes.put(key, value);
@@ -66,6 +77,9 @@ public class JsonEnhancementContext {
 
     /**
      * 判断上下文是否包含指定属性。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean containsAttribute(String key) {
         return attributes.containsKey(key);
@@ -73,6 +87,9 @@ public class JsonEnhancementContext {
 
     /**
      * 移除上下文属性。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void removeAttribute(String key) {
         attributes.remove(key);
@@ -80,6 +97,9 @@ public class JsonEnhancementContext {
 
     /**
      * 标记本次响应存在需要处理的字段。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void markProcessingRequired() {
         this.processingRequired = true;

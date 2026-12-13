@@ -36,8 +36,8 @@ import java.util.Map;
  * 引擎实体到视图对象的装配（流程名 / 业务主键）与状态文案。手动补发复用引擎
  * {@code InsService#startByTimer}，不读写等待记录，定时任务下次触发时间不受影响。</p>
  *
- * @author may
- * @since 2026/10/21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -81,6 +81,8 @@ public class FlwEventWaitServiceImpl implements IFlwEventWaitService {
      *
      * @param bo 查询条件
      * @return 分页等待记录
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowEventWaitVo> queryPageList(FlowEventWaitBo bo) {
@@ -101,6 +103,8 @@ public class FlwEventWaitServiceImpl implements IFlwEventWaitService {
      *
      * @param bo 查询条件
      * @return 各状态计数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Long> summary(FlowEventWaitBo bo) {
@@ -118,6 +122,8 @@ public class FlwEventWaitServiceImpl implements IFlwEventWaitService {
      *
      * @param id 事件等待记录主键
      * @return 等待记录详情，不存在时返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowEventWaitVo queryById(Long id) {
@@ -140,6 +146,8 @@ public class FlwEventWaitServiceImpl implements IFlwEventWaitService {
      *
      * @param bo 补发参数
      * @return 新建实例主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Lock4j(keys = {"#bo.waitId"})
@@ -151,7 +159,7 @@ public class FlwEventWaitServiceImpl implements IFlwEventWaitService {
         if (wait == null) {
             throw new ServiceException("事件等待记录不存在: " + bo.getWaitId());
         }
-        if (!EventType.TIMER_START.getValue().equals(wait.getEventType())) {
+        if (StringUtils.notEquals(EventType.TIMER_START.getValue(), wait.getEventType())) {
             throw new ServiceException("只有定时启动任务支持手动触发，当前事件类型为 " + wait.getEventType());
         }
         String finalBusinessId = StringUtils.isNotBlank(bo.getBusinessId())
@@ -172,6 +180,8 @@ public class FlwEventWaitServiceImpl implements IFlwEventWaitService {
      * 复活已死的事件等待记录，复用引擎的状态校验、排期重算与乐观锁更新。
      *
      * @param id 事件等待记录主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void revive(Long id) {

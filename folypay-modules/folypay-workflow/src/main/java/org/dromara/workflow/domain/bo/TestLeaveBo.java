@@ -19,8 +19,8 @@ import java.util.Map;
 /**
  * 请假业务对象 test_leave
  *
- * @author may
- * @date 2023-07-21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = TestLeave.class, reverseConvertGenerate = false)

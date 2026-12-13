@@ -21,7 +21,8 @@ import static org.dromara.workflow.common.constant.FlowConstant.PATH_TASK_WAITIN
 /**
  * 任务操作成功后发送待办消息。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -33,6 +34,12 @@ public class TaskOpNotifyComponent extends NodeComponent {
     @DubboReference
     private RemoteUserService remoteUserService;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         TaskOperationContext context = getContextBean(TaskOperationContext.class);

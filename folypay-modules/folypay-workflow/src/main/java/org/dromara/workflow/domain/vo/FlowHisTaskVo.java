@@ -15,7 +15,8 @@ import java.util.List;
 /**
  * 历史任务视图
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowHisTaskVo implements Serializable {
@@ -214,6 +215,8 @@ public class FlowHisTaskVo implements Serializable {
      * 设置创建时间并计算任务运行时长
      *
      * @param createTime 创建时间
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setCreateTime(LocalDateTime createTime) {
         this.createTime = createTime;
@@ -224,6 +227,8 @@ public class FlowHisTaskVo implements Serializable {
      * 设置更新时间并计算任务运行时长
      *
      * @param updateTime 更新时间
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setUpdateTime(LocalDateTime updateTime) {
         this.updateTime = updateTime;
@@ -242,6 +247,9 @@ public class FlowHisTaskVo implements Serializable {
 
     /**
      * 设置协作方式，并通过协作方式获取名称
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void setCooperateType(String cooperateType) {
         this.cooperateType = cooperateType;

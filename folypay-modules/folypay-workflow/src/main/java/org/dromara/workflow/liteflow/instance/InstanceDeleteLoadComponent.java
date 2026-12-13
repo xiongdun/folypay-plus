@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * 加载待删除流程实例。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -28,6 +29,12 @@ public class InstanceDeleteLoadComponent extends NodeComponent {
 
     private final FlowInstanceMapper flowInstanceMapper;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         InstanceDeleteContext context = getContextBean(InstanceDeleteContext.class);

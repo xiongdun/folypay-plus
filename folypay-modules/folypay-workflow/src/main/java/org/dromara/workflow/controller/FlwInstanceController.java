@@ -28,7 +28,8 @@ import java.util.Map;
 /**
  * 流程实例管理 控制层
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Validated
@@ -45,6 +46,8 @@ public class FlwInstanceController extends BaseController {
      *
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/pageByRunning")
     @SaCheckPermission("workflow:instance:list")
@@ -57,6 +60,8 @@ public class FlwInstanceController extends BaseController {
      *
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/pageByFinish")
     @SaCheckPermission("workflow:instance:list")
@@ -68,6 +73,8 @@ public class FlwInstanceController extends BaseController {
      * 根据业务id查询流程实例详细信息
      *
      * @param businessId 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/getInfo/{businessId}")
     @SaCheckPermission("workflow:instance:query")
@@ -79,6 +86,8 @@ public class FlwInstanceController extends BaseController {
      * 按照业务id删除流程实例
      *
      * @param businessIds 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DeleteMapping("/deleteByBusinessIds/{businessIds}")
     @Log(title = "流程实例管理", businessType = BusinessType.DELETE)
@@ -91,6 +100,8 @@ public class FlwInstanceController extends BaseController {
      * 按照实例id删除流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DeleteMapping("/deleteByInstanceIds/{instanceIds}")
     @Log(title = "流程实例管理", businessType = BusinessType.DELETE)
@@ -103,6 +114,8 @@ public class FlwInstanceController extends BaseController {
      * 按照实例id删除已完成得流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DeleteMapping("/deleteHisByInstanceIds/{instanceIds}")
     @Log(title = "流程实例管理", businessType = BusinessType.DELETE)
@@ -115,6 +128,8 @@ public class FlwInstanceController extends BaseController {
      * 撤销流程
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RepeatSubmit()
     @PutMapping("/cancelProcessApply")
@@ -129,6 +144,8 @@ public class FlwInstanceController extends BaseController {
      *
      * @param id     流程实例id
      * @param active 激活/挂起
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RepeatSubmit()
     @PutMapping("/active/{id}")
@@ -143,6 +160,8 @@ public class FlwInstanceController extends BaseController {
      *
      * @param flowInstanceBo 参数
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/pageByCurrent")
     @SaCheckPermission("workflow:instance:currentList")
@@ -154,6 +173,8 @@ public class FlwInstanceController extends BaseController {
      * 获取流程图，流程记录
      *
      * @param businessId 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/flowHisTaskList/{businessId}")
     @SaCheckPermission("workflow:instance:query")
@@ -163,6 +184,9 @@ public class FlwInstanceController extends BaseController {
 
     /**
      * 根据流程实例 ID、业务 ID 或两者查询流程进度。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/flowHisTaskList")
     @SaCheckPermission("workflow:instance:query")
@@ -175,6 +199,8 @@ public class FlwInstanceController extends BaseController {
      * 获取流程变量。
      *
      * @param instanceId 流程实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/instanceVariable/{instanceId}")
     @SaCheckPermission("workflow:instance:variableQuery")
@@ -186,6 +212,8 @@ public class FlwInstanceController extends BaseController {
      * 修改流程变量
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RepeatSubmit()
     @PutMapping("/updateVariable")
@@ -199,6 +227,8 @@ public class FlwInstanceController extends BaseController {
      * 作废流程
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "流程实例管理", businessType = BusinessType.INSERT)
     @RepeatSubmit()

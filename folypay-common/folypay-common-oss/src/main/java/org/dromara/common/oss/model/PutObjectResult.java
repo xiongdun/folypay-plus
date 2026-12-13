@@ -7,7 +7,8 @@ package org.dromara.common.oss.model;
  * @param key
  * @param eTag
  * @param size
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record PutObjectResult(
     String url,
@@ -24,6 +25,8 @@ public record PutObjectResult(
      * @param eTag 文件 ETag
      * @param size 文件大小
      * @return 文件上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static PutObjectResult form(String url, String key, String eTag, long size) {
         return new PutObjectResult(url, key, eTag, size);

@@ -9,13 +9,20 @@ import org.dromara.common.liteflow.core.FailMessageProvider;
 /**
  * LiteFlow 失败节点，用于显式表达链路分支不可继续执行。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @LiteflowComponent("fail")
 public class FailComponent extends NodeComponent {
 
     private static final String DEFAULT_MESSAGE = "LiteFlow 链路执行失败";
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         throw new ServiceException(getFailMessage());

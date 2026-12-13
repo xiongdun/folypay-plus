@@ -32,7 +32,8 @@ import java.util.*;
 /**
  * 操作日志记录处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Aspect
@@ -61,6 +62,8 @@ public class LogAspect {
      * @param controllerLog 日志注解
      * @return 目标方法返回值
      * @throws Throwable 目标方法异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Around(value = "@annotation(controllerLog)")
     public Object doAround(ProceedingJoinPoint joinPoint, Log controllerLog) throws Throwable {
@@ -142,6 +145,8 @@ public class LogAspect {
      * @param operLog    操作日志
      * @param jsonResult 返回结果
      * @throws Exception 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void getControllerMethodDescription(JoinPoint joinPoint, Log log, OperLogEvent operLog, Object jsonResult) throws Exception {
         // 设置action动作
@@ -230,6 +235,8 @@ public class LogAspect {
      *
      * @param o 对象信息。
      * @return 如果是需要过滤的对象，则返回true；否则返回false。
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isFilterObject(final Object o) {
         Class<?> clazz = o.getClass();

@@ -16,7 +16,8 @@ import java.util.Objects;
 /**
  * 启动流程对象
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class StartProcessBo implements Serializable {
@@ -51,6 +52,12 @@ public class StartProcessBo implements Serializable {
      */
     private FlowInstanceBizExt bizExt;
 
+    /**
+     * get variables
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public Map<String, Object> getVariables() {
         if (variables == null) {
             variables = new HashMap<>(16);
@@ -60,6 +67,12 @@ public class StartProcessBo implements Serializable {
         return variables;
     }
 
+    /**
+     * get biz ext
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public FlowInstanceBizExt getBizExt() {
         if (ObjectUtil.isNull(bizExt)) {
             bizExt = new FlowInstanceBizExt();

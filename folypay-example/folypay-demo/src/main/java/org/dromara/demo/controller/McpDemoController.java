@@ -27,7 +27,8 @@ import java.util.Map;
  * </ul>
  * 当 `spring.ai.mcp.client.enabled=false` 时，接口会返回提示，不影响应用启动。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -38,6 +39,9 @@ public class McpDemoController {
 
     /**
      * 查询外部 MCP Server 工具列表。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/tools")
     public R<Map<String, List<String>>> tools() {
@@ -50,6 +54,9 @@ public class McpDemoController {
 
     /**
      * 调用外部 MCP 工具并模拟业务处理。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/receive")
     public R<McpDemoHandleResult> receive(@RequestParam(defaultValue = "demo_get_data") String toolName,
@@ -63,6 +70,9 @@ public class McpDemoController {
 
     /**
      * 读取外部 MCP 资源。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/resource")
     public R<Map<String, McpResourceReadResult>> resource(@RequestParam(defaultValue = "demo://summary") String uri) {

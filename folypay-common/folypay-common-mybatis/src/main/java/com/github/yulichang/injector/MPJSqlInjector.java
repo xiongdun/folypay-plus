@@ -26,12 +26,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
+import org.dromara.common.core.utils.StringUtils;
 
 /**
  * SQL 注入器
  *
- * @author yulichang
+ * @author xiongdun
  * @see DefaultSqlInjector
+ * @since 2026/12/12
  */
 @Getter
 public class MPJSqlInjector extends DefaultSqlInjector {
@@ -43,6 +45,9 @@ public class MPJSqlInjector extends DefaultSqlInjector {
 
     /**
      * 构造 MPJ SQL 注入器。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MPJSqlInjector() {
     }
@@ -51,6 +56,8 @@ public class MPJSqlInjector extends DefaultSqlInjector {
      * 构造带原始注入器的 MPJ SQL 注入器。
      *
      * @param sqlInjector 原始 SQL 注入器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MPJSqlInjector(ISqlInjector sqlInjector) {
         if (Objects.nonNull(sqlInjector) && sqlInjector instanceof AbstractSqlInjector) {
@@ -65,6 +72,8 @@ public class MPJSqlInjector extends DefaultSqlInjector {
      * @param mapperClass   Mapper 类型
      * @param tableInfo     表信息
      * @return 注入方法列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<AbstractMethod> getMethodList(Configuration configuration, Class<?> mapperClass, TableInfo tableInfo) {
@@ -149,7 +158,7 @@ public class MPJSqlInjector extends DefaultSqlInjector {
      */
     private void addAll(List<AbstractMethod> source, List<AbstractMethod> addList) {
         for (AbstractMethod method : addList) {
-            if (source.stream().noneMatch(m -> m.getClass().getSimpleName().equals(method.getClass().getSimpleName()))) {
+            if (source.stream().noneMatch(m -> StringUtils.equals(m.getClass().getSimpleName(), method.getClass().getSimpleName()))) {
                 source.add(method);
             }
         }
@@ -160,6 +169,8 @@ public class MPJSqlInjector extends DefaultSqlInjector {
      *
      * @param builderAssistant Mapper 构建助手
      * @param mapperClass      Mapper 类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void inspectInject(MapperBuilderAssistant builderAssistant, Class<?> mapperClass) {

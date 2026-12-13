@@ -6,7 +6,8 @@ import org.dromara.system.api.domain.bo.RemoteOperLogBo;
 /**
  * 日志服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteLogService {
 

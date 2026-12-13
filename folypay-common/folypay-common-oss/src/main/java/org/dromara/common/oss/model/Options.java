@@ -15,7 +15,8 @@ import java.util.Map;
 /**
  * 可选项
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode
@@ -50,6 +51,9 @@ public class Options {
 
     /**
      * 添加元数据项
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Options addMetadataItem(String key, String value) {
         if (this.metadata == null) {
@@ -61,6 +65,9 @@ public class Options {
 
     /**
      * 添加监听器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Options addTransferListener(TransferListener transferListener) {
         if (this.transferListeners == null) {
@@ -72,6 +79,9 @@ public class Options {
 
     /**
      * 创建可选项对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Options builder() {
         return create();
@@ -79,6 +89,9 @@ public class Options {
 
     /**
      * 创建可选项对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Options create() {
         return new Options();

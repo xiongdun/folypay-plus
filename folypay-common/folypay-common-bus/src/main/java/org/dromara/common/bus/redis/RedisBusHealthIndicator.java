@@ -7,16 +7,29 @@ import org.springframework.boot.health.contributor.HealthIndicator;
 /**
  * Basic Redis bus health indicator.
  *
- * @author dromara
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class RedisBusHealthIndicator implements HealthIndicator {
 
     private final RedissonClient redissonClient;
 
+    /**
+     * redis bus health indicator
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public RedisBusHealthIndicator(RedissonClient redissonClient) {
         this.redissonClient = redissonClient;
     }
 
+    /**
+     * health
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Health health() {
         try {

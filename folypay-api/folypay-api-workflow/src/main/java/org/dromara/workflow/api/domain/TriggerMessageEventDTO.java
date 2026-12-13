@@ -8,6 +8,9 @@ import java.util.Map;
 
 /**
  * 触发实例中等待的消息事件请求。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class TriggerMessageEventDTO implements Serializable {

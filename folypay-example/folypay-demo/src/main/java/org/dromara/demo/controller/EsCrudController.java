@@ -13,7 +13,8 @@ import java.util.List;
 /**
  * 搜索引擎 crud 演示案例
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnProperty(value = "easy-es.enable", havingValue = "true")
 @RequiredArgsConstructor
@@ -27,6 +28,8 @@ public class EsCrudController {
      * 查询(指定)
      *
      * @param title 标题
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/select")
     public Document select(String title) {
@@ -39,6 +42,8 @@ public class EsCrudController {
      * 搜索(模糊)
      *
      * @param key 搜索关键字
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/search")
     public List<Document> search(String key) {
@@ -49,6 +54,9 @@ public class EsCrudController {
 
     /**
      * 插入
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/insert")
     public Integer insert(@RequestBody Document document) {
@@ -57,6 +65,9 @@ public class EsCrudController {
 
     /**
      * 更新
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PutMapping("/update")
     public R<Void> update(@RequestBody Document document) {
@@ -79,6 +90,8 @@ public class EsCrudController {
      * 删除
      *
      * @param id 主键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DeleteMapping("/delete/{id}")
     public R<Integer> delete(@PathVariable String id) {

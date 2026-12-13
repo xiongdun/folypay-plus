@@ -59,7 +59,8 @@ import java.util.function.Function;
 /**
  * 抽象S3存储客户端实现类。
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public abstract class AbstractOssClientImpl implements OssClient {
 
@@ -102,6 +103,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      *
      * @param clientId 客户端 ID
      * @param config   S3 存储客户端配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public AbstractOssClientImpl(String clientId, OssClientConfig config) {
         Assert.notNull(config, () -> S3StorageException.form("S3StorageClientConfig must not be null"));
@@ -115,6 +118,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * 获取客户端 ID。
      *
      * @return 客户端 ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String clientId() {
@@ -125,6 +130,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * 获取客户端配置副本。
      *
      * @return 客户端配置副本
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public OssClientConfig config() {
@@ -136,6 +143,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * 判断客户端是否已经初始化。
      *
      * @return 是否已初始化
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean isInitialized() {
@@ -144,6 +153,9 @@ public abstract class AbstractOssClientImpl implements OssClient {
 
     /**
      * 初始化底层 S3 客户端资源。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void initialize() {
@@ -170,6 +182,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      *
      * @param verifyConfigAction 配置校验回调
      * @return 是否校验通过
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean verifyConfig(Function<OssClientConfig, Boolean> verifyConfigAction) {
@@ -182,6 +196,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      *
      * @param verifyConfig 待校验配置
      * @return 是否一致
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean verifyConfig(OssClientConfig verifyConfig) {
@@ -193,6 +209,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      *
      * @param fileName 原始文件名
      * @return 对象键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String buildPathKey(String fileName) {
@@ -205,6 +223,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param businessPrefix 业务前缀
      * @param fileName       原始文件名
      * @return 对象键
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String buildPathKey(String businessPrefix, String fileName) {
@@ -227,6 +247,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param handleAsyncAction               上传完成处理函数
      * @param <T>                             返回值类型
      * @return 上传处理结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> T doCustomUpload(AsyncRequestBody body, Consumer<PutObjectRequest.Builder> putObjectRequestBuilderConsumer, Collection<TransferListener> transferListeners, BiFunction<CompletedUpload, Throwable, T> handleAsyncAction) {
@@ -252,6 +274,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param handleAsyncAction               上传完成处理函数
      * @param <T>                             返回值类型
      * @return 上传处理结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> T doCustomUpload(AsyncRequestBody body, Consumer<PutObjectRequest.Builder> putObjectRequestBuilderConsumer, BiFunction<CompletedUpload, Throwable, T> handleAsyncAction) {
@@ -265,6 +289,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param putObjectRequestBuilderConsumer PutObject 请求构建回调
      * @param transferListeners               传输监听器集合
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public HandleAsyncResult<PutObjectResponse> doCustomUpload(AsyncRequestBody body, Consumer<PutObjectRequest.Builder> putObjectRequestBuilderConsumer, Collection<TransferListener> transferListeners) {
@@ -282,6 +308,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param body                            上传请求体
      * @param putObjectRequestBuilderConsumer PutObject 请求构建回调
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public HandleAsyncResult<PutObjectResponse> doCustomUpload(AsyncRequestBody body, Consumer<PutObjectRequest.Builder> putObjectRequestBuilderConsumer) {
@@ -301,6 +329,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param path    文件路径
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, Path path, Options options) {
@@ -315,6 +345,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param path   文件路径
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, Path path) {
@@ -329,6 +361,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param file    文件对象
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, File file, Options options) {
@@ -343,6 +377,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param file   文件对象
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, File file) {
@@ -357,6 +393,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param file    随机访问文件
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, RandomAccessFile file, Options options) {
@@ -376,6 +414,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param file   随机访问文件
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, RandomAccessFile file) {
@@ -391,6 +431,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param contentLength 内容长度
      * @param options       上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, ReadableByteChannel channel, long contentLength, Options options) {
@@ -416,6 +458,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param channel       可读通道
      * @param contentLength 内容长度
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, ReadableByteChannel channel, long contentLength) {
@@ -431,6 +475,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param contentLength 内容长度
      * @param options       上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, InputStream in, long contentLength, Options options) {
@@ -463,6 +509,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param in            输入流
      * @param contentLength 内容长度
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, InputStream in, long contentLength) {
@@ -477,6 +525,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param data    字节数组
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, byte[] data, Options options) {
@@ -492,6 +542,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param data   字节数组
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult bucketUpload(String bucket, String key, byte[] data) {
@@ -548,6 +600,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param transferListeners               传输监听器集合
      * @param <T>                             下载结果类型
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> T doCustomDownload(Consumer<GetObjectRequest.Builder> getObjectRequestBuilderConsumer, AsyncResponseTransformer<GetObjectResponse, T> responseTransformer, Collection<TransferListener> transferListeners) {
@@ -573,6 +627,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key                对象键
      * @param downloadSubscriber 下载订阅器
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult bucketDownload(String bucket, String key, OutputStreamDownloadSubscriber downloadSubscriber) {
@@ -594,6 +650,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param downloadTransformer 下载转换器
      * @param <T>                 下载结果类型
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> T bucketDownload(String bucket, String key, BiFunction<GetObjectResult, InputStream, T> downloadTransformer) {
@@ -613,6 +671,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param path   本地路径
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult bucketDownload(String bucket, String key, Path path) {
@@ -630,6 +690,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param file   本地文件
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult bucketDownload(String bucket, String key, File file) {
@@ -647,6 +709,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param file   随机访问文件
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult bucketDownload(String bucket, String key, RandomAccessFile file) {
@@ -660,6 +724,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key     对象键
      * @param channel 可写通道
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult bucketDownload(String bucket, String key, WritableByteChannel channel) {
@@ -673,6 +739,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key    对象键
      * @param out    输出流
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult bucketDownload(String bucket, String key, OutputStream out) {
@@ -707,6 +775,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param bucket 存储桶名称
      * @param key    对象键
      * @return 是否删除成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean bucketDelete(String bucket, String key) {
@@ -725,6 +795,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key         对象键
      * @param expiredTime 过期时间
      * @return 预签名下载 URL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String bucketPresignGetUrl(String bucket, String key, Duration expiredTime) {
@@ -751,6 +823,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param expiredTime 过期时间
      * @param metadata    对象元数据
      * @return 预签名上传 URL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String bucketPresignPutUrl(String bucket, String key, Duration expiredTime, Map<String, String> metadata) {
@@ -845,7 +919,7 @@ public abstract class AbstractOssClientImpl implements OssClient {
     private String bucketBoundDomainPath(URI domainUri, String key) {
         String basePath = Optional.ofNullable(domainUri.getRawPath())
             .filter(StringUtils::isNotBlank)
-            .filter(path -> !"/".equals(path))
+            .filter(path -> StringUtils.notEquals("/", path))
             .orElse("");
         String objectPath = SdkHttpUtils.urlEncodeIgnoreSlashes(key);
         if (!basePath.startsWith("/")) {
@@ -864,6 +938,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param path    文件路径
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, Path path, Options options) {
@@ -876,6 +952,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key  对象键
      * @param path 文件路径
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, Path path) {
@@ -889,6 +967,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param file    文件对象
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, File file, Options options) {
@@ -901,6 +981,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key  对象键
      * @param file 文件对象
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, File file) {
@@ -914,6 +996,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param file    随机访问文件
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, RandomAccessFile file, Options options) {
@@ -926,6 +1010,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key  对象键
      * @param file 随机访问文件
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, RandomAccessFile file) {
@@ -940,6 +1026,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param contentLength 内容长度
      * @param options       上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, ReadableByteChannel channel, long contentLength, Options options) {
@@ -953,6 +1041,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param channel       可读通道
      * @param contentLength 内容长度
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, ReadableByteChannel channel, long contentLength) {
@@ -967,6 +1057,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param contentLength 内容长度
      * @param options       上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, InputStream in, long contentLength, Options options) {
@@ -980,6 +1072,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param in            输入流
      * @param contentLength 内容长度
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, InputStream in, long contentLength) {
@@ -993,6 +1087,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param data    字节数组
      * @param options 上传选项
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, byte[] data, Options options) {
@@ -1005,6 +1101,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key  对象键
      * @param data 字节数组
      * @return 上传结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PutObjectResult upload(String key, byte[] data) {
@@ -1017,6 +1115,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key                对象键
      * @param downloadSubscriber 下载订阅器
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult download(String key, OutputStreamDownloadSubscriber downloadSubscriber) {
@@ -1030,6 +1130,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param downloadTransformer 下载转换器
      * @param <T>                 下载结果类型
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> T download(String key, BiFunction<GetObjectResult, InputStream, T> downloadTransformer) {
@@ -1042,6 +1144,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key  对象键
      * @param path 本地路径
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult download(String key, Path path) {
@@ -1054,6 +1158,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key  对象键
      * @param file 本地文件
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult download(String key, File file) {
@@ -1066,6 +1172,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key  对象键
      * @param file 随机访问文件
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult download(String key, RandomAccessFile file) {
@@ -1078,6 +1186,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key     对象键
      * @param channel 可写通道
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult download(String key, WritableByteChannel channel) {
@@ -1090,6 +1200,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key 对象键
      * @param out 输出流
      * @return 下载结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public GetObjectResult download(String key, OutputStream out) {
@@ -1101,6 +1213,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      *
      * @param key 对象键
      * @return 是否删除成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean delete(String key) {
@@ -1113,6 +1227,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param key         对象键
      * @param expiredTime 过期时间
      * @return 预签名下载 URL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String presignGetUrl(String key, Duration expiredTime) {
@@ -1126,6 +1242,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * @param expiredTime 过期时间
      * @param metadata    对象元数据
      * @return 预签名上传 URL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String presignPutUrl(String key, Duration expiredTime, Map<String, String> metadata) {
@@ -1231,6 +1349,8 @@ public abstract class AbstractOssClientImpl implements OssClient {
      * 关闭底层 S3 客户端资源。
      *
      * @throws Exception 关闭资源异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void close() throws Exception {

@@ -6,7 +6,8 @@ import java.util.Map;
 /**
  * 角色服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteRoleService {
 

@@ -22,12 +22,19 @@ import java.util.TimeZone;
 /**
  * jackson 配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @AutoConfiguration(before = JacksonAutoConfiguration.class)
 public class JacksonConfig {
 
+    /**
+     * register java time module
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public SimpleModule registerJavaTimeModule() {
         // 全局配置序列化返回 JSON 处理
@@ -43,6 +50,12 @@ public class JacksonConfig {
         return module;
     }
 
+    /**
+     * json init customizer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public JsonMapperBuilderCustomizer jsonInitCustomizer() {
         return builder -> {

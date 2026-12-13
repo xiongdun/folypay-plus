@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * SaTokenDaoBySessionFollowObject 是 SaTokenDao 子集简化了session方法处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
@@ -35,6 +36,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 获取Value，如无返空
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String get(String key) {
@@ -43,6 +47,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 写入Value，并设定存活时间 (单位: 秒)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void set(String key, String value, long timeout) {
@@ -51,6 +58,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 修修改指定key-value键值对 (过期时间不变)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void update(String key, String value) {
@@ -62,6 +72,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 删除Value
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void delete(String key) {
@@ -72,6 +85,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 获取Value的剩余存活时间 (单位: 秒)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public long getTimeout(String key) {
@@ -80,6 +96,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 修改Value的剩余存活时间 (单位: 秒)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void updateTimeout(String key, long timeout) {
@@ -89,6 +108,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 获取Object，如无返空
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Object getObject(String key) {
@@ -100,6 +122,8 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
      *
      * @param key 键名称
      * @return object
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public <T> T getObject(String key, Class<T> classType) {
@@ -108,6 +132,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 写入Object，并设定存活时间 (单位: 秒)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void setObject(String key, Object object, long timeout) {
@@ -116,6 +143,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 更新Object (过期时间不变)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void updateObject(String key, Object object) {
@@ -127,6 +157,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 删除Object
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void deleteObject(String key) {
@@ -137,6 +170,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 获取Object的剩余存活时间 (单位: 秒)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public long getObjectTimeout(String key) {
@@ -145,6 +181,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 修改Object的剩余存活时间 (单位: 秒)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void updateObjectTimeout(String key, long timeout) {
@@ -153,6 +192,9 @@ public class PlusSaTokenDao implements SaTokenDaoBySessionFollowObject {
 
     /**
      * 搜索数据
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     @Override

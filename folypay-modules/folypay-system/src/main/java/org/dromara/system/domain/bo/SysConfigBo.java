@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * 参数配置业务对象 sys_config
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

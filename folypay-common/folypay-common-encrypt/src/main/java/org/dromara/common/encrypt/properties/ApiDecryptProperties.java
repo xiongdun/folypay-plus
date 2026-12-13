@@ -6,7 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * api解密属性配置类
  *
- * @author wdhcr
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ConfigurationProperties(prefix = "api-decrypt")

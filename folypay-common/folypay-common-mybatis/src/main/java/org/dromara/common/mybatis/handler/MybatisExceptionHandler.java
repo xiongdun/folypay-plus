@@ -14,7 +14,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * Mybatis异常处理器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -22,6 +23,9 @@ public class MybatisExceptionHandler {
 
     /**
      * 主键或UNIQUE索引，数据重复异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(DuplicateKeyException.class)
     public R<Void> handleDuplicateKeyException(DuplicateKeyException e, HttpServletRequest request) {
@@ -32,6 +36,9 @@ public class MybatisExceptionHandler {
 
     /**
      * Mybatis系统异常 通用处理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(MyBatisSystemException.class)
     public R<Void> handleCannotFindDataSourceException(MyBatisSystemException e, HttpServletRequest request) {
@@ -59,6 +66,9 @@ public class MybatisExceptionHandler {
      * 1. 如果 e 没有 cause，说明 e 本身就是根因，直接返回
      * 2. 如果 e 的 cause 和自身相同（防止循环引用），也返回 e
      * 3. 否则递归调用，继续向下寻找最底层的 cause
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Throwable getRootCause(Throwable e) {
         Throwable cause = e.getCause();
@@ -74,6 +84,8 @@ public class MybatisExceptionHandler {
      * @param e     当前异常
      * @param clazz 目标异常类
      * @return 找到的指定类型异常，如果没有找到返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Throwable findCause(Throwable e, Class<? extends Throwable> clazz) {
         Throwable t = e;

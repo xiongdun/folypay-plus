@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * Dubbo异常处理器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -17,6 +18,9 @@ public class DubboExceptionHandler {
 
     /**
      * 主键或UNIQUE索引，数据重复异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(RpcException.class)
     public R<Void> handleDubboException(RpcException e) {

@@ -7,7 +7,8 @@ import lombok.NoArgsConstructor;
 /**
  * 媒体类型工具类
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class MimeTypeUtils {
@@ -78,6 +79,8 @@ public class MimeTypeUtils {
      *
      * @param extension 文件扩展名
      * @return 是图片返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isImage(String extension) {
         return StrUtil.equalsAnyIgnoreCase(extension, IMAGE_EXTENSION);
@@ -88,6 +91,8 @@ public class MimeTypeUtils {
      *
      * @param extension 文件扩展名
      * @return 是视频返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isVideo(String extension) {
         return StrUtil.equalsAnyIgnoreCase(extension, VIDEO_EXTENSION);
@@ -98,6 +103,8 @@ public class MimeTypeUtils {
      *
      * @param extension 文件扩展名
      * @return 是媒体返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isMedia(String extension) {
         return StrUtil.equalsAnyIgnoreCase(extension, MEDIA_EXTENSION);
@@ -108,6 +115,8 @@ public class MimeTypeUtils {
      *
      * @param extension 文件扩展名
      * @return 允许返回 true，不允许返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isDefaultAllowed(String extension) {
         return StrUtil.equalsAnyIgnoreCase(extension, DEFAULT_ALLOWED_EXTENSION);

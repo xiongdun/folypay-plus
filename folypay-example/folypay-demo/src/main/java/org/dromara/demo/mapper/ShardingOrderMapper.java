@@ -6,6 +6,12 @@ import org.apache.ibatis.annotations.Mapper;
 import org.dromara.demo.domain.ShardingOrder;
 
 
+/**
+ * ShardingOrderMapper 接口
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Mapper
 @DS("sharding")
 public interface ShardingOrderMapper extends BaseMapper<ShardingOrder> {

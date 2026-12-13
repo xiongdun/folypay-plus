@@ -29,7 +29,8 @@ import static org.dromara.workflow.common.constant.FlowConstant.*;
  * <p>
  * 负责加载任务实例、补齐流程变量，并解析弹窗选择的后续办理人。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -39,6 +40,12 @@ public class CompletePrepareComponent extends NodeComponent {
     private final FlowTaskMapper flowTaskMapper;
     private final InsService insService;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         CompleteTaskContext context = getContextBean(CompleteTaskContext.class);

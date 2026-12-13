@@ -25,8 +25,8 @@ import java.util.List;
 /**
  * 测试树表Controller
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -38,6 +38,9 @@ public class TestTreeController extends BaseController {
 
     /**
      * 查询测试树表列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:tree:list")
     @GetMapping("/list")
@@ -48,6 +51,9 @@ public class TestTreeController extends BaseController {
 
     /**
      * 导出测试树表列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:tree:export")
     @Log(title = "测试树表", businessType = BusinessType.EXPORT)
@@ -61,6 +67,8 @@ public class TestTreeController extends BaseController {
      * 获取测试树表详细信息
      *
      * @param id 测试树ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:tree:query")
     @GetMapping("/{id}")
@@ -70,6 +78,9 @@ public class TestTreeController extends BaseController {
 
     /**
      * 新增测试树表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:tree:add")
     @Log(title = "测试树表", businessType = BusinessType.INSERT)
@@ -81,6 +92,9 @@ public class TestTreeController extends BaseController {
 
     /**
      * 修改测试树表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:tree:edit")
     @Log(title = "测试树表", businessType = BusinessType.UPDATE)
@@ -94,6 +108,8 @@ public class TestTreeController extends BaseController {
      * 删除测试树表
      *
      * @param ids 测试树ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:tree:remove")
     @Log(title = "测试树表", businessType = BusinessType.DELETE)

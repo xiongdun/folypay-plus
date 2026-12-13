@@ -3,7 +3,8 @@ package org.dromara.common.liteflow.core;
 /**
  * LiteFlow 失败提示提供者。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface FailMessageProvider {
 

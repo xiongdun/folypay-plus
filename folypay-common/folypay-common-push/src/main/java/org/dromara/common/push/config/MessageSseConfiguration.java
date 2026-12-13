@@ -13,7 +13,8 @@ import java.util.concurrent.ScheduledExecutorService;
 /**
  * SSE 消息推送自动装配。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration(after = MessageAutoConfiguration.class)
 @ConditionalOnMessageTransport("sse")
@@ -24,6 +25,8 @@ public class MessageSseConfiguration {
      * 负责管理用户 SSE 连接、消息发送、会话清理
      *
      * @return SseEmitterSessionManager 实例
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SseEmitterSessionManager sseEmitterManager(ScheduledExecutorService scheduledExecutorService,
@@ -37,6 +40,8 @@ public class MessageSseConfiguration {
      *
      * @param manager SSE 会话管理器
      * @return MessageTopicListener 实例
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public MessageTopicListener messageTopicListener(SseEmitterSessionManager manager) {
@@ -49,6 +54,8 @@ public class MessageSseConfiguration {
      *
      * @param manager SSE 会话管理器
      * @return SseController 实例
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SseController sseController(SseEmitterSessionManager manager) {

@@ -45,7 +45,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * token 控制
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -70,6 +71,8 @@ public class TokenController {
      *
      * @param body 登录信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ApiEncrypt
     @PostMapping("/login")
@@ -85,7 +88,7 @@ public class TokenController {
         if (ObjectUtil.isNull(clientVo) || !StringUtils.contains(clientVo.getGrantType(), grantType)) {
             log.info("客户端id: {} 认证类型：{} 异常!.", clientId, grantType);
             return R.fail(MessageUtils.message("auth.grant.type.error"));
-        } else if (!SystemConstants.NORMAL.equals(clientVo.getStatus())) {
+        } else if (StringUtils.notEquals(SystemConstants.NORMAL, clientVo.getStatus())) {
             return R.fail(MessageUtils.message("auth.grant.type.blocked"));
         }
         // 登录
@@ -103,6 +106,8 @@ public class TokenController {
      *
      * @param source 登录来源
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/binding/{source}")
     public R<String> authBinding(@PathVariable("source") String source) {
@@ -120,6 +125,8 @@ public class TokenController {
      *
      * @param loginBody 请求体
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/social/callback")
     public R<Void> socialCallback(@RequestBody SocialLoginBody loginBody) {
@@ -141,6 +148,8 @@ public class TokenController {
      * 取消授权
      *
      * @param socialId socialId
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @DeleteMapping(value = "/unlock/{socialId}")
     public R<Void> unlockSocial(@PathVariable Long socialId) {
@@ -150,6 +159,9 @@ public class TokenController {
 
     /**
      * 登出方法
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/logout")
     public R<Void> logout() {
@@ -159,6 +171,9 @@ public class TokenController {
 
     /**
      * 用户注册
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ApiEncrypt
     @PostMapping("/register")

@@ -9,7 +9,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 消息记录表 sys_message
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

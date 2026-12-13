@@ -12,7 +12,8 @@ import java.util.Set;
 /**
  * 用户信息
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor
@@ -144,6 +145,9 @@ public class LoginUser implements Serializable {
 
     /**
      * 获取 Sa-Token 使用的登录标识（userType-userId）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getLoginId() {
         if (userType == null) {

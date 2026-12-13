@@ -37,6 +37,9 @@ import static org.apache.dubbo.metadata.report.support.Constants.DEFAULT_METADAT
 
 /**
  * 使用 Redisson 重新实现元数据中心
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class RedissonMetadataReport extends AbstractMetadataReport {
@@ -60,6 +63,12 @@ public class RedissonMetadataReport extends AbstractMetadataReport {
     // Lazily initialized — Dubbo SPI creates this class before Spring is fully ready
     private volatile RedissonClient redissonClient;
 
+    /**
+     * redisson metadata report
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public RedissonMetadataReport(URL url) {
         super(url);
         this.root = url.getGroup(DEFAULT_ROOT);
@@ -126,6 +135,12 @@ public class RedissonMetadataReport extends AbstractMetadataReport {
         return getMetadata(id.getUniqueKey(KeyTypeEnum.UNIQUE_KEY));
     }
 
+    /**
+     * get service definition
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getServiceDefinition(MetadataIdentifier id) {
         return getMetadata(id.getUniqueKey(KeyTypeEnum.UNIQUE_KEY));
@@ -135,17 +150,35 @@ public class RedissonMetadataReport extends AbstractMetadataReport {
     // App-level metadata (Dubbo 3.x application-level service discovery)
     // -------------------------------------------------------------------------
 
+    /**
+     * publish app metadata
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void publishAppMetadata(SubscriberMetadataIdentifier id, MetadataInfo metadataInfo) {
         storeMetadata(id.getUniqueKey(KeyTypeEnum.UNIQUE_KEY), metadataInfo.getContent(), false);
     }
 
+    /**
+     * get app metadata
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public MetadataInfo getAppMetadata(SubscriberMetadataIdentifier id, Map<String, String> instanceMetadata) {
         String content = getMetadata(id.getUniqueKey(KeyTypeEnum.UNIQUE_KEY));
         return JsonUtils.toJavaObject(content, MetadataInfo.class);
     }
 
+    /**
+     * un publish app metadata
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void unPublishAppMetadata(SubscriberMetadataIdentifier id, MetadataInfo metadataInfo) {
         deleteMetadata(id.getUniqueKey(KeyTypeEnum.UNIQUE_KEY));
@@ -155,6 +188,12 @@ public class RedissonMetadataReport extends AbstractMetadataReport {
     // Service-to-application mapping
     // -------------------------------------------------------------------------
 
+    /**
+     * register service app mapping
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean registerServiceAppMapping(
         String serviceInterface, String defaultMappingGroup, String newConfigContent, Object ticket) {
@@ -173,6 +212,12 @@ public class RedissonMetadataReport extends AbstractMetadataReport {
         }
     }
 
+    /**
+     * get config item
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public ConfigItem getConfigItem(String serviceKey, String group) {
         String key = buildMappingKey(group);
@@ -180,6 +225,12 @@ public class RedissonMetadataReport extends AbstractMetadataReport {
         return new ConfigItem(content, content);
     }
 
+    /**
+     * get service app mapping
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Set<String> getServiceAppMapping(String serviceKey, MappingListener listener, URL url) {
         String pubSubKey = buildPubSubKey();
@@ -200,11 +251,23 @@ public class RedissonMetadataReport extends AbstractMetadataReport {
         return getServiceAppMapping(serviceKey, url);
     }
 
+    /**
+     * get service app mapping
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Set<String> getServiceAppMapping(String serviceKey, URL url) {
         return getAppNames(getMappingField(buildMappingKey(DEFAULT_MAPPING_GROUP), serviceKey));
     }
 
+    /**
+     * remove service app mapping listener
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void removeServiceAppMappingListener(String serviceKey, MappingListener listener) {
         Set<MappingListener> ls = listenerMap.get(serviceKey);

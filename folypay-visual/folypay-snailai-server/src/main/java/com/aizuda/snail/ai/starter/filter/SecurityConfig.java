@@ -8,7 +8,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 权限安全配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Configuration
 public class SecurityConfig {
@@ -28,6 +29,8 @@ public class SecurityConfig {
      * 注册 Actuator Basic Auth 过滤器。
      *
      * @return Actuator 过滤器注册对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public FilterRegistrationBean<ActuatorAuthFilter> actuatorFilterRegistrationBean() {

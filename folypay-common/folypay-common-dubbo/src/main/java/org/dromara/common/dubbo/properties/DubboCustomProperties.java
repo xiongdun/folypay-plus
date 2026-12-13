@@ -8,7 +8,8 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
 /**
  * 自定义配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @RefreshScope

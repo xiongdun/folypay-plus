@@ -29,7 +29,8 @@ import java.util.TimeZone;
 /**
  * redis配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @AutoConfiguration
@@ -43,6 +44,8 @@ public class RedisConfiguration {
      * 自定义 Redisson 序列化、线程与连接模式配置。
      *
      * @return Redisson 自动配置定制器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public RedissonAutoConfigurationCustomizer redissonCustomizer() {
@@ -111,6 +114,9 @@ public class RedisConfiguration {
 
     /**
      * 异常处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public RedisExceptionHandler redisExceptionHandler() {

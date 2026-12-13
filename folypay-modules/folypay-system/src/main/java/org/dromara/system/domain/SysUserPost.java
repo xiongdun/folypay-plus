@@ -8,7 +8,8 @@ import lombok.Data;
 /**
  * 用户和岗位关联 sys_user_post
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

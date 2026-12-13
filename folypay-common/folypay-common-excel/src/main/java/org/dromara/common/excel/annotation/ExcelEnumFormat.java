@@ -5,7 +5,8 @@ import java.lang.annotation.*;
 /**
  * 枚举格式化
  *
- * @author Liang
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Target({ElementType.FIELD})
 @Retention(RetentionPolicy.RUNTIME)

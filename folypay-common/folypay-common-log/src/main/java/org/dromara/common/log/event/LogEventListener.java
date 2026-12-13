@@ -23,7 +23,8 @@ import org.springframework.stereotype.Component;
 /**
  * 异步调用日志服务
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @Slf4j
@@ -36,6 +37,9 @@ public class LogEventListener {
 
     /**
      * 保存系统日志记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void saveLog(OperLogEvent operLogEvent) {
@@ -45,6 +49,9 @@ public class LogEventListener {
 
     /**
      * 保存系统访问记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void saveLoginInfo(LoginInfoEvent loginInfoEvent) {
@@ -85,7 +92,7 @@ public class LogEventListener {
         // 日志状态
         if (StringUtils.equalsAny(loginInfoEvent.getStatus(), Constants.LOGIN_SUCCESS, Constants.LOGOUT, Constants.REGISTER)) {
             loginInfo.setStatus(Constants.SUCCESS);
-        } else if (Constants.LOGIN_FAIL.equals(loginInfoEvent.getStatus())) {
+        } else if (StringUtils.equals(Constants.LOGIN_FAIL, loginInfoEvent.getStatus())) {
             loginInfo.setStatus(Constants.FAIL);
         }
         remoteLogService.saveLoginInfo(loginInfo);

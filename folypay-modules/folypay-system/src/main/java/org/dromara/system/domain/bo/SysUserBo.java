@@ -20,7 +20,8 @@ import java.util.Map;
 /**
  * 用户信息业务对象 sys_user
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data
@@ -145,6 +146,8 @@ public class SysUserBo implements Serializable {
      * 判断当前用户是否为超级管理员。
      *
      * @return true 是超级管理员 false 不是超级管理员
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isSuperAdmin() {
         return SystemConstants.SUPER_ADMIN_USER_ID.equals(this.userId);

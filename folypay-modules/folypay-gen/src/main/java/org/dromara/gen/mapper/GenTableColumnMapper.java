@@ -7,7 +7,8 @@ import org.dromara.gen.domain.GenTableColumn;
 /**
  * 业务字段 数据层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @InterceptorIgnore(dataPermission = "true", tenantLine = "true")
 public interface GenTableColumnMapper extends BaseMapperPlus<GenTableColumn, GenTableColumn> {

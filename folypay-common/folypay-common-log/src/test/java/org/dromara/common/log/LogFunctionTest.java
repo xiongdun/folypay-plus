@@ -33,6 +33,12 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
 
+/**
+ * LogFunctionTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-log 功能单元测试")
 class LogFunctionTest {
 
@@ -159,6 +165,12 @@ class LogFunctionTest {
         return joinPoint;
     }
 
+    /**
+     * TestController 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class TestController {
 
         /**
@@ -179,6 +191,12 @@ class LogFunctionTest {
         }
     }
 
+    /**
+     * CreateRequest 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record CreateRequest(String username, String password) {
     }
 }

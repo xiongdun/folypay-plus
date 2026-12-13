@@ -15,7 +15,8 @@ import java.util.stream.Collectors;
 /**
  * 字符串工具类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class StringUtils extends org.apache.commons.lang3.StringUtils {
 
@@ -36,6 +37,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param str defaultValue 要判断的value
      * @return value 返回值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String blankToDefault(String str, String defaultValue) {
         return StrUtil.blankToDefault(str, defaultValue);
@@ -46,6 +49,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param str String
      * @return true：为空 false：非空
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isEmpty(String str) {
         return StrUtil.isEmpty(str);
@@ -56,6 +61,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param str String
      * @return true：非空串 false：空串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isNotEmpty(String str) {
         return !isEmpty(str);
@@ -63,6 +70,9 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
 
     /**
      * 去空格
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String trim(String str) {
         return StrUtil.trim(str);
@@ -74,6 +84,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str   字符串
      * @param start 开始
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String substring(final String str, int start) {
         return substring(str, start, str.length());
@@ -86,6 +98,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param start 开始
      * @param end   结束
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String substring(final String str, int start, int end) {
         return StrUtil.sub(str, start, end);
@@ -103,6 +117,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param template 文本模板，被替换的部分用 {} 表示
      * @param params   参数值
      * @return 格式化后的文本
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String format(String template, Object... params) {
         return StrUtil.format(template, params);
@@ -113,6 +129,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param link 链接
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean ishttp(String link) {
         return Validator.isUrl(link);
@@ -124,6 +142,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str 字符串
      * @param sep 分隔符
      * @return set集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Set<String> str2Set(String str, String sep) {
         return new HashSet<>(str2List(str, sep, true, false));
@@ -137,6 +157,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param filterBlank 过滤纯空白
      * @param trim        去掉首尾空白
      * @return list集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> str2List(String str, String sep, boolean filterBlank, boolean trim) {
         List<String> list = new ArrayList<>();
@@ -168,6 +190,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param cs                  指定字符串
      * @param searchCharSequences 需要检查的字符串数组
      * @return 是否包含任意一个字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean containsAnyIgnoreCase(CharSequence cs, CharSequence... searchCharSequences) {
         return StrUtil.containsAnyIgnoreCase(cs, searchCharSequences);
@@ -175,6 +199,9 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
 
     /**
      * 驼峰转下划线命名
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String toUnderScoreCase(String str) {
         return StrUtil.toUnderlineCase(str);
@@ -186,6 +213,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str  验证字符串
      * @param strs 字符串组
      * @return 包含返回true
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean inStringIgnoreCase(String str, String... strs) {
         return StrUtil.equalsAnyIgnoreCase(str, strs);
@@ -196,6 +225,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param name 转换前的下划线大写方式命名的字符串
      * @return 转换后的驼峰式命名的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String convertToCamelCase(String name) {
         return StrUtil.upperFirst(StrUtil.toCamelCase(name));
@@ -203,6 +234,9 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
 
     /**
      * 驼峰式命名法 例如：user_name->userName
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String toCamelCase(String s) {
         return StrUtil.toCamelCase(s);
@@ -214,6 +248,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str  指定字符串
      * @param strs 需要检查的字符串数组
      * @return 是否匹配
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean matches(String str, List<String> strs) {
         if (isEmpty(str) || CollUtil.isEmpty(strs)) {
@@ -235,6 +271,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param pattern 匹配规则
      * @param url     需要匹配的url
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isMatch(String pattern, String url) {
         return ANT_PATH_MATCHER.match(pattern, url);
@@ -246,6 +284,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param num  数字对象
      * @param size 字符串指定长度
      * @return 返回数字的字符串格式，该字符串为指定长度。
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String padl(final Number num, final int size) {
         return padl(num.toString(), size, '0');
@@ -258,6 +298,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param size 字符串指定长度
      * @param c    用于补齐的字符
      * @return 返回指定长度的字符串，由原字符串左补齐或截取得到。
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String padl(final String s, final int size, final char c) {
         final StringBuilder sb = new StringBuilder(size);
@@ -280,6 +322,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param str 被切分的字符串
      * @return 分割后的数据列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> splitList(String str) {
         return splitTo(str, Convert::toStr);
@@ -291,6 +335,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str       被切分的字符串
      * @param separator 分隔符
      * @return 分割后的数据列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> splitList(String str, String separator) {
         return splitTo(str, separator, Convert::toStr);
@@ -302,6 +348,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str    被切分的字符串
      * @param mapper 自定义转换
      * @return 分割后的数据列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> List<T> splitTo(String str, Function<? super Object, T> mapper) {
         return splitTo(str, SEPARATOR, mapper);
@@ -314,6 +362,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param separator 分隔符
      * @param mapper    自定义转换
      * @return 分割后的数据列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> List<T> splitTo(String str, String separator, Function<? super Object, T> mapper) {
         if (isBlank(str)) {
@@ -333,6 +383,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str     要检查的 CharSequence 可能为 null
      * @param prefixs 要查找的前缀可能为 null
      * @return 是否包含
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean startWithAnyIgnoreCase(CharSequence str, CharSequence... prefixs) {
         // 判断是否是以指定字符串开头
@@ -351,6 +403,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param fromCharset 源字符集
      * @param toCharset   目标字符集
      * @return 转换后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String convert(String input, Charset fromCharset, Charset toCharset) {
         if (isBlank(input)) {
@@ -371,6 +425,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param iterable 可迭代对象，如 List、Set 等
      * @return 拼接后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String joinComma(Iterable<?> iterable) {
         return StringUtils.join(iterable, SEPARATOR);
@@ -381,6 +437,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      *
      * @param array 任意类型的数组
      * @return 拼接后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String joinComma(Object[] array) {
         return StringUtils.join(array, SEPARATOR);
@@ -392,9 +450,24 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param cs1 字符串1
      * @param cs2 字符串2
      * @return 是否相等
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean equals(final CharSequence cs1, final CharSequence cs2) {
         return Strings.CS.equals(cs1, cs2);
+    }
+
+    /**
+     * 判断两个字符串是否不相等
+     *
+     * @param cs1 字符串1
+     * @param cs2 字符串2
+     * @return 是否相等
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static boolean notEquals(final CharSequence cs1, final CharSequence cs2) {
+        return !Strings.CS.equals(cs1, cs2);
     }
 
     /**
@@ -403,6 +476,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param string        字符串
      * @param searchStrings 字符串列表
      * @return 是否在列表中
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean equalsAny(final CharSequence string, final CharSequence... searchStrings) {
         return Strings.CS.equalsAny(string, searchStrings);
@@ -414,6 +489,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param string        字符串
      * @param searchStrings 字符串列表
      * @return 是否在列表中
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean equalsAnyIgnoreCase(final CharSequence string, final CharSequence... searchStrings) {
         return Strings.CI.equalsAny(string, searchStrings);
@@ -425,6 +502,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param cs1 字符串1
      * @param cs2 字符串2
      * @return 是否相等
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean equalsIgnoreCase(final CharSequence cs1, final CharSequence cs2) {
         return Strings.CI.equals(cs1, cs2);
@@ -436,6 +515,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param seq       要检查的字符序列，不能为null
      * @param searchSeq 要搜索的字符序列，不能为null
      * @return 如果seq中包含searchSeq，则返回true；否则返回false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean contains(final CharSequence seq, final CharSequence searchSeq) {
         return Strings.CS.contains(seq, searchSeq);
@@ -447,6 +528,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param seq       要检查的字符序列
      * @param searchSeq 要搜索的字符序列
      * @return 如果包含则返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean containsIgnoreCase(final CharSequence seq, final CharSequence searchSeq) {
         return Strings.CI.contains(seq, searchSeq);
@@ -458,6 +541,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str    要检查的字符序列
      * @param prefix 要查找的前缀
      * @return 如果以指定前缀开头则返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean startsWith(final CharSequence str, final CharSequence prefix) {
         return Strings.CS.startsWith(str, prefix);
@@ -469,6 +554,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str    要检查的字符序列
      * @param prefix 要查找的前缀
      * @return 如果以指定前缀开头则返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean startsWithIgnoreCase(final CharSequence str, final CharSequence prefix) {
         return Strings.CI.startsWith(str, prefix);
@@ -480,6 +567,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str    要检查的字符序列
      * @param suffix 要查找的后缀
      * @return 如果以指定后缀结尾则返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean endsWithIgnoreCase(final CharSequence str, final CharSequence suffix) {
         return Strings.CI.endsWith(str, suffix);
@@ -491,6 +580,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param seq       源字符序列
      * @param searchSeq 待查找字符序列
      * @return 首次出现的位置，不存在时返回 -1
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static int indexOf(final CharSequence seq, final CharSequence searchSeq) {
         if (seq == null || searchSeq == null) {
@@ -505,6 +596,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str    要处理的字符串，不能为null
      * @param remove 要移除的字符序列，不能为null
      * @return 处理后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String remove(final String str, final String remove) {
         return Strings.CS.remove(str, remove);
@@ -516,6 +609,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param str    要处理的字符串
      * @param remove 要移除的前缀
      * @return 处理后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String removeStart(final String str, final String remove) {
         if (isEmpty(str) || isEmpty(remove)) {
@@ -531,6 +626,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param searchString 需要替换的子串
      * @param replacement  替换后的子串
      * @return 替换后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String replace(final String text, final String searchString, final String replacement) {
         if (text == null || isEmpty(searchString) || replacement == null) {
@@ -546,6 +643,8 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
      * @param cs                  要检查的字符串
      * @param searchCharSequences 需要查找的字符序列数组
      * @return 如果包含任意一个字符序列返回 true，否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean containsAny(final CharSequence cs, final CharSequence... searchCharSequences) {
         return Strings.CS.containsAny(cs, searchCharSequences);
@@ -553,6 +652,9 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
 
     /**
      * 将一个字符串替换为较大字符串内的另一个字符串，一次
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String replaceOnce(final String text, final String searchString, final String replacement) {
         return Strings.CS.replaceOnce(text, searchString, replacement);
@@ -560,6 +662,9 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
 
     /**
      * 测试 CharSequence 是否以所提供的任何后缀结尾。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean endsWithAny(final CharSequence sequence, final CharSequence... searchStrings) {
         return Strings.CS.endsWithAny(sequence, searchStrings);
@@ -567,6 +672,9 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
 
     /**
      * 测试 CharSequence 是否以指定的后缀结尾。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean endsWith(final CharSequence str, final CharSequence suffix) {
         return Strings.CS.endsWith(str, suffix);

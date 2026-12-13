@@ -19,7 +19,8 @@ import java.util.List;
 /**
  * 用户信息视图对象 sys_user
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = SysUser.class)

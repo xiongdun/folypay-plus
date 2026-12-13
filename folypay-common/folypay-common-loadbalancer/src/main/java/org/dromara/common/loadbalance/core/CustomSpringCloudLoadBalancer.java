@@ -21,7 +21,8 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * 自定义 SpringCloud 负载均衡算法
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @AllArgsConstructor
@@ -31,6 +32,12 @@ public class CustomSpringCloudLoadBalancer implements ReactorServiceInstanceLoad
 
     private final ObjectProvider<ServiceInstanceListSupplier> serviceInstanceListSupplierProvider;
 
+    /**
+     * choose
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Mono<Response<ServiceInstance>> choose(Request request) {
         ServiceInstanceListSupplier supplier = serviceInstanceListSupplierProvider.getIfAvailable(NoopServiceInstanceListSupplier::new);

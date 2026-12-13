@@ -15,7 +15,8 @@ import java.util.Map;
 /**
  * 任务视图
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowTaskVo implements Serializable {

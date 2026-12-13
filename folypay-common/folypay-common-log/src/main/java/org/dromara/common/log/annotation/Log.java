@@ -8,7 +8,8 @@ import java.lang.annotation.*;
 /**
  * 自定义操作日志记录注解
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Target({ElementType.PARAMETER, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)

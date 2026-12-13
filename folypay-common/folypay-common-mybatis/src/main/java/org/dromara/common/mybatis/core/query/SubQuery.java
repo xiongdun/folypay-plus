@@ -38,7 +38,8 @@ import java.util.stream.Collectors;
  * }</pre>
  *
  * @param <T> 子查询实体类型
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public final class SubQuery<T> {
 
@@ -66,6 +67,8 @@ public final class SubQuery<T> {
      * @param entityClass 子查询实体类型
      * @param <T>         子查询实体类型
      * @return 子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> SubQuery<T> of(Class<T> entityClass) {
         return new SubQuery<>(entityClass, null);
@@ -78,6 +81,8 @@ public final class SubQuery<T> {
      * @param paramFormatter SQL 参数格式化器
      * @param <T>            子查询实体类型
      * @return 子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> SubQuery<T> of(Class<T> entityClass, SqlParamFormatter paramFormatter) {
         return new SubQuery<>(entityClass, paramFormatter);
@@ -102,6 +107,8 @@ public final class SubQuery<T> {
      *
      * @param column 查询字段
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> select(SFunction<T, ?> column) {
         selects.add(columnName(column));
@@ -115,6 +122,8 @@ public final class SubQuery<T> {
      * }</pre>
      *
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> selectCountAll() {
         selects.add(SqlAggregateFunction.COUNT.format("*"));
@@ -126,6 +135,8 @@ public final class SubQuery<T> {
      *
      * @param column 聚合字段
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> selectSum(SFunction<T, ?> column) {
         return selectAggregate(SqlAggregateFunction.SUM, column);
@@ -136,6 +147,8 @@ public final class SubQuery<T> {
      *
      * @param column 聚合字段
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> selectMax(SFunction<T, ?> column) {
         return selectAggregate(SqlAggregateFunction.MAX, column);
@@ -146,6 +159,8 @@ public final class SubQuery<T> {
      *
      * @param column 聚合字段
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> selectMin(SFunction<T, ?> column) {
         return selectAggregate(SqlAggregateFunction.MIN, column);
@@ -156,6 +171,8 @@ public final class SubQuery<T> {
      *
      * @param column 聚合字段
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> selectAvg(SFunction<T, ?> column) {
         return selectAggregate(SqlAggregateFunction.AVG, column);
@@ -166,6 +183,8 @@ public final class SubQuery<T> {
      *
      * @param column 聚合字段
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> selectCount(SFunction<T, ?> column) {
         return selectAggregate(SqlAggregateFunction.COUNT, column);
@@ -178,6 +197,8 @@ public final class SubQuery<T> {
      * }</pre>
      *
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> disableLogicDelete() {
         this.withLogicDelete = false;
@@ -193,6 +214,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param value  条件值
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> eq(SFunction<T, ?> column, Object value) {
         return condition(column, Constants.EQUALS, value);
@@ -204,6 +227,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param value  条件值
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> gt(SFunction<T, ?> column, Object value) {
         return condition(column, ">", value);
@@ -215,6 +240,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param value  条件值
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> ge(SFunction<T, ?> column, Object value) {
         return condition(column, ">=", value);
@@ -226,6 +253,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param value  条件值
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> lt(SFunction<T, ?> column, Object value) {
         return condition(column, "<", value);
@@ -237,6 +266,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param value  条件值
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> le(SFunction<T, ?> column, Object value) {
         return condition(column, "<=", value);
@@ -248,6 +279,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param value  条件值
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> like(SFunction<T, ?> column, Object value) {
         return condition(column, "LIKE", "%" + value + "%");
@@ -262,6 +295,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param values 条件值集合
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> in(SFunction<T, ?> column, Collection<?> values) {
         if (CollectionUtils.isEmpty(values)) {
@@ -279,6 +314,8 @@ public final class SubQuery<T> {
      * @param column 字段
      * @param values 条件值数组
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> in(SFunction<T, ?> column, Object... values) {
         if (values == null || values.length == 0) {
@@ -294,6 +331,8 @@ public final class SubQuery<T> {
      * @param begin  起始值
      * @param end    结束值
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> between(SFunction<T, ?> column, Object begin, Object end) {
         conditions.add(columnName(column) + " BETWEEN " + formatParam(begin) + " AND " + formatParam(end));
@@ -310,6 +349,8 @@ public final class SubQuery<T> {
      * @param otherColumn 其他表字段
      * @param <O>         其他表实体类型
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <O> SubQuery<T> eqColumn(SFunction<T, ?> column, SFunction<O, ?> otherColumn) {
         conditions.add(columnName(column) + Constants.EQUALS + qualifiedColumnName(otherColumn));
@@ -327,6 +368,8 @@ public final class SubQuery<T> {
      * @param otherColumn 其他表字段
      * @param <O>         其他表实体类型
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <O> SubQuery<T> eqColumn(SFunction<T, ?> column, String tableAlias, SFunction<O, ?> otherColumn) {
         conditions.add(columnName(column) + Constants.EQUALS + AggregateSelectUtils.checkAlias(tableAlias)
@@ -340,6 +383,8 @@ public final class SubQuery<T> {
      * @param condition 是否添加
      * @param consumer  子查询条件
      * @return 当前子查询构造器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SubQuery<T> when(boolean condition, Consumer<SubQuery<T>> consumer) {
         if (condition) {
@@ -352,6 +397,8 @@ public final class SubQuery<T> {
      * 构建子查询 SQL。
      *
      * @return 子查询 SQL
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String build() {
         Assert.notEmpty(selects, "子查询必须指定查询字段");

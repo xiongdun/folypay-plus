@@ -3,6 +3,7 @@ package org.dromara.demo.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.demo.domain.TestTree;
@@ -19,22 +20,40 @@ import java.util.Map;
 /**
  * 测试树表Service业务层处理
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 // @DS("slave") // 切换从库查询
+/**
+ * TestTreeServiceImpl 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @RequiredArgsConstructor
 @Service
-public class TestTreeServiceImpl implements ITestTreeService {
+public class TestTreeServiceImpl extends ServiceImpl<TestTreeMapper, TestTree> implements ITestTreeService {
 
     private final TestTreeMapper treeMapper;
 
+    /**
+     * query by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public TestTreeVo queryById(Long id) {
         return treeMapper.selectVoById(id);
     }
 
     // @DS("slave") // 切换从库查询
+    /**
+     * query list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<TestTreeVo> queryList(TestTreeBo bo) {
         LambdaQueryWrapper<TestTree> lqw = buildQueryWrapper(bo);
@@ -53,6 +72,12 @@ public class TestTreeServiceImpl implements ITestTreeService {
         return lqw;
     }
 
+    /**
+     * insert by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean insertByBo(TestTreeBo bo) {
         TestTree add = BeanUtil.toBean(bo, TestTree.class);
@@ -64,6 +89,12 @@ public class TestTreeServiceImpl implements ITestTreeService {
         return flag;
     }
 
+    /**
+     * update by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean updateByBo(TestTreeBo bo) {
         TestTree update = BeanUtil.toBean(bo, TestTree.class);
@@ -80,6 +111,12 @@ public class TestTreeServiceImpl implements ITestTreeService {
         //TODO 做一些数据校验,如唯一约束
     }
 
+    /**
+     * delete with valid by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
         if (isValid) {

@@ -18,7 +18,8 @@ import java.net.InetAddress;
 /**
  * dubbo自定义IP注入(避免IP不正确问题)
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class CustomBeanFactoryPostProcessor implements BeanFactoryPostProcessor, Ordered, EnvironmentAware {
 
@@ -29,6 +30,8 @@ public class CustomBeanFactoryPostProcessor implements BeanFactoryPostProcessor,
      * 由 Spring 容器回调注入。
      *
      * @param environment 当前应用环境对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void setEnvironment(Environment environment) {
@@ -39,6 +42,8 @@ public class CustomBeanFactoryPostProcessor implements BeanFactoryPostProcessor,
      * 获取该 BeanFactoryPostProcessor 的顺序，确保它在容器初始化过程中具有最高优先级
      *
      * @return 优先级顺序值，越小优先级越高
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int getOrder() {
@@ -50,6 +55,8 @@ public class CustomBeanFactoryPostProcessor implements BeanFactoryPostProcessor,
      *
      * @param beanFactory 可配置的 Bean 工厂
      * @throws BeansException 如果在处理过程中发生错误
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) throws BeansException {

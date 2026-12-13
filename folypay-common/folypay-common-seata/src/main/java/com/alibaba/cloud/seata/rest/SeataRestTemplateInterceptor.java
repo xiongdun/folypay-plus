@@ -27,10 +27,17 @@ import org.springframework.util.StringUtils;
 import java.io.IOException;
 
 /**
- * @author xiaojing
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class SeataRestTemplateInterceptor implements ClientHttpRequestInterceptor {
 
+    /**
+     * intercept
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public ClientHttpResponse intercept(HttpRequest httpRequest, byte[] bytes,
                                         ClientHttpRequestExecution clientHttpRequestExecution) throws IOException {

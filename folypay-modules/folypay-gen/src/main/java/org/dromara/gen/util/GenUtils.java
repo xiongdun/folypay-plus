@@ -15,7 +15,8 @@ import java.util.Arrays;
 /**
  * 代码生成器 工具类
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class GenUtils {
@@ -26,6 +27,8 @@ public class GenUtils {
      * 初始化表信息
      *
      * @param genTable 待初始化的业务表对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void initTable(GenTable genTable) {
         genTable.setClassName(convertClassName(genTable.getTableName()));
@@ -44,6 +47,8 @@ public class GenUtils {
      *
      * @param column 待初始化的列对象
      * @param table  所属业务表对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void initColumnField(GenTableColumn column, GenTable table) {
         String dataType = normalizeDbType(getDbType(column.getColumnType()));
@@ -75,7 +80,7 @@ public class GenUtils {
             column.setHtmlType(GenConstants.HTML_DATETIME);
         } else if (arraysContains(GenConstants.COLUMNTYPE_NUMBER, dataType)) {
             column.setJavaType(resolveNumberJavaType(dataType, columnLength, columnScale, columnName));
-            column.setHtmlType(GenConstants.TYPE_BOOLEAN.equals(column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_INPUT_NUMBER);
+            column.setHtmlType(StringUtils.equals(GenConstants.TYPE_BOOLEAN, column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_INPUT_NUMBER);
         }
 
         // BO对象 默认插入勾选
@@ -99,16 +104,16 @@ public class GenUtils {
         if (StringUtils.endsWithIgnoreCase(columnName, "name")) {
             column.setQueryType(GenConstants.QUERY_LIKE);
         }
-        if (GenConstants.HTML_DATETIME.equals(column.getHtmlType()) && column.isQuery()) {
+        if (StringUtils.equals(GenConstants.HTML_DATETIME, column.getHtmlType()) && column.isQuery()) {
             column.setQueryType(GenConstants.QUERY_BETWEEN);
         }
         // 状态字段设置单选框
-        if (isSwitchColumn(columnName) || GenConstants.TYPE_BOOLEAN.equals(column.getJavaType())) {
+        if (isSwitchColumn(columnName) || StringUtils.equals(GenConstants.TYPE_BOOLEAN, column.getJavaType())) {
             column.setHtmlType(GenConstants.HTML_SWITCH);
         }
         // 状态字段设置单选框/开关
         if (StringUtils.endsWithIgnoreCase(columnName, "status")) {
-            column.setHtmlType(GenConstants.TYPE_BOOLEAN.equals(column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_RADIO);
+            column.setHtmlType(StringUtils.equals(GenConstants.TYPE_BOOLEAN, column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_RADIO);
         }
         // 类型&性别字段设置下拉框
         else if (StringUtils.endsWithIgnoreCase(columnName, "type")
@@ -254,6 +259,8 @@ public class GenUtils {
      * @param arr         数组
      * @param targetValue 值
      * @return 是否包含
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean arraysContains(String[] arr, String targetValue) {
         return Arrays.asList(arr).contains(targetValue);
@@ -264,6 +271,8 @@ public class GenUtils {
      *
      * @param packageName 包名
      * @return 模块名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getModuleName(String packageName) {
         int lastIndex = packageName.lastIndexOf(".");
@@ -276,6 +285,8 @@ public class GenUtils {
      *
      * @param tableName 表名
      * @return 业务名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getBusinessName(String tableName) {
         return StringUtils.uncapitalize(convertClassName(tableName));
@@ -286,6 +297,8 @@ public class GenUtils {
      *
      * @param tableName 表名称
      * @return 类名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String convertClassName(String tableName) {
         boolean autoRemovePre = PROPERTIES.isAutoRemovePre();
@@ -303,6 +316,8 @@ public class GenUtils {
      * @param replacementm 替换值
      * @param searchList   替换列表
      * @return 去除命中前缀后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String replaceFirst(String replacementm, String[] searchList) {
         String text = replacementm;
@@ -320,6 +335,8 @@ public class GenUtils {
      *
      * @param text 需要被替换的名字
      * @return 替换后的名字
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String replaceText(String text) {
         return RegExUtils.replaceAll(text, "(?:表|若依)", "");
@@ -330,6 +347,8 @@ public class GenUtils {
      *
      * @param columnType 列类型
      * @return 截取后的列类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getDbType(String columnType) {
         if (StringUtils.indexOf(columnType, "(") > 0) {
@@ -344,6 +363,8 @@ public class GenUtils {
      *
      * @param columnType 列类型
      * @return 字段长度，未声明长度时返回 0
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Integer getColumnLength(String columnType) {
         if (StringUtils.indexOf(columnType, "(") > 0) {
@@ -363,6 +384,8 @@ public class GenUtils {
      *
      * @param columnType 列类型
      * @return 字段精度，未声明精度时返回 0
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Integer getColumnScale(String columnType) {
         if (StringUtils.indexOf(columnType, "(") > 0) {

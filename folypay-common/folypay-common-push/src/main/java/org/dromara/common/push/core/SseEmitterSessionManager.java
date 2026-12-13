@@ -24,7 +24,8 @@ import java.util.function.Consumer;
 /**
  * 管理 Server-Sent Events (SSE) 连接
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class SseEmitterSessionManager implements PushSessionManager {
@@ -38,6 +39,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      *
      * @param scheduledExecutorService 定时任务线程池
      * @param messageProperties        消息推送配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SseEmitterSessionManager(ScheduledExecutorService scheduledExecutorService, MessageProperties messageProperties) {
         this.messageProperties = messageProperties;
@@ -56,6 +59,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      * @param userId 用户的唯一标识符，用于区分不同用户的连接
      * @param token  用户的唯一令牌，用于识别具体的连接
      * @return 返回一个 SseEmitter 实例，客户端可以通过该实例接收 SSE 事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SseEmitter connect(Long userId, String token) {
         SseEmitter emitter = new SseEmitter(messageProperties.getSseTimeout());
@@ -113,6 +118,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      *
      * @param userId 用户的唯一标识符，用于区分不同用户的连接
      * @param token  用户的唯一令牌，用于识别具体的连接
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void disconnect(Long userId, String token) {
         if (userId == null || token == null) {
@@ -135,6 +142,9 @@ public class SseEmitterSessionManager implements PushSessionManager {
 
     /**
      * 执行 SSE 心跳检测并清理失效连接。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void sseMonitor() {
         final SseEmitter.SseEventBuilder heartbeat = SseEmitter.event().comment("heartbeat");
@@ -161,6 +171,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      * 订阅 SSE 广播主题消息。
      *
      * @param consumer 处理SSE消息的消费者函数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void subscribeMessage(Consumer<PushDTO> consumer) {
@@ -172,6 +184,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      *
      * @param userId  要发送消息的用户id
      * @param message 要发送的消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void sendMessage(Long userId, String message) {
         Map<String, SseEmitter> emitters = USER_TOKEN_EMITTERS.get(userId);
@@ -197,6 +211,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      *
      * @param userId  要发送消息的用户id
      * @param payload 要发送的消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessage(Long userId, PushPayloadDTO payload) {
@@ -211,6 +227,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      *
      * @param userId  要发送消息的用户id
      * @param pushDTO 要发送的消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void sendMessage(Long userId, PushDTO pushDTO) {
         if (pushDTO == null) {
@@ -223,6 +241,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      * 向当前节点所有 SSE 会话发送消息。
      *
      * @param message 要发送的消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void sendMessage(String message) {
         List<Long> userIds = new ArrayList<>(USER_TOKEN_EMITTERS.keySet());
@@ -236,6 +256,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      * 向当前节点所有 SSE 会话发送统一 JSON 消息。
      *
      * @param payload 要发送的消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessage(PushPayloadDTO payload) {
@@ -249,6 +271,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      * 发布 SSE 订阅消息。
      *
      * @param pushDTO 要发布的SSE消息对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void publishMessage(PushDTO pushDTO) {
@@ -267,6 +291,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      * 发布 SSE 广播消息。
      *
      * @param message 要发布的消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void publishAll(String message) {
         publishAll(PushPayloadDTO.of("message", "backend", message, null));
@@ -276,6 +302,8 @@ public class SseEmitterSessionManager implements PushSessionManager {
      * 发布 SSE 广播 JSON 消息。
      *
      * @param payload 要发布的消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void publishAll(PushPayloadDTO payload) {

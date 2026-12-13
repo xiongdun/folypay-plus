@@ -11,6 +11,12 @@ import java.util.Date;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * JacksonConfigTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("JacksonConfig 单元测试")
 class JacksonConfigTest {
 

@@ -18,7 +18,8 @@ import java.util.Base64;
 /**
  * 加密响应参数包装类
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
 
@@ -34,6 +35,8 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
      *
      * @param response 原始响应
      * @throws IOException 创建输出流异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public EncryptResponseBodyWrapper(HttpServletResponse response) throws IOException {
         super(response);
@@ -41,6 +44,12 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
         this.servletOutputStream = this.getOutputStream();
     }
 
+    /**
+     * get writer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PrintWriter getWriter() {
         if (printWriter == null) {
@@ -49,6 +58,12 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
         return printWriter;
     }
 
+    /**
+     * flush buffer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void flushBuffer() throws IOException {
         if (servletOutputStream != null) {
@@ -59,11 +74,23 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
         }
     }
 
+    /**
+     * reset
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void reset() {
         byteArrayOutputStream.reset();
     }
 
+    /**
+     * reset buffer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void resetBuffer() {
         byteArrayOutputStream.reset();
@@ -74,6 +101,8 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
      *
      * @return 响应字节数组
      * @throws IOException 刷新响应缓冲异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public byte[] getResponseData() throws IOException {
         flushBuffer();
@@ -85,6 +114,8 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
      *
      * @return 响应文本
      * @throws IOException 刷新响应缓冲异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getContent() throws IOException {
         flushBuffer();
@@ -99,6 +130,8 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
      * @param headerFlag      请求头标志
      * @return 加密内容
      * @throws IOException
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getEncryptContent(HttpServletResponse servletResponse, String publicKey, String headerFlag) throws IOException {
         // 生成秘钥
@@ -122,29 +155,65 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
         return encryptContent;
     }
 
+    /**
+     * get output stream
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public ServletOutputStream getOutputStream() throws IOException {
         return new ServletOutputStream() {
+            /**
+             * is ready
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public boolean isReady() {
                 return true;
             }
 
+            /**
+             * set write listener
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public void setWriteListener(WriteListener writeListener) {
 
             }
 
+            /**
+             * write
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public void write(int b) throws IOException {
                 byteArrayOutputStream.write(b);
             }
 
+            /**
+             * write
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public void write(byte[] b) throws IOException {
                 byteArrayOutputStream.write(b);
             }
 
+            /**
+             * write
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public void write(byte[] b, int off, int len) throws IOException {
                 byteArrayOutputStream.write(b, off, len);

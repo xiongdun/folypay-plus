@@ -22,7 +22,8 @@ import java.util.function.Function;
  * 如果要用当前项目自己连自己测试，建议启动两个 `folypay-admin` 实例：
  * 一个作为 server，一个作为 client，client 指向 server 的地址。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Service
 @RequiredArgsConstructor
@@ -34,6 +35,8 @@ public class McpDemoClientService {
      * 查询已接入的 MCP Server 与工具列表。
      *
      * @return Server 名称与工具名称列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, List<String>> listRemoteTools() {
         return execute(McpClientTemplate::listTools);
@@ -45,6 +48,8 @@ public class McpDemoClientService {
      * @param toolName  工具名称
      * @param arguments 工具参数
      * @return 工具返回内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, McpToolCallResult> callRemoteTool(String toolName, Map<String, Object> arguments) {
         return execute(template -> template.callTool(toolName, arguments));
@@ -55,6 +60,8 @@ public class McpDemoClientService {
      *
      * @param uri 资源地址
      * @return 资源内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, McpResourceReadResult> readRemoteResource(String uri) {
         return execute(template -> template.readResource(uri));
@@ -68,6 +75,8 @@ public class McpDemoClientService {
      * @param toolName  工具名称
      * @param arguments 工具参数
      * @return 处理结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public McpDemoHandleResult receiveAndHandle(String toolName, Map<String, Object> arguments) {
         return new McpDemoHandleResult("MCP", true, callRemoteTool(toolName, arguments));
@@ -87,6 +96,8 @@ public class McpDemoClientService {
      * @param sourceType 数据来源类型
      * @param handled    是否已处理
      * @param data       MCP 原始返回数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record McpDemoHandleResult(
         String sourceType,

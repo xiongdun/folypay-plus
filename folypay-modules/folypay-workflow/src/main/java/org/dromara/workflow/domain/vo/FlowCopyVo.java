@@ -10,7 +10,8 @@ import java.io.Serializable;
 /**
  * 抄送对象
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowCopyVo implements Serializable {
@@ -29,6 +30,12 @@ public class FlowCopyVo implements Serializable {
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "userId")
     private String nickName;
 
+    /**
+     * flow copy vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public FlowCopyVo(Long userId) {
         this.userId = userId;
     }

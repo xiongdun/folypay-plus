@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.apache.ibatis.session.Configuration;
 import org.dromara.common.core.service.DictService;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.system.api.RemoteDeptService;
 import org.dromara.system.api.RemoteUserService;
 import org.dromara.system.api.domain.vo.RemoteUserVo;
@@ -29,6 +30,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * FlwChartExtServiceImplTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class FlwChartExtServiceImplTest {
 
     @Test
@@ -72,10 +79,10 @@ class FlwChartExtServiceImplTest {
         var info = node.getPromptContent().getInfo();
         assertTrue(info.stream().anyMatch(item -> item.getPrefix().contains("张三")
             && item.getPrefix().contains("研发部")));
-        assertTrue(info.stream().anyMatch(item -> "用户账号: ".equals(item.getPrefix())
-            && "zhangsan".equals(item.getContent())));
-        assertTrue(info.stream().anyMatch(item -> "审批状态: ".equals(item.getPrefix())
-            && "待审批".equals(item.getContent())));
+        assertTrue(info.stream().anyMatch(item -> StringUtils.equals("用户账号: ", item.getPrefix())
+            && StringUtils.equals("zhangsan", item.getContent())));
+        assertTrue(info.stream().anyMatch(item -> StringUtils.equals("审批状态: ", item.getPrefix())
+            && StringUtils.equals("待审批", item.getContent())));
         verify(userService).selectListByIds(argThat(ids -> ids.size() == 1 && ids.contains(7L)));
         verify(deptService).selectDeptNamesByIds(argThat(ids -> ids.size() == 1 && ids.contains(3L)));
         assertEquals(4, info.size());

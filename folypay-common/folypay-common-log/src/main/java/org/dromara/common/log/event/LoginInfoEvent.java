@@ -8,7 +8,8 @@ import java.io.Serializable;
 /**
  * 登录事件
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

@@ -13,7 +13,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * 缓存配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @EnableCaching
@@ -21,6 +22,9 @@ public class CacheConfiguration {
 
     /**
      * caffeine 本地缓存处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public Cache<Object, Object> caffeine() {
@@ -36,6 +40,9 @@ public class CacheConfiguration {
 
     /**
      * 自定义缓存管理器 整合spring-cache
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public CacheManager cacheManager(Cache<Object, Object> caffeine) {

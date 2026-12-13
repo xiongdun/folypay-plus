@@ -6,8 +6,9 @@ import org.dromara.common.encrypt.enums.EncodeType;
 /**
  * 加解者
  *
- * @author 老马
+ * @author xiongdun
  * @version 4.6.0
+ * @since 2026/12/12
  */
 public interface IEncryptor {
 

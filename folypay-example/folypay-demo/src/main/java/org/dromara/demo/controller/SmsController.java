@@ -16,8 +16,9 @@ import java.util.LinkedHashMap;
  * 短信演示案例
  * 请先阅读文档 否则无法使用
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 4.2.0
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -29,6 +30,8 @@ public class SmsController {
      *
      * @param phones     电话号
      * @param templateId 模板ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/sendAliyun")
     public R<Object> sendAliyun(String phones, String templateId) {
@@ -44,6 +47,8 @@ public class SmsController {
      *
      * @param phones     电话号
      * @param templateId 模板ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/sendTencent")
     public R<Object> sendTencent(String phones, String templateId) {
@@ -59,6 +64,8 @@ public class SmsController {
      * 添加黑名单
      *
      * @param phone 手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/addBlacklist")
     public R<Object> addBlacklist(String phone) {
@@ -71,6 +78,8 @@ public class SmsController {
      * 移除黑名单
      *
      * @param phone 手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/removeBlacklist")
     public R<Object> removeBlacklist(String phone) {

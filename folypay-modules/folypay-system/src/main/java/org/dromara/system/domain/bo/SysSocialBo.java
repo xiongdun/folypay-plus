@@ -17,7 +17,8 @@ import java.util.Map;
 /**
  * 社会化关系业务对象 sys_social
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor

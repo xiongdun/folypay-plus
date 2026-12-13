@@ -19,16 +19,29 @@ import java.util.Date;
 /**
  * 通用配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 public class ResourcesConfig implements WebMvcConfigurer {
 
+    /**
+     * add interceptors
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
 
     }
 
+    /**
+     * add formatters
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void addFormatters(FormatterRegistry registry) {
         // 全局日期格式转换配置
@@ -48,12 +61,21 @@ public class ResourcesConfig implements WebMvcConfigurer {
         });
     }
 
+    /**
+     * add resource handlers
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
     }
 
     /**
      * 全局异常处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public GlobalExceptionHandler globalExceptionHandler() {
@@ -65,6 +87,8 @@ public class ResourcesConfig implements WebMvcConfigurer {
      *
      * @param jsonValueEnhancer JSON 字段增强器
      * @return 响应增强处理器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public ResponseEnhancementAdvice responseEnhancementAdvice(JsonValueEnhancer jsonValueEnhancer) {

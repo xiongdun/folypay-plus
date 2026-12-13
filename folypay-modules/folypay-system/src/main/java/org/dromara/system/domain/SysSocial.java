@@ -11,7 +11,8 @@ import java.io.Serial;
 /**
  * 社会化关系对象 sys_social
  *
- * @author thiszhc
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

@@ -16,7 +16,8 @@ import java.util.List;
 /**
  * 短信服务
  *
- * @author Feng
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -57,6 +58,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param phone   目标手机号
      * @param message 短信内容
      * @return 封装了短信发送结果的 RemoteSms 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteSms sendMessage(String phone, String message) {
@@ -71,6 +74,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param phone    目标手机号
      * @param messages 短信模板参数，使用 LinkedHashMap 以保持参数顺序
      * @return 封装了短信发送结果的 RemoteSms 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteSms sendMessage(String phone, LinkedHashMap<String, String> messages) {
@@ -85,6 +90,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param templateId 短信模板ID
      * @param messages   短信模板参数，使用 LinkedHashMap 以保持参数顺序
      * @return 封装了短信发送结果的 RemoteSms 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteSms sendMessage(String phone, String templateId, LinkedHashMap<String, String> messages) {
@@ -99,6 +106,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param phones  目标手机号列表
      * @param message 短信内容
      * @return 封装了短信发送结果的 RemoteSms 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteSms messageTexting(List<String> phones, String message) {
@@ -114,6 +123,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param templateId 短信模板ID
      * @param messages   短信模板参数，使用 LinkedHashMap 以保持参数顺序
      * @return 封装了短信发送结果的 RemoteSms 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteSms messageTexting(List<String> phones, String templateId, LinkedHashMap<String, String> messages) {
@@ -127,6 +138,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      *
      * @param phone   目标手机号
      * @param message 短信内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessageAsync(String phone, String message) {
@@ -139,6 +152,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param phone      目标手机号
      * @param templateId 短信模板ID
      * @param messages   短信模板参数，使用 LinkedHashMap 以保持参数顺序
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void sendMessageAsync(String phone, String templateId, LinkedHashMap<String, String> messages) {
@@ -151,6 +166,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param phone       目标手机号
      * @param message     短信内容
      * @param delayedTime 延迟发送时间（毫秒）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void delayMessage(String phone, String message, Long delayedTime) {
@@ -164,6 +181,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param templateId  短信模板ID
      * @param messages    短信模板参数，使用 LinkedHashMap 以保持参数顺序
      * @param delayedTime 延迟发送时间（毫秒）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void delayMessage(String phone, String templateId, LinkedHashMap<String, String> messages, Long delayedTime) {
@@ -176,6 +195,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param phones      目标手机号列表
      * @param message     短信内容
      * @param delayedTime 延迟发送时间（毫秒）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void delayMessageTexting(List<String> phones, String message, Long delayedTime) {
@@ -189,6 +210,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * @param templateId  短信模板ID
      * @param messages    短信模板参数，使用 LinkedHashMap 以保持参数顺序
      * @param delayedTime 延迟发送时间（毫秒）
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void delayMessageTexting(List<String> phones, String templateId, LinkedHashMap<String, String> messages, Long delayedTime) {
@@ -199,6 +222,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * 加入黑名单
      *
      * @param phone 手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void addBlacklist(String phone) {
@@ -209,6 +234,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * 加入黑名单
      *
      * @param phones 手机号列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void addBlacklist(List<String> phones) {
@@ -219,6 +246,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * 移除黑名单
      *
      * @param phone 手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void removeBlacklist(String phone) {
@@ -229,6 +258,8 @@ public class RemoteSmsServiceImpl implements RemoteSmsService {
      * 移除黑名单
      *
      * @param phones 手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void removeBlacklist(List<String> phones) {

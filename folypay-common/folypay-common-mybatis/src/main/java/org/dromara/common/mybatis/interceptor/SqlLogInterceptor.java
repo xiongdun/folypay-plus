@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
 /**
  * 完整 SQL 日志拦截器。
  *
- * @author Lion Li
+ * @author xiongdun
  */
 @Slf4j(topic = "SQL_FULL")
 @Intercepts({
@@ -44,6 +44,12 @@ import java.util.regex.Pattern;
     @Signature(type = StatementHandler.class, method = "batch", args = {Statement.class}),
     @Signature(type = StatementHandler.class, method = "queryCursor", args = {Statement.class})
 })
+/**
+ * SqlLogInterceptor 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 public class SqlLogInterceptor implements Interceptor {
 
     /**
@@ -80,6 +86,12 @@ public class SqlLogInterceptor implements Interceptor {
 
     private final List<Pattern> ignoredTablePatterns;
 
+    /**
+     * sql log interceptor
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SqlLogInterceptor(SqlLogProperties sqlLogProperties) {
         this.sqlLogProperties = sqlLogProperties;
         this.ignoredTablePatterns = sqlLogProperties.getIgnoreTables().stream()
@@ -91,6 +103,12 @@ public class SqlLogInterceptor implements Interceptor {
             .toList();
     }
 
+    /**
+     * intercept
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
         StatementHandler statementHandler = PluginUtils.realTarget(invocation.getTarget());

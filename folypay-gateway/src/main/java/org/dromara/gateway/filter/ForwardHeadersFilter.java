@@ -14,18 +14,31 @@ import java.util.Map;
 /**
  * Gateway MVC 下游请求头过滤器，补充服务访问前缀。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 public class ForwardHeadersFilter implements RequestHttpHeadersFilter, Ordered {
 
     private static final String X_FORWARDED_PREFIX = "X-Forwarded-Prefix";
 
+    /**
+     * get order
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public int getOrder() {
         return 1;
     }
 
+    /**
+     * apply
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public HttpHeaders apply(HttpHeaders input, ServerRequest request) {
         String forwardedPrefix = resolveForwardedPrefix(request.servletRequest());

@@ -8,8 +8,9 @@ import java.lang.annotation.*;
  * 一个注解只能对应一个模板
  * </p>
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.5.0
+ * @since 2026/12/12
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

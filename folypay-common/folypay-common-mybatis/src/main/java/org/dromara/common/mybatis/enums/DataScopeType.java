@@ -18,8 +18,9 @@ import org.dromara.system.api.model.LoginUser;
  * 如需扩展服务，可以通过 SysDataScopeService 自行编写
  * </p>
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.5.0
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -72,13 +73,15 @@ public enum DataScopeType {
      *
      * @param code 枚举代码
      * @return 对应的枚举值，如果未找到则返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static DataScopeType findCode(String code) {
         if (StringUtils.isBlank(code)) {
             return null;
         }
         for (DataScopeType type : values()) {
-            if (type.getCode().equals(code)) {
+            if (StringUtils.equals(type.getCode(), code)) {
                 return type;
             }
         }

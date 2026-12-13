@@ -14,7 +14,8 @@ import java.util.List;
 /**
  * 在线用户清理监听器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @RequiredArgsConstructor
@@ -26,6 +27,8 @@ public class OnlineUserCleanListener {
      * 权限或用户角色关系变化后清理受影响的在线用户。
      *
      * @param event 在线用户清理事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

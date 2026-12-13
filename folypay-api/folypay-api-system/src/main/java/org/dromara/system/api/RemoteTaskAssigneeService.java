@@ -6,7 +6,8 @@ import org.dromara.system.api.domain.vo.RemoteTaskAssigneeVo;
 /**
  * 工作流设计器获取任务执行人
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteTaskAssigneeService {
 

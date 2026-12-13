@@ -15,6 +15,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+/**
+ * CoreUtilityBoundaryTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-core 公共工具边界单元测试")
 class CoreUtilityBoundaryTest {
 
@@ -101,6 +107,12 @@ class CoreUtilityBoundaryTest {
         assertFalse(validator.isValid("hello <b>world</b>", null));
     }
 
+    /**
+     * TestRoot 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class TestRoot {
         private final TestChild child;
 
@@ -117,12 +129,20 @@ class CoreUtilityBoundaryTest {
          * 返回子对象，供嵌套反射路径访问。
          *
          * @return 子对象
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public TestChild getChild() {
             return child;
         }
     }
 
+    /**
+     * TestChild 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class TestChild {
         private String name;
 
@@ -139,6 +159,8 @@ class CoreUtilityBoundaryTest {
          * 返回名称，供嵌套反射路径读取。
          *
          * @return 名称
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getName() {
             return name;
@@ -148,6 +170,8 @@ class CoreUtilityBoundaryTest {
          * 修改名称，供嵌套反射路径写入。
          *
          * @param name 新名称
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public void setName(String name) {
             this.name = name;

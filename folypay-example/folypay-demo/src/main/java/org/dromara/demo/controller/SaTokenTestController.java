@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * SaToken 权限测试 接口文档输出测试
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestController
@@ -21,6 +22,9 @@ public class SaTokenTestController {
 
     /**
      * 场景1：仅登录校验（无角色/权限限制，只需登录态）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckLogin
     @GetMapping("/basic/loginOnly")
@@ -31,6 +35,9 @@ public class SaTokenTestController {
 
     /**
      * 场景2：单一角色校验（AND模式，默认）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole("admin")
     @GetMapping("/basic/singleRole")
@@ -41,6 +48,9 @@ public class SaTokenTestController {
 
     /**
      * 场景3：单一权限校验（AND模式，默认）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:view")
     @GetMapping("/basic/singlePermission")
@@ -51,6 +61,9 @@ public class SaTokenTestController {
 
     /**
      * 场景4：忽略所有权限校验（SaIgnore优先级最高）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaIgnore
     @SaCheckRole("none_exist") // 该注解会被忽略
@@ -64,6 +77,9 @@ public class SaTokenTestController {
 
     /**
      * 场景5：多角色AND模式（必须同时拥有所有角色）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole(value = {"admin", "operator"}, mode = SaMode.AND)
     @GetMapping("/advance/multiRoleAnd")
@@ -74,6 +90,9 @@ public class SaTokenTestController {
 
     /**
      * 场景6：多角色OR模式（拥有任一角色即可）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole(value = {"admin", "test"}, mode = SaMode.OR)
     @GetMapping("/advance/multiRoleOr")
@@ -84,6 +103,9 @@ public class SaTokenTestController {
 
     /**
      * 场景7：多权限AND模式（必须同时拥有所有权限）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission(value = {"system:user:edit", "system:log:view"}, mode = SaMode.AND)
     @GetMapping("/advance/multiPermAnd")
@@ -94,6 +116,9 @@ public class SaTokenTestController {
 
     /**
      * 场景8：多权限OR模式（拥有任一权限即可）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission(value = {"system:user:add", "system:user:delete"}, mode = SaMode.OR)
     @GetMapping("/advance/multiPermOr")
@@ -107,6 +132,9 @@ public class SaTokenTestController {
     /**
      * 场景9：权限通配符匹配（前缀匹配）
      * 拥有system:user:* 即可匹配所有用户模块权限
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:user:*")
     @GetMapping("/advanced/permWildcardPrefix")
@@ -118,6 +146,9 @@ public class SaTokenTestController {
     /**
      * 场景10：角色通配符匹配（前缀匹配）
      * 拥有admin_* 即可匹配所有admin开头的角色
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole("admin_*")
     @GetMapping("/advanced/roleWildcardPrefix")
@@ -129,6 +160,9 @@ public class SaTokenTestController {
     /**
      * 场景11：权限+角色混合AND模式（所有条件必须满足）
      * 需同时满足：拥有admin角色 + 拥有system:user:all权限
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole("admin")
     @SaCheckPermission("system:user:all")
@@ -141,6 +175,9 @@ public class SaTokenTestController {
     /**
      * 场景12：权限+角色混合OR模式（任一条件满足即可）
      * 满足任一：拥有super_admin角色 | 拥有system:manage权限
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole(value = {"super_admin"}, mode = SaMode.OR)
     @SaCheckPermission(value = {"system:manage"}, mode = SaMode.OR)
@@ -153,6 +190,9 @@ public class SaTokenTestController {
     /**
      * 场景13：orRole参数（权限校验失败时，兜底角色校验）
      * 核心逻辑：无system:user:export权限时，检查是否有admin/operator角色
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission(value = "system:user:export", orRole = {"admin", "operator"})
     @GetMapping("/advanced/permWithOrRole")
@@ -166,6 +206,9 @@ public class SaTokenTestController {
     /**
      * 场景14：SaIgnore局部覆盖（方法注解覆盖类注解，若有）
      * 假设类上有@SaCheckLogin，方法上@SaIgnore会覆盖
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaIgnore
     @GetMapping("/special/ignoreOverride")
@@ -177,6 +220,9 @@ public class SaTokenTestController {
     /**
      * 场景15：临时权限校验（SaCheckPermission逻辑：临时权限>永久权限）
      * 注：临时权限需通过SaToken API手动设置，如 SaHolder.getStpLogic().setTempPermission("system:temp:test")
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:temp:test")
     @GetMapping("/special/tempPermission")
@@ -188,6 +234,9 @@ public class SaTokenTestController {
     /**
      * 场景16：登录类型指定（多端登录场景，如PC/APP/小程序）
      * 注：需配合SaToken多账号体系配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckLogin(type = "PC") // 仅校验PC端的登录态
     @GetMapping("/special/loginTypeSpecify")

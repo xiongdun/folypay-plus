@@ -12,7 +12,8 @@ import java.time.LocalDateTime;
 /**
  * 用户对象 sys_user
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data
@@ -108,6 +109,8 @@ public class SysUser extends BaseEntity {
      * 使用用户ID构造系统用户对象。
      *
      * @param userId 用户ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public SysUser(Long userId) {
         this.userId = userId;
@@ -117,6 +120,8 @@ public class SysUser extends BaseEntity {
      * 判断当前用户是否为超级管理员。
      *
      * @return true 是超级管理员 false 不是超级管理员
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isSuperAdmin() {
         return SystemConstants.SUPER_ADMIN_USER_ID.equals(this.userId);

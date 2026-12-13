@@ -2,6 +2,7 @@ package org.dromara.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.utils.MapstructUtils;
@@ -26,11 +27,12 @@ import java.util.List;
 /**
  * 公告 服务层实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
-public class SysNoticeServiceImpl implements ISysNoticeService {
+public class SysNoticeServiceImpl extends ServiceImpl<SysNoticeMapper, SysNotice> implements ISysNoticeService {
 
     private final SysNoticeMapper noticeMapper;
     private final SysUserMapper userMapper;
@@ -41,6 +43,8 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
      * @param notice    查询条件
      * @param pageQuery 分页参数
      * @return 通知公告分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysNoticeVo> selectPageNoticeList(SysNoticeBo notice, PageQuery pageQuery) {
@@ -54,6 +58,8 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
      *
      * @param noticeId 公告ID
      * @return 公告信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysNoticeVo selectNoticeById(Long noticeId) {
@@ -65,6 +71,8 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
      *
      * @param notice 公告信息
      * @return 公告集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysNoticeVo> selectNoticeList(SysNoticeBo notice) {
@@ -90,6 +98,8 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
      *
      * @param bo 公告信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int insertNotice(SysNoticeBo bo) {
@@ -104,6 +114,8 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
      *
      * @param bo 公告信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int updateNotice(SysNoticeBo bo) {
@@ -116,6 +128,8 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
      *
      * @param noticeId 公告ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteNoticeById(Long noticeId) {
@@ -127,6 +141,8 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
      *
      * @param noticeIds 需要删除的公告ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteNoticeByIds(Long[] noticeIds) {

@@ -22,7 +22,8 @@ import java.util.Objects;
 /**
  * 执行流程实例删除。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -33,6 +34,12 @@ public class InstanceDeleteExecuteComponent extends NodeComponent {
     private final FlowHisTaskMapper flowHisTaskMapper;
     private final FlowTaskMapper flowTaskMapper;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         InstanceDeleteContext context = getContextBean(InstanceDeleteContext.class);

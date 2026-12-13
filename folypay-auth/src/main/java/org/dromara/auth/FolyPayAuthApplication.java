@@ -8,11 +8,18 @@ import org.springframework.boot.context.metrics.buffering.BufferingApplicationSt
 /**
  * 认证授权中心
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @EnableDubbo
 @SpringBootApplication
 public class FolyPayAuthApplication {
+    /**
+     * main
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static void main(String[] args) {
         SpringApplication application = new SpringApplication(FolyPayAuthApplication.class);
         application.setApplicationStartup(new BufferingApplicationStartup(2048));

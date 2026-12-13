@@ -38,7 +38,8 @@ import java.util.*;
 /**
  * 用户服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -58,6 +59,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param username 用户名
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LoginUser getUserInfo(String username) throws UserException {
@@ -65,7 +68,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", username);
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             throw new UserException("user.blocked", username);
         }
         return buildLoginUser(sysUser);
@@ -76,6 +79,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userId 用户id
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LoginUser getUserInfo(Long userId) throws UserException {
@@ -83,7 +88,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", "");
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             throw new UserException("user.blocked", sysUser.getUserName());
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -96,6 +101,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param phoneNumber 手机号
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LoginUser getUserInfoByPhoneNumber(String phoneNumber) throws UserException {
@@ -103,7 +110,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", phoneNumber);
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             throw new UserException("user.blocked", phoneNumber);
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -116,6 +123,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param email 邮箱
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LoginUser getUserInfoByEmail(String email) throws UserException {
@@ -123,7 +132,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(user)) {
             throw new UserException("user.not.exists", email);
         }
-        if (UserStatus.DISABLE.getCode().equals(user.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), user.getStatus())) {
             throw new UserException("user.blocked", email);
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -136,6 +145,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param openid openid
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public XcxLoginUser getUserInfoByOpenid(String openid) throws UserException {
@@ -144,7 +155,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             // todo 用户不存在 业务逻辑自行实现
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             // todo 用户已被停用 业务逻辑自行实现
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -163,12 +174,14 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param remoteUserBo 用户信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean registerUserInfo(RemoteUserBo remoteUserBo) throws UserException, ServiceException {
         SysUserBo sysUserBo = MapstructUtils.convert(remoteUserBo, SysUserBo.class);
         String username = sysUserBo.getUserName();
-        if (!("true".equals(configService.selectConfigByKey("sys.account.registerUser")))) {
+        if (!(StringUtils.equals("true", configService.selectConfigByKey("sys.account.registerUser")))) {
             throw new ServiceException("当前系统没有开启注册功能");
         }
         boolean exist = userMapper.lambda()
@@ -185,6 +198,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userId 用户ID
      * @return 用户账户
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectUserNameById(Long userId) {
@@ -196,6 +211,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userId 用户ID
      * @return 用户昵称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectNicknameById(Long userId) {
@@ -207,6 +224,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userIds 用户ID 多个用逗号隔开
      * @return 用户账户
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectNicknameByIds(String userIds) {
@@ -218,6 +237,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userId 用户id
      * @return 用户手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectPhonenumberById(Long userId) {
@@ -229,6 +250,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userId 用户id
      * @return 用户邮箱
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectEmailById(Long userId) {
@@ -273,6 +296,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userId 用户ID
      * @param ip     IP地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void recordLoginInfo(Long userId, String ip) {
@@ -290,6 +315,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      * @param userIds 用户ids
      * @return 用户列表
      * @see org.dromara.system.domain.convert.SysUserVoConvert
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteUserVo> selectListByIds(Collection<Long> userIds) {
@@ -312,6 +339,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param roleIds 角色ids
      * @return 用户ids
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectUserIdsByRoleIds(Collection<Long> roleIds) {
@@ -326,6 +355,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param roleIds 角色ids
      * @return 用户
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteUserVo> selectUsersByRoleIds(Collection<Long> roleIds) {
@@ -337,6 +368,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param deptIds 部门ids
      * @return 用户
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteUserVo> selectUsersByDeptIds(Collection<Long> deptIds) {
@@ -356,6 +389,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param deptIds 部门ids
      * @return 用户ids
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectUserIdsByDeptIds(Collection<Long> deptIds) {
@@ -367,6 +402,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param postIds 岗位ids
      * @return 用户
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteUserVo> selectUsersByPostIds(Collection<Long> postIds) {
@@ -378,6 +415,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param postIds 岗位ids
      * @return 用户ids
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectUserIdsByPostIds(Collection<Long> postIds) {
@@ -389,6 +428,8 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      *
      * @param userIds 用户 ID 列表
      * @return Map，其中 key 为用户 ID，value 为对应的用户昵称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Long, String> selectUserNicksByIds(Collection<Long> userIds) {

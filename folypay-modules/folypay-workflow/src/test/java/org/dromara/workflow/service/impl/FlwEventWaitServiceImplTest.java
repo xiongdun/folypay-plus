@@ -21,6 +21,12 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
+/**
+ * FlwEventWaitServiceImplTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class FlwEventWaitServiceImplTest {
 
     @ParameterizedTest

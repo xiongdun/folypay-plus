@@ -7,8 +7,8 @@ import org.dromara.workflow.domain.vo.TestLeaveVo;
 /**
  * 请假Mapper接口
  *
- * @author may
- * @date 2023-07-21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface TestLeaveMapper extends BaseMapperPlus<TestLeave, TestLeaveVo> {
 

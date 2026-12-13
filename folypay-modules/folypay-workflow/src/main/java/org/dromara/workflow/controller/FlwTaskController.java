@@ -27,7 +27,8 @@ import java.util.List;
 /**
  * 任务管理 控制层
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Validated
@@ -42,6 +43,8 @@ public class FlwTaskController extends BaseController {
      * 启动任务
      *
      * @param startProcessBo 启动流程参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "任务管理", businessType = BusinessType.INSERT)
     @RepeatSubmit()
@@ -55,6 +58,8 @@ public class FlwTaskController extends BaseController {
      * 办理任务
      *
      * @param completeTaskBo 办理任务参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "任务管理", businessType = BusinessType.INSERT)
     @RepeatSubmit()
@@ -68,6 +73,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/pageByTaskWait")
     public R<PageResult<FlowTaskVo>> pageByTaskWait(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
@@ -79,6 +86,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
 
     @GetMapping("/pageByTaskFinish")
@@ -91,6 +100,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:task:list")
     @GetMapping("/pageByAllTaskWait")
@@ -103,6 +114,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("workflow:task:list")
     @GetMapping("/pageByAllTaskFinish")
@@ -115,6 +128,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param flowTaskBo 参数
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/pageByTaskCopy")
     public R<PageResult<FlowTaskVo>> pageByTaskCopy(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
@@ -125,6 +140,8 @@ public class FlwTaskController extends BaseController {
      * 根据taskId查询代表任务
      *
      * @param taskId 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/getTask/{taskId}")
     public R<FlowTaskVo> getTask(@PathVariable Long taskId) {
@@ -135,6 +152,8 @@ public class FlwTaskController extends BaseController {
      * 获取下一节点信息
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/getNextNodeList")
     public R<List<FlowNode>> getNextNodeList(@RequestBody FlowNextNodeBo bo) {
@@ -145,6 +164,8 @@ public class FlwTaskController extends BaseController {
      * 终止任务
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "任务管理", businessType = BusinessType.INSERT)
     @RepeatSubmit()
@@ -158,6 +179,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param bo            参数
      * @param taskOperation 操作类型，委派 delegateTask、转办 transferTask、加签 addSignature、减签 reductionSignature
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "任务管理", businessType = BusinessType.UPDATE)
     @RepeatSubmit
@@ -171,6 +194,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param taskIdList 任务id
      * @param userId     办理人id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "任务管理", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
@@ -184,6 +209,8 @@ public class FlwTaskController extends BaseController {
      * 驳回审批
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "任务管理", businessType = BusinessType.INSERT)
     @RepeatSubmit()
@@ -197,6 +224,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param taskId      任务id
      * @param nowNodeCode 当前节点
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/getBackTaskNode/{taskId}/{nowNodeCode}")
     public R<List<Node>> getBackTaskNode(@PathVariable Long taskId, @PathVariable String nowNodeCode) {
@@ -207,6 +236,8 @@ public class FlwTaskController extends BaseController {
      * 获取当前任务的所有办理人
      *
      * @param taskId 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/currentTaskAllUser/{taskId}")
     public R<List<RemoteUserVo>> currentTaskAllUser(@PathVariable Long taskId) {
@@ -218,6 +249,8 @@ public class FlwTaskController extends BaseController {
      *
      * @param bo 参数
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @PostMapping("/urgeTask")
     @Log(title = "任务管理", businessType = BusinessType.INSERT)

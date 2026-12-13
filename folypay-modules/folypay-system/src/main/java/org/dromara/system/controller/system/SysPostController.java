@@ -14,6 +14,7 @@ import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.redis.annotation.RepeatSubmit;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.system.domain.bo.SysDeptBo;
 import org.dromara.system.domain.bo.SysPostBo;
 import org.dromara.system.domain.vo.SysPostVo;
@@ -29,7 +30,8 @@ import java.util.List;
 /**
  * 岗位信息操作处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -42,6 +44,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 获取岗位列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:list")
     @GetMapping("/list")
@@ -51,6 +56,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 导出岗位列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "岗位管理", businessType = BusinessType.EXPORT)
     @SaCheckPermission("system:post:export")
@@ -64,6 +72,8 @@ public class SysPostController extends BaseController {
      * 根据岗位编号获取详细信息
      *
      * @param postId 岗位ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:query")
     @GetMapping(value = "/{postId}")
@@ -73,6 +83,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 新增岗位
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:add")
     @Log(title = "岗位管理", businessType = BusinessType.INSERT)
@@ -89,6 +102,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 修改岗位
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:edit")
     @Log(title = "岗位管理", businessType = BusinessType.UPDATE)
@@ -99,7 +115,7 @@ public class SysPostController extends BaseController {
             return R.fail("修改岗位'" + post.getPostName() + "'失败，岗位名称已存在");
         } else if (!postService.checkPostCodeUnique(post)) {
             return R.fail("修改岗位'" + post.getPostName() + "'失败，岗位编码已存在");
-        } else if (SystemConstants.DISABLE.equals(post.getStatus())
+        } else if (StringUtils.equals(SystemConstants.DISABLE, post.getStatus())
             && postService.countUserPostById(post.getPostId()) > 0) {
             return R.fail("该岗位下存在已分配用户，不能禁用!");
         }
@@ -110,6 +126,8 @@ public class SysPostController extends BaseController {
      * 删除岗位
      *
      * @param postIds 岗位ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:remove")
     @Log(title = "岗位管理", businessType = BusinessType.DELETE)
@@ -123,6 +141,8 @@ public class SysPostController extends BaseController {
      *
      * @param postIds 岗位ID串
      * @param deptId  部门id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:query")
     @GetMapping("/optionselect")
@@ -140,6 +160,9 @@ public class SysPostController extends BaseController {
 
     /**
      * 获取部门树列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:post:list")
     @GetMapping("/deptTree")

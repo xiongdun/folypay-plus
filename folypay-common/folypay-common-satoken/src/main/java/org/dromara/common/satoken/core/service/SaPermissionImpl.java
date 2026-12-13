@@ -7,6 +7,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.service.PermissionService;
 import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.system.api.model.LoginUser;
 
 import java.util.ArrayList;
@@ -18,12 +19,16 @@ import java.util.function.Function;
 /**
  * sa-token 权限管理实现类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class SaPermissionImpl implements StpInterface {
 
     /**
      * 获取菜单权限列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
@@ -32,6 +37,9 @@ public class SaPermissionImpl implements StpInterface {
 
     /**
      * 获取角色权限列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {
@@ -50,7 +58,7 @@ public class SaPermissionImpl implements StpInterface {
                                                Function<LoginUser, Collection<String>> localPermissionExtractor,
                                                BiFunction<PermissionService, Long, Collection<String>> remotePermissionExtractor) {
         LoginUser loginUser = LoginHelper.getLoginUser();
-        if (ObjectUtil.isNull(loginUser) || !loginUser.getLoginId().equals(normalizeLoginId(loginId))) {
+        if (ObjectUtil.isNull(loginUser) || StringUtils.notEquals(loginUser.getLoginId(), normalizeLoginId(loginId))) {
             PermissionService permissionService = getPermissionService();
             if (ObjectUtil.isNotNull(permissionService)) {
                 return new ArrayList<>(remotePermissionExtractor.apply(permissionService, resolveUserId(loginId)));

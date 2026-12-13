@@ -25,6 +25,9 @@ import org.dromara.common.core.utils.StringUtils;
 
 /**
  * 日期格式与时间格式枚举
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -140,6 +143,8 @@ public enum FormatsType {
      *
      * @param str 字符串内容
      * @return 时间格式类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static FormatsType getFormatsType(String str) {
         for (FormatsType value : values()) {

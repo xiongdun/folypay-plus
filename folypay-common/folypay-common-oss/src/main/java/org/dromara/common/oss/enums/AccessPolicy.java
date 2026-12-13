@@ -3,6 +3,7 @@ package org.dromara.common.oss.enums;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import org.dromara.common.oss.exception.S3StorageException;
+import org.dromara.common.core.utils.StringUtils;
 import software.amazon.awssdk.services.s3.model.BucketCannedACL;
 import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 
@@ -11,7 +12,8 @@ import java.util.Arrays;
 /**
  * 访问策略
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -52,10 +54,12 @@ public enum AccessPolicy {
      *
      * @param type 策略类型
      * @return 访问策略
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static AccessPolicy formType(String type) {
         return Arrays.stream(values())
-            .filter(policy -> policy.getType().toString().equals(type))
+            .filter(policy -> StringUtils.equals(policy.getType().toString(), type))
             .findFirst()
             .orElseThrow(() -> S3StorageException.form("'type' not found By " + type));
     }

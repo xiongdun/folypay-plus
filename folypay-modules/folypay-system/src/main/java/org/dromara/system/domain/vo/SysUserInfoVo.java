@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 用户信息
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class SysUserInfoVo implements Serializable {

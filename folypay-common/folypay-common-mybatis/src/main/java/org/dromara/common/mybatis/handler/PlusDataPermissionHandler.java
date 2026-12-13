@@ -41,8 +41,9 @@ import java.util.function.Function;
 /**
  * 数据权限过滤
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.5.0
+ * @since 2026/12/12
  */
 @Slf4j
 public class PlusDataPermissionHandler {
@@ -63,6 +64,8 @@ public class PlusDataPermissionHandler {
      * @param where    原始的查询条件表达式
      * @param isSelect 是否为查询语句
      * @return 数据过滤条件的 SQL 片段
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Expression getSqlSegment(Expression where, boolean isSelect) {
         try {
@@ -282,6 +285,8 @@ public class PlusDataPermissionHandler {
      * 根据映射语句 ID 或类名获取对应的 DataPermission 注解对象
      *
      * @return DataPermission 注解对象，如果不存在则返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public DataPermission getDataPermission() {
         return DataPermissionHelper.getPermission();
@@ -291,6 +296,8 @@ public class PlusDataPermissionHandler {
      * 检查给定的映射语句 ID 是否有效，即是否能够找到对应的 DataPermission 注解对象
      *
      * @return 如果找到对应的 DataPermission 注解对象，则返回 false；否则返回 true
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean invalid() {
         return getDataPermission() == null;
@@ -298,12 +305,21 @@ public class PlusDataPermissionHandler {
 
     /**
      * 对所有null变量找不到的变量返回默认值
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @AllArgsConstructor
     private static class NullSafeStandardEvaluationContext extends StandardEvaluationContext {
 
         private final Object defaultValue;
 
+        /**
+         * lookup variable
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public Object lookupVariable(String name) {
             Object obj = super.lookupVariable(name);
@@ -318,6 +334,9 @@ public class PlusDataPermissionHandler {
 
     /**
      * 对所有null变量找不到的变量返回默认值 委托模式 将不需要处理的方法委托给原处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @AllArgsConstructor
     private static class NullSafePropertyAccessor implements PropertyAccessor {
@@ -325,16 +344,34 @@ public class PlusDataPermissionHandler {
         private final PropertyAccessor delegate;
         private final Object defaultValue;
 
+        /**
+         * get specific target classes
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public Class<?>[] getSpecificTargetClasses() {
             return delegate.getSpecificTargetClasses();
         }
 
+        /**
+         * can read
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public boolean canRead(EvaluationContext context, Object target, String name) throws AccessException {
             return delegate.canRead(context, target, name);
         }
 
+        /**
+         * read
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public TypedValue read(EvaluationContext context, Object target, String name) throws AccessException {
             TypedValue value = delegate.read(context, target, name);
@@ -345,11 +382,23 @@ public class PlusDataPermissionHandler {
             return value;
         }
 
+        /**
+         * can write
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public boolean canWrite(EvaluationContext context, Object target, String name) throws AccessException {
             return delegate.canWrite(context, target, name);
         }
 
+        /**
+         * write
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         @Override
         public void write(EvaluationContext context, Object target, String name, Object newValue) throws AccessException {
             delegate.write(context, target, name, newValue);

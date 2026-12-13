@@ -18,6 +18,12 @@ import java.math.BigDecimal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * ExcelConvertTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("Excel 转换器单元测试")
 class ExcelConvertTest {
 
@@ -98,6 +104,12 @@ class ExcelConvertTest {
         return property;
     }
 
+    /**
+     * ExcelRow 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class ExcelRow {
 
         @ExcelDictFormat(readConverterExp = "0=停用,1=启用")
@@ -113,6 +125,12 @@ class ExcelConvertTest {
         private Integer level;
     }
 
+    /**
+     * Level 枚举
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private enum Level {
         NORMAL(1, "普通"),
         HIGH(2, "高级");
@@ -129,6 +147,8 @@ class ExcelConvertTest {
          * 返回枚举编码供转换器反射读取。
          *
          * @return 枚举编码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public int getCode() {
             return code;
@@ -138,6 +158,8 @@ class ExcelConvertTest {
          * 返回枚举显示文本供转换器反射读取。
          *
          * @return 显示文本
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getText() {
             return text;

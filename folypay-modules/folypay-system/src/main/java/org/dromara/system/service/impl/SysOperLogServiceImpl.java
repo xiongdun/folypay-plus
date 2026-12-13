@@ -3,6 +3,7 @@ package org.dromara.system.service.impl;
 import cn.hutool.core.util.ArrayUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.utils.MapstructUtils;
@@ -24,11 +25,12 @@ import java.util.Map;
 /**
  * 操作日志 服务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
-public class SysOperLogServiceImpl implements ISysOperLogService {
+public class SysOperLogServiceImpl extends ServiceImpl<SysOperLogMapper, SysOperLog> implements ISysOperLogService {
 
     private final SysOperLogMapper operLogMapper;
 
@@ -38,6 +40,8 @@ public class SysOperLogServiceImpl implements ISysOperLogService {
      * @param operLog   查询条件
      * @param pageQuery 分页参数
      * @return 操作日志分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysOperLogVo> selectPageOperLogList(SysOperLogBo operLog, PageQuery pageQuery) {
@@ -77,6 +81,8 @@ public class SysOperLogServiceImpl implements ISysOperLogService {
      * 新增操作日志
      *
      * @param bo 操作日志对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void insertOperlog(SysOperLogBo bo) {
@@ -90,6 +96,8 @@ public class SysOperLogServiceImpl implements ISysOperLogService {
      *
      * @param operLog 操作日志对象
      * @return 操作日志集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysOperLogVo> selectOperLogList(SysOperLogBo operLog) {
@@ -102,6 +110,8 @@ public class SysOperLogServiceImpl implements ISysOperLogService {
      *
      * @param operIds 需要删除的操作日志ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteOperLogByIds(Long[] operIds) {
@@ -113,6 +123,8 @@ public class SysOperLogServiceImpl implements ISysOperLogService {
      *
      * @param operId 操作ID
      * @return 操作日志对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysOperLogVo selectOperLogById(Long operId) {
@@ -121,6 +133,9 @@ public class SysOperLogServiceImpl implements ISysOperLogService {
 
     /**
      * 清空操作日志
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void cleanOperLog() {

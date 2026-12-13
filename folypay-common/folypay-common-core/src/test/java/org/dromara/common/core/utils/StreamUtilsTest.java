@@ -10,6 +10,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * StreamUtilsTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("StreamUtils 单元测试")
 class StreamUtilsTest {
 
@@ -33,7 +39,7 @@ class StreamUtilsTest {
     @DisplayName("拼接时忽略映射结果中的空值")
     void joinShouldIgnoreNullMappedValues() {
         String result = StreamUtils.join(List.of("first", "skip", "last"),
-            value -> "skip".equals(value) ? null : value, "|");
+            value -> StringUtils.equals("skip", value) ? null : value, "|");
 
         assertEquals("first|last", result);
         assertEquals(StringUtils.EMPTY, StreamUtils.join(List.<String>of(), value -> value));
@@ -96,6 +102,12 @@ class StreamUtilsTest {
         assertEquals("null:R3", result.get(3L));
     }
 
+    /**
+     * TestItem 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record TestItem(Long id, String value) {
     }
 

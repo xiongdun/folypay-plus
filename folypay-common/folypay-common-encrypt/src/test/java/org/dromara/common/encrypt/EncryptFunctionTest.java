@@ -17,6 +17,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * EncryptFunctionTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-encrypt 功能单元测试")
 class EncryptFunctionTest {
 
@@ -103,6 +109,12 @@ class EncryptFunctionTest {
         assertEquals("plain-text", manager.decrypt("plain-text", context));
     }
 
+    /**
+     * TestEntity 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class TestEntity {
 
         @EncryptField(algorithm = AlgorithmType.SM4, encode = EncodeType.HEX, password = "field-password")

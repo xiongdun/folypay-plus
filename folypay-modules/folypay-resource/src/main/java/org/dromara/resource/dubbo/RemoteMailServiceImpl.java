@@ -11,7 +11,8 @@ import org.springframework.stereotype.Service;
 /**
  * 邮件服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -25,6 +26,8 @@ public class RemoteMailServiceImpl implements RemoteMailService {
      * @param to      接收人
      * @param subject 标题
      * @param text    内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void send(String to, String subject, String text) throws ServiceException {

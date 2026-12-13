@@ -9,6 +9,12 @@ import org.springframework.mock.env.MockEnvironment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * ActuatorEnvironmentPostProcessorTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-elasticsearch 功能单元测试")
 class ActuatorEnvironmentPostProcessorTest {
 

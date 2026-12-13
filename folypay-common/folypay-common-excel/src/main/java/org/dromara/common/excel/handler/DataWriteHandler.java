@@ -25,7 +25,8 @@ import java.util.Map;
 /**
  * 批注、必填
  *
- * @author guzhouyanyu
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class DataWriteHandler implements SheetWriteHandler, CellWriteHandler {
 
@@ -44,12 +45,20 @@ public class DataWriteHandler implements SheetWriteHandler, CellWriteHandler {
      * 构造批注与必填样式处理器。
      *
      * @param clazz 表头类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public DataWriteHandler(Class<?> clazz) {
         notationMap = getNotationMap(clazz);
         headColumnMap = getRequiredMap(clazz);
     }
 
+    /**
+     * after cell dispose
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void afterCellDispose(CellWriteHandlerContext context) {
         if (CollUtil.isEmpty(notationMap) && CollUtil.isEmpty(headColumnMap)) {

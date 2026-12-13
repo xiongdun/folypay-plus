@@ -24,7 +24,8 @@ import org.springframework.web.bind.annotation.*;
 /**
  * 个人信息 业务处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -36,6 +37,9 @@ public class SysProfileController extends BaseController {
 
     /**
      * 个人信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping
     public R<ProfileVo> profile() {
@@ -50,6 +54,9 @@ public class SysProfileController extends BaseController {
 
     /**
      * 修改用户信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RepeatSubmit
     @Log(title = "个人信息", businessType = BusinessType.UPDATE)
@@ -75,6 +82,8 @@ public class SysProfileController extends BaseController {
      * 重置密码
      *
      * @param bo 新旧密码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RepeatSubmit
     @ApiEncrypt
@@ -102,6 +111,8 @@ public class SysProfileController extends BaseController {
      * @param user      用户信息
      * @param roleGroup 用户所属角色组
      * @param postGroup 用户所属岗位组
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record ProfileVo(ProfileUserVo user, String roleGroup, String postGroup) {
     }
@@ -111,6 +122,8 @@ public class SysProfileController extends BaseController {
      *
      * @param oldPassword 旧密码
      * @param newPassword 新密码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record SysUserPasswordBo(
         @NotBlank(message = "旧密码不能为空") String oldPassword,

@@ -10,8 +10,9 @@ import java.util.function.Function;
 /**
  * 脱敏策略
  *
- * @author Yjoioooo
+ * @author xiongdun
  * @version 3.6.0
+ * @since 2026/12/12
  */
 @AllArgsConstructor
 public enum SensitiveStrategy {
@@ -107,6 +108,12 @@ public enum SensitiveStrategy {
 
     private final Function<String, String> desensitizer;
 
+    /**
+     * desensitizer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public Function<String, String> desensitizer() {
         return desensitizer;
     }

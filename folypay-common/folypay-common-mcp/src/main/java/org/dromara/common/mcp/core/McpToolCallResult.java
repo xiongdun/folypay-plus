@@ -7,7 +7,8 @@ import java.util.List;
 /**
  * MCP 工具调用结果。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record McpToolCallResult(
     String serverName,
@@ -16,6 +17,12 @@ public record McpToolCallResult(
     Object structuredContent
 ) {
 
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static McpToolCallResult of(String serverName, McpSchema.CallToolResult result) {
         return new McpToolCallResult(
             serverName,

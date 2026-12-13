@@ -15,7 +15,8 @@ import java.util.Optional;
 /**
  * 方法 JavaDoc 与扩展描述增强。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 public class JavadocOperationCustomizer implements GlobalOperationCustomizer {
@@ -36,6 +37,8 @@ public class JavadocOperationCustomizer implements GlobalOperationCustomizer {
      * @param operation     OpenAPI 操作对象
      * @param handlerMethod 处理器方法
      * @return 自定义后的 OpenAPI 操作对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {

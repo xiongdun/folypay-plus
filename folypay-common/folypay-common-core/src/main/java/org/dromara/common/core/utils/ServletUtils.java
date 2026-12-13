@@ -29,7 +29,8 @@ import java.util.Map;
 /**
  * 客户端工具类，提供获取请求参数、响应处理、头部信息等常用操作
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 @Slf4j
@@ -40,6 +41,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param name 参数名
      * @return 参数值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getParameter(String name) {
         return getRequest().getParameter(name);
@@ -51,6 +54,8 @@ public class ServletUtils extends JakartaServletUtil {
      * @param name         参数名
      * @param defaultValue 默认值
      * @return 参数值或默认值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getParameter(String name, String defaultValue) {
         return Convert.toStr(getRequest().getParameter(name), defaultValue);
@@ -61,6 +66,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param name 参数名
      * @return 参数值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Integer getParameterToInt(String name) {
         return Convert.toInt(getRequest().getParameter(name));
@@ -72,6 +79,8 @@ public class ServletUtils extends JakartaServletUtil {
      * @param name         参数名
      * @param defaultValue 默认值
      * @return 参数值或默认值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Integer getParameterToInt(String name, Integer defaultValue) {
         return Convert.toInt(getRequest().getParameter(name), defaultValue);
@@ -82,6 +91,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param name 参数名
      * @return 参数值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Boolean getParameterToBool(String name) {
         return Convert.toBool(getRequest().getParameter(name));
@@ -93,6 +104,8 @@ public class ServletUtils extends JakartaServletUtil {
      * @param name         参数名
      * @param defaultValue 默认值
      * @return 参数值或默认值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Boolean getParameterToBool(String name, Boolean defaultValue) {
         return Convert.toBool(getRequest().getParameter(name), defaultValue);
@@ -103,6 +116,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param request 请求对象{@link ServletRequest}
      * @return 请求参数的 Map，键为参数名，值为参数值数组
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Map<String, String[]> getParams(ServletRequest request) {
         final Map<String, String[]> map = request.getParameterMap();
@@ -114,6 +129,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param request 请求对象{@link ServletRequest}
      * @return 请求参数的 Map，键为参数名，值为拼接后的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Map<String, String> getParamMap(ServletRequest request) {
         Map<String, String> params = new HashMap<>();
@@ -127,6 +144,8 @@ public class ServletUtils extends JakartaServletUtil {
      * 获取当前 HTTP 请求对象
      *
      * @return 当前 HTTP 请求对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static HttpServletRequest getRequest() {
         try {
@@ -140,6 +159,8 @@ public class ServletUtils extends JakartaServletUtil {
      * 获取当前 HTTP 响应对象
      *
      * @return 当前 HTTP 响应对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static HttpServletResponse getResponse() {
         try {
@@ -159,6 +180,8 @@ public class ServletUtils extends JakartaServletUtil {
      * 可以在多个请求之间共享会话数据
      *
      * @return 当前请求的 HttpSession 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static HttpSession getSession() {
         return getRequest().getSession();
@@ -168,6 +191,8 @@ public class ServletUtils extends JakartaServletUtil {
      * 获取当前请求的请求属性
      *
      * @return {@link ServletRequestAttributes} 请求属性对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static ServletRequestAttributes getRequestAttributes() {
         try {
@@ -184,6 +209,8 @@ public class ServletUtils extends JakartaServletUtil {
      * @param request 请求对象
      * @param name    头部名称
      * @return 头部值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getHeader(HttpServletRequest request, String name) {
         String value = request.getHeader(name);
@@ -198,6 +225,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param request 请求对象
      * @return 请求头的 Map
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Map<String, String> getHeaders(HttpServletRequest request) {
         Map<String, String> map = new LinkedCaseInsensitiveMap<>();
@@ -217,6 +246,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param response 渲染对象
      * @param string   待渲染的字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void renderString(HttpServletResponse response, String string) {
         try {
@@ -234,6 +265,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param request 请求对象
      * @return 是否为 Ajax 请求
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isAjaxRequest(HttpServletRequest request) {
 
@@ -264,6 +297,8 @@ public class ServletUtils extends JakartaServletUtil {
      * 获取客户端 IP 地址
      *
      * @return 客户端 IP 地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getClientIP() {
         return getClientIP(getRequest());
@@ -275,6 +310,8 @@ public class ServletUtils extends JakartaServletUtil {
      * @param request          请求对象
      * @param otherHeaderNames 其他请求头名称
      * @return 客户端 IP 地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getClientIP(HttpServletRequest request, String... otherHeaderNames) {
         String[] headers = {"X-Forwarded-For", "X-Real-IP", "Proxy-Client-IP", "WL-Proxy-Client-IP", "HTTP_CLIENT_IP", "HTTP_X_FORWARDED_FOR"};
@@ -291,6 +328,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param str 内容
      * @return 编码后的内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String urlEncode(String str) {
         return URLEncoder.encode(str, StandardCharsets.UTF_8);
@@ -301,6 +340,8 @@ public class ServletUtils extends JakartaServletUtil {
      *
      * @param str 内容
      * @return 解码后的内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String urlDecode(String str) {
         return URLDecoder.decode(str, StandardCharsets.UTF_8);

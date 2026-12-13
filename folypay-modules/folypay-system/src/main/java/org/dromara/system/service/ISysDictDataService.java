@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * 字典 业务层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ISysDictDataService {
 

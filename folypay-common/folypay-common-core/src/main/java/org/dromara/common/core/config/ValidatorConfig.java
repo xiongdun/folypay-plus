@@ -13,13 +13,17 @@ import java.util.Properties;
 /**
  * 校验框架配置类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration(before = ValidationAutoConfiguration.class)
 public class ValidatorConfig {
 
     /**
      * 配置校验框架 快速失败模式
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public Validator validator(MessageSource messageSource) {

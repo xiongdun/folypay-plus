@@ -8,7 +8,8 @@ import java.lang.annotation.*;
 /**
  * 字段加密注解
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Documented
 @Inherited

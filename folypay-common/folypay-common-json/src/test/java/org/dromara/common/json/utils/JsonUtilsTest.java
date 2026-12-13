@@ -12,6 +12,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * JsonUtilsTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("JsonUtils 单元测试")
 class JsonUtilsTest {
 
@@ -102,6 +108,12 @@ class JsonUtilsTest {
         assertFalse(JsonUtils.isJsonArray("{}"));
     }
 
+    /**
+     * TestUser 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record TestUser(Long id, String name) {
     }
 

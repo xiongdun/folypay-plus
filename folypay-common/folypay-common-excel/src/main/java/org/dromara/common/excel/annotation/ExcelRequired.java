@@ -10,7 +10,8 @@ import java.lang.annotation.Target;
 /**
  * 是否必填
  *
- * @author guzhouyanyu
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Target({ElementType.FIELD})
 @Retention(RetentionPolicy.RUNTIME)

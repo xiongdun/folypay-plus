@@ -15,7 +15,8 @@ import java.util.stream.Collectors;
 /**
  * 业务状态枚举
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -74,6 +75,8 @@ public enum BusinessStatusEnum {
      *
      * @param status 业务状态码
      * @return 对应的 BusinessStatusEnum 枚举，如果找不到则返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static BusinessStatusEnum getByStatus(String status) {
         // 使用 STATUS_MAP 获取对应的枚举，若找不到则返回 null
@@ -85,6 +88,8 @@ public enum BusinessStatusEnum {
      *
      * @param status 业务状态码
      * @return 返回业务状态描述，若状态码为空或未找到对应的枚举，返回空字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String findByStatus(String status) {
         if (StringUtils.isBlank(status)) {
@@ -99,9 +104,11 @@ public enum BusinessStatusEnum {
      *
      * @param status 要检查的状态
      * @return 如果状态为草稿、已撤销或已退回之一，则返回 true；否则返回 false
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isDraftOrCancelOrBack(String status) {
-        return DRAFT.status.equals(status) || CANCEL.status.equals(status) || BACK.status.equals(status);
+        return StringUtils.equals(DRAFT.status, status) || StringUtils.equals(CANCEL.status, status) || StringUtils.equals(BACK.status, status);
     }
 
     /**
@@ -109,9 +116,11 @@ public enum BusinessStatusEnum {
      *
      * @param status status
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean initialState(String status) {
-        return CANCEL.status.equals(status) || BACK.status.equals(status) || INVALID.status.equals(status) || TERMINATION.status.equals(status);
+        return StringUtils.equals(CANCEL.status, status) || StringUtils.equals(BACK.status, status) || StringUtils.equals(INVALID.status, status) || StringUtils.equals(TERMINATION.status, status);
     }
 
     /**
@@ -119,6 +128,9 @@ public enum BusinessStatusEnum {
      *
      * @return 包含运行中实例状态的不可变列表
      * （包含 DRAFT、WAITING、BACK 和 CANCEL 状态）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> runningStatus() {
         return Arrays.asList(DRAFT.status, WAITING.status, BACK.status, CANCEL.status);
@@ -129,6 +141,9 @@ public enum BusinessStatusEnum {
      *
      * @return 包含结束实例状态的不可变列表
      * （包含 FINISH、INVALID 和 TERMINATION 状态）
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> finishStatus() {
         return Arrays.asList(FINISH.status, INVALID.status, TERMINATION.status);
@@ -138,15 +153,17 @@ public enum BusinessStatusEnum {
      * 启动流程校验
      *
      * @param status 状态
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void checkStartStatus(String status) {
-        if (WAITING.getStatus().equals(status)) {
+        if (StringUtils.equals(WAITING.getStatus(), status)) {
             throw new ServiceException("该单据已提交过申请,正在审批中！");
-        } else if (FINISH.getStatus().equals(status)) {
+        } else if (StringUtils.equals(FINISH.getStatus(), status)) {
             throw new ServiceException("该单据已完成申请！");
-        } else if (INVALID.getStatus().equals(status)) {
+        } else if (StringUtils.equals(INVALID.getStatus(), status)) {
             throw new ServiceException("该单据已作废！");
-        } else if (TERMINATION.getStatus().equals(status)) {
+        } else if (StringUtils.equals(TERMINATION.getStatus(), status)) {
             throw new ServiceException("该单据已终止！");
         } else if (StringUtils.isBlank(status)) {
             throw new ServiceException("流程状态为空！");
@@ -157,17 +174,19 @@ public enum BusinessStatusEnum {
      * 撤销流程校验
      *
      * @param status 状态
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void checkCancelStatus(String status) {
-        if (CANCEL.getStatus().equals(status)) {
+        if (StringUtils.equals(CANCEL.getStatus(), status)) {
             throw new ServiceException("该单据已撤销！");
-        } else if (FINISH.getStatus().equals(status)) {
+        } else if (StringUtils.equals(FINISH.getStatus(), status)) {
             throw new ServiceException("该单据已完成申请！");
-        } else if (INVALID.getStatus().equals(status)) {
+        } else if (StringUtils.equals(INVALID.getStatus(), status)) {
             throw new ServiceException("该单据已作废！");
-        } else if (TERMINATION.getStatus().equals(status)) {
+        } else if (StringUtils.equals(TERMINATION.getStatus(), status)) {
             throw new ServiceException("该单据已终止！");
-        } else if (BACK.getStatus().equals(status)) {
+        } else if (StringUtils.equals(BACK.getStatus(), status)) {
             throw new ServiceException("该单据已退回！");
         } else if (StringUtils.isBlank(status)) {
             throw new ServiceException("流程状态为空！");
@@ -178,17 +197,19 @@ public enum BusinessStatusEnum {
      * 驳回流程校验
      *
      * @param status 状态
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void checkBackStatus(String status) {
-        if (BACK.getStatus().equals(status)) {
+        if (StringUtils.equals(BACK.getStatus(), status)) {
             throw new ServiceException("该单据已退回！");
-        } else if (FINISH.getStatus().equals(status)) {
+        } else if (StringUtils.equals(FINISH.getStatus(), status)) {
             throw new ServiceException("该单据已完成申请！");
-        } else if (INVALID.getStatus().equals(status)) {
+        } else if (StringUtils.equals(INVALID.getStatus(), status)) {
             throw new ServiceException("该单据已作废！");
-        } else if (TERMINATION.getStatus().equals(status)) {
+        } else if (StringUtils.equals(TERMINATION.getStatus(), status)) {
             throw new ServiceException("该单据已终止！");
-        } else if (CANCEL.getStatus().equals(status)) {
+        } else if (StringUtils.equals(CANCEL.getStatus(), status)) {
             throw new ServiceException("该单据已撤销！");
         } else if (StringUtils.isBlank(status)) {
             throw new ServiceException("流程状态为空！");
@@ -199,13 +220,15 @@ public enum BusinessStatusEnum {
      * 作废,终止流程校验
      *
      * @param status 状态
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void checkInvalidStatus(String status) {
-        if (FINISH.getStatus().equals(status)) {
+        if (StringUtils.equals(FINISH.getStatus(), status)) {
             throw new ServiceException("该单据已完成申请！");
-        } else if (INVALID.getStatus().equals(status)) {
+        } else if (StringUtils.equals(INVALID.getStatus(), status)) {
             throw new ServiceException("该单据已作废！");
-        } else if (TERMINATION.getStatus().equals(status)) {
+        } else if (StringUtils.equals(TERMINATION.getStatus(), status)) {
             throw new ServiceException("该单据已终止！");
         } else if (StringUtils.isBlank(status)) {
             throw new ServiceException("流程状态为空！");

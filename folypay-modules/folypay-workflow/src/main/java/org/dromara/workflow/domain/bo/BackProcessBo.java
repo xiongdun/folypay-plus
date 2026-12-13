@@ -15,7 +15,8 @@ import java.util.Objects;
 /**
  * 驳回参数请求
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class BackProcessBo implements Serializable {
@@ -59,6 +60,12 @@ public class BackProcessBo implements Serializable {
      */
     private Map<String, Object> variables;
 
+    /**
+     * get variables
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public Map<String, Object> getVariables() {
         if (variables == null) {
             variables = new HashMap<>(16);

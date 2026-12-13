@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 使用方式 看官网文档扩展项目
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -20,6 +23,12 @@ public class TestShardingController {
 
     private final ShardingOrderMapper torderMapper;
 
+    /**
+     * page
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @GetMapping("/page")
     public R<Page<ShardingOrder>> page() {
         Page<ShardingOrder> page = new Page<>();
@@ -30,6 +39,12 @@ public class TestShardingController {
         return R.ok(page);
     }
 
+    /**
+     * insert
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @GetMapping("/insert")
     public R<Void> insert() {
         for (Long i = 1L; i <= 100L; i++) {

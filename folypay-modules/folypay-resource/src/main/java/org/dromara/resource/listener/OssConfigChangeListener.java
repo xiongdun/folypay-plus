@@ -14,7 +14,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * OSS 配置变更监听器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 public class OssConfigChangeListener {
@@ -23,6 +24,8 @@ public class OssConfigChangeListener {
      * 数据提交后同步刷新 OSS 配置缓存与客户端实例。
      *
      * @param event OSS 配置变更事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void refreshOssConfig(OssConfigChangeEvent event) {

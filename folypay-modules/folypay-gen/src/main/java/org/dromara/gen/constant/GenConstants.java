@@ -7,7 +7,8 @@ import java.util.Set;
 /**
  * 代码生成通用常量
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface GenConstants {
     /**

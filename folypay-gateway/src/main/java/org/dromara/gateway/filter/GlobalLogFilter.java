@@ -30,7 +30,8 @@ import java.io.IOException;
  * <p>
  * 用于打印请求执行参数与响应时间等等
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Component
@@ -40,6 +41,12 @@ public class GlobalLogFilter extends OncePerRequestFilter {
     private final CustomGatewayProperties customGatewayProperties;
     private final ApiDecryptProperties apiDecryptProperties;
 
+    /**
+     * global log filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public GlobalLogFilter(CustomGatewayProperties customGatewayProperties, ApiDecryptProperties apiDecryptProperties) {
         this.customGatewayProperties = customGatewayProperties;
         this.apiDecryptProperties = apiDecryptProperties;

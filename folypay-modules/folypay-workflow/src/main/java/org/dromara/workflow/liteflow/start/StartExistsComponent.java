@@ -9,12 +9,19 @@ import org.dromara.workflow.domain.context.StartProcessContext;
 /**
  * 判断启动流程时是否走已有实例续提交分支。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @LiteflowComponent("startExists")
 public class StartExistsComponent extends NodeBooleanComponent {
 
+    /**
+     * process boolean
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean processBoolean() {
         StartProcessContext context = getContextBean(StartProcessContext.class);

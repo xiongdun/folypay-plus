@@ -20,7 +20,8 @@ import java.util.Map;
 /**
  * 菜单权限业务对象 sys_menu
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

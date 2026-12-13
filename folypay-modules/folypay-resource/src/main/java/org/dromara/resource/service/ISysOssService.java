@@ -15,7 +15,8 @@ import java.util.List;
 /**
  * 文件上传 服务层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ISysOssService {
 
@@ -34,7 +35,7 @@ public interface ISysOssService {
      * @param ossIds 一组文件在数据库中的唯一标识集合
      * @return 包含 SysOssVo 对象的列表
      */
-    List<SysOssVo> listByIds(Collection<Long> ossIds);
+    List<SysOssVo> selectVoByIds(Collection<Long> ossIds);
 
     /**
      * 根据一组 ossIds 获取对应文件的 URL 列表

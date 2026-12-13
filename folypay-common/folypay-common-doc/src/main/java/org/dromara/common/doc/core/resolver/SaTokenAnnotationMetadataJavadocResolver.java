@@ -15,8 +15,9 @@ import java.util.function.Supplier;
 /**
  * 基于JavaDoc的SaToken权限解析器
  *
- * @author echo
- * @author 秋辞未寒
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @SuppressWarnings("unchecked")
 @Slf4j
@@ -50,27 +51,63 @@ public class SaTokenAnnotationMetadataJavadocResolver extends AbstractMetadataJa
         }
     }
 
+    /**
+     * sa token annotation metadata javadoc resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SaTokenAnnotationMetadataJavadocResolver() {
         this(DEFAULT_METADATA_PROVIDER);
     }
 
+    /**
+     * sa token annotation metadata javadoc resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SaTokenAnnotationMetadataJavadocResolver(Supplier<SaTokenSecurityMetadata> metadataProvider) {
         super(metadataProvider);
     }
 
+    /**
+     * sa token annotation metadata javadoc resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SaTokenAnnotationMetadataJavadocResolver(int order) {
         this(DEFAULT_METADATA_PROVIDER, order);
     }
 
+    /**
+     * sa token annotation metadata javadoc resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SaTokenAnnotationMetadataJavadocResolver(Supplier<SaTokenSecurityMetadata> metadataProvider, int order) {
         super(metadataProvider, order);
     }
 
+    /**
+     * supports
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean supports(HandlerMethod handlerMethod) {
         return hasAnnotation(handlerMethod, SA_CHECK_ROLE_CLASS) || hasAnnotation(handlerMethod, SA_CHECK_PERMISSION_CLASS) || hasAnnotation(handlerMethod, SA_IGNORE_CLASS);
     }
 
+    /**
+     * resolve
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String resolve(HandlerMethod handlerMethod, Operation operation, SaTokenSecurityMetadata metadata) {
         // 检查是否忽略校验

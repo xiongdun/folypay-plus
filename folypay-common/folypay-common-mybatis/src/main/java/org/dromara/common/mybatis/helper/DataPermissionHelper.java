@@ -15,8 +15,9 @@ import java.util.function.Supplier;
 /**
  * 数据权限助手
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.5.0
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 @SuppressWarnings("unchecked")
@@ -31,6 +32,8 @@ public class DataPermissionHelper {
      * 获取当前执行mapper权限注解
      *
      * @return 返回当前执行mapper权限注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static DataPermission getPermission() {
         return PERMISSION_CACHE.get();
@@ -40,6 +43,8 @@ public class DataPermissionHelper {
      * 设置当前执行mapper权限注解
      *
      * @param dataPermission 数据权限注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void setPermission(DataPermission dataPermission) {
         PERMISSION_CACHE.set(dataPermission);
@@ -47,6 +52,9 @@ public class DataPermissionHelper {
 
     /**
      * 删除当前执行mapper权限注解
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void removePermission() {
         PERMISSION_CACHE.remove();
@@ -58,6 +66,8 @@ public class DataPermissionHelper {
      * @param key 变量的键
      * @param <T> 变量值的类型
      * @return 指定键的变量值，如果不存在则返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T getVariable(String key) {
         Map<String, Object> context = getContext();
@@ -69,6 +79,8 @@ public class DataPermissionHelper {
      *
      * @param key   要设置的变量的键
      * @param value 要设置的变量值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void setVariable(String key, Object value) {
         Map<String, Object> context = getContext();
@@ -79,6 +91,8 @@ public class DataPermissionHelper {
      * 获取当前数据权限访问控制对象。
      *
      * @return 访问控制对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static DataPermissionAccess getAccess() {
         return getVariable(ACCESS_KEY);
@@ -88,6 +102,8 @@ public class DataPermissionHelper {
      * 设置当前数据权限访问控制对象。
      *
      * @param access 访问控制对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void setAccess(DataPermissionAccess access) {
         setVariable(ACCESS_KEY, access);
@@ -98,6 +114,8 @@ public class DataPermissionHelper {
      *
      * @return 存储在SaStorage中的Map对象，用于存储数据权限相关的上下文信息
      * @throws NullPointerException 如果数据权限上下文类型异常，则抛出NullPointerException
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Map<String, Object> getContext() {
         Object attribute = new HashMap<>();
@@ -119,6 +137,8 @@ public class DataPermissionHelper {
      * 在忽略数据权限中执行
      *
      * @param handle 处理执行方法
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void ignore(Runnable handle) {
         DataPermissionIgnoreContext.enable();
@@ -134,6 +154,8 @@ public class DataPermissionHelper {
      *
      * @param handle 处理执行方法
      * @return 执行结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T ignore(Supplier<T> handle) {
         DataPermissionIgnoreContext.enable();

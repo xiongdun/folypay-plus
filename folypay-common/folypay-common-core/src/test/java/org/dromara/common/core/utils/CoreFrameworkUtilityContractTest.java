@@ -27,6 +27,12 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * CoreFrameworkUtilityContractTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("common-core 框架工具契约单元测试")
 class CoreFrameworkUtilityContractTest {
 
@@ -227,15 +233,39 @@ class CoreFrameworkUtilityContractTest {
         assertNull(AnnotationUtils.getAnnotationValueMap(AnnotatedType.class, "missing.Annotation"));
     }
 
+    /**
+     * ValidationGroup 接口
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private interface ValidationGroup {
     }
 
+    /**
+     * Source 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record Source(String name) {
     }
 
+    /**
+     * Destination 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record Destination(String name) {
     }
 
+    /**
+     * ContractMarker 注解
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.TYPE)
     private @interface ContractMarker {
@@ -245,6 +275,12 @@ class CoreFrameworkUtilityContractTest {
         int level();
     }
 
+    /**
+     * AnnotatedType 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @ContractMarker(value = "core", level = 3)
     private static final class AnnotatedType {
     }

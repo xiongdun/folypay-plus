@@ -13,7 +13,8 @@ import org.springframework.stereotype.Component;
 /**
  * 用户行为 侦听器的实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @Slf4j
@@ -21,6 +22,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次登录时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doLogin(String loginType, Object loginId, String tokenValue, SaLoginParameter loginParameter) {
@@ -29,6 +33,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次注销时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doLogout(String loginType, Object loginId, String tokenValue) {
@@ -38,6 +45,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次被踢下线时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doKickout(String loginType, Object loginId, String tokenValue) {
@@ -47,6 +57,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次被顶下线时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doReplaced(String loginType, Object loginId, String tokenValue) {
@@ -56,6 +69,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次被封禁时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doDisable(String loginType, Object loginId, String service, int level, long disableTime) {
@@ -63,6 +79,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次被解封时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doUntieDisable(String loginType, Object loginId, String service) {
@@ -70,6 +89,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次打开二级认证时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doOpenSafe(String loginType, String tokenValue, String service, long safeTime) {
@@ -77,6 +99,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次创建Session时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doCloseSafe(String loginType, String tokenValue, String service) {
@@ -84,6 +109,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次创建Session时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doCreateSession(String id) {
@@ -91,6 +119,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次注销Session时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doLogoutSession(String id) {
@@ -98,6 +129,9 @@ public class UserActionListener implements SaTokenListener {
 
     /**
      * 每次Token续期时触发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void doRenewTimeout(String loginType, Object loginId, String tokenValue, long timeout) {

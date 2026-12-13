@@ -3,6 +3,7 @@ package org.dromara.workflow.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.SystemConstants;
@@ -31,14 +32,14 @@ import java.util.Map;
 /**
  * 流程spel表达式定义Service业务层处理
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class FlwSpelServiceImpl implements IFlwSpelService {
+public class FlwSpelServiceImpl extends ServiceImpl<FlwSpelMapper, FlowSpel> implements IFlwSpelService {
 
     private final FlwSpelMapper spelMapper;
 
@@ -47,6 +48,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      *
      * @param id 主键
      * @return 流程spel表达式定义
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowSpelVo queryById(Long id) {
@@ -59,6 +62,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      * @param bo        查询条件
      * @param pageQuery 分页参数
      * @return 流程spel表达式定义分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowSpelVo> queryPageList(FlowSpelBo bo, PageQuery pageQuery) {
@@ -72,6 +77,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      *
      * @param bo 查询条件
      * @return 流程spel表达式定义列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowSpelVo> queryList(FlowSpelBo bo) {
@@ -96,6 +103,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      *
      * @param bo 流程spel表达式定义
      * @return 是否新增成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean insertByBo(FlowSpelBo bo) {
@@ -113,6 +122,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      *
      * @param bo 流程spel表达式定义
      * @return 是否修改成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean updateByBo(FlowSpelBo bo) {
@@ -142,6 +153,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      * @param ids     待删除的主键集合
      * @param isValid 是否进行有效性校验
      * @return 是否删除成功
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
@@ -156,6 +169,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      *
      * @param taskQuery 查询条件
      * @return 办理人
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteTaskAssigneeVo selectSpelByTaskAssigneeList(RemoteTaskAssigneeBo taskQuery) {
@@ -179,6 +194,8 @@ public class FlwSpelServiceImpl implements IFlwSpelService {
      *
      * @param viewSpels SpEL 表达式列表
      * @return 映射表：key 为 SpEL 表达式，value 为对应备注；若为空则返回空 Map
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, String> selectRemarksBySpels(List<String> viewSpels) {

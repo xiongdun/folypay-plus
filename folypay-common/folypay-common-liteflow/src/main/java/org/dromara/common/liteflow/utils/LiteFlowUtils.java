@@ -11,7 +11,8 @@ import org.dromara.common.core.utils.SpringUtils;
 /**
  * LiteFlow 执行工具。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -22,6 +23,8 @@ public class LiteFlowUtils {
      *
      * @param chainId 链路标识
      * @param context 链路上下文
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void execute(String chainId, Object context) {
         if (context == null) {

@@ -25,7 +25,8 @@ import java.util.List;
 /**
  * 菜单信息
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -39,6 +40,8 @@ public class SysMenuController extends BaseController {
      * 获取路由信息
      *
      * @return 路由信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/getRouters")
     public R<List<RouterVo>> getRouters() {
@@ -48,6 +51,9 @@ public class SysMenuController extends BaseController {
 
     /**
      * 获取菜单列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:menu:list")
     @GetMapping("/list")
@@ -60,6 +66,8 @@ public class SysMenuController extends BaseController {
      * 根据菜单编号获取详细信息
      *
      * @param menuId 菜单ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:menu:query")
     @GetMapping(value = "/{menuId}")
@@ -69,6 +77,9 @@ public class SysMenuController extends BaseController {
 
     /**
      * 获取菜单下拉树列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:menu:query")
     @GetMapping("/treeselect")
@@ -81,6 +92,8 @@ public class SysMenuController extends BaseController {
      * 加载对应角色菜单列表树
      *
      * @param roleId 角色ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:menu:query")
     @GetMapping(value = "/roleMenuTreeselect/{roleId}")
@@ -94,6 +107,9 @@ public class SysMenuController extends BaseController {
 
     /**
      * 新增菜单
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("system:menu:add")
@@ -103,7 +119,7 @@ public class SysMenuController extends BaseController {
     public R<Void> add(@Validated @RequestBody SysMenuBo menu) {
         if (!menuService.checkMenuNameUnique(menu)) {
             return R.fail("新增菜单'" + menu.getMenuName() + "'失败，菜单名称已存在");
-        } else if (SystemConstants.YES.equals(menu.getIsFrame()) && !StringUtils.ishttp(menu.getPath())) {
+        } else if (StringUtils.equals(SystemConstants.YES, menu.getIsFrame()) && !StringUtils.ishttp(menu.getPath())) {
             return R.fail("新增菜单'" + menu.getMenuName() + "'失败，地址必须以http(s)://开头");
         } else if (!menuService.checkRouteConfigUnique(menu)) {
             return R.fail("新增菜单'" + menu.getMenuName() + "'失败，路由名称或地址已存在");
@@ -113,6 +129,9 @@ public class SysMenuController extends BaseController {
 
     /**
      * 修改菜单
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("system:menu:edit")
@@ -122,7 +141,7 @@ public class SysMenuController extends BaseController {
     public R<Void> edit(@Validated @RequestBody SysMenuBo menu) {
         if (!menuService.checkMenuNameUnique(menu)) {
             return R.fail("修改菜单'" + menu.getMenuName() + "'失败，菜单名称已存在");
-        } else if (SystemConstants.YES.equals(menu.getIsFrame()) && !StringUtils.ishttp(menu.getPath())) {
+        } else if (StringUtils.equals(SystemConstants.YES, menu.getIsFrame()) && !StringUtils.ishttp(menu.getPath())) {
             return R.fail("修改菜单'" + menu.getMenuName() + "'失败，地址必须以http(s)://开头");
         } else if (menu.getMenuId().equals(menu.getParentId())) {
             return R.fail("修改菜单'" + menu.getMenuName() + "'失败，上级菜单不能选择自己");
@@ -136,6 +155,8 @@ public class SysMenuController extends BaseController {
      * 删除菜单
      *
      * @param menuId 菜单ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("system:menu:remove")
@@ -155,6 +176,8 @@ public class SysMenuController extends BaseController {
      * 批量级联删除菜单
      *
      * @param menuIds 菜单ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("system:menu:remove")
@@ -174,6 +197,8 @@ public class SysMenuController extends BaseController {
      *
      * @param checkedKeys 选中菜单列表
      * @param menus       菜单下拉树结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record MenuTreeSelectVo(List<Long> checkedKeys, List<Tree<Long>> menus) {
     }

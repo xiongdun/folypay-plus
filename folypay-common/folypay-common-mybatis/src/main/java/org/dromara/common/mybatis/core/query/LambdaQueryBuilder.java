@@ -13,7 +13,8 @@ import java.util.function.Consumer;
  * LambdaQueryWrapper 条件构造辅助类。
  *
  * @param <T> 实体类型
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, LambdaQueryBuilder<T>> {
 
@@ -36,6 +37,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param columns 查询字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public final LambdaQueryBuilder<T> select(SFunction<T, ?>... columns) {
@@ -49,6 +52,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param column 聚合字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectSum(SFunction<T, ?> column) {
         return selectSum(column, AggregateSelectUtils.aliasName(column));
@@ -60,6 +65,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 聚合字段
      * @param alias  查询别名
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectSum(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.SUM, column, alias);
@@ -72,6 +79,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaQueryBuilder<T> selectSum(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectSum(column, AggregateSelectUtils.aliasName(alias));
@@ -82,6 +91,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param column 聚合字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectMax(SFunction<T, ?> column) {
         return selectMax(column, AggregateSelectUtils.aliasName(column));
@@ -93,6 +104,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 聚合字段
      * @param alias  查询别名
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectMax(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.MAX, column, alias);
@@ -105,6 +118,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaQueryBuilder<T> selectMax(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectMax(column, AggregateSelectUtils.aliasName(alias));
@@ -115,6 +130,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param column 聚合字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectMin(SFunction<T, ?> column) {
         return selectMin(column, AggregateSelectUtils.aliasName(column));
@@ -126,6 +143,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 聚合字段
      * @param alias  查询别名
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectMin(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.MIN, column, alias);
@@ -138,6 +157,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaQueryBuilder<T> selectMin(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectMin(column, AggregateSelectUtils.aliasName(alias));
@@ -148,6 +169,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param column 聚合字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectAvg(SFunction<T, ?> column) {
         return selectAvg(column, AggregateSelectUtils.aliasName(column));
@@ -159,6 +182,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 聚合字段
      * @param alias  查询别名
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectAvg(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.AVG, column, alias);
@@ -171,6 +196,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaQueryBuilder<T> selectAvg(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectAvg(column, AggregateSelectUtils.aliasName(alias));
@@ -181,6 +208,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param column 聚合字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectCount(SFunction<T, ?> column) {
         return selectCount(column, AggregateSelectUtils.aliasName(column));
@@ -192,6 +221,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 聚合字段
      * @param alias  查询别名
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectCount(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.COUNT, column, alias);
@@ -204,6 +235,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaQueryBuilder<T> selectCount(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectCount(column, AggregateSelectUtils.aliasName(alias));
@@ -214,6 +247,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param alias 查询别名
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectCountAll(String alias) {
         return selectAggregate(SqlAggregateFunction.COUNT, "*", alias);
@@ -225,6 +260,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias 查询别名字段
      * @param <A>   查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaQueryBuilder<T> selectCountAll(SFunction<A, ?> alias) {
         return selectCountAll(AggregateSelectUtils.aliasName(alias));
@@ -236,6 +273,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 聚合字段
      * @param alias  查询别名
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> selectCountDistinct(SFunction<T, ?> column, String alias) {
         return selectAggregate(SqlAggregateFunction.COUNT, "DISTINCT " + aggregateWrapper().columnName(column), alias);
@@ -248,6 +287,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias  查询别名字段
      * @param <A>    查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <A> LambdaQueryBuilder<T> selectCountDistinct(SFunction<T, ?> column, SFunction<A, ?> alias) {
         return selectCountDistinct(column, AggregateSelectUtils.aliasName(alias));
@@ -270,6 +311,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param alias       查询别名
      * @param <S>         子查询实体类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaQueryBuilder<T> selectSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer, String alias) {
         aggregateWrapper().appendSelectSql(AggregateSelectUtils.subquerySelect(buildSubQuery(entityClass, consumer), alias));
@@ -285,6 +328,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param <S>         子查询实体类型
      * @param <A>         查询结果类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S, A> LambdaQueryBuilder<T> selectSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer, SFunction<A, ?> alias) {
         return selectSub(entityClass, consumer, AggregateSelectUtils.aliasName(alias));
@@ -305,6 +350,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaQueryBuilder<T> eqSub(SFunction<T, ?> column, Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         wrapper.eqSql(column, buildSubQuery(entityClass, consumer));
@@ -326,6 +373,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaQueryBuilder<T> inSub(SFunction<T, ?> column, Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         wrapper.inSql(column, buildSubQuery(entityClass, consumer));
@@ -340,6 +389,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaQueryBuilder<T> notInSub(SFunction<T, ?> column, Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         wrapper.notInSql(column, buildSubQuery(entityClass, consumer));
@@ -361,6 +412,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaQueryBuilder<T> existsSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         wrapper.exists(buildSubQuery(entityClass, consumer));
@@ -374,6 +427,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param consumer    子查询构造函数
      * @param <S>         子查询实体类型
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <S> LambdaQueryBuilder<T> notExistsSub(Class<S> entityClass, Consumer<SubQuery<S>> consumer) {
         wrapper.notExists(buildSubQuery(entityClass, consumer));
@@ -386,6 +441,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> eq(SFunction<T, ?> column, Object value) {
         wrapper.eq(column, value);
@@ -399,6 +456,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> eq(boolean condition, SFunction<T, ?> column, Object value) {
@@ -412,6 +471,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> ne(SFunction<T, ?> column, Object value) {
         wrapper.ne(column, value);
@@ -425,6 +486,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> ne(boolean condition, SFunction<T, ?> column, Object value) {
@@ -438,6 +501,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> gt(SFunction<T, ?> column, Object value) {
         wrapper.gt(column, value);
@@ -451,6 +516,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> gt(boolean condition, SFunction<T, ?> column, Object value) {
@@ -464,6 +531,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> ge(SFunction<T, ?> column, Object value) {
         wrapper.ge(column, value);
@@ -477,6 +546,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> ge(boolean condition, SFunction<T, ?> column, Object value) {
@@ -490,6 +561,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> lt(SFunction<T, ?> column, Object value) {
         wrapper.lt(column, value);
@@ -503,6 +576,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> lt(boolean condition, SFunction<T, ?> column, Object value) {
@@ -516,6 +591,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> le(SFunction<T, ?> column, Object value) {
         wrapper.le(column, value);
@@ -529,6 +606,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> le(boolean condition, SFunction<T, ?> column, Object value) {
@@ -542,6 +621,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> like(SFunction<T, ?> column, Object value) {
         wrapper.like(column, value);
@@ -555,6 +636,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> like(boolean condition, SFunction<T, ?> column, Object value) {
@@ -568,6 +651,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notLike(SFunction<T, ?> column, Object value) {
         wrapper.notLike(column, value);
@@ -581,6 +666,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> notLike(boolean condition, SFunction<T, ?> column, Object value) {
@@ -594,6 +681,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> likeLeft(SFunction<T, ?> column, Object value) {
         wrapper.likeLeft(column, value);
@@ -607,6 +696,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> likeLeft(boolean condition, SFunction<T, ?> column, Object value) {
@@ -620,6 +711,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param value  条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> likeRight(SFunction<T, ?> column, Object value) {
         wrapper.likeRight(column, value);
@@ -633,6 +726,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param value     条件值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> likeRight(boolean condition, SFunction<T, ?> column, Object value) {
@@ -647,6 +742,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param begin  起始值
      * @param end    结束值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> between(SFunction<T, ?> column, Object begin, Object end) {
         wrapper.between(column, begin, end);
@@ -661,6 +758,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param begin     起始值
      * @param end       结束值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> between(boolean condition, SFunction<T, ?> column, Object begin, Object end) {
@@ -675,6 +774,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param begin  起始值
      * @param end    结束值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notBetween(SFunction<T, ?> column, Object begin, Object end) {
         wrapper.notBetween(column, begin, end);
@@ -689,6 +790,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param begin     起始值
      * @param end       结束值
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> notBetween(boolean condition, SFunction<T, ?> column, Object begin, Object end) {
@@ -702,6 +805,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param params      字段和值映射
      * @param null2IsNull 值为空时是否转为 IS NULL 条件
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> allEq(Map<?, ?> params, boolean null2IsNull) {
         wrapper.allEq(true, (Map) params, null2IsNull);
@@ -715,6 +820,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param params      字段和值映射
      * @param null2IsNull 值为空时是否转为 IS NULL 条件
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> allEq(boolean condition, Map<?, ?> params, boolean null2IsNull) {
         wrapper.allEq(condition, (Map) params, null2IsNull);
@@ -728,6 +835,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param params      字段和值映射
      * @param null2IsNull 值为空时是否转为 IS NULL 条件
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> allEq(BiPredicate<SFunction<T, ?>, Object> filter, Map<?, ?> params, boolean null2IsNull) {
         wrapper.allEq(true, filter, (Map) params, null2IsNull);
@@ -742,6 +851,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param params      字段和值映射
      * @param null2IsNull 值为空时是否转为 IS NULL 条件
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> allEq(boolean condition, BiPredicate<SFunction<T, ?>, Object> filter, Map<?, ?> params, boolean null2IsNull) {
         wrapper.allEq(condition, filter, (Map) params, null2IsNull);
@@ -753,6 +864,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param column 字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> isNull(SFunction<T, ?> column) {
         wrapper.isNull(column);
@@ -765,6 +878,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该条件
      * @param column    字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> isNull(boolean condition, SFunction<T, ?> column) {
         wrapper.isNull(condition, column);
@@ -776,6 +891,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param column 字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> isNotNull(SFunction<T, ?> column) {
         wrapper.isNotNull(column);
@@ -788,6 +905,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该条件
      * @param column    字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> isNotNull(boolean condition, SFunction<T, ?> column) {
         wrapper.isNotNull(condition, column);
@@ -800,6 +919,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param values 条件值集合
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> in(SFunction<T, ?> column, Collection<?> values) {
         wrapper.in(column, values);
@@ -813,6 +934,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param values    条件值集合
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> in(boolean condition, SFunction<T, ?> column, Collection<?> values) {
@@ -826,6 +949,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param values 条件值数组
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> in(SFunction<T, ?> column, Object... values) {
         wrapper.in(column, values);
@@ -839,6 +964,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param values    条件值数组
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> in(boolean condition, SFunction<T, ?> column, Object... values) {
@@ -852,6 +979,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param values 条件值集合
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notIn(SFunction<T, ?> column, Collection<?> values) {
         wrapper.notIn(column, values);
@@ -865,6 +994,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param values    条件值集合
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> notIn(boolean condition, SFunction<T, ?> column, Collection<?> values) {
@@ -878,6 +1009,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column 字段
      * @param values 条件值数组
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notIn(SFunction<T, ?> column, Object... values) {
         wrapper.notIn(column, values);
@@ -891,6 +1024,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param values    条件值数组
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> notIn(boolean condition, SFunction<T, ?> column, Object... values) {
@@ -903,6 +1038,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param columns 分组字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public final LambdaQueryBuilder<T> groupBy(SFunction<T, ?>... columns) {
@@ -916,6 +1053,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该分组
      * @param columns   分组字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public final LambdaQueryBuilder<T> groupBy(boolean condition, SFunction<T, ?>... columns) {
@@ -930,6 +1069,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param isAsc     是否升序
      * @param column    排序字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> orderBy(boolean condition, boolean isAsc, SFunction<T, ?> column) {
         wrapper.orderBy(condition, isAsc, column);
@@ -941,6 +1082,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param columns 排序字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public final LambdaQueryBuilder<T> orderByAsc(SFunction<T, ?>... columns) {
@@ -954,6 +1097,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该排序
      * @param columns   排序字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public final LambdaQueryBuilder<T> orderByAsc(boolean condition, SFunction<T, ?>... columns) {
@@ -966,6 +1111,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param columns 排序字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public final LambdaQueryBuilder<T> orderByDesc(SFunction<T, ?>... columns) {
@@ -979,6 +1126,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该排序
      * @param columns   排序字段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SafeVarargs
     public final LambdaQueryBuilder<T> orderByDesc(boolean condition, SFunction<T, ?>... columns) {
@@ -992,6 +1141,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param sqlHaving HAVING SQL 片段
      * @param params    SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> having(String sqlHaving, Object... params) {
         wrapper.having(sqlHaving, params);
@@ -1005,6 +1156,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param sqlHaving HAVING SQL 片段
      * @param params    SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> having(boolean condition, String sqlHaving, Object... params) {
         wrapper.having(condition, sqlHaving, params);
@@ -1016,6 +1169,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param consumer 条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> and(Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.and(consumer);
@@ -1028,6 +1183,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该条件
      * @param consumer  条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> and(boolean condition, Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.and(condition, consumer);
@@ -1038,6 +1195,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * 添加 OR 拼接。
      *
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> or() {
         wrapper.or();
@@ -1049,6 +1208,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param consumer 条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> or(Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.or(consumer);
@@ -1061,6 +1222,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该条件
      * @param consumer  条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> or(boolean condition, Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.or(condition, consumer);
@@ -1072,6 +1235,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param consumer 条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> nested(Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.nested(consumer);
@@ -1084,6 +1249,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该条件
      * @param consumer  条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> nested(boolean condition, Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.nested(condition, consumer);
@@ -1096,6 +1263,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param existsSql EXISTS SQL 片段
      * @param values    SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> exists(String existsSql, Object... values) {
         wrapper.exists(existsSql, values);
@@ -1109,6 +1278,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param existsSql EXISTS SQL 片段
      * @param values    SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> exists(boolean condition, String existsSql, Object... values) {
         wrapper.exists(condition, existsSql, values);
@@ -1121,6 +1292,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column  字段
      * @param inValue SQL 片段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> eqSql(SFunction<T, ?> column, String inValue) {
         wrapper.eqSql(true, column, inValue);
@@ -1134,6 +1307,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param inValue   SQL 片段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> eqSql(boolean condition, SFunction<T, ?> column, String inValue) {
         wrapper.eqSql(condition, column, inValue);
@@ -1146,6 +1321,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column  字段
      * @param inValue SQL 片段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> inSql(SFunction<T, ?> column, String inValue) {
         wrapper.inSql(true, column, inValue);
@@ -1159,6 +1336,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param inValue   SQL 片段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> inSql(boolean condition, SFunction<T, ?> column, String inValue) {
         wrapper.inSql(condition, column, inValue);
@@ -1171,6 +1350,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column  字段
      * @param inValue SQL 片段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notInSql(SFunction<T, ?> column, String inValue) {
         wrapper.notInSql(true, column, inValue);
@@ -1184,6 +1365,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param column    字段
      * @param inValue   SQL 片段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notInSql(boolean condition, SFunction<T, ?> column, String inValue) {
         wrapper.notInSql(condition, column, inValue);
@@ -1196,6 +1379,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param existsSql EXISTS SQL 片段
      * @param values    SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notExists(String existsSql, Object... values) {
         wrapper.notExists(existsSql, values);
@@ -1209,6 +1394,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param existsSql EXISTS SQL 片段
      * @param values    SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> notExists(boolean condition, String existsSql, Object... values) {
         wrapper.notExists(condition, existsSql, values);
@@ -1221,6 +1408,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param applySql SQL 片段
      * @param values   SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> apply(String applySql, Object... values) {
         wrapper.apply(applySql, values);
@@ -1234,6 +1423,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param applySql  SQL 片段
      * @param values    SQL 片段参数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public LambdaQueryBuilder<T> apply(boolean condition, String applySql, Object... values) {
@@ -1246,6 +1437,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param consumer 查询包装器处理函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> apply(Consumer<LambdaQueryWrapper<T>> consumer) {
         consumer.accept(wrapper);
@@ -1257,6 +1450,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param consumer 条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> func(Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.func(true, consumer);
@@ -1269,6 +1464,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该条件
      * @param consumer  条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> func(boolean condition, Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.func(condition, consumer);
@@ -1280,6 +1477,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param consumer 条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> not(Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.not(true, consumer);
@@ -1292,6 +1491,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该条件
      * @param consumer  条件构造函数
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> not(boolean condition, Consumer<LambdaQueryWrapper<T>> consumer) {
         wrapper.not(condition, consumer);
@@ -1303,6 +1504,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param comment SQL 注释内容
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> comment(String comment) {
         wrapper.comment(true, comment);
@@ -1315,6 +1518,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * @param condition 是否添加该注释
      * @param comment   SQL 注释内容
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> comment(boolean condition, String comment) {
         wrapper.comment(condition, comment);
@@ -1326,6 +1531,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      *
      * @param lastSql SQL 尾部片段
      * @return 当前查询构造辅助对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryBuilder<T> last(String lastSql) {
         wrapper.last(lastSql);
@@ -1336,6 +1543,8 @@ public final class LambdaQueryBuilder<T> implements LambdaQueryCondition<T, Lamb
      * 获取底层 Lambda 查询包装器。
      *
      * @return Lambda 查询包装器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public LambdaQueryWrapper<T> build() {
         return wrapper;

@@ -11,6 +11,8 @@ import java.util.List;
  *
  * @param task         当前任务
  * @param flowCopyList 抄送人列表
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record WorkflowCopyEvent(Task task, List<FlowCopyBo> flowCopyList) {
 

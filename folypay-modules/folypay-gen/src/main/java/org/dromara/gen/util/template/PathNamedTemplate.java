@@ -14,7 +14,8 @@ import java.util.Set;
 /**
  * 基于路径命名的模板委托实现
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class PathNamedTemplate implements Template {
 
@@ -39,6 +40,8 @@ public class PathNamedTemplate implements Template {
      *
      * @param bindingMap 模板绑定数据
      * @param writer     字符输出器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void render(Map<?, ?> bindingMap, Writer writer) {
@@ -50,6 +53,8 @@ public class PathNamedTemplate implements Template {
      *
      * @param bindingMap 模板绑定数据
      * @param out        输出流
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void render(Map<?, ?> bindingMap, OutputStream out) {
@@ -61,6 +66,8 @@ public class PathNamedTemplate implements Template {
      *
      * @param bindingMap 模板绑定数据
      * @param file       输出文件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void render(Map<?, ?> bindingMap, File file) {
@@ -72,6 +79,8 @@ public class PathNamedTemplate implements Template {
      *
      * @param bindingMap 模板绑定数据
      * @return 渲染结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String render(Map<?, ?> bindingMap) {
@@ -84,6 +93,8 @@ public class PathNamedTemplate implements Template {
      * @param pathName 路径名称
      * @param delegate 模板对象
      * @return 带路径名称的模板
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static PathNamedTemplate form(String pathName, Template delegate) {
         return new PathNamedTemplate(pathName, delegate);
@@ -95,6 +106,8 @@ public class PathNamedTemplate implements Template {
      * @param templateEngine 模板引擎
      * @param pathName       路径名称
      * @return 带路径名称的模板
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static PathNamedTemplate form(TemplateEngine templateEngine, String pathName) {
         return new PathNamedTemplate(pathName, templateEngine.getTemplate(pathName));
@@ -106,6 +119,8 @@ public class PathNamedTemplate implements Template {
      * @param templateEngine 模板引擎
      * @param pathNames      路径名称集合
      * @return 模板映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Map<String, PathNamedTemplate> form(TemplateEngine templateEngine, Set<String> pathNames) {
         Map<String, PathNamedTemplate> result = new HashMap<>();

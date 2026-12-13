@@ -6,7 +6,8 @@ import org.dromara.demo.domain.TestDemoEncrypt;
 /**
  * 测试加密功能
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface TestDemoEncryptMapper extends BaseMapperPlus<TestDemoEncrypt, TestDemoEncrypt> {
 

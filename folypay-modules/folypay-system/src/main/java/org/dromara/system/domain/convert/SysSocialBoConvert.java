@@ -10,7 +10,8 @@ import org.mapstruct.ReportingPolicy;
 /**
  * 社交数据转换器
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface SysSocialBoConvert extends BaseMapper<RemoteSocialBo, SysSocialBo> {

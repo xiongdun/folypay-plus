@@ -23,23 +23,42 @@ import java.util.regex.Pattern;
 /**
  * 字典格式化转换处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class ExcelDictConvert implements Converter<Object> {
 
     private DictService dictService;
 
+    /**
+     * support java type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Class<Object> supportJavaTypeKey() {
         return Object.class;
     }
 
+    /**
+     * support excel type key
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public CellDataTypeEnum supportExcelTypeKey() {
         return null;
     }
 
+    /**
+     * convert to java data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Object convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         ExcelDictFormat anno = getAnnotation(contentProperty.getField());
@@ -54,6 +73,12 @@ public class ExcelDictConvert implements Converter<Object> {
         return Convert.convert(contentProperty.getField().getType(), value);
     }
 
+    /**
+     * convert to excel data
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public WriteCellData<String> convertToExcelData(Object object, ExcelContentProperty contentProperty, GlobalConfiguration globalConfiguration) {
         if (ObjectUtil.isNull(object)) {
@@ -91,13 +116,13 @@ public class ExcelDictConvert implements Converter<Object> {
         for (Map.Entry<String, String> item : convertSource.entrySet()) {
             if (StringUtils.contains(propertyValue, separator)) {
                 for (String value : splitPropertyValue(propertyValue, separator)) {
-                    if (item.getKey().equals(value)) {
+                    if (StringUtils.equals(item.getKey(), value)) {
                         propertyString.append(item.getValue()).append(separator);
                         break;
                     }
                 }
             } else {
-                if (item.getKey().equals(propertyValue)) {
+                if (StringUtils.equals(item.getKey(), propertyValue)) {
                     return item.getValue();
                 }
             }
@@ -114,13 +139,13 @@ public class ExcelDictConvert implements Converter<Object> {
         for (Map.Entry<String, String> item : convertSource.entrySet()) {
             if (StringUtils.contains(propertyValue, separator)) {
                 for (String value : splitPropertyValue(propertyValue, separator)) {
-                    if (item.getValue().equals(value)) {
+                    if (StringUtils.equals(item.getValue(), value)) {
                         propertyString.append(item.getKey()).append(separator);
                         break;
                     }
                 }
             } else {
-                if (item.getValue().equals(propertyValue)) {
+                if (StringUtils.equals(item.getValue(), propertyValue)) {
                     return item.getKey();
                 }
             }

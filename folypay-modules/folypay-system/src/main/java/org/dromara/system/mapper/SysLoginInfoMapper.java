@@ -7,7 +7,8 @@ import org.dromara.system.domain.vo.SysLoginInfoVo;
 /**
  * 系统访问日志情况信息 数据层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SysLoginInfoMapper extends BaseMapperPlus<SysLoginInfo, SysLoginInfoVo> {
 

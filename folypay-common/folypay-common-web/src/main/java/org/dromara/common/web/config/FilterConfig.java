@@ -13,7 +13,8 @@ import org.springframework.context.annotation.Bean;
 /**
  * Filter配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @EnableConfigurationProperties(XssProperties.class)
@@ -27,6 +28,12 @@ public class FilterConfig {
         order = FilterRegistrationBean.HIGHEST_PRECEDENCE + 1,
         dispatcherTypes = DispatcherType.REQUEST
     )
+    /**
+     * xss filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public XssFilter xssFilter() {
         return new XssFilter();
     }

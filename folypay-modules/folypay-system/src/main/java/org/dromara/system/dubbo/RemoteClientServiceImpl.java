@@ -12,7 +12,8 @@ import org.springframework.stereotype.Service;
 /**
  * 客户端服务
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -25,6 +26,8 @@ public class RemoteClientServiceImpl implements RemoteClientService {
      * 根据客户端id获取客户端详情
      *
      * @see org.dromara.system.domain.convert.SysClientVoConvert
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public RemoteClientVo queryByClientId(String clientId) {

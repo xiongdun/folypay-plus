@@ -6,7 +6,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * warmFlow配置
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Configuration

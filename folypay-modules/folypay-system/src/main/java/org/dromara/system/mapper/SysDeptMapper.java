@@ -23,7 +23,8 @@ import static org.dromara.common.core.constant.SystemConstants.NORMAL;
 /**
  * 部门管理 数据层
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SysDeptMapper extends BaseMapperPlus<SysDept, SysDeptVo>, MPJBaseMapper<SysDept> {
 

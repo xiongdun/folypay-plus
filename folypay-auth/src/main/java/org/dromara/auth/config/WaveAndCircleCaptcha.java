@@ -16,7 +16,8 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * 带干扰线、波浪、圆的验证码
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class WaveAndCircleCaptcha extends AbstractCaptcha {
 
@@ -24,26 +25,62 @@ public class WaveAndCircleCaptcha extends AbstractCaptcha {
     private static final long serialVersionUID = 1L;
 
     // 构造方法（略，与之前一致）
+    /**
+     * wave and circle captcha
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public WaveAndCircleCaptcha(int width, int height) {
         this(width, height, 4);
     }
 
+    /**
+     * wave and circle captcha
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public WaveAndCircleCaptcha(int width, int height, int codeCount) {
         this(width, height, codeCount, 6);
     }
 
+    /**
+     * wave and circle captcha
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public WaveAndCircleCaptcha(int width, int height, int codeCount, int interfereCount) {
         this(width, height, new RandomGenerator(codeCount), interfereCount);
     }
 
+    /**
+     * wave and circle captcha
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public WaveAndCircleCaptcha(int width, int height, CodeGenerator generator, int interfereCount) {
         super(width, height, generator, interfereCount);
     }
 
+    /**
+     * wave and circle captcha
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public WaveAndCircleCaptcha(int width, int height, int codeCount, int interfereCount, float size) {
         super(width, height, new RandomGenerator(codeCount), interfereCount, size);
     }
 
+    /**
+     * create image
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Image createImage(String code) {
         final BufferedImage image = new BufferedImage(

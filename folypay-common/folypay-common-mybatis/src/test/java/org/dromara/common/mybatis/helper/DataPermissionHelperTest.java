@@ -12,6 +12,12 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
+/**
+ * DataPermissionHelperTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("DataPermissionHelper 单元测试")
 class DataPermissionHelperTest {
 

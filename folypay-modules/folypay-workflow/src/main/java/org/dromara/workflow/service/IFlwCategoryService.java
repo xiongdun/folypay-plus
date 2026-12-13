@@ -11,7 +11,8 @@ import java.util.Set;
 /**
  * 流程分类Service接口
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface IFlwCategoryService {
 

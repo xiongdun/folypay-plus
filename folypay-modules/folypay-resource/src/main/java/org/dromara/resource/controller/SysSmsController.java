@@ -26,7 +26,8 @@ import java.util.LinkedHashMap;
 /**
  * 短信功能
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Validated
@@ -39,6 +40,8 @@ public class SysSmsController extends BaseController {
      * 短信验证码
      *
      * @param phoneNumber 用户手机号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RateLimiter(key = "#phoneNumber", time = 60, count = 1)
     @GetMapping("/code")

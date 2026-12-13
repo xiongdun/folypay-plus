@@ -10,7 +10,8 @@ import java.util.Map;
 /**
  * RabbitTTL队列
  *
- * @author xbhog
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Configuration
 public class RabbitTtlQueueConfig {
@@ -31,6 +32,9 @@ public class RabbitTtlQueueConfig {
 
     /**
      * 声明延迟队列
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public Queue delayQueue() {
@@ -42,6 +46,9 @@ public class RabbitTtlQueueConfig {
 
     /**
      * 声明延迟交换机
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public CustomExchange delayExchange() {
@@ -51,6 +58,9 @@ public class RabbitTtlQueueConfig {
 
     /**
      * 将延迟队列绑定到延迟交换机
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public Binding delayBinding(Queue delayQueue, CustomExchange delayExchange) {
@@ -59,6 +69,9 @@ public class RabbitTtlQueueConfig {
 
     /**
      * 声明死信队列
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public Queue deadLetterQueue() {
@@ -67,6 +80,9 @@ public class RabbitTtlQueueConfig {
 
     /**
      * 声明死信交换机
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public DirectExchange deadLetterExchange() {
@@ -75,6 +91,9 @@ public class RabbitTtlQueueConfig {
 
     /**
      * 将死信队列绑定到死信交换机
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public Binding deadLetterBinding(Queue deadLetterQueue, DirectExchange deadLetterExchange) {

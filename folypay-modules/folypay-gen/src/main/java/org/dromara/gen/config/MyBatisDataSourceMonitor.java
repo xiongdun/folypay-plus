@@ -19,7 +19,8 @@ import java.util.Map;
 /**
  * anyline 适配 动态数据源改造
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Component
@@ -29,6 +30,9 @@ public class MyBatisDataSourceMonitor implements DataSourceMonitor {
 
     /**
      * 初始化 anyline 与动态数据源联动所需的元数据解析策略。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public MyBatisDataSourceMonitor() {
         // 调整执行模式为自定义
@@ -43,6 +47,8 @@ public class MyBatisDataSourceMonitor implements DataSourceMonitor {
      *
      * @param datasource 数据源
      * @return String 返回null由上层自动提取
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String feature(DataRuntime runtime, Object datasource) {
@@ -79,6 +85,8 @@ public class MyBatisDataSourceMonitor implements DataSourceMonitor {
      * @param runtime    数据运行时上下文
      * @param datasource 数据源
      * @return String 返回null由上层自动提取
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String key(DataRuntime runtime, Object datasource) {
@@ -98,6 +106,8 @@ public class MyBatisDataSourceMonitor implements DataSourceMonitor {
      * @param runtime    数据运行时上下文
      * @param datasource 数据源
      * @return boolean
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean keepAdapter(DataRuntime runtime, Object datasource) {

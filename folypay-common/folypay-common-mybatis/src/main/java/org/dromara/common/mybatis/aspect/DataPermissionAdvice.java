@@ -11,10 +11,17 @@ import java.lang.reflect.Proxy;
 /**
  * 数据权限注解Advice
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class DataPermissionAdvice implements MethodInterceptor {
 
+    /**
+     * invoke
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
         Object target = invocation.getThis();

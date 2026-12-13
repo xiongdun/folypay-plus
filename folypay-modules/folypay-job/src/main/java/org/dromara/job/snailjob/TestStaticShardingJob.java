@@ -11,12 +11,19 @@ import org.springframework.stereotype.Component;
  * 静态分片 根据服务端任务参数分片
  * <a href="https://juejin.cn/post/7426232375703896101"></a>
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @JobExecutor(name = "testStaticShardingJob")
 public class TestStaticShardingJob {
 
+    /**
+     * job execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ExecuteResult jobExecute(JobArgs jobArgs) {
         String jobParams = Convert.toStr(jobArgs.getJobParams());
         SnailJobLog.LOCAL.info("开始执行分片任务,参数:{}", jobParams);

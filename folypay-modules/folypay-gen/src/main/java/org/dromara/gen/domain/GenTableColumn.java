@@ -15,7 +15,8 @@ import org.dromara.gen.constant.GenConstants;
 /**
  * 代码生成业务字段表 gen_table_column
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -127,6 +128,8 @@ public class GenTableColumn extends BaseEntity {
      * 获取首字母大写后的 Java 字段名。
      *
      * @return 首字母大写的 Java 字段名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getCapJavaField() {
         return StringUtils.capitalize(javaField);
@@ -136,6 +139,8 @@ public class GenTableColumn extends BaseEntity {
      * 获取适合界面展示的字段注释，去除括号内的枚举说明。
      *
      * @return 字段展示名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getColumnLabel() {
         int index = StringUtils.indexOf(this.columnComment, "（");
@@ -149,6 +154,8 @@ public class GenTableColumn extends BaseEntity {
      * 获取 TypeScript 字段类型。
      *
      * @return TypeScript 类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getTsType() {
         if (StringUtils.containsAny(this.javaField, "id", "Id")) {
@@ -169,6 +176,8 @@ public class GenTableColumn extends BaseEntity {
      * 获取开关启用值的前端字面量。
      *
      * @return 前端字面量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getSwitchActiveValue() {
         if (StringUtils.equals(this.javaType, GenConstants.TYPE_BOOLEAN)) {
@@ -184,6 +193,8 @@ public class GenTableColumn extends BaseEntity {
      * 获取开关停用值的前端字面量。
      *
      * @return 前端字面量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String getSwitchInactiveValue() {
         if (StringUtils.equals(this.javaType, GenConstants.TYPE_BOOLEAN)) {
@@ -199,6 +210,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前字段是否为数值类型。
      *
      * @return 数值类型返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isNumberType() {
         return StringUtils.equalsAny(this.javaType,
@@ -210,6 +223,8 @@ public class GenTableColumn extends BaseEntity {
      * 是否为日期范围查询字段。
      *
      * @return 日期范围查询字段返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isDateRangeQuery() {
         return isQuery()
@@ -221,6 +236,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否为主键列。
      *
      * @return 主键列返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isPk() {
         return isPk(this.isPk);
@@ -231,6 +248,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param isPk 主键标识
      * @return 主键列返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isPk(String isPk) {
         return isPk != null && StringUtils.equals("1", isPk);
@@ -240,6 +259,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否为自增列。
      *
      * @return 自增列返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isIncrement() {
         return isIncrement(this.isIncrement);
@@ -250,6 +271,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param isIncrement 自增标识
      * @return 自增列返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isIncrement(String isIncrement) {
         return isIncrement != null && StringUtils.equals("1", isIncrement);
@@ -259,6 +282,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否必填。
      *
      * @return 必填返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isRequired() {
         return isRequired(this.isRequired);
@@ -269,6 +294,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param isRequired 必填标识
      * @return 必填返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isRequired(String isRequired) {
         return isRequired != null && StringUtils.equals("1", isRequired);
@@ -278,6 +305,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否参与新增。
      *
      * @return 参与新增返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isInsert() {
         return isInsert(this.isInsert);
@@ -288,6 +317,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param isInsert 新增标识
      * @return 参与新增返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isInsert(String isInsert) {
         return isInsert != null && StringUtils.equals("1", isInsert);
@@ -297,6 +328,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否参与编辑。
      *
      * @return 参与编辑返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isEdit() {
         return isEdit(this.isEdit);
@@ -307,6 +340,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param isEdit 编辑标识
      * @return 参与编辑返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isEdit(String isEdit) {
         return isEdit != null && StringUtils.equals("1", isEdit);
@@ -316,6 +351,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否参与列表展示。
      *
      * @return 参与列表展示返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isList() {
         return isList(this.isList);
@@ -326,6 +363,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param isList 列表展示标识
      * @return 参与列表展示返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isList(String isList) {
         return isList != null && StringUtils.equals("1", isList);
@@ -335,6 +374,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否参与查询条件。
      *
      * @return 参与查询返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isQuery() {
         return isQuery(this.isQuery);
@@ -345,6 +386,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param isQuery 查询标识
      * @return 参与查询返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isQuery(String isQuery) {
         return isQuery != null && StringUtils.equals("1", isQuery);
@@ -354,6 +397,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否为基类公共字段。
      *
      * @return 基类公共字段返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isSuperColumn() {
         return isSuperColumn(this.javaField);
@@ -364,6 +409,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param javaField Java 字段名
      * @return 基类公共字段返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isSuperColumn(String javaField) {
         return StringUtils.equalsAnyIgnoreCase(javaField,
@@ -377,6 +424,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否属于生成页面需要保留的白名单字段。
      *
      * @return 白名单字段返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isUsableColumn() {
         return isUsableColumn(javaField);
@@ -387,6 +436,8 @@ public class GenTableColumn extends BaseEntity {
      *
      * @param javaField Java 字段名
      * @return 白名单字段返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isUsableColumn(String javaField) {
         // isSuperColumn()中的名单用于避免生成多余Domain属性，若某些属性在生成页面时需要用到不能忽略，则放在此处白名单
@@ -397,6 +448,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否需要显式声明 MP 字段映射。
      *
      * @return 字段名与下划线列名不一致时返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isNeedTableField() {
         if (StringUtils.isAnyBlank(this.columnName, this.javaField)) {
@@ -409,6 +462,8 @@ public class GenTableColumn extends BaseEntity {
      * 判断当前列是否属于字典控件列。
      *
      * @return 仅当已配置字典类型且显示类型支持字典时返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isDictColumn() {
         return StringUtils.isNotBlank(this.dictType) && StringUtils.equalsAny(this.htmlType,
@@ -422,6 +477,8 @@ public class GenTableColumn extends BaseEntity {
      * 从字段注释中解析字典读转换表达式。
      *
      * @return 形如 `0=男,1=女` 的转换表达式，无法解析时返回原始注释
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String readConverterExp() {
         String remarks = StringUtils.substringBetween(this.columnComment, "（", "）");

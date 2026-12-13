@@ -26,6 +26,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * ExcelBuilderTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("ExcelBuilder 单元测试")
 class ExcelBuilderTest {
 
@@ -162,6 +168,12 @@ class ExcelBuilderTest {
             new ExportRow("B", "1", 1));
     }
 
+    /**
+     * ExportRow 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @ExcelIgnoreUnannotated
     public static class ExportRow {
 
@@ -181,6 +193,9 @@ class ExcelBuilderTest {
 
         /**
          * 创建供 Excel 反射实例化的空对象。
+         *
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ExportRow() {
         }
@@ -191,6 +206,8 @@ class ExcelBuilderTest {
          * @param category 分类
          * @param status   状态编码
          * @param level    级别编码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public ExportRow(String category, String status, Integer level) {
             this.category = category;
@@ -202,6 +219,8 @@ class ExcelBuilderTest {
          * 返回业务分类。
          *
          * @return 业务分类
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getCategory() {
             return category;
@@ -211,6 +230,8 @@ class ExcelBuilderTest {
          * 设置业务分类供 Excel 导入使用。
          *
          * @param category 业务分类
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public void setCategory(String category) {
             this.category = category;
@@ -220,6 +241,8 @@ class ExcelBuilderTest {
          * 返回状态编码。
          *
          * @return 状态编码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getStatus() {
             return status;
@@ -229,6 +252,8 @@ class ExcelBuilderTest {
          * 设置状态编码供 Excel 导入使用。
          *
          * @param status 状态编码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public void setStatus(String status) {
             this.status = status;
@@ -238,6 +263,8 @@ class ExcelBuilderTest {
          * 返回级别编码。
          *
          * @return 级别编码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Integer getLevel() {
             return level;
@@ -247,12 +274,20 @@ class ExcelBuilderTest {
          * 设置级别编码供 Excel 导入使用。
          *
          * @param level 级别编码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public void setLevel(Integer level) {
             this.level = level;
         }
     }
 
+    /**
+     * Level 枚举
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private enum Level {
         NORMAL(1, "普通"),
         HIGH(2, "高级");
@@ -269,6 +304,8 @@ class ExcelBuilderTest {
          * 返回级别编码供下拉处理器读取。
          *
          * @return 级别编码
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public int getCode() {
             return code;
@@ -278,12 +315,20 @@ class ExcelBuilderTest {
          * 返回级别文本供下拉处理器读取。
          *
          * @return 级别文本
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getText() {
             return text;
         }
     }
 
+    /**
+     * MergeRow 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @ExcelIgnoreUnannotated
     private static class MergeRow {
 
@@ -309,6 +354,8 @@ class ExcelBuilderTest {
          * 返回待合并分类。
          *
          * @return 分类
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getCategory() {
             return category;
@@ -318,6 +365,8 @@ class ExcelBuilderTest {
          * 返回控制分类是否允许合并的区域。
          *
          * @return 区域
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getRegion() {
             return region;

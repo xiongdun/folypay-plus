@@ -27,7 +27,8 @@ import java.util.function.Supplier;
 /**
  * 在线用户监控
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -39,6 +40,8 @@ public class SysUserOnlineController extends BaseController {
      *
      * @param ipaddr   IP地址
      * @param userName 用户名
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:online:list")
     @GetMapping("/list")
@@ -78,6 +81,8 @@ public class SysUserOnlineController extends BaseController {
      * 强退用户
      *
      * @param tokenId token值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("monitor:online:forceLogout")
     @Log(title = "在线用户", businessType = BusinessType.FORCE)
@@ -93,6 +98,9 @@ public class SysUserOnlineController extends BaseController {
 
     /**
      * 获取当前用户登录在线设备
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping()
     public R<PageResult<SysUserOnline>> getInfo() {
@@ -116,6 +124,8 @@ public class SysUserOnlineController extends BaseController {
      * 强退当前在线设备
      *
      * @param tokenId token值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "在线设备", businessType = BusinessType.FORCE)
     @RepeatSubmit()
@@ -125,7 +135,7 @@ public class SysUserOnlineController extends BaseController {
             // 获取指定账号 id 的 token 集合
             List<String> keys = StpUtil.getTokenValueListByLoginId(StpUtil.getLoginIdAsString());
             keys.stream()
-                .filter(key -> key.equals(tokenId))
+                .filter(key -> StringUtils.equals(key, tokenId))
                 .findFirst()
                 .ifPresent(key -> StpUtil.kickoutByTokenValue(tokenId));
         } catch (NotLoginException ignored) {

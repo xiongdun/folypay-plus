@@ -14,7 +14,8 @@ import java.util.function.Supplier;
  * 抽象元数据 Javadoc 解析器
  *
  * @param <M> 元数据类型
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResolver {
 
@@ -25,20 +26,44 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
 
     private final int order;
 
+    /**
+     * abstract metadata javadoc resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public AbstractMetadataJavadocResolver(Supplier<M> metadataProvider) {
         this(metadataProvider, LOWEST_PRECEDENCE);
     }
 
+    /**
+     * abstract metadata javadoc resolver
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public AbstractMetadataJavadocResolver(Supplier<M> metadataProvider, int order) {
         this.metadataProvider = metadataProvider;
         this.order = order;
     }
 
+    /**
+     * get order
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public int getOrder() {
         return order;
     }
 
+    /**
+     * resolve
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String resolve(HandlerMethod handlerMethod, Operation operation) {
         return resolve(handlerMethod, operation, metadataProvider.get());
@@ -51,6 +76,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param operation     Swagger Operation实例
      * @param metadata      元信息
      * @return 解析到的 Javadoc 内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public abstract String resolve(HandlerMethod handlerMethod, Operation operation, M metadata);
 
@@ -60,6 +87,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod   处理器方法
      * @param annotationClass 注解类
      * @return 是否存在注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean hasClassAnnotation(HandlerMethod handlerMethod, Class<? extends Annotation> annotationClass) {
         return AnnotationUtil.hasAnnotation(handlerMethod.getBeanType(), annotationClass);
@@ -71,6 +100,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod      处理器方法
      * @param annotationTypeName 注解类名称
      * @return 是否存在注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean hasClassAnnotation(HandlerMethod handlerMethod, String annotationTypeName) {
         return AnnotationUtil.hasAnnotation(handlerMethod.getBeanType(), annotationTypeName);
@@ -82,6 +113,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod   处理器方法
      * @param annotationClass 注解类
      * @return 是否存在注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean hasMethodAnnotation(HandlerMethod handlerMethod, Class<? extends Annotation> annotationClass) {
         return AnnotationUtil.hasAnnotation(handlerMethod.getMethod(), annotationClass);
@@ -93,6 +126,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod      处理器方法
      * @param annotationTypeName 注解类名称
      * @return 是否存在注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean hasMethodAnnotation(HandlerMethod handlerMethod, String annotationTypeName) {
         return AnnotationUtil.hasAnnotation(handlerMethod.getMethod(), annotationTypeName);
@@ -104,6 +139,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod   处理器方法
      * @param annotationClass 注解类
      * @return 是否存在注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean hasAnnotation(HandlerMethod handlerMethod, Class<? extends Annotation> annotationClass) {
         return this.hasClassAnnotation(handlerMethod, annotationClass) || this.hasMethodAnnotation(handlerMethod, annotationClass);
@@ -115,6 +152,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod      处理器方法
      * @param annotationTypeName 注解类名称
      * @return 是否存在注解
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean hasAnnotation(HandlerMethod handlerMethod, String annotationTypeName) {
         return this.hasClassAnnotation(handlerMethod, annotationTypeName) || this.hasMethodAnnotation(handlerMethod, annotationTypeName);
@@ -126,6 +165,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod   处理器方法
      * @param annotationClass 注解类
      * @return 注解的值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, Object> getClassAnnotationValueMap(HandlerMethod handlerMethod, Class<? extends Annotation> annotationClass) {
         return AnnotationUtil.getAnnotationValueMap(handlerMethod.getBeanType(), annotationClass);
@@ -137,6 +178,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod       处理器方法
      * @param annotationClassName 注解类名称
      * @return 注解的值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getClassAnnotationValueMap(HandlerMethod handlerMethod, String annotationClassName) {
@@ -150,6 +193,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod   处理器方法
      * @param annotationClass 注解类
      * @return 注解的值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Map<String, Object> getMethodAnnotationValueMap(HandlerMethod handlerMethod, Class<? extends Annotation> annotationClass) {
         return AnnotationUtil.getAnnotationValueMap(handlerMethod.getMethod(), annotationClass);
@@ -161,6 +206,8 @@ public abstract class AbstractMetadataJavadocResolver<M> implements JavadocResol
      * @param handlerMethod       处理器方法
      * @param annotationClassName 注解类名称
      * @return 注解的值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getMethodAnnotationValueMap(HandlerMethod handlerMethod, String annotationClassName) {

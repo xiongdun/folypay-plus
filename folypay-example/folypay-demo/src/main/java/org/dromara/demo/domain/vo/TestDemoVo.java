@@ -19,8 +19,8 @@ import java.time.LocalDateTime;
 /**
  * 测试单表视图对象 test_demo
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ExcelIgnoreUnannotated

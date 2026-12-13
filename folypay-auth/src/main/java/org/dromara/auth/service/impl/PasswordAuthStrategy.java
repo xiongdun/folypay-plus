@@ -30,7 +30,8 @@ import org.springframework.stereotype.Service;
 /**
  * 密码认证策略
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Service("password" + IAuthStrategy.BASE_NAME)
@@ -44,6 +45,12 @@ public class PasswordAuthStrategy implements IAuthStrategy {
     @DubboReference
     private RemoteUserService remoteUserService;
 
+    /**
+     * login
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public LoginVo login(String body, RemoteClientVo client) {
         PasswordLoginBody loginBody = JsonUtils.parseObject(body, PasswordLoginBody.class);

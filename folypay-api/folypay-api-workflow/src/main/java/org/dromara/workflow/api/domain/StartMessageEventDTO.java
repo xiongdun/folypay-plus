@@ -8,6 +8,9 @@ import java.util.Map;
 
 /**
  * 消息启动事件请求。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class StartMessageEventDTO implements Serializable {

@@ -36,8 +36,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * 测试单表Controller
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -49,6 +49,9 @@ public class TestDemoController extends BaseController {
 
     /**
      * 查询测试单表列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:demo:list")
     @GetMapping("/list")
@@ -58,6 +61,9 @@ public class TestDemoController extends BaseController {
 
     /**
      * 自定义分页查询
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:demo:list")
     @GetMapping("/page")
@@ -69,6 +75,8 @@ public class TestDemoController extends BaseController {
      * 导入测试-校验
      *
      * @param file 导入文件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "测试单表", businessType = BusinessType.IMPORT)
     @SaCheckPermission("demo:demo:import")
@@ -83,6 +91,9 @@ public class TestDemoController extends BaseController {
 
     /**
      * 导出测试单表列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:demo:export")
     @Log(title = "测试单表", businessType = BusinessType.EXPORT)
@@ -100,6 +111,8 @@ public class TestDemoController extends BaseController {
      * 获取测试单表详细信息
      *
      * @param id 测试ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:demo:query")
     @GetMapping("/{id}")
@@ -109,6 +122,9 @@ public class TestDemoController extends BaseController {
 
     /**
      * 新增测试单表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:demo:add")
     @Log(title = "测试单表", businessType = BusinessType.INSERT)
@@ -123,6 +139,9 @@ public class TestDemoController extends BaseController {
 
     /**
      * 修改测试单表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:demo:edit")
     @Log(title = "测试单表", businessType = BusinessType.UPDATE)
@@ -136,6 +155,8 @@ public class TestDemoController extends BaseController {
      * 删除测试单表
      *
      * @param ids 测试ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("demo:demo:remove")
     @Log(title = "测试单表", businessType = BusinessType.DELETE)

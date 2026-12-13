@@ -9,7 +9,8 @@ import java.io.Serializable;
 /**
  * 抄送
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowCopyBo implements Serializable {

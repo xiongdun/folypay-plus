@@ -3,7 +3,8 @@ package org.dromara.common.mybatis.core.query;
 /**
  * SQL 参数格式化器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @FunctionalInterface
 public interface SqlParamFormatter {

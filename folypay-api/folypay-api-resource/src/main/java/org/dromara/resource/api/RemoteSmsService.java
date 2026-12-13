@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * 短信服务
  *
- * @author Feng
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteSmsService {
 

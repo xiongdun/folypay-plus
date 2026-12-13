@@ -16,8 +16,8 @@ import java.time.LocalDateTime;
 /**
  * 流程spel表达式定义视图对象 flow_spel
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ExcelIgnoreUnannotated

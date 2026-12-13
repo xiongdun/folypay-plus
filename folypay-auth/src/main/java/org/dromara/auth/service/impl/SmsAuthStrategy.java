@@ -27,7 +27,8 @@ import org.springframework.stereotype.Service;
 /**
  * 短信认证策略
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Service("sms" + IAuthStrategy.BASE_NAME)
@@ -39,6 +40,12 @@ public class SmsAuthStrategy implements IAuthStrategy {
     @DubboReference
     private RemoteUserService remoteUserService;
 
+    /**
+     * login
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public LoginVo login(String body, RemoteClientVo client) {
         SmsLoginBody loginBody = JsonUtils.parseObject(body, SmsLoginBody.class);
@@ -69,7 +76,7 @@ public class SmsAuthStrategy implements IAuthStrategy {
             loginService.recordLoginInfo(phoneNumber, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire"));
             throw new CaptchaExpireException();
         }
-        return code.equals(smsCode);
+        return StringUtils.equals(code, smsCode);
     }
 
 }

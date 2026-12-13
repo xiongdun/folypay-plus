@@ -10,7 +10,8 @@ import java.io.Serializable;
 /**
  * 作废请求对象
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class FlowInvalidBo implements Serializable {

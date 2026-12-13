@@ -7,7 +7,8 @@ import java.util.Map;
 /**
  * 流程节点扩展属性 服务层
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface IFlwNodeExtService {
 

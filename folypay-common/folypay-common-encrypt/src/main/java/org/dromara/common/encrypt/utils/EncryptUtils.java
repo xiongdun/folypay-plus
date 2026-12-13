@@ -23,7 +23,8 @@ import java.util.Map;
 /**
  * 安全相关工具类
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class EncryptUtils {
 
@@ -47,6 +48,8 @@ public class EncryptUtils {
      *
      * @param data 待加密数据
      * @return 加密后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptByBase64(String data) {
         return Base64.encode(data, StandardCharsets.UTF_8);
@@ -57,6 +60,8 @@ public class EncryptUtils {
      *
      * @param data 待解密数据
      * @return 解密后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String decryptByBase64(String data) {
         return Base64.decodeStr(data, StandardCharsets.UTF_8);
@@ -68,6 +73,8 @@ public class EncryptUtils {
      * @param data     待加密数据
      * @param password 秘钥字符串
      * @return 加密后字符串, 采用Base64编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptByAes(String data, String password) {
         if (StrUtil.isBlank(password)) {
@@ -87,6 +94,8 @@ public class EncryptUtils {
      * @param data     待加密数据
      * @param password 秘钥字符串
      * @return 加密后字符串, 采用Hex编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptByAesHex(String data, String password) {
         if (StrUtil.isBlank(password)) {
@@ -106,6 +115,8 @@ public class EncryptUtils {
      * @param data     待解密数据
      * @param password 秘钥字符串
      * @return 解密后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String decryptByAes(String data, String password) {
         if (StrUtil.isBlank(password)) {
@@ -125,6 +136,8 @@ public class EncryptUtils {
      * @param data     待加密数据
      * @param password 秘钥字符串
      * @return 加密后字符串, 采用Base64编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptBySm4(String data, String password) {
         if (StrUtil.isBlank(password)) {
@@ -144,6 +157,8 @@ public class EncryptUtils {
      * @param data     待加密数据
      * @param password 秘钥字符串
      * @return 加密后字符串, 采用Hex编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptBySm4Hex(String data, String password) {
         if (StrUtil.isBlank(password)) {
@@ -163,6 +178,8 @@ public class EncryptUtils {
      * @param data     待解密数据（可以是Base64或Hex编码）
      * @param password 秘钥字符串
      * @return 解密后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String decryptBySm4(String data, String password) {
         if (StrUtil.isBlank(password)) {
@@ -180,6 +197,8 @@ public class EncryptUtils {
      * 产生sm2加解密需要的公钥和私钥
      *
      * @return 公私钥Map
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Map<String, String> generateSm2Key() {
         Map<String, String> keyMap = new HashMap<>(2);
@@ -195,6 +214,8 @@ public class EncryptUtils {
      * @param data      待加密数据
      * @param publicKey 公钥
      * @return 加密后字符串, 采用Base64编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptBySm2(String data, String publicKey) {
         if (StrUtil.isBlank(publicKey)) {
@@ -210,6 +231,8 @@ public class EncryptUtils {
      * @param data      待加密数据
      * @param publicKey 公钥
      * @return 加密后字符串, 采用Hex编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptBySm2Hex(String data, String publicKey) {
         if (StrUtil.isBlank(publicKey)) {
@@ -225,6 +248,8 @@ public class EncryptUtils {
      * @param data       待解密数据
      * @param privateKey 私钥
      * @return 解密后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String decryptBySm2(String data, String privateKey) {
         if (StrUtil.isBlank(privateKey)) {
@@ -241,6 +266,8 @@ public class EncryptUtils {
      * @param sign      签名值
      * @param publicKey 公钥
      * @return true-验签成功，false-验签失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean verifySm2Sign(String data, String sign, String publicKey) {
         if (StrUtil.isBlank(data)) {
@@ -263,6 +290,8 @@ public class EncryptUtils {
      * @param signHex   签名值（Hex编码）
      * @param publicKey 公钥
      * @return true-验签成功，false-验签失败
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean verifySm2SignHex(String dataHex, String signHex, String publicKey) {
         if (StrUtil.isBlank(dataHex)) {
@@ -282,6 +311,8 @@ public class EncryptUtils {
      * 产生RSA加解密需要的公钥和私钥
      *
      * @return 公私钥Map
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Map<String, String> generateRsaKey() {
         try {
@@ -303,6 +334,8 @@ public class EncryptUtils {
      * @param data      待加密数据
      * @param publicKey 公钥
      * @return 加密后字符串, 采用Base64编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptByRsa(String data, String publicKey) {
         if (StrUtil.isBlank(publicKey)) {
@@ -319,6 +352,8 @@ public class EncryptUtils {
      * @param data      待加密数据
      * @param publicKey 公钥
      * @return 加密后字符串, 采用Hex编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptByRsaHex(String data, String publicKey) {
         if (StrUtil.isBlank(publicKey)) {
@@ -335,6 +370,8 @@ public class EncryptUtils {
      * @param data       待解密数据
      * @param privateKey 私钥
      * @return 解密后字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String decryptByRsa(String data, String privateKey) {
         if (StrUtil.isBlank(privateKey)) {
@@ -349,6 +386,8 @@ public class EncryptUtils {
      * 校验RSA公钥最低位数
      *
      * @param publicKey 公钥
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void validateRsaPublicKey(String publicKey) {
         if (StrUtil.isBlank(publicKey)) {
@@ -367,6 +406,8 @@ public class EncryptUtils {
      * 校验RSA私钥最低位数
      *
      * @param privateKey 私钥
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void validateRsaPrivateKey(String privateKey) {
         if (StrUtil.isBlank(privateKey)) {
@@ -393,6 +434,8 @@ public class EncryptUtils {
      *
      * @param data 待加密数据
      * @return 加密后字符串, 采用Hex编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptByMd5(String data) {
         return SecureUtil.md5(data);
@@ -403,6 +446,8 @@ public class EncryptUtils {
      *
      * @param data 待加密数据
      * @return 加密后字符串, 采用Hex编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptBySha256(String data) {
         return SecureUtil.sha256(data);
@@ -413,6 +458,8 @@ public class EncryptUtils {
      *
      * @param data 待加密数据
      * @return 加密后字符串, 采用Hex编码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String encryptBySm3(String data) {
         return SmUtil.sm3(data);

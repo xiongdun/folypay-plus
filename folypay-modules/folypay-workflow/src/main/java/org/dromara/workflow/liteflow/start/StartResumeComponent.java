@@ -21,7 +21,8 @@ import java.util.List;
 /**
  * 已存在流程实例时执行续提交。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -32,6 +33,12 @@ public class StartResumeComponent extends NodeComponent {
     private final InsService insService;
     private final FlwInstanceBizExtMapper flwInstanceBizExtMapper;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         StartProcessContext context = getContextBean(StartProcessContext.class);

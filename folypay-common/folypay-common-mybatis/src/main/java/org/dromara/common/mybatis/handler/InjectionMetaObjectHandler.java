@@ -17,8 +17,8 @@ import java.util.Date;
 /**
  * MP注入处理器
  *
- * @author Lion Li
- * @date 2021/4/25
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class InjectionMetaObjectHandler implements MetaObjectHandler {
@@ -32,6 +32,8 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
      * 插入填充方法，用于在插入数据时自动填充实体对象中的创建时间、更新时间、创建人、更新人等信息
      *
      * @param metaObject 元对象，用于获取原始对象并进行填充
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void insertFill(MetaObject metaObject) {
@@ -75,6 +77,8 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
      * 更新填充方法，用于在更新数据时自动填充实体对象中的更新时间和更新人信息
      *
      * @param metaObject 元对象，用于获取原始对象并进行填充
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void updateFill(MetaObject metaObject) {

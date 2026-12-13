@@ -17,7 +17,8 @@ import java.util.Map;
 /**
  * 测试数据库加解密功能
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RestController
@@ -34,6 +35,8 @@ public class TestEncryptController {
      *
      * @param key   测试key
      * @param value 测试value
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping()
     public R<Map<String, TestDemoEncrypt>> test(String key, String value) {

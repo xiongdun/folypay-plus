@@ -8,7 +8,8 @@ import org.dromara.common.json.utils.JsonUtils;
 /**
  * JSON 格式校验器
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class JsonPatternValidator implements ConstraintValidator<JsonPattern, String> {
 
@@ -21,6 +22,8 @@ public class JsonPatternValidator implements ConstraintValidator<JsonPattern, St
      * 初始化校验器，从注解中提取 JSON 类型
      *
      * @param annotation 注解实例
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void initialize(JsonPattern annotation) {
@@ -33,6 +36,8 @@ public class JsonPatternValidator implements ConstraintValidator<JsonPattern, St
      * @param value   待校验字符串
      * @param context 校验上下文，可用于自定义错误信息
      * @return true = 合法 JSON 或为空，false = 非法 JSON
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {

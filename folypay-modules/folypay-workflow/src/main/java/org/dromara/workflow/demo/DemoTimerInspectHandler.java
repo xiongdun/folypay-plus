@@ -10,6 +10,7 @@ import org.dromara.warm.flow.core.timer.EventTaskHandler;
 import org.dromara.warm.flow.core.workflow.context.WorkflowContext;
 import org.dromara.workflow.common.ConditionalOnEnable;
 import org.springframework.stereotype.Component;
+import org.dromara.common.core.utils.StringUtils;
 
 /**
  * 定时启动示例：为流程实例提供可被业务页面解析的数字业务 ID。
@@ -22,7 +23,8 @@ import org.springframework.stereotype.Component;
  * <p>使用方式：发布含「定时启动」节点的定义（流程编码 {@link #DEMO_FLOW_CODE}），
  * 开启 {@code warm-flow.timer-enabled}。</p>
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Component
@@ -41,6 +43,9 @@ public class DemoTimerInspectHandler implements EventTaskHandler {
 
     /**
      * 定时调度入口（无上下文）：统一处理。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void handle(EventWait wait) {
@@ -61,7 +66,7 @@ public class DemoTimerInspectHandler implements EventTaskHandler {
      * 只拦截本演示流程的定时启动事件。
      */
     private boolean isInspectTimerStart(EventWait wait) {
-        return EventType.TIMER_START.getValue().equals(wait.getEventType())
+        return StringUtils.equals(EventType.TIMER_START.getValue(), wait.getEventType())
             && DEMO_FLOW_CODE.equals(FlowEngine.defService()
                 .getById(wait.getDefinitionId()).getFlowCode());
     }

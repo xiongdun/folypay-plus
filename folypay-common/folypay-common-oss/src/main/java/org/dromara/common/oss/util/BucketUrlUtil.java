@@ -7,7 +7,8 @@ import org.dromara.common.core.utils.StringUtils;
 /**
  * 桶链接工具类
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class BucketUrlUtil {
@@ -31,6 +32,8 @@ public class BucketUrlUtil {
      * @param isHttps 是否为HTTP
      * @param base    基础地址（可以是IP、站点或者域名）
      * @return 域名地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String rebuildUrlHeader(boolean isHttps, String base) {
         String baseUrl = removeHttpProtocolHeader(base);
@@ -47,6 +50,8 @@ public class BucketUrlUtil {
      * @param base       基础地址（可以是IP、站点或者域名）
      * @param bucketName 桶名称
      * @return 路径风格的桶地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getPathStyleBucketUrl(boolean isHttps, String base, String bucketName) {
         String baseUrl = removeHttpProtocolHeader(base);
@@ -63,6 +68,8 @@ public class BucketUrlUtil {
      * @param base       基础地址（可以是IP、站点或者域名）
      * @param bucketName 桶名称
      * @return 站点风格的桶地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String getSiteStyleBucketUrl(boolean isHttps, String base, String bucketName) {
         String baseUrl = removeHttpProtocolHeader(base);
@@ -77,6 +84,8 @@ public class BucketUrlUtil {
      *
      * @param url 链接地址
      * @return 移除HTTP/HTTPS协议头后的地址
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String removeHttpProtocolHeader(String url) {
         if (StringUtils.startsWithIgnoreCase(url, HTTPS_PROTOCOL_HEADER)) {

@@ -9,7 +9,8 @@ import java.util.Set;
 /**
  * 当前请求的数据权限访问上下文
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record DataPermissionAccess(Set<String> perms, Set<String> roleKeys) implements Serializable {
 
@@ -22,6 +23,8 @@ public record DataPermissionAccess(Set<String> perms, Set<String> roleKeys) impl
      * 是否存在数据权限约束。
      *
      * @return true 存在权限约束 false 不存在权限约束
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean constrained() {
         return CollUtil.isNotEmpty(perms) || CollUtil.isNotEmpty(roleKeys);

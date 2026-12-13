@@ -8,7 +8,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 用户密码配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @Configuration

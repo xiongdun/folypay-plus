@@ -7,6 +7,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 /**
  * Snail AI 自动配置
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "snail-ai", name = "enabled", havingValue = "true")

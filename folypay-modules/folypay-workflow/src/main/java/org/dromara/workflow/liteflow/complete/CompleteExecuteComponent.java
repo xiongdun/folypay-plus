@@ -19,13 +19,20 @@ import static org.dromara.workflow.common.constant.FlowConstant.*;
 /**
  * 构建办理参数并执行当前任务跳转。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
 @LiteflowComponent("completeExecute")
 public class CompleteExecuteComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         CompleteTaskContext context = getContextBean(CompleteTaskContext.class);

@@ -6,7 +6,8 @@ import lombok.Getter;
 /**
  * JSON 类型枚举
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor

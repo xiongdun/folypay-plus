@@ -6,6 +6,7 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -59,13 +60,14 @@ import java.util.*;
 /**
  * 流程实例 服务层实现
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class FlwInstanceServiceImpl implements IFlwInstanceService {
+public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowInstance> implements IFlwInstanceService {
 
     private static final String DELETE_INSTANCE_CHAIN = "deleteInstanceChain";
 
@@ -83,6 +85,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      *
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowInstanceVo> selectRunningInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
@@ -97,6 +101,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      *
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowInstanceVo> selectFinishInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
@@ -111,6 +117,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      *
      * @param businessId 业务id
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstanceVo queryByBusinessId(Long businessId) {
@@ -171,6 +179,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 根据业务id查询流程实例
      *
      * @param businessId 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstance selectInstByBusinessId(String businessId) {
@@ -184,6 +194,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 按照实例id查询流程实例
      *
      * @param instanceId 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstance selectInstById(Long instanceId) {
@@ -194,6 +206,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 按照实例id查询流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<FlowInstance> selectInstListByIdList(List<Long> instanceIds) {
@@ -204,6 +218,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 按照业务id删除流程实例
      *
      * @param businessIds 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -217,6 +233,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 按照实例id删除流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -230,6 +248,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 按照实例id删除已完成的流程实例
      *
      * @param instanceIds 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -243,6 +263,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 撤销流程
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -256,7 +278,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_DEF);
         }
         String userIdStr = LoginHelper.getUserIdStr();
-        if (!LoginHelper.isSuperAdmin() && !instance.getCreateBy().equals(userIdStr)) {
+        if (!LoginHelper.isSuperAdmin() && StringUtils.notEquals(instance.getCreateBy(), userIdStr)) {
             throw new ServiceException("权限不足，无法撤销流程!");
         }
         String message = bo.getMessage();
@@ -277,6 +299,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      *
      * @param instanceBo 流程实例
      * @param pageQuery  分页
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<FlowInstanceVo> selectCurrentInstanceList(FlowInstanceBo instanceBo, PageQuery pageQuery) {
@@ -290,6 +314,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 获取流程图,流程记录
      *
      * @param businessId 业务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Object> flowHisTaskList(String businessId) {
@@ -302,6 +328,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * @param instanceId 流程实例 ID，可为空
      * @param businessId 业务 ID，可为空
      * @return 流程图与办理记录
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Object> flowHisTaskList(Long instanceId, String businessId) {
@@ -312,7 +340,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
             ? this.selectInstById(instanceId)
             : this.selectInstByBusinessId(businessId);
         if (ObjectUtil.isNull(flowInstance)
-            || (StringUtils.isNotBlank(businessId) && !businessId.equals(flowInstance.getBusinessId()))) {
+            || (StringUtils.isNotBlank(businessId) && StringUtils.notEquals(businessId, flowInstance.getBusinessId()))) {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
         }
         Long resolvedInstanceId = flowInstance.getId();
@@ -365,6 +393,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      *
      * @param instanceId 实例id
      * @param status     状态
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void updateStatus(Long instanceId, String status) {
@@ -377,6 +407,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 获取流程变量
      *
      * @param instanceId 实例id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<String, Object> instanceVariable(Long instanceId) {
@@ -395,6 +427,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 设置流程变量
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -418,6 +452,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      *
      * @param instanceId 实例id
      * @param variable   流程变量
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void setVariable(Long instanceId, Map<String, Object> variable) {
@@ -432,6 +468,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 按任务id查询实例
      *
      * @param taskId 任务id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public FlowInstance selectByTaskId(Long taskId) {
@@ -451,6 +489,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      * 作废流程
      *
      * @param bo 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

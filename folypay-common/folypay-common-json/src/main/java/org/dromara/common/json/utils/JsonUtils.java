@@ -18,17 +18,30 @@ import java.util.List;
 /**
  * JSON 工具类
  *
- * @author 芋道源码
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class JsonUtils {
 
     private static final JsonMapper JSON_MAPPER = SpringUtils.getBean(JsonMapper.class);
 
+    /**
+     * get json mapper
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static JsonMapper getJsonMapper() {
         return JSON_MAPPER;
     }
 
+    /**
+     * get object mapper
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static JsonMapper getObjectMapper() {
         return JSON_MAPPER;
     }
@@ -39,6 +52,8 @@ public class JsonUtils {
      * @param object 要转换的对象
      * @return JSON格式的字符串，如果对象为null，则返回null
      * @throws RuntimeException 如果转换过程中发生JSON处理异常，则抛出运行时异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String toJsonString(Object object) {
         if (ObjectUtil.isNull(object)) {
@@ -55,6 +70,8 @@ public class JsonUtils {
      * @param <T>   目标对象的泛型类型
      * @return 转换后的对象，如果字符串为空则返回null
      * @throws RuntimeException 如果转换过程中发生IO异常，则抛出运行时异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T parseObject(String text, Class<T> clazz) {
         if (StringUtils.isEmpty(text)) {
@@ -71,6 +88,8 @@ public class JsonUtils {
      * @param <T>   目标对象的泛型类型
      * @return 转换后的对象，如果字节数组为空则返回null
      * @throws RuntimeException 如果转换过程中发生IO异常，则抛出运行时异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T parseObject(byte[] bytes, Class<T> clazz) {
         if (ArrayUtil.isEmpty(bytes)) {
@@ -87,6 +106,8 @@ public class JsonUtils {
      * @param <T>           目标对象的泛型类型
      * @return 转换后的对象，如果字符串为空则返回null
      * @throws RuntimeException 如果转换过程中发生IO异常，则抛出运行时异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T parseObject(String text, TypeReference<T> typeReference) {
         if (StringUtils.isBlank(text)) {
@@ -101,6 +122,8 @@ public class JsonUtils {
      * @param text JSON格式的字符串
      * @return 转换后的Dict对象，如果字符串为空或者不是JSON格式则返回null
      * @throws RuntimeException 如果转换过程中发生IO异常，则抛出运行时异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static Dict parseMap(String text) {
         if (StringUtils.isBlank(text)) {
@@ -115,6 +138,8 @@ public class JsonUtils {
      * @param text JSON格式的字符串
      * @return 转换后的Dict对象的列表，如果字符串为空则返回null
      * @throws RuntimeException 如果转换过程中发生IO异常，则抛出运行时异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<Dict> parseArrayMap(String text) {
         if (StringUtils.isBlank(text)) {
@@ -131,6 +156,8 @@ public class JsonUtils {
      * @param <T>   目标对象的泛型类型
      * @return 转换后的对象的列表，如果字符串为空则返回空列表
      * @throws RuntimeException 如果转换过程中发生IO异常，则抛出运行时异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> List<T> parseArray(String text, Class<T> clazz) {
         if (StringUtils.isEmpty(text)) {
@@ -145,6 +172,8 @@ public class JsonUtils {
      * @param object     要转换的对象
      * @param fieldNames 需要移除的字段名
      * @return 移除字段后的 JSON 字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String toJsonStringExcludeFields(Object object, String... fieldNames) {
         if (ObjectUtil.isNull(object)) {
@@ -161,6 +190,8 @@ public class JsonUtils {
      * @param node       JSON 节点
      * @param fieldNames 需要移除的字段名
      * @return 原 JSON 节点
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static JsonNode removeFields(JsonNode node, String... fieldNames) {
         if (node == null || ArrayUtil.isEmpty(fieldNames)) {
@@ -185,6 +216,8 @@ public class JsonUtils {
      *
      * @param str 待校验字符串
      * @return true = 合法 JSON，false = 非法或空
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isJson(String str) {
         JsonNode node = readTreeQuietly(str);
@@ -196,6 +229,8 @@ public class JsonUtils {
      *
      * @param str 待校验字符串
      * @return true = JSON 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isJsonObject(String str) {
         JsonNode node = readTreeQuietly(str);
@@ -207,6 +242,8 @@ public class JsonUtils {
      *
      * @param str 待校验字符串
      * @return true = JSON 数组
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isJsonArray(String str) {
         if (StringUtils.isBlank(str)) {

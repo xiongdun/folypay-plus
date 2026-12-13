@@ -7,7 +7,8 @@ import org.dromara.common.core.utils.StringUtils;
 /**
  * 用户类型
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -28,6 +29,12 @@ public enum UserType {
      */
     private final String userType;
 
+    /**
+     * get user type
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public static UserType getUserType(String str) {
         for (UserType value : values()) {
             if (StringUtils.contains(str, value.getUserType())) {

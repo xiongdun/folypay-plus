@@ -12,7 +12,8 @@ import org.springframework.stereotype.Service;
  * 注意: 此Service内不允许调用标注`数据权限`注解的方法
  * 例如: deptMapper.selectList 此 selectList 方法标注了`数据权限`注解 会出现循环解析的问题
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Service("sdss")
 public class SysDataScopeService {
@@ -25,6 +26,8 @@ public class SysDataScopeService {
      *
      * @param roleId 角色ID
      * @return 返回角色的自定义权限语句，如果没有找到则返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_ROLE_CUSTOM, key = "#roleId", condition = "#roleId != null")
     public String getRoleCustom(Long roleId) {
@@ -36,6 +39,8 @@ public class SysDataScopeService {
      *
      * @param deptId 部门ID
      * @return 返回部门及其下级的权限语句，如果没有找到则返回 null
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, key = "#deptId", condition = "#deptId != null")
     public String getDeptAndChild(Long deptId) {

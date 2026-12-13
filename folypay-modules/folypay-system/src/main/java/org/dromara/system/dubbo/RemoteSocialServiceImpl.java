@@ -16,7 +16,8 @@ import java.util.List;
 /**
  * 社会化关系服务
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -30,6 +31,8 @@ public class RemoteSocialServiceImpl implements RemoteSocialService {
      *
      * @param authId 认证id
      * @return 授权信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteSocialVo> selectByAuthId(String authId) {
@@ -41,6 +44,8 @@ public class RemoteSocialServiceImpl implements RemoteSocialService {
      * 查询列表
      *
      * @param bo 社会化关系业务对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RemoteSocialVo> queryList(RemoteSocialBo bo) {
@@ -53,6 +58,8 @@ public class RemoteSocialServiceImpl implements RemoteSocialService {
      * 保存社会化关系
      *
      * @param bo 社会化关系业务对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void insertByBo(RemoteSocialBo bo) {
@@ -63,6 +70,8 @@ public class RemoteSocialServiceImpl implements RemoteSocialService {
      * 更新社会化关系
      *
      * @param bo 社会化关系业务对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void updateByBo(RemoteSocialBo bo) {
@@ -74,6 +83,8 @@ public class RemoteSocialServiceImpl implements RemoteSocialService {
      *
      * @param socialId 社会化关系ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean deleteWithValidById(Long socialId) {

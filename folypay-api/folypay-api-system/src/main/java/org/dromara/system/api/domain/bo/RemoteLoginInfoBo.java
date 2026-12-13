@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * 系统访问记录表 sys_login_info
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor

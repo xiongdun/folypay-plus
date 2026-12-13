@@ -20,7 +20,8 @@ import java.util.Map;
  * Spring AI 2.0.0-M6 要求 `clients` 不能为空。这里使用 `folypay-demo` 作为示例客户端名称，
  * 实际使用时应与 `spring.ai.mcp.client.*.connections` 中的连接名保持一致。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 public class McpDemoClientHandlers {
@@ -30,6 +31,8 @@ public class McpDemoClientHandlers {
      *
      * @param request 采样请求
      * @return 采样结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @McpSampling(clients = "folypay-demo")
     public McpSchema.CreateMessageResult sampling(McpSchema.CreateMessageRequest request) {
@@ -47,6 +50,8 @@ public class McpDemoClientHandlers {
      *
      * @param request 补充信息请求
      * @return 补充信息结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @McpElicitation(clients = "folypay-demo")
     public McpSchema.ElicitResult elicitation(McpSchema.ElicitRequest request) {

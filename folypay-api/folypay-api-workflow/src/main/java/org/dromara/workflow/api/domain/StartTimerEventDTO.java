@@ -8,6 +8,9 @@ import java.util.Map;
 
 /**
  * 手动发起定时启动事件请求。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class StartTimerEventDTO implements Serializable {

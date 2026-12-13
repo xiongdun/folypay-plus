@@ -18,7 +18,8 @@ import java.util.Map;
 /**
  * 业务表 gen_table
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data
@@ -225,6 +226,8 @@ public class GenTable extends BaseEntity {
      * 判断当前业务表是否采用树表模板。
      *
      * @return 树表模板返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isTree() {
         return isTree(this.tplCategory);
@@ -235,6 +238,8 @@ public class GenTable extends BaseEntity {
      *
      * @param tplCategory 模板分类
      * @return 树表模板返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isTree(String tplCategory) {
         return tplCategory != null && StringUtils.equals(GenConstants.TPL_TREE, tplCategory);
@@ -244,6 +249,8 @@ public class GenTable extends BaseEntity {
      * 判断当前业务表是否采用普通 CRUD 模板。
      *
      * @return 普通 CRUD 模板返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isCrud() {
         return isCrud(this.tplCategory);
@@ -254,6 +261,8 @@ public class GenTable extends BaseEntity {
      *
      * @param tplCategory 模板分类
      * @return 普通 CRUD 模板返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isCrud(String tplCategory) {
         return tplCategory != null && StringUtils.equals(GenConstants.TPL_CRUD, tplCategory);
@@ -264,6 +273,8 @@ public class GenTable extends BaseEntity {
      *
      * @param javaField Java 字段名
      * @return 基类公共字段返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean isSuperColumn(String javaField) {
         return isSuperColumn(this.tplCategory, javaField);
@@ -275,6 +286,8 @@ public class GenTable extends BaseEntity {
      * @param tplCategory 模板分类
      * @param javaField   Java 字段名
      * @return 基类公共字段返回 {@code true}
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isSuperColumn(String tplCategory, String javaField) {
         return StringUtils.equalsAnyIgnoreCase(javaField, GenConstants.BASE_ENTITY);

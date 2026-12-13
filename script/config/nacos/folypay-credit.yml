@@ -1,5 +1,23 @@
 # =====================================================
 # folypay-credit 信贷服务 专属配置
-# 骨架阶段暂未接入独立数据库, 公共配置见 application-common.yml
-# 接入业务库后, 在此配置 spring.datasource.dynamic 数据源(参考 folypay-system.yml)
+# 公共配置见 application-common.yml, 数据源引用 datasource.yml 中的 credit 数据源(ry-credit 库)
 # =====================================================
+spring:
+  datasource:
+    dynamic:
+      # 设置默认的数据源或者数据源组,默认值即为 master
+      primary: master
+      datasource:
+        # 信贷主库数据源(ry-credit)
+        master:
+          type: ${spring.datasource.type}
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: ${datasource.credit.url}
+          username: ${datasource.credit.username}
+          password: ${datasource.credit.password}
+#        postgres:
+#          type: ${spring.datasource.type}
+#          driverClassName: org.postgresql.Driver
+#          url: ${datasource.credit-postgres.url}
+#          username: ${datasource.credit-postgres.username}
+#          password: ${datasource.credit-postgres.password}

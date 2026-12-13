@@ -14,10 +14,17 @@ import java.util.Objects;
 /**
  * yml 配置源工厂
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class YmlPropertySourceFactory extends DefaultPropertySourceFactory {
 
+    /**
+     * create property source
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PropertySource<?> createPropertySource(@Nullable String name, EncodedResource resource) throws IOException {
         String sourceName = resource.getResource().getFilename();

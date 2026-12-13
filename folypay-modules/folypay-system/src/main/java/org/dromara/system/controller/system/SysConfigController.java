@@ -23,7 +23,8 @@ import java.util.List;
 /**
  * 参数配置 信息操作处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -35,6 +36,9 @@ public class SysConfigController extends BaseController {
 
     /**
      * 获取参数配置列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/list")
@@ -44,6 +48,9 @@ public class SysConfigController extends BaseController {
 
     /**
      * 导出参数配置列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Log(title = "参数管理", businessType = BusinessType.EXPORT)
     @SaCheckPermission("system:config:export")
@@ -57,6 +64,8 @@ public class SysConfigController extends BaseController {
      * 根据参数编号获取详细信息
      *
      * @param configId 参数ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:config:query")
     @GetMapping(value = "/{configId}")
@@ -68,6 +77,8 @@ public class SysConfigController extends BaseController {
      * 根据参数键名查询参数值
      *
      * @param configKey 参数Key
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping(value = "/configKey/{configKey}")
     public R<String> getConfigKey(@PathVariable String configKey) {
@@ -76,6 +87,9 @@ public class SysConfigController extends BaseController {
 
     /**
      * 新增参数配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:config:add")
     @Log(title = "参数管理", businessType = BusinessType.INSERT)
@@ -91,6 +105,9 @@ public class SysConfigController extends BaseController {
 
     /**
      * 修改参数配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:config:edit")
     @Log(title = "参数管理", businessType = BusinessType.UPDATE)
@@ -106,6 +123,9 @@ public class SysConfigController extends BaseController {
 
     /**
      * 根据参数键名修改参数配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:config:edit")
     @Log(title = "参数管理", businessType = BusinessType.UPDATE)
@@ -120,6 +140,8 @@ public class SysConfigController extends BaseController {
      * 删除参数配置
      *
      * @param configIds 参数ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:config:remove")
     @Log(title = "参数管理", businessType = BusinessType.DELETE)
@@ -131,6 +153,9 @@ public class SysConfigController extends BaseController {
 
     /**
      * 刷新参数缓存
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:config:remove")
     @Log(title = "参数管理", businessType = BusinessType.CLEAN)

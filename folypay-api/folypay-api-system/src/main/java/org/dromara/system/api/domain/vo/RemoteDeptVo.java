@@ -9,7 +9,8 @@ import java.io.Serializable;
 /**
  * 部门
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

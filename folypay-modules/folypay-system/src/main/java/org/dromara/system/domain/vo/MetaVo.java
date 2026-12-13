@@ -9,7 +9,8 @@ import java.io.Serializable;
 /**
  * 路由显示信息
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data
@@ -43,23 +44,47 @@ public class MetaVo implements Serializable {
      */
     private String activeMenu;
 
+    /**
+     * meta vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public MetaVo(String title, String icon) {
         this.title = title;
         this.icon = icon;
     }
 
+    /**
+     * meta vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public MetaVo(String title, String icon, Boolean noCache) {
         this.title = title;
         this.icon = icon;
         this.noCache = noCache;
     }
 
+    /**
+     * meta vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public MetaVo(String title, String icon, String link) {
         this.title = title;
         this.icon = icon;
         this.link = link;
     }
 
+    /**
+     * meta vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public MetaVo(String title, String icon, Boolean noCache, String link) {
         this.title = title;
         this.icon = icon;
@@ -69,6 +94,12 @@ public class MetaVo implements Serializable {
         }
     }
 
+    /**
+     * meta vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public MetaVo(String title, String icon, Boolean noCache, String link, String activeMenu) {
         this.title = title;
         this.icon = icon;

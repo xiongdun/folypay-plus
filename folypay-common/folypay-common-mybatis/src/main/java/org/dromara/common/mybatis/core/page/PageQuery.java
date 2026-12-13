@@ -19,7 +19,8 @@ import java.util.List;
 /**
  * 分页查询实体类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor
@@ -60,6 +61,9 @@ public class PageQuery implements Serializable {
 
     /**
      * 构建分页对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public <T> Page<T> build() {
         Integer pageNum = ObjectUtil.defaultIfNull(getPageNum(), DEFAULT_PAGE_NUM);
@@ -105,9 +109,9 @@ public class PageQuery implements Serializable {
         for (int i = 0; i < orderByArr.length; i++) {
             String orderByStr = orderByArr[i];
             String isAscStr = isAscArr.length == 1 ? isAscArr[0] : isAscArr[i];
-            if ("asc".equals(isAscStr)) {
+            if (StringUtils.equals("asc", isAscStr)) {
                 list.add(OrderItem.asc(orderByStr));
-            } else if ("desc".equals(isAscStr)) {
+            } else if (StringUtils.equals("desc", isAscStr)) {
                 list.add(OrderItem.desc(orderByStr));
             } else {
                 throw new ServiceException("排序参数有误");
@@ -120,6 +124,8 @@ public class PageQuery implements Serializable {
      * 获取当前页起始行号。
      *
      * @return 起始行号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @JsonIgnore
     public Integer getFirstNum() {
@@ -136,6 +142,8 @@ public class PageQuery implements Serializable {
      *
      * @param pageSize 分页大小
      * @param pageNum  当前页码
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public PageQuery(Integer pageSize, Integer pageNum) {
         this.pageSize = pageSize;

@@ -8,6 +8,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * BusinessStatusEnumTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("BusinessStatusEnum 单元测试")
 class BusinessStatusEnumTest {
 

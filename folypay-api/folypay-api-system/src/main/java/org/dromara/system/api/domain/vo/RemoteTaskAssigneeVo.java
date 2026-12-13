@@ -15,7 +15,8 @@ import java.util.stream.Collectors;
 /**
  * 任务受让人
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor
@@ -34,6 +35,12 @@ public class RemoteTaskAssigneeVo implements Serializable {
      */
     private List<TaskHandler> list;
 
+    /**
+     * remote task assignee vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public RemoteTaskAssigneeVo(Long total, List<TaskHandler> list) {
         this.total = total;
         this.list = list;
@@ -50,6 +57,8 @@ public class RemoteTaskAssigneeVo implements Serializable {
      * @param groupName        提取 groupName 的函数
      * @param createTimeMapper 提取 createTime 的函数
      * @return 转换后的 TaskHandler 列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> List<TaskHandler> convertToHandlerList(
         Collection<T> sourceCollection,
@@ -68,6 +77,12 @@ public class RemoteTaskAssigneeVo implements Serializable {
             )).collect(Collectors.toList());
     }
 
+    /**
+     * TaskHandler 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

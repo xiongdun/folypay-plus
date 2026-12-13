@@ -10,7 +10,8 @@ import java.util.Locale;
 /**
  * sql操作工具类
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class SqlUtil {
@@ -27,6 +28,9 @@ public class SqlUtil {
 
     /**
      * 检查字符，防止注入绕过
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String escapeOrderBySql(String value) {
         if (StringUtils.isNotEmpty(value) && !isValidOrderBySql(value)) {
@@ -37,6 +41,9 @@ public class SqlUtil {
 
     /**
      * 验证 order by 语法是否符合规范
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isValidOrderBySql(String value) {
         return value.matches(SQL_PATTERN);
@@ -44,6 +51,9 @@ public class SqlUtil {
 
     /**
      * SQL关键字检查
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void filterKeyword(String value) {
         if (StringUtils.isEmpty(value)) {

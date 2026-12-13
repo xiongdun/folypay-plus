@@ -10,6 +10,8 @@ import java.util.List;
  *
  * @param roleId  角色 ID，存在时清理拥有该角色的在线用户
  * @param userIds 用户 ID 集合，存在时清理指定在线用户
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record OnlineUserCleanEvent(Long roleId, Collection<Long> userIds) {
 
@@ -24,6 +26,8 @@ public record OnlineUserCleanEvent(Long roleId, Collection<Long> userIds) {
      *
      * @param roleId 角色 ID
      * @return 在线用户清理事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OnlineUserCleanEvent byRole(Long roleId) {
         return new OnlineUserCleanEvent(roleId, null);
@@ -34,6 +38,8 @@ public record OnlineUserCleanEvent(Long roleId, Collection<Long> userIds) {
      *
      * @param userIds 用户 ID 集合
      * @return 在线用户清理事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OnlineUserCleanEvent byUsers(Collection<Long> userIds) {
         return new OnlineUserCleanEvent(null, userIds);

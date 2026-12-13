@@ -12,7 +12,8 @@ import java.io.Serializable;
  * @param corePoolSize         核心线程数
  *                             <p>
  *                             默认为当前CPU核心数，该配置项在配置了虚拟线程后会失效
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Builder
 public record OssAsyncExecutorConfig(
@@ -38,6 +39,9 @@ public record OssAsyncExecutorConfig(
 
     /**
      * 是否启用虚拟线程
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean enabledVirtualThread() {
@@ -46,17 +50,32 @@ public record OssAsyncExecutorConfig(
 
     /**
      * 核心线程数
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int corePoolSize() {
         return corePoolSize;
     }
 
+    /**
+     * copy
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public OssAsyncExecutorConfig copy() {
         return toBuilder().build();
     }
 
+    /**
+     * to builder
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public OssAsyncExecutorConfigBuilder toBuilder() {
         return builder()

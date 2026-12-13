@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.CacheNames;
@@ -35,19 +36,22 @@ import java.util.List;
 /**
  * 对象存储配置Service业务层处理
  *
- * @author Lion Li
- * @author 孤舟烟雨
- * @date 2021-08-13
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class SysOssConfigServiceImpl implements ISysOssConfigService {
+public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, SysOssConfig> implements ISysOssConfigService {
 
     private final SysOssConfigMapper ossConfigMapper;
 
     /**
      * 项目启动时，初始化参数到缓存，加载配置类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void init() {
@@ -62,7 +66,7 @@ public class SysOssConfigServiceImpl implements ISysOssConfigService {
             // 加载OSS初始化配置
             for (SysOssConfig config : list) {
                 String configKey = config.getConfigKey();
-                if (SystemConstants.YES.equals(config.getStatus())) {
+                if (StringUtils.equals(SystemConstants.YES, config.getStatus())) {
                     RedisUtils.setCacheObject(OssConstant.DEFAULT_CONFIG_KEY, configKey);
                     hasDefaultConfig = true;
                 }
@@ -79,11 +83,23 @@ public class SysOssConfigServiceImpl implements ISysOssConfigService {
         }
     }
 
+    /**
+     * query by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public SysOssConfigVo queryById(Long ossConfigId) {
         return ossConfigMapper.selectVoById(ossConfigId);
     }
 
+    /**
+     * query page list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<SysOssConfigVo> queryPageList(SysOssConfigBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<SysOssConfig> lqw = buildQueryWrapper(bo);
@@ -101,6 +117,12 @@ public class SysOssConfigServiceImpl implements ISysOssConfigService {
             .build();
     }
 
+    /**
+     * insert by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean insertByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
@@ -114,6 +136,12 @@ public class SysOssConfigServiceImpl implements ISysOssConfigService {
         return flag;
     }
 
+    /**
+     * update by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean updateByBo(SysOssConfigBo bo) {
         SysOssConfig config = MapstructUtils.convert(bo, SysOssConfig.class);
@@ -143,6 +171,12 @@ public class SysOssConfigServiceImpl implements ISysOssConfigService {
         }
     }
 
+    /**
+     * delete with valid by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
         if (isValid) {
@@ -179,6 +213,9 @@ public class SysOssConfigServiceImpl implements ISysOssConfigService {
 
     /**
      * 启用禁用状态
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

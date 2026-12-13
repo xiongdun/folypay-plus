@@ -3,7 +3,8 @@ package org.dromara.common.core.constant;
 /**
  * 通用常量信息
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface Constants {
 

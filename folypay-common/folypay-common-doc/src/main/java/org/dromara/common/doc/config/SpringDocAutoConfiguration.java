@@ -32,7 +32,8 @@ import java.util.Set;
 /**
  * 接口文档配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @AutoConfiguration(before = SpringDocConfiguration.class)
@@ -47,6 +48,8 @@ public class SpringDocAutoConfiguration {
      *
      * @param properties SpringDoc 配置
      * @return OpenAPI 对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @ConditionalOnMissingBean(OpenAPI.class)
@@ -90,6 +93,9 @@ public class SpringDocAutoConfiguration {
 
     /**
      * Controller 类级标签增强
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public ClassTagOperationCustomizer classTagOperationCustomizer(Optional<JavadocProvider> javadocProvider,
@@ -99,6 +105,9 @@ public class SpringDocAutoConfiguration {
 
     /**
      * 方法 JavaDoc 与权限描述增强
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public JavadocOperationCustomizer javadocOperationCustomizer(Optional<JavadocProvider> javadocProvider,
@@ -108,11 +117,14 @@ public class SpringDocAutoConfiguration {
 
     /**
      * 对已经生成好的 OpenApi 进行自定义操作
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public GlobalOpenApiCustomizer openApiCustomizer() {
         String contextPath = serverProperties.getServlet().getContextPath();
-        String finalContextPath = StringUtils.isBlank(contextPath) || "/".equals(contextPath) ? "" : contextPath;
+        String finalContextPath = StringUtils.isBlank(contextPath) || StringUtils.equals("/", contextPath) ? "" : contextPath;
         // 对所有路径增加前置上下文路径
         return openApi -> {
             HttpServletRequest request = ServletUtils.getRequest();
@@ -131,6 +143,9 @@ public class SpringDocAutoConfiguration {
 
     /**
      * 注册SaToken JavaDoc权限注解解析器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public JavadocResolver saTokenAnnotationJavadocResolver() {

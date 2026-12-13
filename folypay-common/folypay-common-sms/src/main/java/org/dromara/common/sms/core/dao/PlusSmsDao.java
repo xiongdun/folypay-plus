@@ -10,7 +10,8 @@ import java.time.Duration;
  * SmsDao缓存配置 (使用框架自带RedisUtils实现 协议统一)
  * <p>主要用于短信重试和拦截的缓存
  *
- * @author Feng
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class PlusSmsDao implements SmsDao {
 
@@ -20,6 +21,8 @@ public class PlusSmsDao implements SmsDao {
      * @param key       键
      * @param value     值
      * @param cacheTime 缓存时间（单位：秒)
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void set(String key, Object value, long cacheTime) {
@@ -31,6 +34,8 @@ public class PlusSmsDao implements SmsDao {
      *
      * @param key   键
      * @param value 值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void set(String key, Object value) {
@@ -42,6 +47,8 @@ public class PlusSmsDao implements SmsDao {
      *
      * @param key 键
      * @return 值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Object get(String key) {
@@ -54,7 +61,8 @@ public class PlusSmsDao implements SmsDao {
      *
      * @param key 缓存键
      * @return 被删除的value
-     * @author :Wind
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Object remove(String key) {
@@ -63,6 +71,9 @@ public class PlusSmsDao implements SmsDao {
 
     /**
      * 清空
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void clean() {

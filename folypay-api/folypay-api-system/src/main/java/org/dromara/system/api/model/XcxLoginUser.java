@@ -9,7 +9,8 @@ import java.io.Serial;
 /**
  * 小程序登录用户身份权限
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

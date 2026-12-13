@@ -22,7 +22,8 @@ import java.util.List;
 /**
  * 部门信息
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -35,6 +36,9 @@ public class SysDeptController extends BaseController {
 
     /**
      * 获取部门列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dept:list")
     @GetMapping("/list")
@@ -47,6 +51,8 @@ public class SysDeptController extends BaseController {
      * 查询部门列表（排除节点）
      *
      * @param deptId 部门ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dept:list")
     @GetMapping("/list/exclude/{deptId}")
@@ -61,6 +67,8 @@ public class SysDeptController extends BaseController {
      * 根据部门编号获取详细信息
      *
      * @param deptId 部门ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dept:query")
     @GetMapping(value = "/{deptId}")
@@ -71,6 +79,9 @@ public class SysDeptController extends BaseController {
 
     /**
      * 新增部门
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dept:add")
     @Log(title = "部门管理", businessType = BusinessType.INSERT)
@@ -85,6 +96,9 @@ public class SysDeptController extends BaseController {
 
     /**
      * 修改部门
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dept:edit")
     @Log(title = "部门管理", businessType = BusinessType.UPDATE)
@@ -111,6 +125,8 @@ public class SysDeptController extends BaseController {
      * 删除部门
      *
      * @param deptId 部门ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dept:remove")
     @Log(title = "部门管理", businessType = BusinessType.DELETE)
@@ -136,6 +152,8 @@ public class SysDeptController extends BaseController {
      * 获取部门选择框列表
      *
      * @param deptIds 部门ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:dept:query")
     @GetMapping("/optionselect")

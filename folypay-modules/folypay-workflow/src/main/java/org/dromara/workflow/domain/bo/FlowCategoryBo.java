@@ -16,8 +16,8 @@ import java.util.Map;
 /**
  * 流程分类业务对象 wf_category
  *
- * @author may
- * @date 2023-06-27
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = FlowCategory.class, reverseConvertGenerate = false)

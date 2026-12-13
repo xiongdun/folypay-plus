@@ -15,8 +15,8 @@ import java.util.Map;
 /**
  * 流程spel表达式定义业务对象 flow_spel
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = FlowSpel.class, reverseConvertGenerate = false)

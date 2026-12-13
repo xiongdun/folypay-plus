@@ -3,6 +3,7 @@ package org.dromara.resource.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.enums.PushSourceEnum;
 import org.dromara.common.core.enums.PushTypeEnum;
@@ -24,11 +25,12 @@ import java.util.Map;
 /**
  * 消息记录服务实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
-public class SysMessageServiceImpl implements ISysMessageService {
+public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMessage> implements ISysMessageService {
 
     /**
      * 全局广播用户标识（所有用户可见）
@@ -68,6 +70,8 @@ public class SysMessageServiceImpl implements ISysMessageService {
      *
      * @param userId 用户ID
      * @return 分类消息盒子数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysMessageBoxVo queryMessageBox(Long userId) {
@@ -83,6 +87,8 @@ public class SysMessageServiceImpl implements ISysMessageService {
      *
      * @param payload 消息推送体
      * @return 回填消息ID后的消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PushPayloadDTO storeAll(PushPayloadDTO payload) {
@@ -95,6 +101,8 @@ public class SysMessageServiceImpl implements ISysMessageService {
      * @param userIds 用户ID集合
      * @param payload 消息推送体
      * @return 回填消息ID后的消息体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PushPayloadDTO storeUsers(List<Long> userIds, PushPayloadDTO payload) {

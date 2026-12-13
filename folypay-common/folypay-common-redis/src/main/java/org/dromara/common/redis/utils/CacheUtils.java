@@ -9,7 +9,8 @@ import org.springframework.cache.CacheManager;
 /**
  * 缓存操作工具类
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 @SuppressWarnings(value = {"unchecked"})
@@ -20,6 +21,8 @@ public class CacheUtils {
      *
      * @param cacheNames 缓存组名称
      * @param key        缓存key
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T get(String cacheNames, Object key) {
         Cache.ValueWrapper wrapper = getRequiredCache(cacheNames).get(key);
@@ -32,6 +35,8 @@ public class CacheUtils {
      * @param cacheNames 缓存组名称
      * @param key        缓存key
      * @param value      缓存值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void put(String cacheNames, Object key, Object value) {
         getRequiredCache(cacheNames).put(key, value);
@@ -42,6 +47,8 @@ public class CacheUtils {
      *
      * @param cacheNames 缓存组名称
      * @param key        缓存key
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void evict(String cacheNames, Object key) {
         getRequiredCache(cacheNames).evict(key);
@@ -51,6 +58,8 @@ public class CacheUtils {
      * 清空缓存值
      *
      * @param cacheNames 缓存组名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void clear(String cacheNames) {
         getRequiredCache(cacheNames).clear();
@@ -64,6 +73,12 @@ public class CacheUtils {
         return cache;
     }
 
+    /**
+     * CacheManagerHolder 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class CacheManagerHolder {
         private static final CacheManager CACHE_MANAGER = SpringUtils.getBean(CacheManager.class);
     }

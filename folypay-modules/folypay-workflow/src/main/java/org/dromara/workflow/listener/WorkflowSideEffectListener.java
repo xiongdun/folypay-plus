@@ -24,7 +24,8 @@ import java.util.List;
 /**
  * 工作流副作用事件监听器。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Component
@@ -41,6 +42,8 @@ public class WorkflowSideEffectListener {
      * 保存工作流抄送记录。
      *
      * @param event 工作流抄送事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void handleCopy(WorkflowCopyEvent event) {
@@ -51,6 +54,8 @@ public class WorkflowSideEffectListener {
      * 发送工作流待办消息。
      *
      * @param event 工作流待办消息事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void handleTaskMessage(WorkflowTaskMessageEvent event) {
@@ -61,6 +66,8 @@ public class WorkflowSideEffectListener {
      * 发送工作流结果消息。
      *
      * @param event 工作流结果消息事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void handleResultMessage(WorkflowResultMessageEvent event) {

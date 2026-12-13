@@ -19,13 +19,20 @@ import java.util.stream.IntStream;
  * Map任务 动态分配 只分片不关注结果
  * <a href="https://juejin.cn/post/7446362500478894106"></a>
  *
- * @author 老马
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 @Component
 @JobExecutor(name = "testMapJobAnnotation")
 public class TestMapJobAnnotation {
 
+    /**
+     * do job map execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @MapExecutor
     public ExecuteResult doJobMapExecute(MapArgs mapArgs, MapHandler mapHandler) {
         // 生成1~200数值并分片
@@ -40,6 +47,12 @@ public class TestMapJobAnnotation {
         return mapHandler.doMap(partition, "doCalc");
     }
 
+    /**
+     * do calc
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @MapExecutor(taskName = "doCalc")
     public ExecuteResult doCalc(MapArgs mapArgs) {
         List<Integer> sourceList = (List<Integer>) mapArgs.getMapResult();

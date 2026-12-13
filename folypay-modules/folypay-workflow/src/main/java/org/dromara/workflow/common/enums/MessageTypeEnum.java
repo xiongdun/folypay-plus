@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
 /**
  * 消息类型枚举
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -44,6 +45,8 @@ public enum MessageTypeEnum {
      *
      * @param code 消息类型code
      * @return MessageTypeEnum
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static MessageTypeEnum getByCode(String code) {
         return MESSAGE_TYPE_ENUM_MAP.getOrDefault(code, null);

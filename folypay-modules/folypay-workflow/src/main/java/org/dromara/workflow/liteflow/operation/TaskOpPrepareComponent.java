@@ -17,13 +17,20 @@ import org.dromara.workflow.domain.context.TaskOperationContext;
 /**
  * 准备任务操作参数。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
 @LiteflowComponent("taskOpPrepare")
 public class TaskOpPrepareComponent extends NodeComponent {
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         TaskOperationContext context = getContextBean(TaskOperationContext.class);

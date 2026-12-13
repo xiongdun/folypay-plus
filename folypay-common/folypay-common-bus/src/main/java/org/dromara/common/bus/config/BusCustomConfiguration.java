@@ -6,7 +6,8 @@ import org.springframework.cloud.bus.jackson.RemoteApplicationEventScan;
 /**
  * bus 配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @RemoteApplicationEventScan(basePackages = "${spring.cloud.bus.base-packages}")

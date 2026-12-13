@@ -5,7 +5,8 @@ import lombok.AllArgsConstructor;
 /**
  * 请求日志泛型
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AllArgsConstructor
 public enum RequestLogEnum {

@@ -11,7 +11,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 角色表 sys_role
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

@@ -10,7 +10,8 @@ import org.mapstruct.ReportingPolicy;
 /**
  * 字典类型转换器
  *
- * @author liyaoheng
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface SysDictTypeVoConvert extends BaseMapper<SysDictTypeVo, RemoteDictTypeVo> {

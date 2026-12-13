@@ -9,7 +9,8 @@ import org.dromara.common.core.utils.StringUtils;
 /**
  * 自定义字典值校验器
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class DictPatternValidator implements ConstraintValidator<DictPattern, String> {
 
@@ -27,6 +28,8 @@ public class DictPatternValidator implements ConstraintValidator<DictPattern, St
      * 初始化校验器，提取注解上的字典类型
      *
      * @param annotation 注解实例
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void initialize(DictPattern annotation) {
@@ -42,6 +45,8 @@ public class DictPatternValidator implements ConstraintValidator<DictPattern, St
      * @param value   被校验的字段值
      * @param context 校验上下文（可用于构建错误信息）
      * @return true 表示校验通过（合法字典值），false 表示不通过
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {

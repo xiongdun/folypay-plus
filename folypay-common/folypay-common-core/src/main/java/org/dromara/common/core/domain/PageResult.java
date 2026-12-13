@@ -11,7 +11,8 @@ import java.util.Collections;
 /**
  * 表格分页数据对象
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor
@@ -35,6 +36,8 @@ public class PageResult<T> implements Serializable {
      *
      * @param list  列表数据
      * @param total 总记录数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public PageResult(Collection<T> list, long total) {
         this.rows = emptyIfNull(list);
@@ -43,6 +46,9 @@ public class PageResult<T> implements Serializable {
 
     /**
      * 根据分页对象构建表格分页数据对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> PageResult<T> build(Collection<T> list, long total) {
         PageResult<T> rspData = new PageResult<>();
@@ -53,6 +59,9 @@ public class PageResult<T> implements Serializable {
 
     /**
      * 根据数据列表构建表格分页数据对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> PageResult<T> build(Collection<T> list) {
         PageResult<T> rspData = new PageResult<>();
@@ -64,6 +73,9 @@ public class PageResult<T> implements Serializable {
 
     /**
      * 构建表格分页数据对象
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> PageResult<T> build() {
         return new PageResult<>();

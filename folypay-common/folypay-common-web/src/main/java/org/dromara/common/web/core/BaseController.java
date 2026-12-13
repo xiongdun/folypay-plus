@@ -5,7 +5,8 @@ import org.dromara.common.core.domain.R;
 /**
  * web层通用数据处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class BaseController {
 

@@ -6,6 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.PageResult;
@@ -44,14 +45,14 @@ import java.util.Map;
 /**
  * 请假Service业务层处理
  *
- * @author may
- * @date 2023-07-21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
 @Service
 @Slf4j
-public class TestLeaveServiceImpl implements ITestLeaveService {
+public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave> implements ITestLeaveService {
 
     private final TestLeaveMapper leaveMapper;
     private final WorkflowService workflowService;
@@ -62,6 +63,8 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
      *
      * @param leaveDays 待判断的变量（可不传自行返回true或false）
      * @return boolean
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean eval(Integer leaveDays) {
         if (leaveDays < 2) {
@@ -72,6 +75,9 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
 
     /**
      * 查询请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public TestLeaveVo queryById(Long id) {
@@ -91,6 +97,9 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
 
     /**
      * 查询请假列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<TestLeaveVo> queryPageList(TestLeaveBo bo, PageQuery pageQuery) {
@@ -101,6 +110,9 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
 
     /**
      * 查询请假列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<TestLeaveVo> queryList(TestLeaveBo bo) {
@@ -119,6 +131,9 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
 
     /**
      * 新增请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public TestLeaveVo insertByBo(TestLeaveBo bo) {
@@ -137,6 +152,12 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
         return MapstructUtils.convert(add, TestLeaveVo.class);
     }
 
+    /**
+     * submit and flow start
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Transactional(rollbackFor = Exception.class)
     @Override
     public TestLeaveVo submitAndFlowStart(TestLeaveBo bo) {
@@ -170,6 +191,9 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
 
     /**
      * 修改请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public TestLeaveVo updateByBo(TestLeaveBo bo) {
@@ -180,6 +204,9 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
 
     /**
      * 批量删除请假
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -195,6 +222,8 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
      * 兼容演示流程 demo_ 与原请假流程 leave 前缀。
      *
      * @param processEvent 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener(condition = "#processEvent.flowCode.startsWith('demo') || #processEvent.flowCode.startsWith('leave')")
     public void processHandler(ProcessEvent processEvent) {
@@ -235,11 +264,13 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
      * 执行任务创建监听(也代表上一条任务完成事件)
      * 示例：也可通过  @EventListener(condition = "#processTaskEvent.flowCode=='leave1'")进行判断
      * 在方法中判断流程节点key
-     * if ("xxx".equals(processTaskEvent.getNodeCode())) {
+     * if (StringUtils.equals("xxx", processTaskEvent.getNodeCode())) {
      * //执行业务逻辑
      * }
      *
      * @param processTaskEvent 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener(condition = "#processTaskEvent.flowCode.startsWith('demo') || #processTaskEvent.flowCode.startsWith('leave')")
     public void processTaskHandler(ProcessTaskEvent processTaskEvent) {
@@ -252,6 +283,8 @@ public class TestLeaveServiceImpl implements ITestLeaveService {
      * 兼容演示流程 demo_ 与原请假流程 leave 前缀。
      *
      * @param processDeleteEvent 参数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener(condition = "#processDeleteEvent.flowCode.startsWith('demo') || #processDeleteEvent.flowCode.startsWith('leave')")
     public void processDeleteHandler(ProcessDeleteEvent processDeleteEvent) {

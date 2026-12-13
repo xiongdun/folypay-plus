@@ -13,12 +13,19 @@ import org.springframework.core.env.Environment;
 /**
  * 自定义负载均衡客户端配置
  *
- * @author LionLi
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @SuppressWarnings("all")
 @Configuration(proxyBeanMethods = false)
 public class CustomLoadBalanceClientConfiguration {
 
+    /**
+     * custom load balancer
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     @ConditionalOnBean(LoadBalancerClientFactory.class)
     public ReactorLoadBalancer<ServiceInstance> customLoadBalancer(Environment environment,

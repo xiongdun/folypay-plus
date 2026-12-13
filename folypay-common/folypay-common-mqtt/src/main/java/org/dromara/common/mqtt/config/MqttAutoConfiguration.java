@@ -25,17 +25,30 @@ import java.util.concurrent.TimeUnit;
  * 可执行下载其他mqtt服务端搭建
  * 也可使用 mica自带的server搭建 <a href="https://mica-mqtt.dreamlu.net/guide/spring/server.html">...</a>
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @ConditionalOnProperty(value = "mqtt.client.enabled", havingValue = "true")
 public class MqttAutoConfiguration {
 
+    /**
+     * mqtt client connect listener
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public MqttClientConnectListener mqttClientConnectListener(MqttClientCreator mqttClientCreator) {
         return new MqttClientConnectListener(mqttClientCreator);
     }
 
+    /**
+     * mqtt client global message listener
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public MqttClientGlobalMessageListener mqttClientGlobalMessageListener() {
         return new MqttClientGlobalMessageListener();
@@ -43,6 +56,9 @@ public class MqttAutoConfiguration {
 
     /**
      * 客户端使用虚拟线程配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public MqttClientCustomizer mqttClientCustomizer() {

@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * 操作日志记录表 oper_log
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @NoArgsConstructor

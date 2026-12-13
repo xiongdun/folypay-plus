@@ -10,6 +10,12 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * TranslationInterfaceTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("TranslationInterface 单元测试")
 class TranslationInterfaceTest {
 

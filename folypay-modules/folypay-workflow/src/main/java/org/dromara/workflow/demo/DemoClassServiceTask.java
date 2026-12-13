@@ -12,13 +12,20 @@ import org.springframework.stereotype.Component;
  * 节点配置 {@code node_config.serviceTask} 里写 {@code {"type":"class","handler":"本类全名"}}，
  * 引擎先按全名从容器取 Bean，取不到才反射新建实例，所以注册成 Bean 后可以注入其它服务。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
 @Component
 public class DemoClassServiceTask implements ServiceTaskHandler {
 
+    /**
+     * execute
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void execute(ServiceTaskContext context) {
         log.info("服务任务[class 模式]开始执行: instanceId={}, nodeCode={}, nodeName={}",

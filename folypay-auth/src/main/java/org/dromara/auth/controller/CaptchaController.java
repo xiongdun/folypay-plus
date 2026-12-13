@@ -30,7 +30,8 @@ import java.time.Duration;
 /**
  * 验证码操作处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Validated
@@ -42,6 +43,9 @@ public class CaptchaController {
 
     /**
      * 生成验证码
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @GetMapping("/code")
     public R<CaptchaVo> getCode() {
@@ -57,6 +61,9 @@ public class CaptchaController {
     /**
      * 生成验证码
      * 独立方法避免验证码关闭之后仍然走限流
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     public CaptchaVo getCodeImpl() {
@@ -66,7 +73,7 @@ public class CaptchaController {
         // 生成验证码
         String captchaType = captchaProperties.getType();
         CodeGenerator codeGenerator;
-        if ("math".equals(captchaType)) {
+        if (StringUtils.equals("math", captchaType)) {
             codeGenerator = new MathGenerator(captchaProperties.getNumberLength(), false);
         } else {
             codeGenerator = new RandomGenerator(captchaProperties.getCharLength());
@@ -78,7 +85,7 @@ public class CaptchaController {
         captcha.createCode();
         // 如果是数学验证码，使用SpEL表达式处理验证码结果
         String code = captcha.getCode();
-        if ("math".equals(captchaType)) {
+        if (StringUtils.equals("math", captchaType)) {
             ExpressionParser parser = new SpelExpressionParser();
             Expression exp = parser.parseExpression(StringUtils.remove(code, "="));
             code = exp.getValue(String.class);

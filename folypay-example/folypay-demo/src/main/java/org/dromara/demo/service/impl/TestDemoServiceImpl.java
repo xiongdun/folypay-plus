@@ -4,6 +4,7 @@ import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.exception.ServiceException;
@@ -23,20 +24,32 @@ import java.util.Map;
 /**
  * 测试单表Service业务层处理
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
-public class TestDemoServiceImpl implements ITestDemoService {
+public class TestDemoServiceImpl extends ServiceImpl<TestDemoMapper, TestDemo> implements ITestDemoService {
 
     private final TestDemoMapper demoMapper;
 
+    /**
+     * query by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public TestDemoVo queryById(Long id) {
         return demoMapper.selectVoById(id);
     }
 
+    /**
+     * query page list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public PageResult<TestDemoVo> queryPageList(TestDemoBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<TestDemo> lqw = buildQueryWrapper(bo);
@@ -46,6 +59,9 @@ public class TestDemoServiceImpl implements ITestDemoService {
 
     /**
      * 自定义分页查询
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<TestDemoVo> customPageList(TestDemoBo bo, PageQuery pageQuery) {
@@ -54,6 +70,12 @@ public class TestDemoServiceImpl implements ITestDemoService {
         return PageResult.build(result.getRecords(), result.getTotal());
     }
 
+    /**
+     * query list
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<TestDemoVo> queryList(TestDemoBo bo) {
         return demoMapper.selectVoList(buildQueryWrapper(bo));
@@ -72,6 +94,12 @@ public class TestDemoServiceImpl implements ITestDemoService {
         return lqw;
     }
 
+    /**
+     * insert by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean insertByBo(TestDemoBo bo) {
         TestDemo add = BeanUtil.toBean(bo, TestDemo.class);
@@ -83,6 +111,12 @@ public class TestDemoServiceImpl implements ITestDemoService {
         return flag;
     }
 
+    /**
+     * update by bo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean updateByBo(TestDemoBo bo) {
         TestDemo update = BeanUtil.toBean(bo, TestDemo.class);
@@ -99,6 +133,12 @@ public class TestDemoServiceImpl implements ITestDemoService {
         //TODO 做一些数据校验,如唯一约束
     }
 
+    /**
+     * delete with valid by ids
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
         if (isValid) {
@@ -111,6 +151,12 @@ public class TestDemoServiceImpl implements ITestDemoService {
         return demoMapper.deleteByIds(ids) > 0;
     }
 
+    /**
+     * save batch
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Boolean saveBatch(List<TestDemo> list) {
         return demoMapper.insertBatch(list);

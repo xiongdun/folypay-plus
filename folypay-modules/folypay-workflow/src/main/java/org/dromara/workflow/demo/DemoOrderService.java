@@ -14,7 +14,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * "resultVariable":"orderNo"}}，{@code #execution} 就是引擎传入的 {@link ServiceTaskContext}，
  * 返回值按 {@code resultVariable} 写回流程变量。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -31,6 +32,8 @@ public class DemoOrderService {
      *
      * @param context 服务任务上下文
      * @return 示例单号
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String createOrder(ServiceTaskContext context) {
         log.info("服务任务[expression 模式]开始执行: instanceId={}, nodeCode={}",
@@ -48,6 +51,8 @@ public class DemoOrderService {
      *
      * @param context 服务任务上下文
      * @return 天数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Integer evalDay(ServiceTaskContext context) {
         Object inputDay = context.getVariable("inputDay");

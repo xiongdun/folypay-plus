@@ -8,7 +8,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 权限安全配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Configuration
 public class SecurityConfig {
@@ -18,6 +19,12 @@ public class SecurityConfig {
     @Value("${spring.cloud.nacos.discovery.metadata.userpassword}")
     private String password;
 
+    /**
+     * actuator filter registration bean
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public FilterRegistrationBean<ActuatorAuthFilter> actuatorFilterRegistrationBean() {
         FilterRegistrationBean<ActuatorAuthFilter> registrationBean = new FilterRegistrationBean<>();

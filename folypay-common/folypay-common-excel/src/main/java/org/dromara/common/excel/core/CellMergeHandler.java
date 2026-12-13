@@ -10,6 +10,7 @@ import org.apache.fesod.sheet.annotation.ExcelProperty;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.dromara.common.core.utils.reflect.ReflectUtils;
 import org.dromara.common.excel.annotation.CellMerge;
+import org.dromara.common.core.utils.StringUtils;
 
 import java.lang.reflect.Field;
 import java.util.*;
@@ -17,7 +18,8 @@ import java.util.*;
 /**
  * 单元格合并处理器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class CellMergeHandler {
 
@@ -40,6 +42,8 @@ public class CellMergeHandler {
      *
      * @param rows 数据行
      * @return 单元格合并区域列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SneakyThrows
     public List<CellRangeAddress> handle(List<?> rows) {
@@ -113,7 +117,7 @@ public class CellMergeHandler {
     private Map<Field, FieldColumnIndex> getFieldColumnIndexMap(Class<?> clazz) {
         boolean annotationPresent = clazz.isAnnotationPresent(ExcelIgnoreUnannotated.class);
         Field[] fields = ReflectUtils.getFields(clazz, field -> {
-            if ("serialVersionUID".equals(field.getName())) {
+            if (StringUtils.equals("serialVersionUID", field.getName())) {
                 return false;
             }
             if (field.isAnnotationPresent(ExcelIgnore.class)) {
@@ -173,6 +177,9 @@ public class CellMergeHandler {
 
     /**
      * 单元格合并
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     record RepeatCell(Object value, int current) {
         static RepeatCell of(Object value, int current) {
@@ -182,6 +189,9 @@ public class CellMergeHandler {
 
     /**
      * 字段列索引和合并注解信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     record FieldColumnIndex(int colIndex, CellMerge cellMerge) {
         static FieldColumnIndex of(int colIndex, CellMerge cellMerge) {
@@ -195,6 +205,8 @@ public class CellMergeHandler {
      * @param hasTitle 是否合并标题
      * @param rowIndex 行索引
      * @return 单元格合并处理器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static CellMergeHandler of(final boolean hasTitle, final int rowIndex) {
         return new CellMergeHandler(hasTitle, rowIndex);
@@ -205,6 +217,8 @@ public class CellMergeHandler {
      *
      * @param hasTitle 是否合并标题
      * @return 单元格合并处理器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static CellMergeHandler of(final boolean hasTitle) {
         return new CellMergeHandler(hasTitle);
@@ -214,6 +228,8 @@ public class CellMergeHandler {
      * 创建一个单元格合并处理器实例（默认不合并标题）
      *
      * @return 单元格合并处理器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static CellMergeHandler of() {
         return new CellMergeHandler(false);

@@ -28,7 +28,8 @@ import java.util.Map;
 /**
  * 代码生成 操作处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -44,6 +45,8 @@ public class GenController extends BaseController {
      * @param genTable  查询条件
      * @param pageQuery 分页参数
      * @return 代码生成列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:list")
     @GetMapping("/list")
@@ -56,6 +59,8 @@ public class GenController extends BaseController {
      *
      * @param tableId 表ID
      * @return 表与字段信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @RepeatSubmit()
     @SaCheckPermission("tool:gen:query")
@@ -75,6 +80,8 @@ public class GenController extends BaseController {
      * @param genTable  查询条件
      * @param pageQuery 分页参数
      * @return 数据库表列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:list")
     @GetMapping("/db/list")
@@ -87,6 +94,8 @@ public class GenController extends BaseController {
      *
      * @param tableId 表ID
      * @return 字段列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:list")
     @GetMapping(value = "/column/{tableId}")
@@ -101,6 +110,8 @@ public class GenController extends BaseController {
      * @param tables   表名串
      * @param dataName 数据源名称
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:import")
     @Log(title = "代码生成", businessType = BusinessType.IMPORT)
@@ -120,6 +131,8 @@ public class GenController extends BaseController {
      *
      * @param genTable 业务配置
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:edit")
     @Log(title = "代码生成", businessType = BusinessType.UPDATE)
@@ -136,6 +149,8 @@ public class GenController extends BaseController {
      *
      * @param tableIds 表ID串
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:remove")
     @Log(title = "代码生成", businessType = BusinessType.DELETE)
@@ -150,6 +165,8 @@ public class GenController extends BaseController {
      *
      * @param tableId 表ID
      * @return 模板路径与生成代码内容映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:preview")
     @GetMapping("/preview/{tableId}")
@@ -163,6 +180,8 @@ public class GenController extends BaseController {
      *
      * @param response HTTP 响应
      * @param tableId  表ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:code")
     @Log(title = "代码生成", businessType = BusinessType.GENCODE)
@@ -177,6 +196,8 @@ public class GenController extends BaseController {
      *
      * @param tableId 表ID
      * @return 操作结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:edit")
     @Log(title = "代码生成", businessType = BusinessType.UPDATE)
@@ -192,6 +213,8 @@ public class GenController extends BaseController {
      *
      * @param response   HTTP 响应
      * @param tableIdStr 表ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:code")
     @Log(title = "代码生成", businessType = BusinessType.GENCODE)
@@ -222,6 +245,8 @@ public class GenController extends BaseController {
      * 查询当前可用数据源名称列表。
      *
      * @return 数据源名称集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("tool:gen:list")
     @GetMapping(value = "/getDataNames")

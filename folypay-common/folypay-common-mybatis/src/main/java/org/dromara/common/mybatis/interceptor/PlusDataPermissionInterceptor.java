@@ -29,8 +29,9 @@ import java.util.List;
 /**
  * 数据权限拦截器
  *
- * @author Lion Li
+ * @author xiongdun
  * @version 3.5.0
+ * @since 2026/12/12
  */
 @Slf4j
 public class PlusDataPermissionInterceptor extends BaseMultiTableInnerInterceptor implements InnerInterceptor {
@@ -47,6 +48,8 @@ public class PlusDataPermissionInterceptor extends BaseMultiTableInnerIntercepto
      * @param resultHandler 结果处理器
      * @param boundSql      绑定的 SQL 对象
      * @throws SQLException 如果发生 SQL 异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void beforeQuery(Executor executor, MappedStatement ms, Object parameter, RowBounds rowBounds, ResultHandler resultHandler, BoundSql boundSql) throws SQLException {
@@ -69,6 +72,8 @@ public class PlusDataPermissionInterceptor extends BaseMultiTableInnerIntercepto
      * @param sh                 MyBatis StatementHandler 对象
      * @param connection         数据库连接对象
      * @param transactionTimeout 事务超时时间
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void beforePrepare(StatementHandler sh, Connection connection, Integer transactionTimeout) {
@@ -161,6 +166,8 @@ public class PlusDataPermissionInterceptor extends BaseMultiTableInnerIntercepto
      * @param where        WHERE 条件表达式
      * @param whereSegment WHERE 条件片段
      * @return 构建的表达式
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Expression buildTableExpression(Table table, Expression where, String whereSegment) {

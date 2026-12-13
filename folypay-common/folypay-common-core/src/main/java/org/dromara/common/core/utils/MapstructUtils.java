@@ -14,7 +14,8 @@ import java.util.Map;
  * Mapstruct 工具类
  * <p>参考文档：<a href="https://mapstruct.plus/introduction/quick-start.html">mapstruct-plus</a></p>
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class MapstructUtils {
@@ -27,6 +28,8 @@ public class MapstructUtils {
      * @param source 数据来源实体
      * @param desc   描述对象 转换后的对象
      * @return desc
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T, V> V convert(T source, Class<V> desc) {
         if (ObjectUtil.isNull(source)) {
@@ -44,6 +47,8 @@ public class MapstructUtils {
      * @param source 数据来源实体
      * @param desc   转换后的对象
      * @return desc
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T, V> V convert(T source, V desc) {
         if (ObjectUtil.isNull(source)) {
@@ -61,6 +66,8 @@ public class MapstructUtils {
      * @param sourceList 数据来源实体列表
      * @param desc       描述对象 转换后的对象
      * @return desc
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T, V> List<V> convert(List<T> sourceList, Class<V> desc) {
         if (ObjectUtil.isNull(sourceList)) {
@@ -78,6 +85,8 @@ public class MapstructUtils {
      * @param map       数据来源
      * @param beanClass bean类
      * @return bean对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static <T> T convert(Map<String, Object> map, Class<T> beanClass) {
         if (MapUtil.isEmpty(map)) {

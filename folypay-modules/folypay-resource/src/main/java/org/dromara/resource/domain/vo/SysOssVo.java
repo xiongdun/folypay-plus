@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * OSS对象存储视图对象 sys_oss
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @AutoMapper(target = SysOss.class)

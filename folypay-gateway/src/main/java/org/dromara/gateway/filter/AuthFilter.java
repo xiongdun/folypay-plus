@@ -25,7 +25,8 @@ import java.util.List;
 /**
  * [Sa-Token 权限认证] 过滤器配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Configuration
 public class AuthFilter {
@@ -34,12 +35,21 @@ public class AuthFilter {
 
     private final IgnoreWhiteProperties ignoreWhite;
 
+    /**
+     * auth filter
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public AuthFilter(IgnoreWhiteProperties ignoreWhite) {
         this.ignoreWhite = ignoreWhite;
     }
 
     /**
      * 注册 Sa-Token 全局过滤器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SaServletFilter authSaServletFilter() {
@@ -78,6 +88,8 @@ public class AuthFilter {
      * 为 actuator 健康检查接口配置 Basic Auth 鉴权过滤器。
      *
      * @return Sa-Token Servlet 过滤器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SaServletFilter getSaServletFilter() {

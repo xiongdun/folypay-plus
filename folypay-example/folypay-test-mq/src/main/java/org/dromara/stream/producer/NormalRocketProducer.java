@@ -8,9 +8,15 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Component;
 
 /**
- * @author xbhog
- * @date 2024/06/01 16:49
+ * @author xiongdun
+ * @since 2026/12/12
  **/
+/**
+ * NormalRocketProducer 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @Component
 public class NormalRocketProducer {
@@ -18,6 +24,12 @@ public class NormalRocketProducer {
     @Autowired
     private RocketMQTemplate rocketMQTemplate;
 
+    /**
+     * send message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public void sendMessage() {
         // 发送普通消息
         // rocketMQTemplate.convertAndSend("test-topic", "test");

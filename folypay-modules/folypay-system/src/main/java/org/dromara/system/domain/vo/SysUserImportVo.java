@@ -16,12 +16,18 @@ import java.io.Serializable;
 /**
  * 用户对象导入VO
  *
- * @author Lion Li
+ * @author xiongdun
  */
 
 @Data
 @NoArgsConstructor
 // @Accessors(chain = true) // 导入不允许使用 会找不到set方法
+/**
+ * SysUserImportVo 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 public class SysUserImportVo implements Serializable {
 
     @Serial

@@ -25,8 +25,8 @@ import java.util.List;
 /**
  * 启动定时任务
  *
- * @author dhb52
- * @since 2024/3/12
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @EnableConfigurationProperties(SnailJobServerProperties.class)
@@ -40,6 +40,12 @@ public class SnailJobConfig {
     @Autowired
     private DiscoveryClient discoveryClient;
 
+    /**
+     * on starting
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @EventListener(SnailClientStartingEvent.class)
     public void onStarting(SnailClientStartingEvent event) {
         // 从 nacos 获取 server 服务连接
@@ -48,6 +54,12 @@ public class SnailJobConfig {
         registerLogging();
     }
 
+    /**
+     * on reconnect
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @EventListener(SnailChannelReconnectEvent.class)
     public void onReconnect(SnailChannelReconnectEvent event) {
         // 连接中断 重新从 nacos 获取存活的服务连接(高可用配置)

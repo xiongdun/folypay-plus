@@ -7,8 +7,8 @@ import org.dromara.workflow.domain.vo.FlowSpelVo;
 /**
  * 流程spel表达式定义Mapper接口
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface FlwSpelMapper extends BaseMapperPlus<FlowSpel, FlowSpelVo> {
 

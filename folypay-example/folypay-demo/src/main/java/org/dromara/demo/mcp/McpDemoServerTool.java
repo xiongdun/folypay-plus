@@ -23,7 +23,8 @@ import java.util.List;
  * 真实业务中不要在 MCP 工具里直接访问 Mapper，应继续调用业务 Service，
  * 并保留权限、租户、脱敏、审计和幂等规则。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 public class McpDemoServerTool {
@@ -33,6 +34,8 @@ public class McpDemoServerTool {
      *
      * @param id 业务主键
      * @return 演示数据
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @McpTool(name = "demo_get_data", description = "根据业务主键查询演示数据")
     public McpDemoData getData(@McpToolParam(description = "业务主键") String id) {
@@ -44,6 +47,8 @@ public class McpDemoServerTool {
      *
      * @param limit 返回条数
      * @return 演示数据列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @McpTool(name = "demo_list_data", description = "查询演示数据列表")
     public List<McpDemoData> listData(@McpToolParam(description = "返回条数") Integer limit) {
@@ -64,6 +69,12 @@ public class McpDemoServerTool {
         description = "演示模块摘要资源",
         mimeType = "text/plain"
     )
+    /**
+     * summary
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public String summary() {
         return "folypay-demo MCP resource summary";
     }
@@ -71,7 +82,8 @@ public class McpDemoServerTool {
     /**
      * MCP 演示数据。
      *
-     * @author Lion Li
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public record McpDemoData(
         String id,

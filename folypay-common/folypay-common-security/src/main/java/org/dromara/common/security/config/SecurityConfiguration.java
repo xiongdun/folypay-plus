@@ -20,13 +20,17 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * 权限安全配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 public class SecurityConfiguration implements WebMvcConfigurer {
 
     /**
      * 注册sa-token的拦截器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -36,6 +40,9 @@ public class SecurityConfiguration implements WebMvcConfigurer {
 
     /**
      * 校验是否从网关转发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SaServletFilter getSaServletFilter() {
@@ -55,6 +62,9 @@ public class SecurityConfiguration implements WebMvcConfigurer {
 
     /**
      * 对 actuator 健康检查接口 做账号密码鉴权
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SaServletFilter actuatorFilter() {

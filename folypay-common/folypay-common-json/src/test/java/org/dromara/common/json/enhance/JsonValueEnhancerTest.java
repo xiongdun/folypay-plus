@@ -16,7 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.dromara.common.core.utils.StringUtils;
 
+/**
+ * JsonValueEnhancerTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("JsonValueEnhancer 单元测试")
 class JsonValueEnhancerTest {
 
@@ -95,12 +102,30 @@ class JsonValueEnhancerTest {
         assertFalse(new JsonValueEnhancer(mapper, List.of()).supports(JacksonJsonHttpMessageConverter.class));
     }
 
+    /**
+     * Payload 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record Payload(String secret, List<Child> children, Object[] values, String replacement) {
     }
 
+    /**
+     * Child 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record Child(String secret) {
     }
 
+    /**
+     * RecordingProcessor 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class RecordingProcessor implements JsonFieldProcessor {
 
         private final boolean enabled;
@@ -122,11 +147,13 @@ class JsonValueEnhancerTest {
          *
          * @param fieldContext 字段上下文
          * @return 是否处理当前字段
+         * @author xiongdun
+         * @since 2026/12/12
          */
         @Override
         public boolean supports(JsonFieldContext fieldContext) {
-            return enabled && ("secret".equals(fieldContext.propertyName())
-                || "replacement".equals(fieldContext.propertyName()));
+            return enabled && (StringUtils.equals("secret", fieldContext.propertyName())
+                || StringUtils.equals("replacement", fieldContext.propertyName()));
         }
 
         /**
@@ -134,6 +161,8 @@ class JsonValueEnhancerTest {
          *
          * @param fieldContext 字段上下文
          * @param context      增强上下文
+         * @author xiongdun
+         * @since 2026/12/12
          */
         @Override
         public void collect(JsonFieldContext fieldContext, JsonEnhancementContext context) {
@@ -146,6 +175,8 @@ class JsonValueEnhancerTest {
          * 记录预处理次数并写入跨阶段属性。
          *
          * @param context 增强上下文
+         * @author xiongdun
+         * @since 2026/12/12
          */
         @Override
         public void prepare(JsonEnhancementContext context) {
@@ -160,12 +191,14 @@ class JsonValueEnhancerTest {
          * @param value        当前字段值
          * @param context      增强上下文
          * @return 增强后的字段值
+         * @author xiongdun
+         * @since 2026/12/12
          */
         @Override
         public Object process(JsonFieldContext fieldContext, Object value, JsonEnhancementContext context) {
             processCalls++;
             assertTrue(context.containsAttribute("prepared"));
-            if ("replacement".equals(fieldContext.propertyName())) {
+            if (StringUtils.equals("replacement", fieldContext.propertyName())) {
                 return value == null ? null : new Child(String.valueOf(value));
             }
             return value == null ? null : String.valueOf(value).toUpperCase();

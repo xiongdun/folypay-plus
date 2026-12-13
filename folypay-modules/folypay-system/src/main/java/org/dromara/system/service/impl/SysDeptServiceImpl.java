@@ -6,6 +6,7 @@ import cn.hutool.core.lang.tree.Tree;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.constant.CacheNames;
 import org.dromara.common.core.constant.SystemConstants;
@@ -17,6 +18,7 @@ import org.dromara.common.mybatis.core.query.LambdaQueryBuilder;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
 import org.dromara.common.redis.utils.CacheUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.system.domain.SysDept;
 import org.dromara.system.domain.SysRole;
 import org.dromara.system.domain.SysUser;
@@ -40,11 +42,12 @@ import java.util.Map;
 /**
  * 部门管理 服务实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
-public class SysDeptServiceImpl implements ISysDeptService {
+public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> implements ISysDeptService {
 
     private final SysDeptMapper deptMapper;
     private final SysRoleMapper roleMapper;
@@ -56,6 +59,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      * @param dept      部门信息
      * @param pageQuery 分页对象
      * @return 部门信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysDeptVo> selectPageDeptList(SysDeptBo dept, PageQuery pageQuery) {
@@ -68,6 +73,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param dept 部门信息
      * @return 部门信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysDeptVo> selectDeptList(SysDeptBo dept) {
@@ -80,6 +87,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param bo 部门信息
      * @return 部门树信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Tree<Long>> selectDeptTreeList(SysDeptBo bo) {
@@ -113,6 +122,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param depts 部门列表
      * @return 下拉树结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Tree<Long>> buildDeptTreeSelect(List<SysDeptVo> depts) {
@@ -128,7 +139,7 @@ public class SysDeptServiceImpl implements ISysDeptService {
                 .setParentId(node.getParentId())
                 .setName(node.getDeptName())
                 .setWeight(node.getOrderNum())
-                .putExtra("disabled", SystemConstants.DISABLE.equals(node.getStatus()))
+                .putExtra("disabled",StringUtils.equals(SystemConstants.DISABLE, node.getStatus()))
         );
     }
 
@@ -137,6 +148,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param roleId 角色ID
      * @return 选中部门列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectDeptListByRoleId(Long roleId) {
@@ -149,6 +162,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param deptId 部门ID
      * @return 部门信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_DEPT, key = "#deptId")
     @Override
@@ -170,6 +185,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param deptIds 部门id串
      * @return 部门列表信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysDeptVo> selectDeptByIds(List<Long> deptIds) {
@@ -187,6 +204,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param deptIds 部门ID串逗号分隔
      * @return 部门名称串逗号分隔
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String selectDeptNameByIds(String deptIds) {
@@ -205,6 +224,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param deptId 部门ID
      * @return 子部门数
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public long selectNormalChildrenDeptById(Long deptId) {
@@ -219,6 +240,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param deptId 部门ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean hasChildByDeptId(Long deptId) {
@@ -230,6 +253,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param deptId 部门ID
      * @return 结果 true 存在 false 不存在
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkDeptExistUser(Long deptId) {
@@ -241,6 +266,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param dept 部门信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkDeptNameUnique(SysDeptBo dept) {
@@ -256,6 +283,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      * 校验部门是否有数据权限
      *
      * @param deptId 部门id
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void checkDeptDataScope(Long deptId) {
@@ -275,6 +304,8 @@ public class SysDeptServiceImpl implements ISysDeptService {
      *
      * @param bo 部门信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, allEntries = true)
     @Override
@@ -284,7 +315,7 @@ public class SysDeptServiceImpl implements ISysDeptService {
         if (ObjectUtil.isNull(info)) {
             throw new ServiceException("父部门不存在");
         }
-        if (!SystemConstants.NORMAL.equals(info.getStatus())) {
+        if (StringUtils.notEquals(SystemConstants.NORMAL, info.getStatus())) {
             throw new ServiceException("部门停用，不允许新增");
         }
         SysDept dept = MapstructUtils.convert(bo, SysDept.class);
@@ -302,6 +333,12 @@ public class SysDeptServiceImpl implements ISysDeptService {
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT, key = "#bo.deptId"),
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, allEntries = true)
     })
+    /**
+     * update dept
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int updateDept(SysDeptBo bo) {
@@ -325,7 +362,7 @@ public class SysDeptServiceImpl implements ISysDeptService {
         }
         int result = deptMapper.updateById(dept);
         // 如果部门状态为启用，且部门祖级列表不为空，且部门祖级列表不等于根部门祖级列表（如果部门祖级列表不等于根部门祖级列表，则说明存在上级部门）
-        if (SystemConstants.NORMAL.equals(dept.getStatus())
+        if (StringUtils.equals(SystemConstants.NORMAL, dept.getStatus())
             && StringUtils.isNotEmpty(dept.getAncestors())
             && !StringUtils.equals(SystemConstants.ROOT_DEPT_ANCESTORS, dept.getAncestors())) {
             // 如果该部门是启用状态，则启用该部门的所有上级部门
@@ -381,6 +418,12 @@ public class SysDeptServiceImpl implements ISysDeptService {
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT, key = "#deptId"),
         @CacheEvict(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, allEntries = true)
     })
+    /**
+     * delete dept by id
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public int deleteDeptById(Long deptId) {
         return deptMapper.deleteById(deptId);

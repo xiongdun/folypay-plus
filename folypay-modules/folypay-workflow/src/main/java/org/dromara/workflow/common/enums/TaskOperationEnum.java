@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
 /**
  * 任务操作类型枚举
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Getter
 @AllArgsConstructor
@@ -45,6 +46,9 @@ public enum TaskOperationEnum {
 
     /**
      * 根据 code 获取枚举
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static TaskOperationEnum getByCode(String code) {
         return CODE_MAP.get(code);

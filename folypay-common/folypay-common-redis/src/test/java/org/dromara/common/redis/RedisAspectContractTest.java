@@ -57,6 +57,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * RedisAspectContractTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("Redis 基础设施契约单元测试")
 class RedisAspectContractTest {
 
@@ -508,6 +514,12 @@ class RedisAspectContractTest {
         return method.getAnnotation(annotationType);
     }
 
+    /**
+     * AnnotatedEndpoints 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class AnnotatedEndpoints {
 
         /**

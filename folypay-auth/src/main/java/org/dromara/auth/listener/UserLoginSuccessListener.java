@@ -26,7 +26,8 @@ import java.time.Duration;
 /**
  * 用户登录成功监听器。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @Slf4j
@@ -39,6 +40,8 @@ public class UserLoginSuccessListener {
      * 登录成功后记录在线信息、登录日志与最近登录信息。
      *
      * @param event 用户登录成功事件
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @EventListener
     public void handleLoginSuccess(UserLoginSuccessEvent event) {

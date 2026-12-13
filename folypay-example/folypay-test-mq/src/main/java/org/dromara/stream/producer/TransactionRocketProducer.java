@@ -14,9 +14,15 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * @author xbhog
- * @date 2024/06/01 16:54
+ * @author xiongdun
+ * @since 2026/12/12
  **/
+/**
+ * TransactionRocketProducer 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @Component
 public class TransactionRocketProducer {
@@ -24,6 +30,12 @@ public class TransactionRocketProducer {
     @Autowired
     private RocketMQTemplate rocketMQTemplate;
 
+    /**
+     * send transaction message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public void sendTransactionMessage() {
         List<String> tags = Arrays.asList("TAG-1", "TAG-2", "TAG-3");
         for (int i = 0; i < 3; i++) {

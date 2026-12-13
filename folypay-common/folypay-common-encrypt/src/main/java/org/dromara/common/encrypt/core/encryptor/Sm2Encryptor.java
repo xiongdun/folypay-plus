@@ -9,13 +9,20 @@ import org.dromara.common.encrypt.utils.EncryptUtils;
 /**
  * sm2算法实现
  *
- * @author 老马
+ * @author xiongdun
  * @version 4.6.0
+ * @since 2026/12/12
  */
 public class Sm2Encryptor extends AbstractEncryptor {
 
     private final EncryptContext context;
 
+    /**
+     * sm2 encryptor
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public Sm2Encryptor(EncryptContext context) {
         super(context);
         String privateKey = context.getPrivateKey();
@@ -28,6 +35,9 @@ public class Sm2Encryptor extends AbstractEncryptor {
 
     /**
      * 获得当前算法
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public AlgorithmType algorithm() {
@@ -39,6 +49,8 @@ public class Sm2Encryptor extends AbstractEncryptor {
      *
      * @param value      待加密字符串
      * @param encodeType 加密后的编码格式
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String encrypt(String value, EncodeType encodeType) {
@@ -53,6 +65,8 @@ public class Sm2Encryptor extends AbstractEncryptor {
      * 解密
      *
      * @param value 待加密字符串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public String decrypt(String value) {

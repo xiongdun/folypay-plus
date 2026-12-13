@@ -5,6 +5,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.crypto.SecureUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.CacheNames;
@@ -29,12 +30,13 @@ import java.util.function.UnaryOperator;
 /**
  * 客户端管理Service业务层处理
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class SysClientServiceImpl implements ISysClientService {
+public class SysClientServiceImpl extends ServiceImpl<SysClientMapper, SysClient> implements ISysClientService {
 
     private static final String CLIENT_RULE_SEPARATOR_REGEX = "[,;\\r\\n]+";
 
@@ -42,6 +44,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 查询客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysClientVo queryById(Long id) {
@@ -52,6 +57,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 查询客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_CLIENT, key = "#clientId")
     @Override
@@ -63,6 +71,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 查询客户端管理列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysClientVo> queryPageList(SysClientBo bo, PageQuery pageQuery) {
@@ -74,6 +85,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 查询客户端管理列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysClientVo> queryList(SysClientBo bo) {
@@ -95,6 +109,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 新增客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Boolean insertByBo(SysClientBo bo) {
@@ -115,6 +132,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 修改客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_CLIENT, key = "#bo.clientId")
     @Override
@@ -128,6 +148,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 修改状态
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_CLIENT, key = "#clientId")
     @Override
@@ -140,6 +163,9 @@ public class SysClientServiceImpl implements ISysClientService {
 
     /**
      * 批量删除客户端管理
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CacheEvict(cacheNames = CacheNames.SYS_CLIENT, allEntries = true)
     @Override
@@ -152,6 +178,8 @@ public class SysClientServiceImpl implements ISysClientService {
      *
      * @param client 客户端信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkClickKeyUnique(SysClientBo client) {

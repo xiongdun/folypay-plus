@@ -12,13 +12,17 @@ import java.util.List;
 /**
  * MCP 公共模块自动配置。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 public class McpAutoConfiguration {
 
     /**
      * MCP Client 通用操作模板。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @ConditionalOnBean(McpSyncClient.class)

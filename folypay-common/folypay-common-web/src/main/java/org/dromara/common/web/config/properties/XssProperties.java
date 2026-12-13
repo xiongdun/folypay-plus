@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * XSS跨站脚本配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @RefreshScope

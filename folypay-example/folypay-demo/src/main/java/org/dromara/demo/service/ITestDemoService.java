@@ -12,8 +12,8 @@ import java.util.List;
 /**
  * 测试单表Service接口
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ITestDemoService {
 

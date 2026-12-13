@@ -22,6 +22,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+/**
+ * FlwInstanceProgressTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class FlwInstanceProgressTest {
 
     @Test

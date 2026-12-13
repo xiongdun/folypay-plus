@@ -16,7 +16,8 @@ import java.util.*;
 /**
  * 用户权限处理
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -30,6 +31,8 @@ public class SysPermissionServiceImpl implements ISysPermissionService {
      *
      * @param userId 用户id
      * @return 角色权限信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> getRolePermission(Long userId) {
@@ -48,6 +51,8 @@ public class SysPermissionServiceImpl implements ISysPermissionService {
      *
      * @param userId 用户id
      * @return 菜单权限信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> getMenuPermission(Long userId) {
@@ -61,6 +66,12 @@ public class SysPermissionServiceImpl implements ISysPermissionService {
         return perms;
     }
 
+    /**
+     * get data scope role map
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Map<String, List<Long>> getDataScopeRoleMap(List<RoleDTO> roles) {
         if (CollUtil.isEmpty(roles)) {

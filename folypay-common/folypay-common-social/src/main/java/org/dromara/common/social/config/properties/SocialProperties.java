@@ -9,7 +9,8 @@ import java.util.Map;
 /**
  * Social 配置属性
  *
- * @author thiszhc
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @Component

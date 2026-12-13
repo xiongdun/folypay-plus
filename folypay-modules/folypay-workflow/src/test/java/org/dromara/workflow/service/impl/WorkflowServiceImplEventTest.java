@@ -24,6 +24,12 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * WorkflowServiceImplEventTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class WorkflowServiceImplEventTest {
 
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(null, null, null);

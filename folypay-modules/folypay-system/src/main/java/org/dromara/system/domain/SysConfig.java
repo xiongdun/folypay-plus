@@ -9,7 +9,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * 参数配置表 sys_config
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Data

@@ -3,7 +3,8 @@ package org.dromara.common.core.constant;
 /**
  * 系统常量信息
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface SystemConstants {
 

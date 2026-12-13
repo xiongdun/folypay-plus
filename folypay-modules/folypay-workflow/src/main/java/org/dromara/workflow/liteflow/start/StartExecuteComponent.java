@@ -27,7 +27,8 @@ import java.util.List;
 /**
  * 启动流程实例并构建返回结果。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -38,6 +39,12 @@ public class StartExecuteComponent extends NodeComponent {
     private final TaskService taskService;
     private final FlwInstanceBizExtMapper flwInstanceBizExtMapper;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         StartProcessContext context = getContextBean(StartProcessContext.class);

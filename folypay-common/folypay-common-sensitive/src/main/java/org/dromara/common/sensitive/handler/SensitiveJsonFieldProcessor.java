@@ -12,6 +12,9 @@ import org.springframework.core.annotation.Order;
 
 /**
  * 响应脱敏处理器。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Order(100)
@@ -20,11 +23,23 @@ public class SensitiveJsonFieldProcessor implements JsonFieldProcessor {
     @Autowired(required = false)
     private SensitiveService sensitiveService;
 
+    /**
+     * supports
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public boolean supports(JsonFieldContext fieldContext) {
         return fieldContext.getAnnotation(Sensitive.class) != null;
     }
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Object process(JsonFieldContext fieldContext, Object value, JsonEnhancementContext context) {
         Sensitive sensitive = fieldContext.getAnnotation(Sensitive.class);

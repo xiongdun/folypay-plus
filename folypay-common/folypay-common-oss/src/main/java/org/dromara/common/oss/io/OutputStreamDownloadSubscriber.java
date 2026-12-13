@@ -12,7 +12,8 @@ import java.util.function.Consumer;
 /**
  * 输出流下载订阅器
  *
- * @author 秋辞未寒
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class OutputStreamDownloadSubscriber implements Consumer<ByteBuffer>, AutoCloseable {
 
@@ -36,6 +37,12 @@ public class OutputStreamDownloadSubscriber implements Consumer<ByteBuffer>, Aut
         }
     }
 
+    /**
+     * accept
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void accept(ByteBuffer byteBuffer) {
         try {
@@ -47,6 +54,12 @@ public class OutputStreamDownloadSubscriber implements Consumer<ByteBuffer>, Aut
         }
     }
 
+    /**
+     * close
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void close() throws Exception {
         if (channel.isOpen() && allowAutoClose) {
@@ -59,6 +72,8 @@ public class OutputStreamDownloadSubscriber implements Consumer<ByteBuffer>, Aut
      *
      * @param out 输出流
      * @return 输出流下载订阅器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OutputStreamDownloadSubscriber create(OutputStream out) {
         return create(out, false);
@@ -70,6 +85,8 @@ public class OutputStreamDownloadSubscriber implements Consumer<ByteBuffer>, Aut
      * @param out            输出流
      * @param allowAutoClose 是否允许自动关闭流
      * @return 输出流下载订阅器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OutputStreamDownloadSubscriber create(OutputStream out, boolean allowAutoClose) {
         return new OutputStreamDownloadSubscriber(out, allowAutoClose);
@@ -80,6 +97,8 @@ public class OutputStreamDownloadSubscriber implements Consumer<ByteBuffer>, Aut
      *
      * @param channel 可写字节通道
      * @return 输出流下载订阅器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OutputStreamDownloadSubscriber create(WritableByteChannel channel) {
         return create(channel, false);
@@ -91,6 +110,8 @@ public class OutputStreamDownloadSubscriber implements Consumer<ByteBuffer>, Aut
      * @param channel        可写字节通道
      * @param allowAutoClose 是否允许自动关闭流
      * @return 输出流下载订阅器
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static OutputStreamDownloadSubscriber create(WritableByteChannel channel, boolean allowAutoClose) {
         return new OutputStreamDownloadSubscriber(channel, allowAutoClose);

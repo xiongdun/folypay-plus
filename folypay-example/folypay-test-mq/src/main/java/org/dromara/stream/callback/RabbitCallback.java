@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 /**
  * Rabbit回调
  *
- * @author JC
+ * @author xiongdun
+ * @since 2026/12/12
  */
 
 @Slf4j
@@ -23,6 +24,12 @@ public class RabbitCallback implements RabbitTemplate.ConfirmCallback, RabbitTem
     @Autowired
     private RabbitTemplate rabbitTemplate;
 
+    /**
+     * confirm
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void confirm(CorrelationData correlationData, boolean ack, String cause) {
         if (ack) {
@@ -33,6 +40,12 @@ public class RabbitCallback implements RabbitTemplate.ConfirmCallback, RabbitTem
         }
     }
 
+    /**
+     * returned message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void returnedMessage(ReturnedMessage returnedMessage) {
         log.error("消息返回: ReplyCode: {}, ReplyText: {}, Exchange: {}, RoutingKey: {}, Message: {}",

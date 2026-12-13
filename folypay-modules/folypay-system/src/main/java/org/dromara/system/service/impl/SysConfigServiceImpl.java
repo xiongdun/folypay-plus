@@ -4,6 +4,7 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.constant.CacheNames;
 import org.dromara.common.core.constant.SystemConstants;
@@ -30,11 +31,12 @@ import java.util.Map;
 /**
  * 参数配置 服务层实现
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
-public class SysConfigServiceImpl implements ISysConfigService {
+public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig> implements ISysConfigService {
 
     private final SysConfigMapper configMapper;
 
@@ -44,6 +46,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      * @param config    查询条件
      * @param pageQuery 分页参数
      * @return 参数配置分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysConfigVo> selectPageConfigList(SysConfigBo config, PageQuery pageQuery) {
@@ -57,6 +61,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      *
      * @param configId 参数配置ID
      * @return 参数配置信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysConfigVo selectConfigById(Long configId) {
@@ -68,6 +74,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      *
      * @param configKey 参数key
      * @return 参数键值
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Cacheable(cacheNames = CacheNames.SYS_CONFIG, key = "#configKey")
     @Override
@@ -80,6 +88,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      * 获取注册开关
      *
      * @return true开启，false关闭
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean selectRegisterEnabled() {
@@ -92,6 +102,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      *
      * @param config 参数配置信息
      * @return 参数配置集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysConfigVo> selectConfigList(SysConfigBo config) {
@@ -115,6 +127,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      *
      * @param bo 参数配置信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CachePut(cacheNames = CacheNames.SYS_CONFIG, key = "#bo.configKey")
     @Override
@@ -132,6 +146,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      *
      * @param bo 参数配置信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @CachePut(cacheNames = CacheNames.SYS_CONFIG, key = "#bo.configKey")
     @Override
@@ -160,6 +176,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      * 批量删除参数信息
      *
      * @param configIds 需要删除的参数ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void deleteConfigByIds(List<Long> configIds) {
@@ -175,6 +193,9 @@ public class SysConfigServiceImpl implements ISysConfigService {
 
     /**
      * 重置参数缓存数据
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void resetConfigCache() {
@@ -186,6 +207,8 @@ public class SysConfigServiceImpl implements ISysConfigService {
      *
      * @param config 参数配置信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkConfigKeyUnique(SysConfigBo config) {

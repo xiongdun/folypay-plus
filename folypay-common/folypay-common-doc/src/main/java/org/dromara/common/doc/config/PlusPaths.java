@@ -5,12 +5,16 @@ import io.swagger.v3.oas.models.Paths;
 /**
  * 单独使用一个类便于判断 解决springdoc路径拼接重复问题
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class PlusPaths extends Paths {
 
     /**
      * 构造路径缓存标记对象。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public PlusPaths() {
         super();

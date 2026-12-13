@@ -18,7 +18,8 @@ import java.io.IOException;
  * 转发请求头过滤器:
  * 1. 转发内部 same-token
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 15)

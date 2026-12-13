@@ -9,7 +9,8 @@ import org.hibernate.validator.constraints.Length;
 /**
  * 用户注册对象
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

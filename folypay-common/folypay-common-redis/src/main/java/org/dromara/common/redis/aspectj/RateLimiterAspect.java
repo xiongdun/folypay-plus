@@ -30,7 +30,8 @@ import java.lang.reflect.Method;
 /**
  * 限流处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Aspect
@@ -55,6 +56,8 @@ public class RateLimiterAspect {
      *
      * @param point       切点信息
      * @param rateLimiter 限流注解配置
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Before("@annotation(rateLimiter)")
     public void doBefore(JoinPoint point, RateLimiter rateLimiter) {

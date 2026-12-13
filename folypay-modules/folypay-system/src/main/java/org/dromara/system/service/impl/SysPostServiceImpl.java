@@ -3,6 +3,7 @@ package org.dromara.system.service.impl;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.constant.SystemConstants;
 import org.dromara.common.core.domain.PageResult;
@@ -28,11 +29,12 @@ import java.util.Map;
 /**
  * 岗位信息 服务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
-public class SysPostServiceImpl implements ISysPostService {
+public class SysPostServiceImpl extends ServiceImpl<SysPostMapper, SysPost> implements ISysPostService {
 
     private final SysPostMapper postMapper;
     private final SysDeptMapper deptMapper;
@@ -44,6 +46,8 @@ public class SysPostServiceImpl implements ISysPostService {
      * @param post      查询条件
      * @param pageQuery 分页参数
      * @return 岗位分页列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public PageResult<SysPostVo> selectPagePostList(SysPostBo post, PageQuery pageQuery) {
@@ -56,6 +60,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param post 岗位信息
      * @return 岗位信息集合
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysPostVo> selectPostList(SysPostBo post) {
@@ -67,6 +73,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param userId 用户ID
      * @return 岗位ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysPostVo> selectPostsByUserId(Long userId) {
@@ -105,6 +113,8 @@ public class SysPostServiceImpl implements ISysPostService {
      * 查询所有岗位
      *
      * @return 岗位列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysPostVo> selectPostAll() {
@@ -116,6 +126,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param postId 岗位ID
      * @return 角色对象信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysPostVo selectPostById(Long postId) {
@@ -127,6 +139,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param userId 用户ID
      * @return 选中岗位ID列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectPostListByUserId(Long userId) {
@@ -139,6 +153,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param postIds 岗位id串
      * @return 岗位列表信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysPostVo> selectPostByIds(List<Long> postIds) {
@@ -154,6 +170,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param post 岗位信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkPostNameUnique(SysPostBo post) {
@@ -170,6 +188,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param post 岗位信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkPostCodeUnique(SysPostBo post) {
@@ -185,6 +205,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param postId 岗位ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public long countUserPostById(Long postId) {
@@ -196,6 +218,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param deptId 部门id
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public long countPostByDeptId(Long deptId) {
@@ -207,6 +231,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param postId 岗位ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deletePostById(Long postId) {
@@ -218,6 +244,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param postIds 需要删除的岗位ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deletePostByIds(List<Long> postIds) {
@@ -235,6 +263,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param bo 岗位信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int insertPost(SysPostBo bo) {
@@ -247,6 +277,8 @@ public class SysPostServiceImpl implements ISysPostService {
      *
      * @param bo 岗位信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int updatePost(SysPostBo bo) {

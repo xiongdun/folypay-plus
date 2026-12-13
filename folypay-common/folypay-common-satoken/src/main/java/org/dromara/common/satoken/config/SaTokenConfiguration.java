@@ -15,12 +15,19 @@ import org.springframework.context.annotation.PropertySource;
 /**
  * Sa-Token 配置
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @PropertySource(value = "classpath:common-satoken.yml", factory = YmlPropertySourceFactory.class)
 public class SaTokenConfiguration {
 
+    /**
+     * get stp logic jwt
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Bean
     public StpLogic getStpLogicJwt() {
         return new StpLogicJwtForSimple();
@@ -28,6 +35,9 @@ public class SaTokenConfiguration {
 
     /**
      * 权限接口实现(使用bean注入方便用户替换)
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public StpInterface stpInterface() {
@@ -36,6 +46,9 @@ public class SaTokenConfiguration {
 
     /**
      * 自定义dao层存储
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SaTokenDao saTokenDao() {
@@ -44,6 +57,9 @@ public class SaTokenConfiguration {
 
     /**
      * 异常处理器
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public SaTokenExceptionHandler saTokenExceptionHandler() {

@@ -10,7 +10,8 @@ import java.io.Serial;
 /**
  * sse 特制异常
  *
- * @author LionLi
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -36,25 +37,55 @@ public final class SseException extends RuntimeException {
      */
     private String detailMessage;
 
+    /**
+     * sse exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SseException(String message) {
         this.message = message;
     }
 
+    /**
+     * sse exception
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SseException(String message, Integer code) {
         this.message = message;
         this.code = code;
     }
 
+    /**
+     * get message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getMessage() {
         return message;
     }
 
+    /**
+     * set message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SseException setMessage(String message) {
         this.message = message;
         return this;
     }
 
+    /**
+     * set detail message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SseException setDetailMessage(String detailMessage) {
         this.detailMessage = detailMessage;
         return this;

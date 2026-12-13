@@ -10,7 +10,8 @@ import org.springframework.context.annotation.Bean;
 /**
  * JavaMail 配置
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @EnableConfigurationProperties(MailProperties.class)
@@ -21,6 +22,8 @@ public class MailConfiguration {
      *
      * @param mailProperties 邮件配置属性
      * @return 邮件账户
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @ConditionalOnProperty(value = "mail.enabled", havingValue = "true")

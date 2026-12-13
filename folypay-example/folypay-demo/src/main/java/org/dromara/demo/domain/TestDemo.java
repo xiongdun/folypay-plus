@@ -10,8 +10,8 @@ import java.io.Serial;
 /**
  * 测试单表对象 test_demo
  *
- * @author Lion Li
- * @date 2021-07-26
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

@@ -17,6 +17,12 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * ExcelWriterWrapperTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("ExcelWriterWrapper 契约单元测试")
 class ExcelWriterWrapperTest {
 

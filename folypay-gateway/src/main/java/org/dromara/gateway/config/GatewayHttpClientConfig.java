@@ -14,7 +14,8 @@ import org.springframework.http.client.ClientHttpRequestFactory;
 /**
  * 网关 HttpClient5 配置
  *
- * @author FolyPay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Configuration
 @RequiredArgsConstructor
@@ -24,6 +25,9 @@ public class GatewayHttpClientConfig {
 
     /**
      * Gateway MVC 使用 RestClient 转发请求，此处提供 HttpClient5 请求工厂以调整连接池参数
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @RefreshScope

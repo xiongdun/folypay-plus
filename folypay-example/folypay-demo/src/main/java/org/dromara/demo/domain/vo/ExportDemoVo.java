@@ -18,7 +18,8 @@ import org.dromara.common.excel.convert.ExcelEnumConvert;
 /**
  * 带有下拉选的Excel导出
  *
- * @author Emil.Zhang
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @ExcelIgnoreUnannotated

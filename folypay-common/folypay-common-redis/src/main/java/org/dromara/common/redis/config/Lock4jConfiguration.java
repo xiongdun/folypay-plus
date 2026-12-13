@@ -12,7 +12,8 @@ import org.springframework.context.annotation.Role;
 /**
  * Lock4j 配置
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
 @AutoConfiguration(before = LockAutoConfiguration.class)
@@ -20,6 +21,9 @@ public class Lock4jConfiguration {
 
     /**
      * Lock4j 获取锁失败策略。
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)

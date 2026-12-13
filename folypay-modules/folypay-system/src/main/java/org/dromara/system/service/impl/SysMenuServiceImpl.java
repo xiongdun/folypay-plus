@@ -3,6 +3,7 @@ package org.dromara.system.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.tree.Tree;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.Constants;
@@ -30,12 +31,13 @@ import java.util.*;
 /**
  * 菜单 业务层处理
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RequiredArgsConstructor
 @Service
-public class SysMenuServiceImpl implements ISysMenuService {
+public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> implements ISysMenuService {
 
     private final SysMenuMapper menuMapper;
     private final SysRoleMapper roleMapper;
@@ -46,6 +48,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param userId 用户ID
      * @return 菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysMenuVo> selectMenuList(Long userId) {
@@ -58,6 +62,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      * @param menu   菜单筛选条件
      * @param userId 当前查询的用户主键
      * @return 菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysMenuVo> selectMenuList(SysMenuBo menu, Long userId) {
@@ -81,6 +87,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param userId 用户ID
      * @return 权限列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> selectMenuPermsByUserId(Long userId) {
@@ -92,6 +100,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param roleId 角色ID
      * @return 权限列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Set<String> selectMenuPermsByRoleId(Long roleId) {
@@ -103,6 +113,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param roleIds 角色ID列表
      * @return 角色权限映射
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Long, Set<String>> selectMenuPermsByRoleIds(Collection<Long> roleIds) {
@@ -114,6 +126,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param userId 用户ID
      * @return 按树结构组织的菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<SysMenu> selectMenuTreeByUserId(Long userId) {
@@ -145,6 +159,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param roleId 角色ID
      * @return 选中菜单列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Long> selectMenuListByRoleId(Long roleId) {
@@ -158,6 +174,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menus 菜单列表
      * @return 路由列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<RouterVo> buildMenus(List<SysMenu> menus) {
@@ -168,7 +186,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
         for (SysMenu menu : menus) {
             String name = menu.getRouteName() + menu.getMenuId();
             RouterVo router = new RouterVo();
-            router.setHidden("1".equals(menu.getVisible()));
+            router.setHidden(StringUtils.equals("1", menu.getVisible()));
             router.setName(name);
             router.setPath(menu.getRouterPath());
             router.setComponent(menu.getComponentInfo());
@@ -176,7 +194,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
             router.setExt(menu.getExt());
             router.setMeta(new MetaVo(menu.getMenuName(), menu.getIcon(), StringUtils.equals(SystemConstants.NO, menu.getIsCache()), menu.getPath(), menu.getActiveMenu()));
             List<SysMenu> cMenus = menu.getChildren();
-            if (CollUtil.isNotEmpty(cMenus) && SystemConstants.TYPE_DIR.equals(menu.getMenuType())) {
+            if (CollUtil.isNotEmpty(cMenus) && StringUtils.equals(SystemConstants.TYPE_DIR, menu.getMenuType())) {
                 router.setAlwaysShow(true);
                 router.setRedirect("noRedirect");
                 router.setChildren(buildMenus(cMenus));
@@ -218,6 +236,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menus 菜单列表
      * @return 下拉树结构列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<Tree<Long>> buildMenuTreeSelect(List<SysMenuVo> menus) {
@@ -241,6 +261,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menuId 菜单ID
      * @return 菜单信息
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public SysMenuVo selectMenuById(Long menuId) {
@@ -252,6 +274,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menuId 菜单ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean hasChildByMenuId(Long menuId) {
@@ -263,6 +287,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menuIds 菜单ID列表
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean hasChildByMenuId(Collection<Long> menuIds) {
@@ -277,6 +303,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menuId 菜单ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkMenuExistRole(Long menuId) {
@@ -288,6 +316,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param bo 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int insertMenu(SysMenuBo bo) {
@@ -300,6 +330,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param bo 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int updateMenu(SysMenuBo bo) {
@@ -312,6 +344,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menuId 菜单ID
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public int deleteMenuById(Long menuId) {
@@ -322,6 +356,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      * 批量删除菜单管理信息
      *
      * @param menuIds 菜单ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -335,6 +371,8 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menu 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkMenuNameUnique(SysMenuBo menu) {
@@ -351,11 +389,13 @@ public class SysMenuServiceImpl implements ISysMenuService {
      *
      * @param menuBo 菜单信息
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public boolean checkRouteConfigUnique(SysMenuBo menuBo) {
         SysMenu menu = MapstructUtils.convert(menuBo, SysMenu.class);
-        if (SystemConstants.TYPE_BUTTON.equals(menu.getMenuType())) {
+        if (StringUtils.equals(SystemConstants.TYPE_BUTTON, menu.getMenuType())) {
             return true;
         }
         long menuId = ObjectUtil.isNull(menu.getMenuId()) ? -1L : menu.getMenuId();
@@ -381,7 +421,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
                     log.warn("[根目录路由冲突] 根目录下路由 '{}' 必须唯一，已被菜单 '{}' 占用", path, sysMenu.getMenuName());
                     return false;
                 } else if (StringUtils.equalsAnyIgnoreCase(routeName, dbRouteName)
-                    && sysMenu.getMenuType().equals(menu.getMenuType())) {
+                    && StringUtils.equals(sysMenu.getMenuType(), menu.getMenuType())) {
                     log.warn("[路由名称冲突] 路由名称 '{}' 需全局唯一，已被菜单 '{}' 使用", routeName, sysMenu.getMenuName());
                     return false;
                 }

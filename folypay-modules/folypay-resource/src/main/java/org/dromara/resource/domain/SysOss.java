@@ -9,7 +9,8 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 /**
  * OSS对象存储对象
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

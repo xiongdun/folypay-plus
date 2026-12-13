@@ -45,7 +45,8 @@ import java.util.function.Supplier;
 /**
  * 登录校验方法
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -66,6 +67,8 @@ public class SysLoginService {
      * 绑定第三方用户
      *
      * @param authUserData 授权响应实体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Lock4j
     public void socialRegister(AuthUser authUserData) {
@@ -102,6 +105,9 @@ public class SysLoginService {
 
     /**
      * 退出登录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void logout() {
         try {
@@ -121,6 +127,9 @@ public class SysLoginService {
 
     /**
      * 注册
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void register(RegisterBody registerBody) {
         String username = registerBody.getUsername();
@@ -154,6 +163,8 @@ public class SysLoginService {
      * @param username 用户名
      * @param code     验证码
      * @param uuid     唯一标识
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void validateCaptcha(String username, String code, String uuid) {
         String verifyKey = GlobalConstants.CAPTCHA_CODE_KEY + StringUtils.blankToDefault(uuid, "");
@@ -176,6 +187,8 @@ public class SysLoginService {
      * @param status   状态
      * @param message  消息内容
      * @return
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void recordLoginInfo(String username, String status, String message) {
         // 封装对象
@@ -188,6 +201,9 @@ public class SysLoginService {
 
     /**
      * 登录校验
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void checkLogin(LoginType loginType, String username, Supplier<Boolean> supplier) {
         String errorKey = CacheNames.PWD_ERR_CNT_KEY + username;

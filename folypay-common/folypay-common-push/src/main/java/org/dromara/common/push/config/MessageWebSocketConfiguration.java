@@ -18,7 +18,8 @@ import java.util.concurrent.ScheduledExecutorService;
 /**
  * WebSocket 消息推送自动装配。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @EnableWebSocket
 @AutoConfiguration(after = MessageAutoConfiguration.class)
@@ -28,6 +29,9 @@ public class MessageWebSocketConfiguration {
     /**
      * WebSocket 配置注册
      * 配置连接路径、拦截器、跨域
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public WebSocketConfigurer webSocketConfigurer(HandshakeInterceptor handshakeInterceptor,
@@ -42,6 +46,9 @@ public class MessageWebSocketConfiguration {
     /**
      * WebSocket 会话管理器
      * 负责连接管理、消息发送、定时清理失效会话
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public WebSocketSessionManager webSocketSessionManager(ScheduledExecutorService scheduledExecutorService,
@@ -52,6 +59,9 @@ public class MessageWebSocketConfiguration {
     /**
      * WebSocket 握手拦截器
      * 建立连接前做登录校验、客户端ID校验
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public HandshakeInterceptor handshakeInterceptor() {
@@ -61,6 +71,9 @@ public class MessageWebSocketConfiguration {
     /**
      * WebSocket 消息处理器
      * 处理连接、消息、心跳、断开、异常等事件
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public WebSocketHandler webSocketHandler(WebSocketSessionManager webSocketSessionManager,
@@ -71,6 +84,9 @@ public class MessageWebSocketConfiguration {
     /**
      * 消息主题监听器
      * 订阅 Redis 消息，实现集群环境下的消息分发
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     public MessageTopicListener messageTopicListener(WebSocketSessionManager webSocketSessionManager) {

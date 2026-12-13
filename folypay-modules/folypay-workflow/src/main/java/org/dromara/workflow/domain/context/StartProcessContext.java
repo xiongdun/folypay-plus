@@ -17,7 +17,8 @@ import java.util.Map;
  * <p>
  * 链路内保存启动参数、流程定义、流程实例和首个任务等中间结果。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class StartProcessContext {

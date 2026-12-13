@@ -25,9 +25,9 @@ import java.util.Arrays;
 /**
  * 对象存储配置Controller
  *
- * @author Lion Li
- * @author 孤舟烟雨
- * @date 2021-08-13
+ * @author xiongdun
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Validated
 @RequiredArgsConstructor
@@ -39,6 +39,9 @@ public class SysOssConfigController extends BaseController {
 
     /**
      * 查询对象存储配置列表
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:ossConfig:list")
     @GetMapping("/list")
@@ -50,6 +53,8 @@ public class SysOssConfigController extends BaseController {
      * 获取对象存储配置详细信息
      *
      * @param ossConfigId OSS配置ID
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:ossConfig:list")
     @GetMapping("/{ossConfigId}")
@@ -59,6 +64,9 @@ public class SysOssConfigController extends BaseController {
 
     /**
      * 新增对象存储配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:ossConfig:add")
     @Log(title = "对象存储配置", businessType = BusinessType.INSERT)
@@ -69,6 +77,9 @@ public class SysOssConfigController extends BaseController {
 
     /**
      * 修改对象存储配置
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:ossConfig:edit")
     @Log(title = "对象存储配置", businessType = BusinessType.UPDATE)
@@ -81,6 +92,8 @@ public class SysOssConfigController extends BaseController {
      * 删除对象存储配置
      *
      * @param ossConfigIds OSS配置ID串
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:ossConfig:remove")
     @Log(title = "对象存储配置", businessType = BusinessType.DELETE)
@@ -91,6 +104,9 @@ public class SysOssConfigController extends BaseController {
 
     /**
      * 状态修改
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @SaCheckPermission("system:ossConfig:edit")
     @Log(title = "对象存储状态修改", businessType = BusinessType.UPDATE)

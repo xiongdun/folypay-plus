@@ -11,10 +11,17 @@ import org.dromara.common.core.utils.reflect.ReflectUtils;
  * 修改表信息初始化方式
  * 目前用于全局修改是否使用逻辑删除
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class PlusPostInitTableInfoHandler implements PostInitTableInfoHandler {
 
+    /**
+     * post table info
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public TableInfo postTableInfo(TableInfo tableInfo, Configuration configuration) {
         String flag = SpringUtils.getProperty("mybatis-plus.enableLogicDelete", "true");

@@ -10,8 +10,8 @@ import java.util.List;
 /**
  * 请假Service接口
  *
- * @author may
- * @date 2023-07-21
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface ITestLeaveService {
 

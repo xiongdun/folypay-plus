@@ -15,7 +15,8 @@ import org.springframework.context.annotation.Conditional;
 /**
  * Redis stream binder for Spring Cloud Bus.
  *
- * @author dromara
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @AutoConfiguration
 @ConditionalOnClass({RedissonClient.class, Binder.class})
@@ -25,6 +26,9 @@ public class RedisBusBinderConfiguration {
 
     /**
      * Use Redis as the default Spring Cloud Stream binder when no MQ binder exists.
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean("redis")
     @ConditionalOnMissingBean(Binder.class)
@@ -34,6 +38,9 @@ public class RedisBusBinderConfiguration {
 
     /**
      * Redis bus health indicator.
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Bean
     @ConditionalOnClass(HealthIndicator.class)

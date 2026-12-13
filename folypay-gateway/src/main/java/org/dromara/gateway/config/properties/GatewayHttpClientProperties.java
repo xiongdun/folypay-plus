@@ -10,7 +10,8 @@ import java.time.Duration;
 /**
  * 网关 HttpClient5 配置
  *
- * @author FolyPay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @Configuration

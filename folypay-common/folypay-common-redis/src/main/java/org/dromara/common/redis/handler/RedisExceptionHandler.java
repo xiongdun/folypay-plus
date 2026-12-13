@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * Redis异常处理器
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -19,6 +20,9 @@ public class RedisExceptionHandler {
 
     /**
      * 分布式锁Lock4j异常
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(LockFailureException.class)
     public R<Void> handleLockFailureException(LockFailureException e, HttpServletRequest request) {

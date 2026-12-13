@@ -8,7 +8,8 @@ import java.io.Serializable;
 /**
  * 文件信息
  *
- * @author folypay
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RemoteSms implements Serializable {

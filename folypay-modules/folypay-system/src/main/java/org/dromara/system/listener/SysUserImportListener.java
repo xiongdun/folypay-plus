@@ -27,7 +27,8 @@ import java.util.List;
 /**
  * 系统用户自定义导入
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo> implements ExcelListener<SysUserImportVo> {
@@ -47,6 +48,12 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
     private final StringBuilder successMsg = new StringBuilder();
     private final StringBuilder failureMsg = new StringBuilder();
 
+    /**
+     * sys user import listener
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public SysUserImportListener(Boolean isUpdateSupport) {
         String initPassword = SpringUtils.getBean(ISysConfigService.class).selectConfigByKey("sys.user.initPassword");
         this.userService = SpringUtils.getBean(ISysUserService.class);
@@ -55,6 +62,12 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
         this.operUserId = LoginHelper.getUserId();
     }
 
+    /**
+     * invoke
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void invoke(SysUserImportVo userVo, AnalysisContext context) {
         SysUserVo sysUser = this.userService.selectUserByUserName(userVo.getUserName());
@@ -95,15 +108,33 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
         }
     }
 
+    /**
+     * do after all analysed
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void doAfterAllAnalysed(AnalysisContext context) {
 
     }
 
+    /**
+     * get excel result
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public ExcelResult<SysUserImportVo> getExcelResult() {
         return new ExcelResult<>() {
 
+            /**
+             * get analysis
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public String getAnalysis() {
                 if (failureNum > 0) {
@@ -115,11 +146,23 @@ public class SysUserImportListener extends AnalysisEventListener<SysUserImportVo
                 return successMsg.toString();
             }
 
+            /**
+             * get list
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public List<SysUserImportVo> getList() {
                 return null;
             }
 
+            /**
+             * get error list
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public List<String> getErrorList() {
                 return null;

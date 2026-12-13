@@ -11,6 +11,8 @@ import java.util.List;
  * @param status      流程状态
  * @param createBy    发起人用户 ID
  * @param messageType 消息类型
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public record WorkflowResultMessageEvent(String flowName, String status, String createBy, List<String> messageType) {
 

@@ -15,6 +15,8 @@ import java.util.Map;
  *
  * @Author ZETA
  * @Date 2024/6/3
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public interface RemoteWorkflowService {
 

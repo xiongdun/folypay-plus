@@ -35,7 +35,8 @@ import java.util.stream.Collectors;
 /**
  * 流程设计器-获取办理人权限设置列表
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @Slf4j
@@ -58,11 +59,23 @@ public class FlwTaskAssigneeServiceImpl implements PermissionHandler, HandlerSel
 
     private final IFlwSpelService spelService;
 
+    /**
+     * permissions
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public List<String> permissions() {
         return Collections.singletonList(LoginHelper.getUserIdStr());
     }
 
+    /**
+     * get handler
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public String getHandler() {
         return LoginHelper.getUserIdStr();
@@ -73,6 +86,8 @@ public class FlwTaskAssigneeServiceImpl implements PermissionHandler, HandlerSel
      *
      * @param permissions 预设权限标识列表
      * @return 用户 ID 列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<String> convertPermissions(List<String> permissions) {
@@ -109,6 +124,8 @@ public class FlwTaskAssigneeServiceImpl implements PermissionHandler, HandlerSel
      * 获取办理人权限设置列表tabs页签
      *
      * @return tabs页签
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<String> getHandlerType() {
@@ -120,6 +137,8 @@ public class FlwTaskAssigneeServiceImpl implements PermissionHandler, HandlerSel
      *
      * @param query 查询条件
      * @return HandlerSelectVo
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public HandlerSelectVo getHandlerSelect(HandlerQuery query) {
@@ -140,6 +159,8 @@ public class FlwTaskAssigneeServiceImpl implements PermissionHandler, HandlerSel
      *
      * @param storageIds 入库主键集合
      * @return 结果
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public List<HandlerFeedBackVo> handlerFeedback(List<String> storageIds) {

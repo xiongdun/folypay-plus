@@ -22,6 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 统一响应增强器，支持在出站前执行翻译、脱敏等字段处理。
+ *
+ * @author xiongdun
+ * @since 2026/12/12
  */
 public class JsonValueEnhancer {
 
@@ -36,6 +39,8 @@ public class JsonValueEnhancer {
      *
      * @param jsonMapper JSON 映射器
      * @param processors 字段处理器列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public JsonValueEnhancer(JsonMapper jsonMapper, List<JsonFieldProcessor> processors) {
         this.jsonMapper = jsonMapper;
@@ -49,6 +54,8 @@ public class JsonValueEnhancer {
      *
      * @param body 响应对象
      * @return 增强后的响应对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public Object enhance(Object body) {
         if (body == null || body instanceof JsonNode || processors.isEmpty()) {
@@ -68,6 +75,8 @@ public class JsonValueEnhancer {
      *
      * @param converterType 消息转换器类型
      * @return true 支持 false 不支持
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public boolean supports(Class<?> converterType) {
         return !processors.isEmpty()
@@ -260,6 +269,12 @@ public class JsonValueEnhancer {
             || Class.class == type;
     }
 
+    /**
+     * PropertyMetadata 记录
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private record PropertyMetadata(String propertyName, AnnotatedMember member) {
 
         Object getValue(Object source) {

@@ -17,6 +17,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * LambdaJoinQueryBuilderTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("LambdaJoinQueryBuilder 单元测试")
 class LambdaJoinQueryBuilderTest {
 
@@ -170,6 +176,12 @@ class LambdaJoinQueryBuilderTest {
             new HashSet<>(wrapper.getParamNameValuePairs().values()));
     }
 
+    /**
+     * JoinUser 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("test_user")
     private static class JoinUser {
         @TableId
@@ -182,6 +194,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回用户主键，供主表与订单表关联。
          *
          * @return 用户主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getId() {
             return id;
@@ -191,6 +205,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回部门主键，供用户与部门表关联。
          *
          * @return 部门主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getDeptId() {
             return deptId;
@@ -200,6 +216,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回用户名称，供字段选择、筛选、分组和排序解析。
          *
          * @return 用户名称
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getName() {
             return name;
@@ -209,12 +227,20 @@ class LambdaJoinQueryBuilderTest {
          * 返回用户分值，供等值子查询条件解析。
          *
          * @return 用户分值
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Integer getScore() {
             return score;
         }
     }
 
+    /**
+     * JoinDept 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("test_dept")
     private static class JoinDept {
         @TableId
@@ -225,6 +251,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回部门主键，供联表条件和非空筛选解析。
          *
          * @return 部门主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getId() {
             return id;
@@ -234,12 +262,20 @@ class LambdaJoinQueryBuilderTest {
          * 返回部门名称，供结果字段映射和模糊筛选解析。
          *
          * @return 部门名称
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getName() {
             return name;
         }
     }
 
+    /**
+     * JoinOrder 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("test_order")
     private static class JoinOrder {
         @TableId
@@ -255,6 +291,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回订单主键，供聚合统计字段解析。
          *
          * @return 订单主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getId() {
             return id;
@@ -264,6 +302,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回订单所属用户，供联表和关联子查询解析。
          *
          * @return 用户主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getUserId() {
             return userId;
@@ -273,6 +313,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回订单金额，供聚合字段和等值子查询解析。
          *
          * @return 订单金额
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Integer getAmount() {
             return amount;
@@ -282,6 +324,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回订单状态，供子查询参数条件解析。
          *
          * @return 订单状态
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getState() {
             return state;
@@ -291,12 +335,20 @@ class LambdaJoinQueryBuilderTest {
          * 返回订单创建时间，供区间筛选和排序解析。
          *
          * @return 创建时间
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getCreatedAt() {
             return createdAt;
         }
     }
 
+    /**
+     * JoinResult 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class JoinResult {
         private String deptName;
 
@@ -304,6 +356,8 @@ class LambdaJoinQueryBuilderTest {
          * 返回结果部门名称，供 selectAs 推导字段别名。
          *
          * @return 部门名称
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getDeptName() {
             return deptName;

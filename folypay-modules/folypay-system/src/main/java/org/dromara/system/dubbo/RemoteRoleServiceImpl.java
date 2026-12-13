@@ -17,7 +17,8 @@ import java.util.Map;
 /**
  * 角色服务
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @Service
@@ -31,6 +32,8 @@ public class RemoteRoleServiceImpl implements RemoteRoleService {
      *
      * @param roleIds 角色 ID 列表
      * @return Map，其中 key 为角色 ID，value 为对应的角色名称
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Map<Long, String> selectRoleNamesByIds(Collection<Long> roleIds) {

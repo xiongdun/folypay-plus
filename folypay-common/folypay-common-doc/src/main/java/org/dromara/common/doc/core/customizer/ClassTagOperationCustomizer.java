@@ -32,7 +32,8 @@ import java.util.stream.Stream;
 /**
  * Controller 类级标签增强。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 public class ClassTagOperationCustomizer implements GlobalOperationCustomizer, GlobalOpenApiCustomizer {
@@ -63,6 +64,8 @@ public class ClassTagOperationCustomizer implements GlobalOperationCustomizer, G
      * @param operation     OpenAPI 操作对象
      * @param handlerMethod 处理器方法
      * @return 自定义后的 OpenAPI 操作对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {
@@ -96,6 +99,8 @@ public class ClassTagOperationCustomizer implements GlobalOperationCustomizer, G
      * 自定义 OpenAPI 顶层标签集合。
      *
      * @param openApi OpenAPI 文档对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Override
     public void customise(OpenAPI openApi) {

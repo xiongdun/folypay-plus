@@ -28,7 +28,8 @@ import org.springframework.stereotype.Service;
 /**
  * 邮件认证策略
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Service("xcx" + IAuthStrategy.BASE_NAME)
@@ -40,6 +41,12 @@ public class XcxAuthStrategy implements IAuthStrategy {
     @DubboReference
     private RemoteUserService remoteUserService;
 
+    /**
+     * login
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public LoginVo login(String body, RemoteClientVo client) {
         XcxLoginBody loginBody = JsonUtils.parseObject(body, XcxLoginBody.class);

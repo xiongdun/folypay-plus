@@ -7,14 +7,26 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 /**
- * @author xbhog
- * @date 2024/06/01 16:53
+ * @author xiongdun
+ * @since 2026/12/12
  **/
+/**
+ * NormalRocketConsumer 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @Slf4j
 @Component
 @RocketMQMessageListener(topic = "test-topic", consumerGroup = "test-consumer-group")
 public class NormalRocketConsumer implements RocketMQListener<MessageExt> {
 
+    /**
+     * on message
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void onMessage(MessageExt ext) {
         log.info("【消费者】接收消息：消息体 => {}, tag => {}", new String(ext.getBody()), ext.getTags());

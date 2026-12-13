@@ -22,6 +22,12 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * DemoTimerInspectHandlerTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 class DemoTimerInspectHandlerTest {
 
     @Test

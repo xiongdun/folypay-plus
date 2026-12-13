@@ -41,6 +41,12 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * MybatisPlusH2IntegrationTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("MyBatis-Plus H2 SQL 集成测试")
 class MybatisPlusH2IntegrationTest {
 
@@ -62,6 +68,12 @@ class MybatisPlusH2IntegrationTest {
         configuration.setMapUnderscoreToCamelCase(true);
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         interceptor.addInnerInterceptor(new DataPermissionInterceptor(new MultiDataPermissionHandler() {
+            /**
+             * get sql segment
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public Expression getSqlSegment(Table table, Expression where, String mappedStatementId) {
                 if (!"audit_record".equalsIgnoreCase(table.getName())) {
@@ -199,6 +211,12 @@ class MybatisPlusH2IntegrationTest {
         }
     }
 
+    /**
+     * AuditMapper 接口
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public interface AuditMapper extends BaseMapperPlus<AuditRecord, AuditRecord>, MPJBaseMapper<AuditRecord> {
 
         @Select("SELECT r.id, r.owner_id, r.name FROM audit_record r LEFT JOIN audit_extra e ON e.record_id = r.id " +
@@ -212,9 +230,21 @@ class MybatisPlusH2IntegrationTest {
         int renameEitherId(@Param("firstId") Long firstId, @Param("secondId") Long secondId);
     }
 
+    /**
+     * AuditExtraMapper 接口
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public interface AuditExtraMapper extends BaseMapperPlus<AuditExtra, AuditExtra> {
     }
 
+    /**
+     * AuditRecord 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("audit_record")
     public static class AuditRecord {
 
@@ -223,19 +253,43 @@ class MybatisPlusH2IntegrationTest {
         private Long ownerId;
         private String name;
 
+        /**
+         * get id
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public Long getId() {
             return id;
         }
 
+        /**
+         * get owner id
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public Long getOwnerId() {
             return ownerId;
         }
 
+        /**
+         * get name
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public String getName() {
             return name;
         }
     }
 
+    /**
+     * AuditExtra 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("audit_extra")
     public static class AuditExtra {
 
@@ -243,10 +297,22 @@ class MybatisPlusH2IntegrationTest {
         private Long recordId;
         private Integer flag;
 
+        /**
+         * get record id
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public Long getRecordId() {
             return recordId;
         }
 
+        /**
+         * get flag
+         *
+         * @author xiongdun
+         * @since 2026/12/12
+         */
         public Integer getFlag() {
             return flag;
         }

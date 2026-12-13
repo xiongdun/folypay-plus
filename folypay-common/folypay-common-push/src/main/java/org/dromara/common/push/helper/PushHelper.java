@@ -14,7 +14,8 @@ import java.util.List;
 /**
  * 统一消息推送工具。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class PushHelper {
@@ -24,6 +25,8 @@ public class PushHelper {
      *
      * @param userId  目标用户ID
      * @param message 文本消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void sendMessage(Long userId, String message) {
         sendMessage(userId, buildMessage(message));
@@ -33,6 +36,8 @@ public class PushHelper {
      * 全局广播文本消息
      *
      * @param message 文本消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void sendMessage(String message) {
         sendMessage(buildMessage(message));
@@ -43,6 +48,8 @@ public class PushHelper {
      *
      * @param userId  目标用户ID
      * @param payload 消息推送体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void sendMessage(Long userId, PushPayloadDTO payload) {
         if (!isEnabled()) {
@@ -55,6 +62,8 @@ public class PushHelper {
      * 全局广播自定义消息体
      *
      * @param payload 消息推送体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void sendMessage(PushPayloadDTO payload) {
         if (!isEnabled()) {
@@ -68,6 +77,8 @@ public class PushHelper {
      *
      * @param userIds 用户ID集合
      * @param payload 消息推送体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void publishMessage(List<Long> userIds, PushPayloadDTO payload) {
         publishMessage(PushDTO.of(userIds, payload));
@@ -77,6 +88,8 @@ public class PushHelper {
      * 批量发布消息（使用完整推送DTO）
      *
      * @param dto 推送参数封装对象
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void publishMessage(PushDTO dto) {
         if (!isEnabled() || dto == null || dto.getPayload() == null) {
@@ -89,6 +102,8 @@ public class PushHelper {
      * 发布全局广播文本消息
      *
      * @param message 文本消息内容
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void publishAll(String message) {
         publishAll(buildMessage(message));
@@ -98,6 +113,8 @@ public class PushHelper {
      * 发布全局广播自定义消息体
      *
      * @param payload 消息推送体
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static void publishAll(PushPayloadDTO payload) {
         if (!isEnabled()) {
@@ -111,6 +128,8 @@ public class PushHelper {
      * 读取配置：message.enabled
      *
      * @return 是否开启推送
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static boolean isEnabled() {
         return Boolean.TRUE.equals(SpringUtils.getProperty("message.enabled", Boolean.class, Boolean.TRUE));

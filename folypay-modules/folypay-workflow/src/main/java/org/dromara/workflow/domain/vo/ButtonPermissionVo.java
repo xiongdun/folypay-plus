@@ -8,8 +8,8 @@ import java.io.Serializable;
 /**
  * 按钮权限
  *
- * @author may
- * @date 2025-02-28
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class ButtonPermissionVo implements Serializable {
@@ -32,9 +32,21 @@ public class ButtonPermissionVo implements Serializable {
      */
     private Boolean show;
 
+    /**
+     * button permission vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ButtonPermissionVo() {
     }
 
+    /**
+     * button permission vo
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public ButtonPermissionVo(String code, Boolean show) {
         this.code = code;
         this.show = show;

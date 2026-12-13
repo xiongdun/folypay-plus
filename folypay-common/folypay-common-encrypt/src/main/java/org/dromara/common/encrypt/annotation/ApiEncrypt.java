@@ -5,7 +5,8 @@ import java.lang.annotation.*;
 /**
  * 强制加密注解
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Documented
 @Target({ElementType.METHOD})

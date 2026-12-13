@@ -16,8 +16,8 @@ import java.util.List;
 /**
  * 测试批量方法
  *
- * @author Lion Li
- * @date 2021-05-30
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -36,6 +36,12 @@ public class TestBatchController extends BaseController {
      */
     @PostMapping("/add")
 //    @DS("slave")
+    /**
+     * add
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public R<Void> add() {
         List<TestDemo> list = new ArrayList<>();
         for (int i = 0; i < 1000; i++) {
@@ -55,6 +61,12 @@ public class TestBatchController extends BaseController {
      */
     @PostMapping("/addOrUpdate")
 //    @DS("slave")
+    /**
+     * add or update
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public R<Void> addOrUpdate() {
         List<TestDemo> list = new ArrayList<>();
         for (int i = 0; i < 1000; i++) {
@@ -81,6 +93,12 @@ public class TestBatchController extends BaseController {
      */
     @DeleteMapping()
 //    @DS("slave")
+    /**
+     * remove
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     public R<Void> remove() {
         return toAjax(testDemoMapper.lambda()
             .eq(TestDemo::getOrderNum, -1L)

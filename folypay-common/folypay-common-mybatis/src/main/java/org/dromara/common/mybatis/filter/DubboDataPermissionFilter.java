@@ -11,12 +11,19 @@ import java.util.Map;
 /**
  * dubbo 数据权限参数传递
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @Activate(group = {CommonConstants.CONSUMER})
 public class DubboDataPermissionFilter implements Filter {
 
+    /**
+     * invoke
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public Result invoke(Invoker<?> invoker, Invocation invocation) throws RpcException {
         RpcServiceContext context = RpcContext.getServiceContext();

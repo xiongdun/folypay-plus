@@ -18,7 +18,8 @@ import org.dromara.workflow.domain.context.TaskOperationContext;
 /**
  * 加载任务节点并校验操作约束。
  *
- * @author may
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -28,6 +29,12 @@ public class TaskOpLoadComponent extends NodeComponent {
     private final TaskService taskService;
     private final FlowNodeMapper flowNodeMapper;
 
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @Override
     public void process() {
         TaskOperationContext context = getContextBean(TaskOperationContext.class);

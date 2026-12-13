@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * 授权管理视图对象 sys_client
  *
- * @author Michelle.Chung
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RemoteClientVo implements Serializable {

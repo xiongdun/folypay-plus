@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 消息记录控制器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @RequiredArgsConstructor
 @RestController
@@ -22,6 +23,12 @@ public class SysMessageController extends BaseController {
 
     private final ISysMessageService messageService;
 
+    /**
+     * get box
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @GetMapping("/box")
     public R<SysMessageBoxVo> getBox() {
         return R.ok(messageService.queryMessageBox(LoginHelper.getUserId()));

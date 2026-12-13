@@ -9,7 +9,8 @@ import java.io.Serializable;
 /**
  * 社会化关系视图对象 sys_social
  *
- * @author thiszhc
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class RemoteSocialVo implements Serializable {

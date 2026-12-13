@@ -19,6 +19,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.when;
 
+/**
+ * LambdaCrudChainWrapperTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("LambdaCrudChainWrapper 单元测试")
 class LambdaCrudChainWrapperTest {
 
@@ -162,9 +168,21 @@ class LambdaCrudChainWrapperTest {
         return new LambdaCrudChainWrapper<>(mapper);
     }
 
+    /**
+     * CrudMapper 接口
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private interface CrudMapper extends BaseMapperPlus<CrudEntity, CrudVo> {
     }
 
+    /**
+     * CrudEntity 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("crud_entity")
     private static class CrudEntity {
         @TableId
@@ -177,6 +195,8 @@ class LambdaCrudChainWrapperTest {
          * 返回实体主键，供 Lambda 字段解析。
          *
          * @return 实体主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getId() {
             return id;
@@ -186,6 +206,8 @@ class LambdaCrudChainWrapperTest {
          * 返回实体名称，供查询和更新字段解析。
          *
          * @return 实体名称
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getName() {
             return name;
@@ -195,6 +217,8 @@ class LambdaCrudChainWrapperTest {
          * 返回实体分值，供聚合和数值更新解析。
          *
          * @return 实体分值
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Integer getScore() {
             return score;
@@ -204,12 +228,20 @@ class LambdaCrudChainWrapperTest {
          * 返回实体备注，供可选更新和空值查询解析。
          *
          * @return 实体备注
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getRemark() {
             return remark;
         }
     }
 
+    /**
+     * CrudVo 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     private static class CrudVo {
         private Long total;
 
@@ -217,12 +249,20 @@ class LambdaCrudChainWrapperTest {
          * 返回聚合总数，供 Lambda 推导查询别名。
          *
          * @return 聚合总数
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getTotal() {
             return total;
         }
     }
 
+    /**
+     * CrudRelation 类
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
     @TableName("crud_relation")
     private static class CrudRelation {
         @TableId
@@ -236,6 +276,8 @@ class LambdaCrudChainWrapperTest {
          * 返回关联记录所属实体主键，供关联子查询解析。
          *
          * @return 所属实体主键
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public Long getOwnerId() {
             return ownerId;
@@ -245,6 +287,8 @@ class LambdaCrudChainWrapperTest {
          * 返回关联记录状态，供子查询参数绑定。
          *
          * @return 关联状态
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getState() {
             return state;

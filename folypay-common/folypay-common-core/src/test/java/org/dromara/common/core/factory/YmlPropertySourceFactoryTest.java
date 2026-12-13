@@ -11,6 +11,12 @@ import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * YmlPropertySourceFactoryTest 类
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
 @DisplayName("YmlPropertySourceFactory 单元测试")
 class YmlPropertySourceFactoryTest {
 
@@ -58,6 +64,12 @@ class YmlPropertySourceFactoryTest {
      */
     private static ByteArrayResource namedResource(String filename, String content) {
         return new ByteArrayResource(content.getBytes(StandardCharsets.UTF_8)) {
+            /**
+             * get filename
+             *
+             * @author xiongdun
+             * @since 2026/12/12
+             */
             @Override
             public String getFilename() {
                 return filename;

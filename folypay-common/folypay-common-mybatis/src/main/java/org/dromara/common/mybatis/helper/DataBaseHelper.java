@@ -22,7 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 数据库助手
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class DataBaseHelper {
@@ -39,6 +40,8 @@ public class DataBaseHelper {
      *
      * @return 当前数据库对应的 DataBaseType 枚举，找不到时默认返回 MY_SQL
      * @throws ServiceException 当获取数据库连接或元数据出现异常时抛出业务异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static DataBaseType getDataBaseType() {
         DataSource dataSource = DS.determineDataSource();
@@ -61,6 +64,8 @@ public class DataBaseHelper {
      * @param dsName 数据源名称
      * @return 指定数据库对应的 DataBaseType 枚举，找不到时默认返回 MY_SQL
      * @throws ServiceException 当获取数据库连接或元数据出现异常时抛出业务异常
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static DataBaseType getDataBaseType(String dsName) {
         DataSource dataSource = DS.getDataSource(dsName);
@@ -87,6 +92,8 @@ public class DataBaseHelper {
      * @param var1 要查找的值（支持任意类型，内部会转换成字符串）
      * @param var2 存储逗号分隔值的数据库列名
      * @return 适用于当前数据库的 SQL 条件字符串，通常用于 where 或 apply 中拼接
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static String findInSet(Object var1, String var2) {
         String var = Convert.toStr(var1);
@@ -108,6 +115,8 @@ public class DataBaseHelper {
      * 获取当前注册的数据源名称列表。
      *
      * @return 数据源名称列表
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static List<String> getDataSourceNameList() {
         return new ArrayList<>(DS.getDataSources().keySet());

@@ -12,7 +12,8 @@ import java.util.stream.Collectors;
 /**
  * 存储权限框架注解解析后的权限和角色信息
  *
- * @author AprilWind
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 @JsonInclude(Include.NON_EMPTY)
@@ -40,6 +41,8 @@ public class SaTokenSecurityMetadata {
      * @param mode    校验模式（AND/OR）
      * @param type    权限类型
      * @param orRoles 或角色数组
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void addPermission(String[] values, String mode, String type, String[] orRoles) {
         if (values != null && values.length > 0) {
@@ -61,6 +64,8 @@ public class SaTokenSecurityMetadata {
      * @param values 角色值数组
      * @param mode   校验模式（AND/OR）
      * @param type   角色类型
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public void addRole(String[] values, String mode, String type) {
         if (values != null && values.length > 0) {
@@ -76,6 +81,8 @@ public class SaTokenSecurityMetadata {
      * 生成 Markdown 结构的权限说明
      *
      * @return Markdown 文本
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public String toMarkdownString() {
         StringBuilder sb = new StringBuilder();
@@ -130,6 +137,9 @@ public class SaTokenSecurityMetadata {
 
     /**
      * 认证信息
+     *
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @Data
     @JsonInclude(Include.NON_EMPTY)
@@ -164,6 +174,8 @@ public class SaTokenSecurityMetadata {
          * 重写mode的获取方法，返回符号而非文字
          *
          * @return AND→&，OR→|，默认→&
+         * @author xiongdun
+         * @since 2026/12/12
          */
         public String getModeSymbol() {
             if (mode == null) {

@@ -7,6 +7,7 @@ import cn.hutool.http.HttpStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.R;
+import org.dromara.common.core.utils.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -15,7 +16,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * SaToken异常处理器
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Slf4j
 @RestControllerAdvice
@@ -30,6 +32,8 @@ public class SaTokenExceptionHandler {
      * @param e       异常信息
      * @param request 当前请求
      * @return 统一失败响应
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler({NotPermissionException.class, NotRoleException.class})
     public R<Void> handleNotAccessException(RuntimeException e, HttpServletRequest request) {
@@ -45,12 +49,14 @@ public class SaTokenExceptionHandler {
      * @param e       异常信息
      * @param request 当前请求
      * @return 统一失败响应
+     * @author xiongdun
+     * @since 2026/12/12
      */
     @ExceptionHandler(NotLoginException.class)
     public ResponseEntity<?> handleNotLoginException(NotLoginException e, HttpServletRequest request) {
         String requestURI = request.getRequestURI();
         log.warn("请求地址'{}',认证失败,类型'{}'", requestURI, e.getType());
-        if (request.getServletPath().equals(messagePath)) {
+        if (StringUtils.equals(request.getServletPath(), messagePath)) {
             return ResponseEntity.status(HttpStatus.HTTP_UNAUTHORIZED).build();
         }
         String msg = switch (e.getType()) {

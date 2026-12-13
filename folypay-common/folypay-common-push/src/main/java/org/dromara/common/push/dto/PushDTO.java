@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * 统一推送 DTO。
  *
- * @author Lion Li
+ * @author xiongdun
+ * @since 2026/12/12
  */
 @Data
 public class PushDTO implements Serializable {
@@ -33,6 +34,8 @@ public class PushDTO implements Serializable {
      * @param userIds 目标用户 ID 列表
      * @param payload 推送消息体
      * @return 推送 DTO
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static PushDTO of(List<Long> userIds, PushPayloadDTO payload) {
         PushDTO dto = new PushDTO();
@@ -46,6 +49,8 @@ public class PushDTO implements Serializable {
      *
      * @param payload 推送消息体
      * @return 推送 DTO
+     * @author xiongdun
+     * @since 2026/12/12
      */
     public static PushDTO broadcast(PushPayloadDTO payload) {
         return of(null, payload);
