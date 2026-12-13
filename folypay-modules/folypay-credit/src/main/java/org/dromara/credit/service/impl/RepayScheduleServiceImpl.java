@@ -8,6 +8,7 @@ import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.credit.domain.RepaySchedule;
 import org.dromara.credit.domain.bo.RepayScheduleBo;
 import org.dromara.credit.domain.vo.RepayScheduleVo;
@@ -74,7 +75,7 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
         if (s == null) {
             throw new ServiceException("还款计划不存在");
         }
-        if (RepayScheduleStatusEnum.PAID.getCode().equals(s.getBizStatus())) {
+        if (StringUtils.equals(RepayScheduleStatusEnum.PAID.getCode(), s.getBizStatus())) {
             throw new ServiceException("该期已还清,无需逾期处理");
         }
         long days = ChronoUnit.DAYS.between(s.getDueDate(), LocalDateTime.now());

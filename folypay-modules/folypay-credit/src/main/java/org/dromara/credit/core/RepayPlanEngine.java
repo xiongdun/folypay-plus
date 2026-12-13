@@ -1,6 +1,7 @@
 package org.dromara.credit.core;
 
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.credit.domain.LoanContract;
 import org.dromara.credit.domain.RepaySchedule;
 import org.dromara.credit.enums.RepayScheduleStatusEnum;
@@ -149,7 +150,7 @@ public class RepayPlanEngine {
         s.setPaidTax(BigDecimal.ZERO);
         s.setRemainAmount(principalPart.add(interest).add(fee).add(tax));
         LocalDateTime base = c.getDisburseTime() == null ? LocalDateTime.now() : c.getDisburseTime();
-        s.setDueDate("DAILY".equals(c.getRepayMethod()) ? base.plusDays(c.getLoanTerm()) : base.plusMonths(period));
+        s.setDueDate(StringUtils.equals("DAILY", c.getRepayMethod()) ? base.plusDays(c.getLoanTerm()) : base.plusMonths(period));
         s.setBizStatus(RepayScheduleStatusEnum.NOT_DUE.getCode());
         return s;
     }

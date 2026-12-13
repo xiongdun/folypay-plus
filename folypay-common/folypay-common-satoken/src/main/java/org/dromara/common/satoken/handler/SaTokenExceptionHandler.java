@@ -7,6 +7,7 @@ import cn.hutool.http.HttpStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.R;
+import org.dromara.common.core.utils.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -55,7 +56,7 @@ public class SaTokenExceptionHandler {
     public ResponseEntity<?> handleNotLoginException(NotLoginException e, HttpServletRequest request) {
         String requestURI = request.getRequestURI();
         log.warn("请求地址'{}',认证失败,类型'{}'", requestURI, e.getType());
-        if (request.getServletPath().equals(messagePath)) {
+        if (StringUtils.equals(request.getServletPath(), messagePath)) {
             return ResponseEntity.status(HttpStatus.HTTP_UNAUTHORIZED).build();
         }
         String msg = switch (e.getType()) {

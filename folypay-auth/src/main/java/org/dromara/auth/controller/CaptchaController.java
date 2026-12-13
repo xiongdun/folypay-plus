@@ -73,7 +73,7 @@ public class CaptchaController {
         // 生成验证码
         String captchaType = captchaProperties.getType();
         CodeGenerator codeGenerator;
-        if ("math".equals(captchaType)) {
+        if (StringUtils.equals("math", captchaType)) {
             codeGenerator = new MathGenerator(captchaProperties.getNumberLength(), false);
         } else {
             codeGenerator = new RandomGenerator(captchaProperties.getCharLength());
@@ -85,7 +85,7 @@ public class CaptchaController {
         captcha.createCode();
         // 如果是数学验证码，使用SpEL表达式处理验证码结果
         String code = captcha.getCode();
-        if ("math".equals(captchaType)) {
+        if (StringUtils.equals("math", captchaType)) {
             ExpressionParser parser = new SpelExpressionParser();
             Expression exp = parser.parseExpression(StringUtils.remove(code, "="));
             code = exp.getValue(String.class);

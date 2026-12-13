@@ -124,7 +124,7 @@ public class SpringDocAutoConfiguration {
     @Bean
     public GlobalOpenApiCustomizer openApiCustomizer() {
         String contextPath = serverProperties.getServlet().getContextPath();
-        String finalContextPath = StringUtils.isBlank(contextPath) || "/".equals(contextPath) ? "" : contextPath;
+        String finalContextPath = StringUtils.isBlank(contextPath) || StringUtils.equals("/", contextPath) ? "" : contextPath;
         // 对所有路径增加前置上下文路径
         return openApi -> {
             HttpServletRequest request = ServletUtils.getRequest();

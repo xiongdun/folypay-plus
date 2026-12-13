@@ -205,7 +205,7 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
             .bucket(properties.getBucketName())
             .region(parseRegion(properties.getRegion()))
             .prefix(properties.getPrefix())
-            .useHttps(SystemConstants.YES.equals(properties.getIsHttps()))
+            .useHttps(StringUtils.equals(SystemConstants.YES, properties.getIsHttps()))
             .usePathStyleAccess(resolvePathStyleAccess(properties))
             .accessControlPolicyConfig(resolveAccessControlPolicy(properties.getAccessPolicy()));
     }
@@ -288,7 +288,7 @@ public class OssClientConfig implements Config<OssClientConfig, OssClientConfig.
      * @return 是否为默认桶
      */
     private boolean isDefaultBucket(String bucket) {
-        return bucket().filter(defaultBucket -> defaultBucket.equals(bucket)).isPresent();
+        return bucket().filter(defaultBucket -> StringUtils.equals(defaultBucket, bucket)).isPresent();
     }
 
     /**

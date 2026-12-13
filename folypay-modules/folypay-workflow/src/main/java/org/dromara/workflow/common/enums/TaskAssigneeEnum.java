@@ -61,7 +61,7 @@ public enum TaskAssigneeEnum {
      */
     public static TaskAssigneeEnum fromDesc(String desc) {
         for (TaskAssigneeEnum type : values()) {
-            if (type.getDesc().equals(desc)) {
+            if (StringUtils.equals(type.getDesc(), desc)) {
                 return type;
             }
         }
@@ -82,7 +82,7 @@ public enum TaskAssigneeEnum {
      */
     public static TaskAssigneeEnum fromCode(String code) {
         for (TaskAssigneeEnum type : values()) {
-            if (type.getCode().equals(code)) {
+            if (StringUtils.equals(type.getCode(), code)) {
                 return type;
             }
         }

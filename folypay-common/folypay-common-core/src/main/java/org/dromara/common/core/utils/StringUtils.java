@@ -458,6 +458,19 @@ public class StringUtils extends org.apache.commons.lang3.StringUtils {
     }
 
     /**
+     * 判断两个字符串是否不相等
+     *
+     * @param cs1 字符串1
+     * @param cs2 字符串2
+     * @return 是否相等
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static boolean notEquals(final CharSequence cs1, final CharSequence cs2) {
+        return !Strings.CS.equals(cs1, cs2);
+    }
+
+    /**
      * 判断字符串是否在指定的字符串列表中
      *
      * @param string        字符串

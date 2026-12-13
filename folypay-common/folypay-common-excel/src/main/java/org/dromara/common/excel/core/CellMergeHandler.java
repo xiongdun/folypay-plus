@@ -10,6 +10,7 @@ import org.apache.fesod.sheet.annotation.ExcelProperty;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.dromara.common.core.utils.reflect.ReflectUtils;
 import org.dromara.common.excel.annotation.CellMerge;
+import org.dromara.common.core.utils.StringUtils;
 
 import java.lang.reflect.Field;
 import java.util.*;
@@ -116,7 +117,7 @@ public class CellMergeHandler {
     private Map<Field, FieldColumnIndex> getFieldColumnIndexMap(Class<?> clazz) {
         boolean annotationPresent = clazz.isAnnotationPresent(ExcelIgnoreUnannotated.class);
         Field[] fields = ReflectUtils.getFields(clazz, field -> {
-            if ("serialVersionUID".equals(field.getName())) {
+            if (StringUtils.equals("serialVersionUID", field.getName())) {
                 return false;
             }
             if (field.isAnnotationPresent(ExcelIgnore.class)) {

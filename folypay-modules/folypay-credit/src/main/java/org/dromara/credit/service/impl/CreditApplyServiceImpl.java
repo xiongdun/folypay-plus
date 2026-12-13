@@ -10,6 +10,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.credit.domain.CreditApply;
 import org.dromara.credit.domain.CreditContract;
 import org.dromara.credit.domain.CreditLine;
@@ -136,7 +137,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         if (apply == null) {
             throw new ServiceException("授信申请不存在");
         }
-        if (!GrantBizStatusEnum.APPLYING.getCode().equals(apply.getBizStatus())) {
+        if (StringUtils.notEquals(GrantBizStatusEnum.APPLYING.getCode(), apply.getBizStatus())) {
             throw new ServiceException("当前申请状态不允许审批,状态:" + apply.getBizStatus());
         }
         BigDecimal approveAmount = bo.getApproveAmount() != null ? bo.getApproveAmount() : apply.getApplyAmount();
@@ -199,7 +200,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         if (apply == null) {
             throw new ServiceException("授信申请不存在");
         }
-        if (!GrantBizStatusEnum.APPLYING.getCode().equals(apply.getBizStatus())) {
+        if (StringUtils.notEquals(GrantBizStatusEnum.APPLYING.getCode(), apply.getBizStatus())) {
             throw new ServiceException("当前申请状态不允许审批,状态:" + apply.getBizStatus());
         }
         apply.setApprover(bo.getApprover());

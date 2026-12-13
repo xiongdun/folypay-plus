@@ -2,6 +2,7 @@ package org.dromara.credit.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.credit.domain.ApproveLog;
 import org.dromara.credit.domain.BizStatusLog;
 import org.dromara.credit.domain.CollectionRecord;
@@ -66,7 +67,7 @@ public class AuditServiceImpl implements IAuditService {
      * 查询催收记录(用信场景按借据号关联)
      */
     private Object queryCollections(String bizType, String bizNo) {
-        if (!"LOAN".equals(bizType)) {
+        if (StringUtils.notEquals("LOAN", bizType)) {
             return Collections.emptyList();
         }
         LoanContract contract = loanContractMapper.selectOne(QueryBuilder.lambda(LoanContract.class)

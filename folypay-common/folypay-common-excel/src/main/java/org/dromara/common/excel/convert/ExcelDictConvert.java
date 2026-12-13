@@ -116,13 +116,13 @@ public class ExcelDictConvert implements Converter<Object> {
         for (Map.Entry<String, String> item : convertSource.entrySet()) {
             if (StringUtils.contains(propertyValue, separator)) {
                 for (String value : splitPropertyValue(propertyValue, separator)) {
-                    if (item.getKey().equals(value)) {
+                    if (StringUtils.equals(item.getKey(), value)) {
                         propertyString.append(item.getValue()).append(separator);
                         break;
                     }
                 }
             } else {
-                if (item.getKey().equals(propertyValue)) {
+                if (StringUtils.equals(item.getKey(), propertyValue)) {
                     return item.getValue();
                 }
             }
@@ -139,13 +139,13 @@ public class ExcelDictConvert implements Converter<Object> {
         for (Map.Entry<String, String> item : convertSource.entrySet()) {
             if (StringUtils.contains(propertyValue, separator)) {
                 for (String value : splitPropertyValue(propertyValue, separator)) {
-                    if (item.getValue().equals(value)) {
+                    if (StringUtils.equals(item.getValue(), value)) {
                         propertyString.append(item.getKey()).append(separator);
                         break;
                     }
                 }
             } else {
-                if (item.getValue().equals(propertyValue)) {
+                if (StringUtils.equals(item.getValue(), propertyValue)) {
                     return item.getKey();
                 }
             }

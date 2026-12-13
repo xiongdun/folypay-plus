@@ -80,7 +80,7 @@ public class GenUtils {
             column.setHtmlType(GenConstants.HTML_DATETIME);
         } else if (arraysContains(GenConstants.COLUMNTYPE_NUMBER, dataType)) {
             column.setJavaType(resolveNumberJavaType(dataType, columnLength, columnScale, columnName));
-            column.setHtmlType(GenConstants.TYPE_BOOLEAN.equals(column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_INPUT_NUMBER);
+            column.setHtmlType(StringUtils.equals(GenConstants.TYPE_BOOLEAN, column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_INPUT_NUMBER);
         }
 
         // BO对象 默认插入勾选
@@ -104,16 +104,16 @@ public class GenUtils {
         if (StringUtils.endsWithIgnoreCase(columnName, "name")) {
             column.setQueryType(GenConstants.QUERY_LIKE);
         }
-        if (GenConstants.HTML_DATETIME.equals(column.getHtmlType()) && column.isQuery()) {
+        if (StringUtils.equals(GenConstants.HTML_DATETIME, column.getHtmlType()) && column.isQuery()) {
             column.setQueryType(GenConstants.QUERY_BETWEEN);
         }
         // 状态字段设置单选框
-        if (isSwitchColumn(columnName) || GenConstants.TYPE_BOOLEAN.equals(column.getJavaType())) {
+        if (isSwitchColumn(columnName) || StringUtils.equals(GenConstants.TYPE_BOOLEAN, column.getJavaType())) {
             column.setHtmlType(GenConstants.HTML_SWITCH);
         }
         // 状态字段设置单选框/开关
         if (StringUtils.endsWithIgnoreCase(columnName, "status")) {
-            column.setHtmlType(GenConstants.TYPE_BOOLEAN.equals(column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_RADIO);
+            column.setHtmlType(StringUtils.equals(GenConstants.TYPE_BOOLEAN, column.getJavaType()) ? GenConstants.HTML_SWITCH : GenConstants.HTML_RADIO);
         }
         // 类型&性别字段设置下拉框
         else if (StringUtils.endsWithIgnoreCase(columnName, "type")

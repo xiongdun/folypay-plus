@@ -278,7 +278,7 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
             throw new ServiceException(ExceptionCons.NOT_FOUNT_DEF);
         }
         String userIdStr = LoginHelper.getUserIdStr();
-        if (!LoginHelper.isSuperAdmin() && !instance.getCreateBy().equals(userIdStr)) {
+        if (!LoginHelper.isSuperAdmin() && StringUtils.notEquals(instance.getCreateBy(), userIdStr)) {
             throw new ServiceException("权限不足，无法撤销流程!");
         }
         String message = bo.getMessage();
@@ -340,7 +340,7 @@ public class FlwInstanceServiceImpl extends ServiceImpl<FlwInstanceMapper, FlowI
             ? this.selectInstById(instanceId)
             : this.selectInstByBusinessId(businessId);
         if (ObjectUtil.isNull(flowInstance)
-            || (StringUtils.isNotBlank(businessId) && !businessId.equals(flowInstance.getBusinessId()))) {
+            || (StringUtils.isNotBlank(businessId) && StringUtils.notEquals(businessId, flowInstance.getBusinessId()))) {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
         }
         Long resolvedInstanceId = flowInstance.getId();

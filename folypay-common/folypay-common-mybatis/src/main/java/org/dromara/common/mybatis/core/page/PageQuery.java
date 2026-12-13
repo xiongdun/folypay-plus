@@ -109,9 +109,9 @@ public class PageQuery implements Serializable {
         for (int i = 0; i < orderByArr.length; i++) {
             String orderByStr = orderByArr[i];
             String isAscStr = isAscArr.length == 1 ? isAscArr[0] : isAscArr[i];
-            if ("asc".equals(isAscStr)) {
+            if (StringUtils.equals("asc", isAscStr)) {
                 list.add(OrderItem.asc(orderByStr));
-            } else if ("desc".equals(isAscStr)) {
+            } else if (StringUtils.equals("desc", isAscStr)) {
                 list.add(OrderItem.desc(orderByStr));
             } else {
                 throw new ServiceException("排序参数有误");

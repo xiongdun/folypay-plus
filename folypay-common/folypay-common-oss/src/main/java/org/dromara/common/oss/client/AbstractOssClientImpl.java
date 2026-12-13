@@ -919,7 +919,7 @@ public abstract class AbstractOssClientImpl implements OssClient {
     private String bucketBoundDomainPath(URI domainUri, String key) {
         String basePath = Optional.ofNullable(domainUri.getRawPath())
             .filter(StringUtils::isNotBlank)
-            .filter(path -> !"/".equals(path))
+            .filter(path -> StringUtils.notEquals("/", path))
             .orElse("");
         String objectPath = SdkHttpUtils.urlEncodeIgnoreSlashes(key);
         if (!basePath.startsWith("/")) {

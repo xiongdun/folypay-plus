@@ -7,6 +7,7 @@ import com.aizuda.snailjob.client.job.core.dto.JobArgs;
 import com.aizuda.snailjob.common.log.SnailJobLog;
 import com.aizuda.snailjob.model.dto.ExecuteResult;
 import org.dromara.common.json.utils.JsonUtils;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.job.entity.BillDTO;
 import org.springframework.stereotype.Component;
 
@@ -36,7 +37,7 @@ public class WechatBillTask {
         // 从上下文中获得清算日期并设置，如果上下文中清算日期
         // 是sysdate设置为当前日期；否则取管理页面设置的值
         String settlementDate = (String) jobArgs.getWfContext().get("settlementDate");
-        if (StrUtil.equals(settlementDate, "sysdate")) {
+        if (StringUtils.equals(settlementDate, "sysdate")) {
             settlementDate = DateUtil.today();
         }
         billDTO.setBillDate(settlementDate);

@@ -52,7 +52,7 @@ public enum DataBaseType {
             return MY_SQL;
         }
         for (DataBaseType type : values()) {
-            if (type.getType().equals(databaseProductName)) {
+            if (StringUtils.equals(type.getType(), databaseProductName)) {
                 return type;
             }
         }

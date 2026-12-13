@@ -110,14 +110,14 @@ public class WorkflowGlobalListener implements GlobalListener {
             String nodeCode = flowTask.getNodeCode();
 
             // 处理办理或退回时指定办理人的情况
-            if (TaskStatus.PASS.getKey().equals(hisStatus)) {
+            if (StringUtils.equals(TaskStatus.PASS.getKey(), hisStatus)) {
                 processTaskPermission(variable, flowTask, hisStatus);
-            } else if (TaskStatus.BACK.getKey().equals(hisStatus)) {
+            } else if (StringUtils.equals(TaskStatus.BACK.getKey(), hisStatus)) {
                 processTaskPermission(variable, flowTask, hisStatus);
             }
 
             // 如果是申请节点，则把启动人添加到办理人
-            if (nodeCode.equals(applyNodeCode) && StringUtils.isNotBlank(instance.getCreateBy())) {
+            if (StringUtils.equals(nodeCode, applyNodeCode) && StringUtils.isNotBlank(instance.getCreateBy())) {
                 flowTask.setPermissionList(List.of(instance.getCreateBy()));
             }
         }
@@ -153,7 +153,7 @@ public class WorkflowGlobalListener implements GlobalListener {
         String[] userIdArray = userIds.split(StringUtils.SEPARATOR);
         if (userIdArray.length > 0) {
             flowTask.setPermissionList(List.of(userIdArray));
-            if (TaskStatus.PASS.getKey().equals(taskStatus)) {
+            if (StringUtils.equals(TaskStatus.PASS.getKey(), taskStatus)) {
                 // 办理指定人变量只消费一次；驳回指定人变量需要保留给后续重复驳回。
                 variable.remove(nodeKey);
                 FlowEngine.insService().removeVariables(flowTask.getInstanceId(), nodeKey);
@@ -200,7 +200,7 @@ public class WorkflowGlobalListener implements GlobalListener {
             }
             if (!BusinessStatusEnum.initialState(instance.getFlowStatus())) {
                 if (task != null && CollUtil.isNotEmpty(nextTasks) && nextTasks.size() == 1
-                    && flwCommonService.applyNodeCode(definition.getId()).equals(nextTasks.getFirst().getNodeCode())) {
+                    && StringUtils.equals(flwCommonService.applyNodeCode(definition.getId()), nextTasks.getFirst().getNodeCode())) {
                     // 如果为画线指定驳回 线条指定为驳回 驳回得节点为申请人节点 则修改流程状态为退回
                     flowProcessEventHandler.processHandler(definition.getFlowCode(), instance, BusinessStatusEnum.BACK.getStatus(), params, false);
                     notifyInitiatorIfNeeded(definition, instance, BusinessStatusEnum.BACK.getStatus(), variable);
@@ -220,8 +220,8 @@ public class WorkflowGlobalListener implements GlobalListener {
             return;
         }
         // 只有办理或者退回的时候才执行消息通知和抄送
-        if (!TaskStatus.PASS.getKey().equals(workflowContext.getTaskStatus())
-            && !TaskStatus.BACK.getKey().equals(workflowContext.getTaskStatus())) {
+        if (StringUtils.notEquals(TaskStatus.PASS.getKey(), workflowContext.getTaskStatus())
+            && StringUtils.notEquals(TaskStatus.BACK.getKey(), workflowContext.getTaskStatus())) {
             return;
         }
         if (ObjectUtil.isNull(variable)) {
@@ -249,7 +249,7 @@ public class WorkflowGlobalListener implements GlobalListener {
     }
 
     private boolean shouldSendTaskMessage(WorkflowContext workflowContext, Definition definition, List<Task> nextTasks) {
-        if (workflowContext == null || !TaskStatus.BACK.getKey().equals(workflowContext.getTaskStatus())) {
+        if (workflowContext == null || StringUtils.notEquals(TaskStatus.BACK.getKey(), workflowContext.getTaskStatus())) {
             return true;
         }
         if (CollUtil.isEmpty(nextTasks) || nextTasks.size() != 1) {

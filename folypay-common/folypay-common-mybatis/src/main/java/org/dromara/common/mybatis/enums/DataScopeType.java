@@ -81,7 +81,7 @@ public enum DataScopeType {
             return null;
         }
         for (DataScopeType type : values()) {
-            if (type.getCode().equals(code)) {
+            if (StringUtils.equals(type.getCode(), code)) {
                 return type;
             }
         }

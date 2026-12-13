@@ -8,6 +8,7 @@ import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.credit.domain.CreditLine;
 import org.dromara.credit.domain.CreditLineLog;
 import org.dromara.credit.domain.bo.CreditLineBo;
@@ -89,7 +90,7 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         if (line == null) {
             throw new ServiceException("额度账户不存在");
         }
-        if (!CreditLineStatusEnum.NORMAL.getCode().equals(line.getBizStatus())) {
+        if (StringUtils.notEquals(CreditLineStatusEnum.NORMAL.getCode(), line.getBizStatus())) {
             throw new ServiceException("额度状态不可用,当前状态:" + line.getBizStatus());
         }
         if (line.getAvailableAmount().compareTo(amount) < 0) {

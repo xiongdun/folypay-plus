@@ -76,7 +76,7 @@ public class SmsAuthStrategy implements IAuthStrategy {
             loginService.recordLoginInfo(phoneNumber, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire"));
             throw new CaptchaExpireException();
         }
-        return code.equals(smsCode);
+        return StringUtils.equals(code, smsCode);
     }
 
 }

@@ -138,7 +138,7 @@ public class FlwDefinitionServiceImpl extends ServiceImpl<FlowDefinitionMapper, 
 
     static boolean requiresAssignee(FlowNode node, String applyNodeCode) {
         return NodeType.BETWEEN.getKey().equals(node.getNodeType())
-            && !applyNodeCode.equals(node.getNodeCode())
+            && StringUtils.notEquals(applyNodeCode, node.getNodeCode())
             && StringUtils.isBlank(node.getEventType());
     }
 

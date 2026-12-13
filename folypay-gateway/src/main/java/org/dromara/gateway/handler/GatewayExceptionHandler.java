@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.HttpStatus;
 import org.dromara.common.core.domain.R;
 import org.dromara.common.json.utils.JsonUtils;
+import org.dromara.common.core.utils.StringUtils;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -48,7 +49,7 @@ public class GatewayExceptionHandler {
         int code;
         String msg;
         String exceptionMessage = ex.getMessage();
-        if ("NotFoundException".equals(ex.getClass().getSimpleName())
+        if (StringUtils.equals("NotFoundException", ex.getClass().getSimpleName())
             || (exceptionMessage != null && exceptionMessage.contains("Unable to find instance"))) {
             code = HttpStatus.NOT_FOUND;
             msg = "服务未找到";

@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
+import org.dromara.common.core.utils.StringUtils;
 
 /**
  * SQL 注入器
@@ -157,7 +158,7 @@ public class MPJSqlInjector extends DefaultSqlInjector {
      */
     private void addAll(List<AbstractMethod> source, List<AbstractMethod> addList) {
         for (AbstractMethod method : addList) {
-            if (source.stream().noneMatch(m -> m.getClass().getSimpleName().equals(method.getClass().getSimpleName()))) {
+            if (source.stream().noneMatch(m -> StringUtils.equals(m.getClass().getSimpleName(), method.getClass().getSimpleName()))) {
                 source.add(method);
             }
         }

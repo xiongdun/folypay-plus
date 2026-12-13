@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StreamUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.warm.flow.core.entity.Definition;
 import org.dromara.warm.flow.core.entity.Instance;
 import org.dromara.warm.flow.core.service.DefService;
@@ -44,7 +45,7 @@ public class InstanceDeleteEventComponent extends NodeComponent {
         InstanceDeleteContext context = getContextBean(InstanceDeleteContext.class);
         String userId = LoginHelper.getUserIdStr();
         context.getFlowInstances().forEach(flowInstance -> {
-            if (!LoginHelper.isSuperAdmin() && !flowInstance.getCreateBy().equals(userId)) {
+            if (!LoginHelper.isSuperAdmin() && StringUtils.notEquals(flowInstance.getCreateBy(), userId)) {
                 throw new ServiceException("权限不足，无法删除流程实例信息!");
             }
         });

@@ -186,7 +186,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
         for (SysMenu menu : menus) {
             String name = menu.getRouteName() + menu.getMenuId();
             RouterVo router = new RouterVo();
-            router.setHidden("1".equals(menu.getVisible()));
+            router.setHidden(StringUtils.equals("1", menu.getVisible()));
             router.setName(name);
             router.setPath(menu.getRouterPath());
             router.setComponent(menu.getComponentInfo());
@@ -194,7 +194,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
             router.setExt(menu.getExt());
             router.setMeta(new MetaVo(menu.getMenuName(), menu.getIcon(), StringUtils.equals(SystemConstants.NO, menu.getIsCache()), menu.getPath(), menu.getActiveMenu()));
             List<SysMenu> cMenus = menu.getChildren();
-            if (CollUtil.isNotEmpty(cMenus) && SystemConstants.TYPE_DIR.equals(menu.getMenuType())) {
+            if (CollUtil.isNotEmpty(cMenus) && StringUtils.equals(SystemConstants.TYPE_DIR, menu.getMenuType())) {
                 router.setAlwaysShow(true);
                 router.setRedirect("noRedirect");
                 router.setChildren(buildMenus(cMenus));
@@ -395,7 +395,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
     @Override
     public boolean checkRouteConfigUnique(SysMenuBo menuBo) {
         SysMenu menu = MapstructUtils.convert(menuBo, SysMenu.class);
-        if (SystemConstants.TYPE_BUTTON.equals(menu.getMenuType())) {
+        if (StringUtils.equals(SystemConstants.TYPE_BUTTON, menu.getMenuType())) {
             return true;
         }
         long menuId = ObjectUtil.isNull(menu.getMenuId()) ? -1L : menu.getMenuId();
@@ -421,7 +421,7 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
                     log.warn("[根目录路由冲突] 根目录下路由 '{}' 必须唯一，已被菜单 '{}' 占用", path, sysMenu.getMenuName());
                     return false;
                 } else if (StringUtils.equalsAnyIgnoreCase(routeName, dbRouteName)
-                    && sysMenu.getMenuType().equals(menu.getMenuType())) {
+                    && StringUtils.equals(sysMenu.getMenuType(), menu.getMenuType())) {
                     log.warn("[路由名称冲突] 路由名称 '{}' 需全局唯一，已被菜单 '{}' 使用", routeName, sysMenu.getMenuName());
                     return false;
                 }

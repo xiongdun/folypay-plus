@@ -7,6 +7,7 @@ import com.aizuda.snailjob.client.job.core.dto.JobArgs;
 import com.aizuda.snailjob.common.log.SnailJobLog;
 import com.aizuda.snailjob.model.dto.ExecuteResult;
 import org.dromara.common.json.utils.JsonUtils;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.job.entity.BillDTO;
 import org.springframework.stereotype.Component;
 
@@ -35,7 +36,7 @@ public class AlipayBillTask {
         billDTO.setBillChannel("alipay");
         // 设置清算日期
         String settlementDate = (String) jobArgs.getWfContext().get("settlementDate");
-        if (StrUtil.equals(settlementDate, "sysdate")) {
+        if (StringUtils.equals(settlementDate, "sysdate")) {
             settlementDate = DateUtil.today();
         }
         billDTO.setBillDate(settlementDate);

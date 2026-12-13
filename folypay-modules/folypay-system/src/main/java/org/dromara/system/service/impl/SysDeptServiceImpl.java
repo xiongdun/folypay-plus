@@ -18,6 +18,7 @@ import org.dromara.common.mybatis.core.query.LambdaQueryBuilder;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
 import org.dromara.common.redis.utils.CacheUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.system.domain.SysDept;
 import org.dromara.system.domain.SysRole;
 import org.dromara.system.domain.SysUser;
@@ -138,7 +139,7 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
                 .setParentId(node.getParentId())
                 .setName(node.getDeptName())
                 .setWeight(node.getOrderNum())
-                .putExtra("disabled", SystemConstants.DISABLE.equals(node.getStatus()))
+                .putExtra("disabled",StringUtils.equals(SystemConstants.DISABLE, node.getStatus()))
         );
     }
 
@@ -314,7 +315,7 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
         if (ObjectUtil.isNull(info)) {
             throw new ServiceException("父部门不存在");
         }
-        if (!SystemConstants.NORMAL.equals(info.getStatus())) {
+        if (StringUtils.notEquals(SystemConstants.NORMAL, info.getStatus())) {
             throw new ServiceException("部门停用，不允许新增");
         }
         SysDept dept = MapstructUtils.convert(bo, SysDept.class);
@@ -361,7 +362,7 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
         }
         int result = deptMapper.updateById(dept);
         // 如果部门状态为启用，且部门祖级列表不为空，且部门祖级列表不等于根部门祖级列表（如果部门祖级列表不等于根部门祖级列表，则说明存在上级部门）
-        if (SystemConstants.NORMAL.equals(dept.getStatus())
+        if (StringUtils.equals(SystemConstants.NORMAL, dept.getStatus())
             && StringUtils.isNotEmpty(dept.getAncestors())
             && !StringUtils.equals(SystemConstants.ROOT_DEPT_ANCESTORS, dept.getAncestors())) {
             // 如果该部门是启用状态，则启用该部门的所有上级部门

@@ -153,7 +153,7 @@ public class TemplateEngineUtils {
         context.put("statusInactiveValue", ObjectUtil.isNotNull(statusColumn) ? statusColumn.getSwitchInactiveValue() : StringUtils.EMPTY);
 
         // 向树形模板上下文写入树字段相关变量
-        if (GenConstants.TPL_TREE.equals(tplCategory)) {
+        if (StringUtils.equals(GenConstants.TPL_TREE, tplCategory)) {
             setTreeContext(context, genTable, paramsObj);
         }
 
@@ -264,7 +264,7 @@ public class TemplateEngineUtils {
         for (GenTableColumn column : genTable.getColumns()) {
             if (column.isList()) {
                 expandColumn++;
-                if (column.getColumnName().equals(expandTreeName)) {
+                if (StringUtils.equals(column.getColumnName(), expandTreeName)) {
                     break;
                 }
             }
@@ -327,9 +327,9 @@ public class TemplateEngineUtils {
             templates.add(TEMPLATE_MAPPER.get(GenConstants.SQL_MYSQL_TEMPLATE_PATH));
         }
         // 前端页面模板
-        if (GenConstants.TPL_CRUD.equals(tplCategory)) {
+        if (StringUtils.equals(GenConstants.TPL_CRUD, tplCategory)) {
             templates.add(getTemplate(getFrontendIndexTemplatePath(frontendType)));
-        } else if (GenConstants.TPL_TREE.equals(tplCategory)) {
+        } else if (StringUtils.equals(GenConstants.TPL_TREE, tplCategory)) {
             templates.add(getTemplate(getFrontendIndexTreeTemplatePath(frontendType)));
         }
         return templates;
@@ -425,7 +425,7 @@ public class TemplateEngineUtils {
      * @return 页面输出目录
      */
     private static String getFrontendPagePath(String frontendType) {
-        return GenConstants.FRONTEND_TYPE_REACT.equals(resolveFrontendType(frontendType)) ? "pages" : "views";
+        return StringUtils.equals(GenConstants.FRONTEND_TYPE_REACT, resolveFrontendType(frontendType)) ? "pages" : "views";
     }
 
     /**
@@ -544,10 +544,10 @@ public class TemplateEngineUtils {
         List<GenTableColumn> columns = genTable.getColumns();
         HashSet<String> importList = new HashSet<>();
         for (GenTableColumn column : columns) {
-            if (needImportColumn(column) && GenConstants.TYPE_DATE.equals(column.getJavaType())) {
+            if (needImportColumn(column) && StringUtils.equals(GenConstants.TYPE_DATE, column.getJavaType())) {
                 importList.add("java.time.LocalDateTime");
                 importList.add("com.fasterxml.jackson.annotation.JsonFormat");
-            } else if (needImportColumn(column) && GenConstants.TYPE_BIGDECIMAL.equals(column.getJavaType())) {
+            } else if (needImportColumn(column) && StringUtils.equals(GenConstants.TYPE_BIGDECIMAL, column.getJavaType())) {
                 importList.add("java.math.BigDecimal");
             }
         }

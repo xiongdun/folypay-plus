@@ -92,7 +92,7 @@ public class LogEventListener {
         // 日志状态
         if (StringUtils.equalsAny(loginInfoEvent.getStatus(), Constants.LOGIN_SUCCESS, Constants.LOGOUT, Constants.REGISTER)) {
             loginInfo.setStatus(Constants.SUCCESS);
-        } else if (Constants.LOGIN_FAIL.equals(loginInfoEvent.getStatus())) {
+        } else if (StringUtils.equals(Constants.LOGIN_FAIL, loginInfoEvent.getStatus())) {
             loginInfo.setStatus(Constants.FAIL);
         }
         remoteLogService.saveLoginInfo(loginInfo);

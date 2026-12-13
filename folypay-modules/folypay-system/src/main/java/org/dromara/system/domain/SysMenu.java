@@ -151,8 +151,8 @@ public class SysMenu extends BaseEntity {
             routerPath = innerLinkReplaceEach(routerPath);
         }
         // 非外链并且是一级目录（类型为目录）
-        if (Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_DIR.equals(getMenuType())
-            && SystemConstants.NO.equals(getIsFrame())) {
+        if (Constants.TOP_PARENT_ID.equals(getParentId()) && StringUtils.equals(SystemConstants.TYPE_DIR, getMenuType())
+            && StringUtils.equals(SystemConstants.NO, getIsFrame())) {
             routerPath = "/" + this.path;
         }
         // 非外链并且是一级目录（类型为菜单）
@@ -187,7 +187,7 @@ public class SysMenu extends BaseEntity {
      * @since 2026/12/12
      */
     public boolean isMenuFrame() {
-        return Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_MENU.equals(menuType) && isFrame.equals(SystemConstants.NO);
+        return Constants.TOP_PARENT_ID.equals(getParentId()) && StringUtils.equals(SystemConstants.TYPE_MENU, menuType) && StringUtils.equals(isFrame, SystemConstants.NO);
     }
 
     /**
@@ -197,7 +197,7 @@ public class SysMenu extends BaseEntity {
      * @since 2026/12/12
      */
     public boolean isInnerLink() {
-        return isFrame.equals(SystemConstants.NO) && StringUtils.ishttp(path);
+        return StringUtils.equals(isFrame, SystemConstants.NO) && StringUtils.ishttp(path);
     }
 
     /**
@@ -207,7 +207,7 @@ public class SysMenu extends BaseEntity {
      * @since 2026/12/12
      */
     public boolean isParentView() {
-        return !Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_DIR.equals(menuType);
+        return !Constants.TOP_PARENT_ID.equals(getParentId()) && StringUtils.equals(SystemConstants.TYPE_DIR, menuType);
     }
 
     /**

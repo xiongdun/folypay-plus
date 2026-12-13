@@ -135,7 +135,7 @@ public class SysUserOnlineController extends BaseController {
             // 获取指定账号 id 的 token 集合
             List<String> keys = StpUtil.getTokenValueListByLoginId(StpUtil.getLoginIdAsString());
             keys.stream()
-                .filter(key -> key.equals(tokenId))
+                .filter(key -> StringUtils.equals(key, tokenId))
                 .findFirst()
                 .ifPresent(key -> StpUtil.kickoutByTokenValue(tokenId));
         } catch (NotLoginException ignored) {

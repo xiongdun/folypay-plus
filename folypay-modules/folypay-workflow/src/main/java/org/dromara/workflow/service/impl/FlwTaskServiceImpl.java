@@ -308,7 +308,7 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
         command.setVariables(variable);
         command.setMessage(message);
         command.setExt(bo.getFileId());
-        command.setFlowStatus(applyNodeCode.equals(bo.getNodeCode()) ? FlowStatus.BACK.getKey() : FlowStatus.WAITING.getKey());
+        command.setFlowStatus(StringUtils.equals(applyNodeCode, bo.getNodeCode()) ? FlowStatus.BACK.getKey() : FlowStatus.WAITING.getKey());
         command.setTaskStatus(TaskStatus.BACK.getKey());
         FlowEngine.workflow().reject(command);
         return true;
@@ -543,7 +543,7 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
             flowTaskVo.setVarList(new HashMap<>());
         }
         flowTaskVo.setNodeRatio(flowNode.getNodeRatio());
-        flowTaskVo.setApplyNode(flowNode.getNodeCode().equals(flwCommonService.applyNodeCode(task.getDefinitionId())));
+        flowTaskVo.setApplyNode(StringUtils.equals(flowNode.getNodeCode(), flwCommonService.applyNodeCode(task.getDefinitionId())));
         return flowTaskVo;
     }
 
@@ -763,7 +763,7 @@ public class FlwTaskServiceImpl extends ServiceImpl<FlwTaskMapper, FlowTask> imp
         if (CollUtil.isNotEmpty(copyHisIds)) {
             boolean copyReceiver = FlowEngine.userService().getByAssociateds(copyHisIds).stream()
                 .anyMatch(user -> Objects.equals(userId, user.getProcessedBy())
-                    && UserType.COPY.getKey().equals(Convert.toStr(user.getType())));
+                    && StringUtils.equals(UserType.COPY.getKey(), Convert.toStr(user.getType())));
             if (copyReceiver) {
                 return;
             }

@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.dromara.common.core.utils.StringUtils;
 
 /**
  * JsonValueEnhancerTest 类
@@ -151,8 +152,8 @@ class JsonValueEnhancerTest {
          */
         @Override
         public boolean supports(JsonFieldContext fieldContext) {
-            return enabled && ("secret".equals(fieldContext.propertyName())
-                || "replacement".equals(fieldContext.propertyName()));
+            return enabled && (StringUtils.equals("secret", fieldContext.propertyName())
+                || StringUtils.equals("replacement", fieldContext.propertyName()));
         }
 
         /**
@@ -197,7 +198,7 @@ class JsonValueEnhancerTest {
         public Object process(JsonFieldContext fieldContext, Object value, JsonEnhancementContext context) {
             processCalls++;
             assertTrue(context.containsAttribute("prepared"));
-            if ("replacement".equals(fieldContext.propertyName())) {
+            if (StringUtils.equals("replacement", fieldContext.propertyName())) {
                 return value == null ? null : new Child(String.valueOf(value));
             }
             return value == null ? null : String.valueOf(value).toUpperCase();

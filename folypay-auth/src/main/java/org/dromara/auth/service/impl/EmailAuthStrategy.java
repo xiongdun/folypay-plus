@@ -76,7 +76,7 @@ public class EmailAuthStrategy implements IAuthStrategy {
             loginService.recordLoginInfo(email, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire"));
             throw new CaptchaExpireException();
         }
-        return code.equals(emailCode);
+        return StringUtils.equals(code, emailCode);
     }
 
 }

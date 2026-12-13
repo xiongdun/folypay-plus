@@ -10,6 +10,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.credit.core.WriteOffEngine;
 import org.dromara.credit.core.WriteOffResult;
 import org.dromara.credit.domain.LoanContract;
@@ -137,10 +138,10 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         if (apply == null) {
             throw new ServiceException("还款申请不存在");
         }
-        if (!ProcessStatusEnum.SUCCESS.getCode().equals(apply.getProcessStatus())) {
+        if (StringUtils.notEquals(ProcessStatusEnum.SUCCESS.getCode(), apply.getProcessStatus())) {
             throw new ServiceException("扣款未成功,不允许核销");
         }
-        if (!"TO_VERIFY".equals(apply.getBizStatus())) {
+        if (StringUtils.notEquals("TO_VERIFY", apply.getBizStatus())) {
             throw new ServiceException("当前核销状态不允许核销,状态:" + apply.getBizStatus());
         }
         // 1. 查询借据待还计划(按期次升序)

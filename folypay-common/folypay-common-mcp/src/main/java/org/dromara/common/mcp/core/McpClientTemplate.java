@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.dromara.common.core.utils.StringUtils;
 
 /**
  * MCP Client 通用操作模板。
@@ -115,7 +116,7 @@ public class McpClientTemplate {
      */
     public Optional<McpSyncClient> findClient(String serverName) {
         return mcpSyncClients.stream()
-            .filter(client -> serverName.equals(getServerName(client)))
+            .filter(client -> StringUtils.equals(serverName, getServerName(client)))
             .findFirst();
     }
 

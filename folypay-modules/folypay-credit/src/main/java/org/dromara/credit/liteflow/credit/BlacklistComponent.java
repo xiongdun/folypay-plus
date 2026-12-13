@@ -3,6 +3,7 @@ package org.dromara.credit.liteflow.credit;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
 import org.dromara.credit.liteflow.CreditFlowContext;
+import org.dromara.common.core.utils.StringUtils;
 
 /**
  * 黑名单校验(内部黑名单 + AML/PLD名单)
@@ -22,7 +23,7 @@ public class BlacklistComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        if (context.getCustomer() != null && "BLACKLIST".equals(context.getCustomer().getBizStatus())) {
+        if (context.getCustomer() != null && StringUtils.equals("BLACKLIST", context.getCustomer().getBizStatus())) {
             throw new org.dromara.common.core.exception.ServiceException("客户在黑名单中,禁止授信");
         }
         context.getVariables().put("blacklistPassed", true);

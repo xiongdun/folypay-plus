@@ -159,7 +159,7 @@ public class FlwEventWaitServiceImpl implements IFlwEventWaitService {
         if (wait == null) {
             throw new ServiceException("事件等待记录不存在: " + bo.getWaitId());
         }
-        if (!EventType.TIMER_START.getValue().equals(wait.getEventType())) {
+        if (StringUtils.notEquals(EventType.TIMER_START.getValue(), wait.getEventType())) {
             throw new ServiceException("只有定时启动任务支持手动触发，当前事件类型为 " + wait.getEventType());
         }
         String finalBusinessId = StringUtils.isNotBlank(bo.getBusinessId())

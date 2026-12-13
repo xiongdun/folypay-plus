@@ -68,7 +68,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", username);
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             throw new UserException("user.blocked", username);
         }
         return buildLoginUser(sysUser);
@@ -88,7 +88,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", "");
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             throw new UserException("user.blocked", sysUser.getUserName());
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -110,7 +110,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", phoneNumber);
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             throw new UserException("user.blocked", phoneNumber);
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -132,7 +132,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(user)) {
             throw new UserException("user.not.exists", email);
         }
-        if (UserStatus.DISABLE.getCode().equals(user.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), user.getStatus())) {
             throw new UserException("user.blocked", email);
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -155,7 +155,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
         if (ObjectUtil.isNull(sysUser)) {
             // todo 用户不存在 业务逻辑自行实现
         }
-        if (UserStatus.DISABLE.getCode().equals(sysUser.getStatus())) {
+        if (StringUtils.equals(UserStatus.DISABLE.getCode(), sysUser.getStatus())) {
             // todo 用户已被停用 业务逻辑自行实现
         }
         // 框架登录不限制从什么表查询 只要最终构建出 LoginUser 即可
@@ -181,7 +181,7 @@ public class RemoteUserServiceImpl implements RemoteUserService {
     public Boolean registerUserInfo(RemoteUserBo remoteUserBo) throws UserException, ServiceException {
         SysUserBo sysUserBo = MapstructUtils.convert(remoteUserBo, SysUserBo.class);
         String username = sysUserBo.getUserName();
-        if (!("true".equals(configService.selectConfigByKey("sys.account.registerUser")))) {
+        if (!(StringUtils.equals("true", configService.selectConfigByKey("sys.account.registerUser")))) {
             throw new ServiceException("当前系统没有开启注册功能");
         }
         boolean exist = userMapper.lambda()

@@ -264,7 +264,7 @@ public class TestLeaveServiceImpl extends ServiceImpl<TestLeaveMapper, TestLeave
      * 执行任务创建监听(也代表上一条任务完成事件)
      * 示例：也可通过  @EventListener(condition = "#processTaskEvent.flowCode=='leave1'")进行判断
      * 在方法中判断流程节点key
-     * if ("xxx".equals(processTaskEvent.getNodeCode())) {
+     * if (StringUtils.equals("xxx", processTaskEvent.getNodeCode())) {
      * //执行业务逻辑
      * }
      *

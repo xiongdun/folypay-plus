@@ -10,6 +10,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.query.QueryBuilder;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.credit.core.RepayPlanEngine;
 import org.dromara.credit.core.RepayPlanResult;
 import org.dromara.credit.domain.CreditProduct;
@@ -137,7 +138,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         if (apply == null) {
             throw new ServiceException("用信申请不存在");
         }
-        if (!LoanBizStatusEnum.APPLYING.getCode().equals(apply.getBizStatus())) {
+        if (StringUtils.notEquals(LoanBizStatusEnum.APPLYING.getCode(), apply.getBizStatus())) {
             throw new ServiceException("当前申请状态不允许审批,状态:" + apply.getBizStatus());
         }
         apply.setApprover(bo.getApprover());
@@ -161,7 +162,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         if (apply == null) {
             throw new ServiceException("用信申请不存在");
         }
-        if (!LoanBizStatusEnum.TO_DISBURSE.getCode().equals(apply.getBizStatus())) {
+        if (StringUtils.notEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), apply.getBizStatus())) {
             throw new ServiceException("当前状态不允许放款,状态:" + apply.getBizStatus());
         }
         // 1. 占用额度(乐观锁 + 额度流水)

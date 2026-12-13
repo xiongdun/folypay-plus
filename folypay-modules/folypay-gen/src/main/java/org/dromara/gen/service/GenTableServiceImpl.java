@@ -499,7 +499,7 @@ public class GenTableServiceImpl extends ServiceImpl<GenTableMapper, GenTable> i
     @Override
     public void validateEdit(GenTable genTable) {
         validateOptionColumns(genTable);
-        if (GenConstants.TPL_TREE.equals(genTable.getTplCategory())) {
+        if (StringUtils.equals(GenConstants.TPL_TREE, genTable.getTplCategory())) {
             String options = JsonUtils.toJsonString(genTable.getParams());
             Dict paramsObj = JsonUtils.parseMap(options);
             if (StringUtils.isEmpty(paramsObj.getStr(GenConstants.TREE_CODE))) {

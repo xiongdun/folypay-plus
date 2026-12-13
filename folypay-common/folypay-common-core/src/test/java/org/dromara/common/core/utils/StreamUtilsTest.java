@@ -39,7 +39,7 @@ class StreamUtilsTest {
     @DisplayName("拼接时忽略映射结果中的空值")
     void joinShouldIgnoreNullMappedValues() {
         String result = StreamUtils.join(List.of("first", "skip", "last"),
-            value -> "skip".equals(value) ? null : value, "|");
+            value -> StringUtils.equals("skip", value) ? null : value, "|");
 
         assertEquals("first|last", result);
         assertEquals(StringUtils.EMPTY, StreamUtils.join(List.<String>of(), value -> value));

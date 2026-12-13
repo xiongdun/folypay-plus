@@ -66,7 +66,7 @@ public class SysOssConfigServiceImpl extends ServiceImpl<SysOssConfigMapper, Sys
             // 加载OSS初始化配置
             for (SysOssConfig config : list) {
                 String configKey = config.getConfigKey();
-                if (SystemConstants.YES.equals(config.getStatus())) {
+                if (StringUtils.equals(SystemConstants.YES, config.getStatus())) {
                     RedisUtils.setCacheObject(OssConstant.DEFAULT_CONFIG_KEY, configKey);
                     hasDefaultConfig = true;
                 }

@@ -215,7 +215,7 @@ public class FlwNodeExtServiceImpl implements NodeExtService, IFlwNodeExtService
             String code = nodeExt.getStr("code");
             String value = nodeExt.getStr("value");
 
-            if (ButtonPermissionEnum.class.getSimpleName().equals(code)) {
+            if (StringUtils.equals(ButtonPermissionEnum.class.getSimpleName(), code)) {
                 // 解析按钮权限
                 // 将 value 拆分为 Set<String>，便于精确匹配
                 Set<String> buttonSet = StringUtils.str2Set(value, StringUtils.SEPARATOR);
@@ -233,7 +233,7 @@ public class FlwNodeExtServiceImpl implements NodeExtService, IFlwNodeExtService
 
                 nodeExtVo.setButtonPermissions(buttonList);
 
-            } else if (VariablesEnum.class.getSimpleName().equals(code)) {
+            } else if (StringUtils.equals(VariablesEnum.class.getSimpleName(), code)) {
                 // 解析自定义参数
                 // 将 key=value 字符串拆分为 Map
                 Map<String, String> variables = Arrays.stream(StringUtils.split(value, StringUtils.SEPARATOR))
