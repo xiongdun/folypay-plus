@@ -3,7 +3,7 @@
          xmlns="http://maven.apache.org/POM/4.0.0"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <groupId>org.dromara</groupId>
+        <groupId>com.folypay</groupId>
         <artifactId>folypay-example</artifactId>
         <version>${revision}</version>
     </parent>
@@ -18,94 +18,94 @@
     <dependencies>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-nacos</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-log</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-doc</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-security</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-web</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-mybatis</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-dubbo</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-redis</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-mail</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-sms</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-encrypt</artifactId>
         </dependency>
 
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-elasticsearch</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-translation</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-sensitive</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-mqtt</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-mcp</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-excel</artifactId>
         </dependency>
 
         <!-- 测试消息总线使用 搭配 TestBusController -->
 <!--        <dependency>-->
-<!--            <groupId>org.dromara</groupId>-->
+<!--            <groupId>com.folypay</groupId>-->
 <!--            <artifactId>folypay-api-workflow</artifactId>-->
 <!--        </dependency>-->
 

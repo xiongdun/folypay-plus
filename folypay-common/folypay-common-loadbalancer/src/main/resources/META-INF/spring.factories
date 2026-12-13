@@ -1,2 +1,2 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-  org.dromara.common.loadbalance.config.CustomEnvironmentPostProcessor
+  com.folypay.common.loadbalance.config.CustomEnvironmentPostProcessor

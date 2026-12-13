@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.dromara</groupId>
+    <groupId>com.folypay</groupId>
     <artifactId>folypay-plus</artifactId>
     <version>${revision}</version>
 
@@ -131,7 +131,7 @@
 
             <!-- SpringCloud Alibaba 微服务 -->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-common-alibaba-bom</artifactId>
                 <version>${revision}</version>
                 <type>pom</type>
@@ -176,7 +176,7 @@
 
             <!-- common 的依赖配置-->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-common-bom</artifactId>
                 <version>${revision}</version>
                 <type>pom</type>
@@ -185,7 +185,7 @@
 
             <!-- api 的依赖配置-->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-api-bom</artifactId>
                 <version>${revision}</version>
                 <type>pom</type>

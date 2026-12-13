@@ -26,7 +26,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
-import org.dromara.common.core.utils.StringUtils;
+import com.folypay.common.core.utils.StringUtils;
 
 /**
  * SQL 注入器

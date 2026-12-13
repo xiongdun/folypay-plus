@@ -3,7 +3,7 @@
          xmlns="http://maven.apache.org/POM/4.0.0"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <groupId>org.dromara</groupId>
+        <groupId>com.folypay</groupId>
         <artifactId>folypay-modules</artifactId>
         <version>${revision}</version>
     </parent>
@@ -18,94 +18,94 @@
     <dependencies>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-nacos</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-doc</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-dubbo</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-web</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-log</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-redis</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-security</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-translation</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-push</artifactId>
         </dependency>
 
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-service-impl</artifactId>
         </dependency>
 
         <!-- FolyPay Common Mybatis -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-mybatis</artifactId>
         </dependency>
 
         <!-- FolyPay Common Liteflow(审批节点编排) -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-liteflow</artifactId>
         </dependency>
 
         <!-- FolyPay Common Excel(导入导出) -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-excel</artifactId>
         </dependency>
 
         <!-- FolyPay Common Sensitive(数据脱敏) -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-sensitive</artifactId>
         </dependency>
 
         <!-- FolyPay Common Encrypt(数据加解密) -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-encrypt</artifactId>
         </dependency>
 
         <!-- FolyPay Api System -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-api-system</artifactId>
         </dependency>
 
         <!-- FolyPay Api Credit -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-api-credit</artifactId>
         </dependency>
 

@@ -1,0 +1,79 @@
+package com.folypay.common.push.dto;
+
+import lombok.Data;
+import com.folypay.common.core.enums.PushSourceEnum;
+import com.folypay.common.core.enums.PushTypeEnum;
+import com.folypay.common.core.utils.StringUtils;
+
+import java.io.Serial;
+import java.io.Serializable;
+
+/**
+ * 推送给前端的统一消息体
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
+@Data
+public class PushPayloadDTO implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private Long messageId;
+
+    private String type;
+
+    private String source;
+
+    private String message;
+
+    private Object data;
+
+    private String path;
+
+    private Long timestamp;
+
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static PushPayloadDTO of(String type, String source, String message, Object data) {
+        PushPayloadDTO payload = new PushPayloadDTO();
+        payload.setType(StringUtils.defaultIfBlank(type, PushTypeEnum.MESSAGE.getType()));
+        payload.setSource(StringUtils.defaultIfBlank(source, PushSourceEnum.BACKEND.getSource()));
+        payload.setMessage(message);
+        payload.setData(data);
+        payload.setTimestamp(System.currentTimeMillis());
+        return payload;
+    }
+
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static PushPayloadDTO of(PushTypeEnum type, PushSourceEnum source, String message, Object data) {
+        return of(
+            type == null ? null : type.getType(),
+            source == null ? null : source.getSource(),
+            message,
+            data
+        );
+    }
+
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static PushPayloadDTO of(PushTypeEnum type, PushSourceEnum source, String message, Object data, String path) {
+        PushPayloadDTO payload = of(type, source, message, data);
+        payload.setPath(path);
+        return payload;
+    }
+}

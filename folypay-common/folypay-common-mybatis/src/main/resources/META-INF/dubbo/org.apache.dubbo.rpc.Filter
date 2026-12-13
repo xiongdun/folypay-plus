@@ -1,1 +1,1 @@
-dubboDataPermissionFilter=org.dromara.common.mybatis.filter.DubboDataPermissionFilter
+dubboDataPermissionFilter=com.folypay.common.mybatis.filter.DubboDataPermissionFilter

@@ -1,6 +1,6 @@
-org.dromara.common.translation.config.TranslationConfig
-org.dromara.common.translation.core.impl.DeptNameTranslationImpl
-org.dromara.common.translation.core.impl.DictTypeTranslationImpl
-org.dromara.common.translation.core.impl.OssUrlTranslationImpl
-org.dromara.common.translation.core.impl.UserNameTranslationImpl
-org.dromara.common.translation.core.impl.NicknameTranslationImpl
+com.folypay.common.translation.config.TranslationConfig
+com.folypay.common.translation.core.impl.DeptNameTranslationImpl
+com.folypay.common.translation.core.impl.DictTypeTranslationImpl
+com.folypay.common.translation.core.impl.OssUrlTranslationImpl
+com.folypay.common.translation.core.impl.UserNameTranslationImpl
+com.folypay.common.translation.core.impl.NicknameTranslationImpl
