@@ -137,7 +137,7 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
     public boolean checkCurpUnique(CreditCustomerBo bo) {
         boolean exist = customerMapper.lambda()
             .eq(CreditCustomer::getCurp, bo.getCurp())
-            .neIfPresent(CreditCustomer::getCustomerId, bo.getCustomerId())
+            .neIfPresent(CreditCustomer::getId, bo.getId())
             .exists();
         return !exist;
     }
@@ -149,9 +149,9 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
      * @since 2026/12/12
      */
     @Override
-    public void kycSuccess(Long customerId) {
+    public void kycSuccess(Long id) {
         CreditCustomer customer = new CreditCustomer();
-        customer.setCustomerId(customerId);
+        customer.setId(id);
         customer.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
         customer.setBizStatus(CustomerBizStatusEnum.NORMAL.getCode());
         customerMapper.updateById(customer);
@@ -164,9 +164,9 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
      * @since 2026/12/12
      */
     @Override
-    public void kycFail(Long customerId) {
+    public void kycFail(Long id) {
         CreditCustomer customer = new CreditCustomer();
-        customer.setCustomerId(customerId);
+        customer.setId(id);
         customer.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         customerMapper.updateById(customer);
     }

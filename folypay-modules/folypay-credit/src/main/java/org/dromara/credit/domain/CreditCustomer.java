@@ -23,9 +23,19 @@ import java.time.LocalDateTime;
 public class CreditCustomer extends BaseEntity {
 
     /**
-     * 客户ID
+     * 业务档案头主键
      */
-    @TableId(value = "customer_id")
+    @TableId(value = "id")
+    private Long id;
+
+    /**
+     * 授信申请ID
+     */
+    private Long applyId;
+
+    /**
+     * 自然人客户ID(关联customer_info)
+     */
     private Long customerId;
 
     /**

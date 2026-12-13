@@ -1,0 +1,201 @@
+package org.dromara.credit.service.impl;
+
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import org.dromara.credit.api.domain.apply.*;
+import org.dromara.credit.domain.*;
+import org.dromara.credit.domain.vo.CreditApplyPayloadVo;
+import org.dromara.credit.enums.GrantBizStatusEnum;
+import org.dromara.credit.enums.ProcessStatusEnum;
+import org.dromara.credit.mapper.*;
+import org.dromara.credit.service.ICustomerInfoService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/**
+ * 进件受理单元测试(幂等/分类型落库/原始报文快照/触发审批链/CLABE校验)
+ *
+ * @author xiongdun
+ * @since 2026/12/13
+ */
+@ExtendWith(MockitoExtension.class)
+class CreditIntakeServiceImplTest {
+
+    @Mock
+    private ICustomerInfoService customerInfoService;
+    @Mock
+    private CreditApplyMapper applyMapper;
+    @Mock
+    private CreditCustomerMapper customerMapper;
+    @Mock
+    private CreditApplyPayloadMapper payloadMapper;
+    @Mock
+    private CreditCustomerEmploymentMapper employmentMapper;
+    @Mock
+    private CreditCustomerAddressMapper addressMapper;
+    @Mock
+    private CreditCustomerBankMapper bankMapper;
+    @Mock
+    private CreditCustomerDocumentMapper documentMapper;
+    @Mock
+    private CreditCustomerDeviceMapper deviceMapper;
+    @Mock
+    private CreditCustomerBuroMapper buroMapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditApplyPayload, CreditApplyPayloadVo> payloadWrapper;
+
+    private CreditIntakeServiceImpl service;
+
+    @BeforeEach
+    void setup() {
+        service = Mockito.spy(new CreditIntakeServiceImpl(
+            customerInfoService, applyMapper, customerMapper, payloadMapper,
+            employmentMapper, addressMapper, bankMapper, documentMapper, deviceMapper, buroMapper,
+            new JsonMapper()));
+    }
+
+    private RemoteApplyMessage buildMessage() {
+        RemoteApplyMessage msg = new RemoteApplyMessage();
+        ApplyHeader header = new ApplyHeader();
+        header.setSeqNo("SEQ-1");
+        header.setChannel("App");
+        header.setPartnerReqNo("P-1");
+        msg.setHeader(header);
+        ApplyInfo applyInfo = new ApplyInfo();
+        applyInfo.setProductId(1L);
+        applyInfo.setApplyAmount(new BigDecimal("5000"));
+        msg.setApplyInfo(applyInfo);
+        CustomerBasicInfo basic = new CustomerBasicInfo();
+        basic.setDocumentType("INE");
+        basic.setDocumentNumber("INE123");
+        basic.setCustomerName("Juan Perez");
+        basic.setMobile("+525512345678");
+        msg.setCustomerInfo(basic);
+        EmploymentInfo emp = new EmploymentInfo();
+        emp.setOccupation("DEV");
+        emp.setMonthlyIncome(new BigDecimal("10000"));
+        msg.setEmployments(List.of(emp));
+        AddressInfo addr = new AddressInfo();
+        addr.setState("CDMX");
+        msg.setAddresses(List.of(addr));
+        BankInfo bank = new BankInfo();
+        bank.setClabe("123456789012345678");
+        msg.setBanks(List.of(bank));
+        DocumentInfo doc = new DocumentInfo();
+        doc.setDocType("INE_FRONT");
+        msg.setDocuments(List.of(doc));
+        DeviceInfo device = new DeviceInfo();
+        device.setDeviceId("D-1");
+        device.setRooted(true);
+        msg.setDevice(device);
+        BuroInfo buro = new BuroInfo();
+        buro.setBuroScore(700);
+        msg.setBuro(buro);
+        return msg;
+    }
+
+    private void mockPayloadChain(CreditApplyPayload one) {
+        when(payloadMapper.lambda()).thenReturn(payloadWrapper);
+        when(payloadWrapper.eq(any(), any())).thenReturn(payloadWrapper);
+        when(payloadWrapper.one()).thenReturn(one);
+    }
+
+    private CustomerInfo stubCustomer() {
+        CustomerInfo info = new CustomerInfo();
+        info.setCustomerId(100L);
+        when(customerInfoService.reuseOrCreate(any())).thenReturn(info);
+        return info;
+    }
+
+    @Test
+    void testApplyCredit_Duplicate() {
+        CreditApplyPayload exist = new CreditApplyPayload();
+        exist.setApplyId(55L);
+        exist.setCustomerId(100L);
+        mockPayloadChain(exist);
+        CreditApply existApply = new CreditApply();
+        existApply.setApplyNo("CA55");
+        when(applyMapper.selectById(55L)).thenReturn(existApply);
+
+        RemoteApplyResult result = service.applyCredit(buildMessage());
+
+        assertTrue(result.getDuplicated());
+        assertEquals("DUPLICATE", result.getStatus());
+        assertEquals(55L, result.getApplyId());
+        assertEquals("CA55", result.getApplyNo());
+        verify(applyMapper, never()).insert(any(CreditApply.class));
+    }
+
+    @Test
+    void testApplyCredit_Success() {
+        mockPayloadChain(null);
+        stubCustomer();
+        doNothing().when(service).triggerCreditAudit(any(), any());
+
+        RemoteApplyResult result = service.applyCredit(buildMessage());
+
+        assertFalse(result.getDuplicated());
+        assertEquals("ACCEPTED", result.getStatus());
+        assertEquals(100L, result.getCustomerId());
+        assertNotNull(result.getApplyId());
+        assertTrue(result.getApplyNo().startsWith("CA"));
+
+        ArgumentCaptor<CreditApply> applyCaptor = ArgumentCaptor.forClass(CreditApply.class);
+        verify(applyMapper).insert(applyCaptor.capture());
+        assertEquals(100L, applyCaptor.getValue().getCustomerId());
+        assertEquals("MXN", applyCaptor.getValue().getCurrency());
+        assertEquals(ProcessStatusEnum.PENDING.getCode(), applyCaptor.getValue().getProcessStatus());
+        assertEquals(GrantBizStatusEnum.APPLYING.getCode(), applyCaptor.getValue().getBizStatus());
+        assertEquals(700, applyCaptor.getValue().getBuroScore());
+
+        verify(customerMapper).insert(any(CreditCustomer.class));
+
+        ArgumentCaptor<CreditCustomerEmployment> empCaptor = ArgumentCaptor.forClass(CreditCustomerEmployment.class);
+        verify(employmentMapper).insert(empCaptor.capture());
+        assertEquals(result.getApplyId(), empCaptor.getValue().getApplyId());
+        assertEquals(100L, empCaptor.getValue().getCustomerId());
+        assertEquals("INE123", empCaptor.getValue().getDocumentNumber());
+        assertEquals("Juan Perez", empCaptor.getValue().getCustomerName());
+        assertEquals("INE", empCaptor.getValue().getDocumentType());
+
+        verify(addressMapper).insert(any(CreditCustomerAddress.class));
+        verify(bankMapper).insert(any(CreditCustomerBank.class));
+        verify(documentMapper).insert(any(CreditCustomerDocument.class));
+
+        ArgumentCaptor<CreditCustomerDevice> deviceCaptor = ArgumentCaptor.forClass(CreditCustomerDevice.class);
+        verify(deviceMapper).insert(deviceCaptor.capture());
+        assertEquals("1", deviceCaptor.getValue().getRooted());
+        verify(buroMapper).insert(any(CreditCustomerBuro.class));
+
+        ArgumentCaptor<CreditApplyPayload> payloadCaptor = ArgumentCaptor.forClass(CreditApplyPayload.class);
+        verify(payloadMapper).insert(payloadCaptor.capture());
+        assertEquals("SEQ-1", payloadCaptor.getValue().getSeqNo());
+        assertTrue(payloadCaptor.getValue().getPayload().contains("SEQ-1"));
+
+        verify(service).triggerCreditAudit(any(), any());
+    }
+
+    @Test
+    void testApplyCredit_InvalidClabe() {
+        mockPayloadChain(null);
+        stubCustomer();
+        RemoteApplyMessage msg = buildMessage();
+        msg.getBanks().get(0).setClabe("123");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.applyCredit(msg));
+        assertTrue(ex.getMessage().contains("CLABE"));
+    }
+
+}

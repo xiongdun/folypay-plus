@@ -2,6 +2,8 @@ package org.dromara.credit.api;
 
 import org.dromara.credit.api.domain.RemoteCreditLine;
 import org.dromara.credit.api.domain.RemoteLoanContract;
+import org.dromara.credit.api.domain.apply.RemoteApplyMessage;
+import org.dromara.credit.api.domain.apply.RemoteApplyResult;
 
 /**
  * 信贷服务远程接口
@@ -35,5 +37,13 @@ public interface RemoteCreditService {
      * @return 用信合同信息
      */
     RemoteLoanContract getLoanByBillNo(String billNo);
+
+    /**
+     * 授信申请进件受理
+     *
+     * @param message 进件报文(报文头/申请要素/客户/地址/工作/银行/影像/设备/征信)
+     * @return 受理结果(applyNo/customerId/applyId/受理状态)
+     */
+    RemoteApplyResult applyCredit(RemoteApplyMessage message);
 
 }

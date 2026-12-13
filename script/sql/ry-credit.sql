@@ -513,3 +513,256 @@ create table collection_record (
   key idx_collection_record_loan (loan_contract_id),
   key idx_collection_record_customer (customer_id)
 ) engine=innodb comment = '催收记录表';
+
+-- ----------------------------
+-- 16、自然人客户主档表(稳定, 证件号码唯一, 跨申请复用)
+-- ----------------------------
+create table customer_info (
+  customer_id       bigint(20)      not null                   comment '自然人客户ID',
+  document_type     varchar(16)     default ''                 comment '证件类型(INE/CURP/RFC/PASSPORT/NSS)',
+  document_number   varchar(64)     default ''                 comment '证件号码(自然人唯一标识,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(脱敏)',
+  curp              varchar(18)     default ''                 comment 'CURP人口登记唯一码(加密)',
+  rfc               varchar(13)     default ''                 comment 'RFC税号',
+  ine               varchar(20)     default ''                 comment 'INE选举身份证号',
+  gender            char(1)         default '2'                comment '性别(0男 1女 2未知)',
+  birthday          datetime                                 comment '出生日期',
+  nationality       varchar(32)     default ''                 comment '国籍',
+  birth_state       varchar(64)     default ''                 comment '出生州',
+  marital_status    varchar(16)     default ''                 comment '婚姻状况',
+  dependents        int(11)         default 0                  comment '赡养人数',
+  education_level   varchar(32)     default ''                 comment '学历',
+  mobile            varchar(20)     default ''                 comment '手机号(含+52,加密)',
+  email             varchar(64)     default ''                 comment '邮箱',
+  lang              varchar(8)      default 'es'               comment '语言偏好(es/en)',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (customer_id),
+  unique key uk_customer_info_doc (document_number)
+) engine=innodb comment = '自然人客户主档表(稳定)';
+
+-- ----------------------------
+-- 17、进件原始报文快照表
+-- ----------------------------
+create table credit_apply_payload (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID',
+  seq_no            varchar(64)     default ''                 comment '请求流水号(幂等键)',
+  partner_req_no    varchar(64)     default ''                 comment '合作方请求流水号',
+  payload           text                                     comment '原始进件报文JSON',
+  receive_time      datetime                                 comment '接收时间',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  unique key uk_credit_apply_payload_seq (seq_no),
+  key idx_credit_apply_payload_apply (apply_id)
+) engine=innodb comment = '进件原始报文快照表';
+
+-- ----------------------------
+-- 18、进件工作信息表(业务级, 每次进件快照)
+-- ----------------------------
+create table credit_customer_employment (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  employment_type   varchar(32)     default ''                 comment '就业类型(formal/informal/independiente/jubilado)',
+  employer_name     varchar(128)    default ''                 comment '雇主名称',
+  employer_rfc      varchar(13)     default ''                 comment '雇主RFC税号',
+  occupation        varchar(64)     default ''                 comment '职业',
+  industry          varchar(64)     default ''                 comment '行业',
+  monthly_income    decimal(18,2)   default 0.00               comment '月收入',
+  income_proof_type varchar(32)     default ''                 comment '收入证明类型(nomina/efectivo/otros)',
+  seniority_months  int(11)         default 0                  comment '工龄(月)',
+  pay_frequency     varchar(16)     default ''                 comment '发薪频率(semanal/quincenal/mensual)',
+  company_address   varchar(255)    default ''                 comment '公司地址',
+  company_phone     varchar(20)     default ''                 comment '公司电话',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_emp_apply (apply_id),
+  key idx_credit_emp_customer (customer_id)
+) engine=innodb comment = '进件工作信息表';
+
+-- ----------------------------
+-- 19、进件地址信息表(业务级, 1:N)
+-- ----------------------------
+create table credit_customer_address (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  address_type      varchar(16)     default ''                 comment '地址类型(HOME住址 WORK工作地址)',
+  state             varchar(64)     default ''                 comment '州',
+  municipality      varchar(64)     default ''                 comment '市/区',
+  colonia           varchar(64)     default ''                 comment '社区',
+  street            varchar(128)    default ''                 comment '街道',
+  num_exterior      varchar(16)     default ''                 comment '门牌号(外)',
+  num_interior      varchar(16)     default ''                 comment '门牌号(内)',
+  postal_code       varchar(10)     default ''                 comment '邮编CP',
+  reference         varchar(255)    default ''                 comment '参考地标',
+  years_at_address  int(11)         default 0                  comment '居住年限',
+  residence_type    varchar(16)     default ''                 comment '房屋性质(propia/rentada/familiar)',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_addr_apply (apply_id),
+  key idx_credit_addr_customer (customer_id)
+) engine=innodb comment = '进件地址信息表';
+
+-- ----------------------------
+-- 20、进件银行账户表(业务级, 1:N)
+-- ----------------------------
+create table credit_customer_bank (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  clabe             varchar(18)     default ''                 comment 'CLABE银行标准账号(18位,加密)',
+  bank_code         varchar(8)      default ''                 comment '银行代码',
+  bank_name         varchar(64)     default ''                 comment '银行名称',
+  account_type      varchar(16)     default ''                 comment '账户类型(debito/nomina)',
+  debit_card_no     varchar(20)     default ''                 comment '借记卡号(加密)',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_bank_apply (apply_id),
+  key idx_credit_bank_customer (customer_id)
+) engine=innodb comment = '进件银行账户表';
+
+-- ----------------------------
+-- 21、进件影像/证件资料表(业务级, 1:N)
+-- ----------------------------
+create table credit_customer_document (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  doc_type          varchar(32)     default ''                 comment '影像类型(INE_FRONT/INE_BACK/CURP/ADDRESS_PROOF/INCOME_PROOF/SELFIE/BANK_CARD)',
+  file_url          varchar(255)    default ''                 comment '文件URL(OSS)',
+  ocr_result        text                                     comment 'OCR识别结果(json)',
+  quality_score     decimal(5,2)    default null               comment '影像质量分',
+  anti_fake_result  varchar(64)     default ''                 comment '防伪校验结果',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_doc_apply (apply_id),
+  key idx_credit_doc_customer (customer_id)
+) engine=innodb comment = '进件影像/证件资料表';
+
+-- ----------------------------
+-- 22、进件设备/行为信息表(业务级)
+-- ----------------------------
+create table credit_customer_device (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  device_id         varchar(128)    default ''                 comment '设备指纹(加密)',
+  brand             varchar(32)     default ''                 comment '品牌',
+  model             varchar(64)     default ''                 comment '型号',
+  os                varchar(16)     default ''                 comment '操作系统(Android/iOS)',
+  os_version        varchar(16)     default ''                 comment '操作系统版本',
+  imei              varchar(32)     default ''                 comment 'IMEI(加密)',
+  idfa              varchar(64)     default ''                 comment 'IDFA(iOS广告标识)',
+  gaid              varchar(64)     default ''                 comment 'GAID(Android广告标识)',
+  ip                varchar(128)    default ''                 comment 'IP地址',
+  longitude         decimal(10,6)   default null               comment '经度',
+  latitude          decimal(10,6)   default null               comment '纬度',
+  sim_operator      varchar(32)     default ''                 comment 'SIM运营商(telcel/movistar/AT&T)',
+  app_version       varchar(16)     default ''                 comment 'App版本',
+  rooted            char(1)         default '0'                comment '是否root/越狱(0否 1是)',
+  emulator          char(1)         default '0'                comment '是否模拟器(0否 1是)',
+  network_type      varchar(16)     default ''                 comment '网络类型(wifi/4g)',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_device_apply (apply_id),
+  key idx_credit_device_customer (customer_id)
+) engine=innodb comment = '进件设备/行为信息表';
+
+-- ----------------------------
+-- 23、进件征信信息表(业务级, 首期mock)
+-- ----------------------------
+create table credit_customer_buro (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  buro_score        int(11)         default null               comment 'Buro de Credito征信评分',
+  mop               varchar(16)     default ''                 comment 'MOP逾期状态(Manner of Payment)',
+  query_count       int(11)         default 0                  comment '查询次数',
+  report_no         varchar(64)     default ''                 comment '报告编号',
+  report_url        varchar(255)    default ''                 comment '报告原文URL',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_buro_apply (apply_id),
+  key idx_credit_buro_customer (customer_id)
+) engine=innodb comment = '进件征信信息表';
+
+-- ----------------------------
+-- 24、credit_customer 改造为业务客户档案头(1+N主从的"1")
+--     新增代理主键 id 与 apply_id; customer_id 变为指向 customer_info 的普通外键列
+--     旧宽表字段保留过渡期, 后续下沉到各 credit_customer_* 明细表
+-- ----------------------------
+alter table credit_customer
+  add column id       bigint(20)  not null    comment '业务档案头主键' first,
+  add column apply_id bigint(20)  default null comment '授信申请ID' after id;
+alter table credit_customer drop primary key, add primary key (id);
+alter table credit_customer
+  add key idx_credit_customer_apply (apply_id),
+  add key idx_credit_customer_customer (customer_id);

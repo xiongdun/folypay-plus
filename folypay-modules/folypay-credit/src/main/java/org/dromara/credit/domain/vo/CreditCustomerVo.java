@@ -29,7 +29,17 @@ public class CreditCustomerVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 客户ID
+     * 业务档案头主键
+     */
+    private Long id;
+
+    /**
+     * 授信申请ID
+     */
+    private Long applyId;
+
+    /**
+     * 自然人客户ID
      */
     private Long customerId;
 
