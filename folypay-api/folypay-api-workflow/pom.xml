@@ -3,7 +3,7 @@
          xmlns="http://maven.apache.org/POM/4.0.0"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <groupId>org.dromara</groupId>
+        <groupId>com.folypay</groupId>
         <artifactId>folypay-api</artifactId>
         <version>${revision}</version>
     </parent>
@@ -19,13 +19,13 @@
 
         <!-- FolyPay Common Core-->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-core</artifactId>
         </dependency>
 
         <!-- 非必需模块 如果需要跟工作流同步数据 则需要在对应服务内引入bus模块 如果只是调用工作流api则不需要 -->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-bus</artifactId>
             <optional>true</optional>
         </dependency>

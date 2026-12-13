@@ -1,2 +1,2 @@
-org.dromara.common.log.event.LogEventListener
-org.dromara.common.log.aspect.LogAspect
+com.folypay.common.log.event.LogEventListener
+com.folypay.common.log.aspect.LogAspect

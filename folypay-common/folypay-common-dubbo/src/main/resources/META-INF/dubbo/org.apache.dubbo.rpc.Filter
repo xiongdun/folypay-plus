@@ -1,1 +1,1 @@
-dubboRequestFilter=org.dromara.common.dubbo.filter.DubboRequestFilter
+dubboRequestFilter=com.folypay.common.dubbo.filter.DubboRequestFilter

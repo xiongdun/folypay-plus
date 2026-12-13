@@ -1,0 +1,33 @@
+package com.folypay.resource.runner;
+
+import lombok.RequiredArgsConstructor;
+import com.folypay.resource.service.ISysOssConfigService;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
+
+/**
+ * 初始化 system 模块对应业务数据
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
+@RequiredArgsConstructor
+@Component
+public class ResourceApplicationRunner implements ApplicationRunner {
+
+    private final ISysOssConfigService ossConfigService;
+
+    /**
+     * 应用启动后初始化 OSS 配置缓存。
+     *
+     * @param args 启动参数
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    @Override
+    public void run(ApplicationArguments args) throws Exception {
+        ossConfigService.init();
+    }
+
+}

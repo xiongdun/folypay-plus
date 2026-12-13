@@ -1,18 +1,18 @@
 package ${packageName}.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
-import org.dromara.common.core.utils.MapstructUtils;
-import org.dromara.common.core.utils.StringUtils;
+import com.folypay.common.core.utils.MapstructUtils;
+import com.folypay.common.core.utils.StringUtils;
 <#if table.crud>
-import org.dromara.common.core.domain.PageResult;
-import org.dromara.common.mybatis.core.page.PageQuery;
+import com.folypay.common.core.domain.PageResult;
+import com.folypay.common.mybatis.core.page.PageQuery;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 </#if>
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 <#if enableUnique>
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 </#if>
-import org.dromara.common.mybatis.core.query.QueryBuilder;
+import com.folypay.common.mybatis.core.query.QueryBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,7 +22,7 @@ import ${packageName}.domain.${ClassName};
 import ${packageName}.mapper.${ClassName}Mapper;
 import ${packageName}.service.I${ClassName}Service;
 <#if table.tree>
-import org.dromara.common.core.exception.ServiceException;
+import com.folypay.common.core.exception.ServiceException;
 </#if>
 
 import java.util.ArrayList;

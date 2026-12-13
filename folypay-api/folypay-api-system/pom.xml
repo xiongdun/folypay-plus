@@ -3,7 +3,7 @@
          xmlns="http://maven.apache.org/POM/4.0.0"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <groupId>org.dromara</groupId>
+        <groupId>com.folypay</groupId>
         <artifactId>folypay-api</artifactId>
         <version>${revision}</version>
     </parent>
@@ -19,12 +19,12 @@
 
         <!-- FolyPay Common Core-->
         <dependency>
-            <groupId>org.dromara</groupId>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-core</artifactId>
         </dependency>
 
 <!--        <dependency>-->
-<!--            <groupId>org.dromara</groupId>-->
+<!--            <groupId>com.folypay</groupId>-->
 <!--            <artifactId>folypay-common-excel</artifactId>-->
 <!--        </dependency>-->
 

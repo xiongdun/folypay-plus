@@ -1,5 +1,5 @@
 {
-  "org.dromara.common.redis.annotation.RateLimiter@key": {
+  "com.folypay.common.redis.annotation.RateLimiter@key": {
     "method": {
       "parameters": true
     }

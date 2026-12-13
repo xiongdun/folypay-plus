@@ -1,0 +1,79 @@
+package com.folypay.resource.api.domain;
+
+import lombok.Data;
+import com.folypay.common.core.enums.PushSourceEnum;
+import com.folypay.common.core.enums.PushTypeEnum;
+import com.folypay.common.core.utils.StringUtils;
+
+import java.io.Serial;
+import java.io.Serializable;
+
+/**
+ * 远程推送消息体
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
+@Data
+public class RemotePushPayLoad implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private Long messageId;
+
+    private String type;
+
+    private String source;
+
+    private String message;
+
+    private Object data;
+
+    private String path;
+
+    private Long timestamp;
+
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static RemotePushPayLoad of(String type, String source, String message, Object data) {
+        RemotePushPayLoad payload = new RemotePushPayLoad();
+        payload.setType(StringUtils.defaultIfBlank(type, PushTypeEnum.MESSAGE.getType()));
+        payload.setSource(StringUtils.defaultIfBlank(source, PushSourceEnum.BACKEND.getSource()));
+        payload.setMessage(message);
+        payload.setData(data);
+        payload.setTimestamp(System.currentTimeMillis());
+        return payload;
+    }
+
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static RemotePushPayLoad of(PushTypeEnum type, PushSourceEnum source, String message, Object data) {
+        return of(
+            type == null ? null : type.getType(),
+            source == null ? null : source.getSource(),
+            message,
+            data
+        );
+    }
+
+    /**
+     * of
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    public static RemotePushPayLoad of(PushTypeEnum type, PushSourceEnum source, String message, Object data, String path) {
+        RemotePushPayLoad payload = of(type, source, message, data);
+        payload.setPath(path);
+        return payload;
+    }
+}

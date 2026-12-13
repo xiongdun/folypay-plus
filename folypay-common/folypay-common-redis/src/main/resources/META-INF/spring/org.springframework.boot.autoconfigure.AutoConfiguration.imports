@@ -1,5 +1,5 @@
-org.dromara.common.redis.config.RedisConfiguration
-org.dromara.common.redis.config.CacheConfiguration
-org.dromara.common.redis.config.IdempotentAutoConfiguration
-org.dromara.common.redis.config.RateLimiterConfig
-org.dromara.common.redis.config.Lock4jConfiguration
+com.folypay.common.redis.config.RedisConfiguration
+com.folypay.common.redis.config.CacheConfiguration
+com.folypay.common.redis.config.IdempotentAutoConfiguration
+com.folypay.common.redis.config.RateLimiterConfig
+com.folypay.common.redis.config.Lock4jConfiguration

@@ -10,22 +10,22 @@ import jakarta.validation.constraints.*;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
-import org.dromara.common.redis.annotation.RepeatSubmit;
-import org.dromara.common.log.annotation.Log;
-import org.dromara.common.web.core.BaseController;
-import org.dromara.common.mybatis.core.page.PageQuery;
-import org.dromara.common.core.domain.R;
-import org.dromara.common.core.validate.AddGroup;
-import org.dromara.common.core.validate.EditGroup;
-import org.dromara.common.log.enums.BusinessType;
+import com.folypay.common.redis.annotation.RepeatSubmit;
+import com.folypay.common.log.annotation.Log;
+import com.folypay.common.web.core.BaseController;
+import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.common.core.domain.R;
+import com.folypay.common.core.validate.AddGroup;
+import com.folypay.common.core.validate.EditGroup;
+import com.folypay.common.log.enums.BusinessType;
 <#if enableExport>
-import org.dromara.common.excel.utils.ExcelBuilder;
+import com.folypay.common.excel.utils.ExcelBuilder;
 </#if>
 import ${packageName}.domain.vo.${ClassName}Vo;
 import ${packageName}.domain.bo.${ClassName}Bo;
 import ${packageName}.service.I${ClassName}Service;
 <#if table.crud>
-import org.dromara.common.core.domain.PageResult;
+import com.folypay.common.core.domain.PageResult;
 <#elseif table.tree>
 </#if>
 

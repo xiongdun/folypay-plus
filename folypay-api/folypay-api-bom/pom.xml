@@ -5,7 +5,7 @@
 
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.dromara</groupId>
+    <groupId>com.folypay</groupId>
     <artifactId>folypay-api-bom</artifactId>
     <packaging>pom</packaging>
     <version>${revision}</version>
@@ -22,42 +22,42 @@
         <dependencies>
             <!-- 系统接口 -->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-api-system</artifactId>
                 <version>${revision}</version>
             </dependency>
 
             <!-- 资源服务接口 -->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-api-resource</artifactId>
                 <version>${revision}</version>
             </dependency>
 
             <!-- workflow接口 -->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-api-workflow</artifactId>
                 <version>${revision}</version>
             </dependency>
 
             <!-- 商城服务接口 -->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-api-mall</artifactId>
                 <version>${revision}</version>
             </dependency>
 
             <!-- 信贷服务接口 -->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-api-credit</artifactId>
                 <version>${revision}</version>
             </dependency>
 
             <!-- 风控服务接口 -->
             <dependency>
-                <groupId>org.dromara</groupId>
+                <groupId>com.folypay</groupId>
                 <artifactId>folypay-api-risk</artifactId>
                 <version>${revision}</version>
             </dependency>

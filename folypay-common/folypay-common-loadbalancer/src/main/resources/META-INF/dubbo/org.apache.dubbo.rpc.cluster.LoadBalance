@@ -1,1 +1,1 @@
-customDubboLoadBalancer=org.dromara.common.loadbalance.core.CustomDubboLoadBalancer
+customDubboLoadBalancer=com.folypay.common.loadbalance.core.CustomDubboLoadBalancer

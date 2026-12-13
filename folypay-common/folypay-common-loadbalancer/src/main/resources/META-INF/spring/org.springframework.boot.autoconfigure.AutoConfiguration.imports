@@ -1,1 +1,1 @@
-org.dromara.common.loadbalance.config.CustomLoadBalanceAutoConfiguration
+com.folypay.common.loadbalance.config.CustomLoadBalanceAutoConfiguration

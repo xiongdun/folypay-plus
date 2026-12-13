@@ -1,0 +1,15 @@
+package com.folypay.workflow.mapper;
+
+import com.github.yulichang.base.MPJBaseMapper;
+import com.folypay.common.mybatis.core.mapper.BaseMapperPlus;
+import org.dromara.warm.flow.orm.entity.FlowUser;
+
+/**
+ * 流程用户查询 Mapper
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
+public interface FlwUserMapper extends BaseMapperPlus<FlowUser, FlowUser>, MPJBaseMapper<FlowUser> {
+
+}

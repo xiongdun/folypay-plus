@@ -1,2 +1,2 @@
-org.dromara.common.encrypt.config.EncryptorAutoConfiguration
-org.dromara.common.encrypt.config.ApiDecryptAutoConfiguration
+com.folypay.common.encrypt.config.EncryptorAutoConfiguration
+com.folypay.common.encrypt.config.ApiDecryptAutoConfiguration

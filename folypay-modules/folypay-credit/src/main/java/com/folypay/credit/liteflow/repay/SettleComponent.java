@@ -1,0 +1,28 @@
+package com.folypay.credit.liteflow.repay;
+
+import com.yomahub.liteflow.annotation.LiteflowComponent;
+import com.yomahub.liteflow.core.NodeComponent;
+import com.folypay.credit.liteflow.CreditFlowContext;
+
+/**
+ * 结清处理(全部期次还清则借据结清)
+ *
+ * @author xiongdun
+ * @since 2026/12/12
+ */
+@LiteflowComponent("settle")
+public class SettleComponent extends NodeComponent {
+
+    /**
+     * process
+     *
+     * @author xiongdun
+     * @since 2026/12/12
+     */
+    @Override
+    public void process() {
+        CreditFlowContext context = getContextBean(CreditFlowContext.class);
+        context.getVariables().put("settled", true);
+    }
+
+}
