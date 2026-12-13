@@ -8,6 +8,7 @@ import com.folypay.credit.domain.vo.CreditApplyPayloadVo;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
 import com.folypay.credit.mapper.*;
+import com.folypay.credit.service.ICreditIntakeExtraService;
 import com.folypay.credit.service.ICustomerInfoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -56,6 +58,8 @@ class CreditIntakeServiceImplTest {
     private CreditCustomerBuroMapper buroMapper;
     @Mock
     private LambdaCrudChainWrapper<CreditApplyPayload, CreditApplyPayloadVo> payloadWrapper;
+    @Mock
+    private ICreditIntakeExtraService extraService;
 
     private CreditIntakeServiceImpl service;
 
@@ -64,7 +68,7 @@ class CreditIntakeServiceImplTest {
         service = Mockito.spy(new CreditIntakeServiceImpl(
             customerInfoService, applyMapper, customerMapper, payloadMapper,
             employmentMapper, addressMapper, bankMapper, documentMapper, deviceMapper, buroMapper,
-            new JsonMapper()));
+            new JsonMapper(), extraService));
     }
 
     private RemoteApplyMessage buildMessage() {
@@ -186,6 +190,8 @@ class CreditIntakeServiceImplTest {
         assertTrue(payloadCaptor.getValue().getPayload().contains("SEQ-1"));
 
         verify(service).triggerCreditAudit(any(), any());
+        // 扩展分区随主流程一并落库
+        verify(extraService).saveExtras(any(), eq(result.getApplyId()), eq(100L));
     }
 
     @Test

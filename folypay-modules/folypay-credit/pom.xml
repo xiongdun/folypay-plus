@@ -97,6 +97,12 @@
             <artifactId>folypay-common-encrypt</artifactId>
         </dependency>
 
+        <!-- FolyPay Common Oss(对象存储, 行为数据加密文件) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-oss</artifactId>
+        </dependency>
+
         <!-- FolyPay Api System -->
         <dependency>
             <groupId>com.folypay</groupId>

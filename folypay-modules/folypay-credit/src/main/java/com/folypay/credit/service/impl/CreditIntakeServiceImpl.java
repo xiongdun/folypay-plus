@@ -40,6 +40,7 @@ import com.folypay.credit.mapper.CreditCustomerDeviceMapper;
 import com.folypay.credit.mapper.CreditCustomerDocumentMapper;
 import com.folypay.credit.mapper.CreditCustomerEmploymentMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
+import com.folypay.credit.service.ICreditIntakeExtraService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICustomerInfoService;
 import org.springframework.stereotype.Service;
@@ -69,6 +70,7 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     private final CreditCustomerDeviceMapper deviceMapper;
     private final CreditCustomerBuroMapper buroMapper;
     private final JsonMapper jsonMapper;
+    private final ICreditIntakeExtraService extraService;
 
     /**
      * 进件受理主流程
@@ -112,6 +114,8 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         saveDocuments(message, applyId, customerId);
         saveDevice(message, applyId, customerId);
         saveBuro(message, applyId, customerId);
+        // 扩展分区: 授权、联系人、担保人、收入与负债
+        extraService.saveExtras(message, applyId, customerId);
 
         // 6. 原始报文快照
         CreditApplyPayload payload = new CreditApplyPayload();

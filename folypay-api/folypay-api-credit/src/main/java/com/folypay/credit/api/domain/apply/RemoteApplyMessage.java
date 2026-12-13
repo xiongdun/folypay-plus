@@ -77,4 +77,28 @@ public class RemoteApplyMessage implements Serializable {
     @Valid
     private BuroInfo buro;
 
+    /**
+     * 联系人列表(推荐人/配偶)
+     */
+    @Valid
+    private List<ContactInfo> contacts;
+
+    /**
+     * 担保人列表(aval/obligado solidario/共同借款人)
+     */
+    @Valid
+    private List<GuarantorInfo> guarantors;
+
+    /**
+     * 收入与负债列表
+     */
+    @Valid
+    private List<FinanceInfo> finances;
+
+    /**
+     * 授权列表
+     */
+    @Valid
+    private List<ConsentInfo> consents;
+
 }

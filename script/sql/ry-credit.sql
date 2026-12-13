@@ -766,3 +766,211 @@ alter table credit_customer drop primary key, add primary key (id);
 alter table credit_customer
   add key idx_credit_customer_apply (apply_id),
   add key idx_credit_customer_customer (customer_id);
+
+-- ----------------------------
+-- 25、进件联系人表(推荐人/配偶, 业务级, 1:N)
+-- ----------------------------
+create table credit_customer_contact (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  contact_role      varchar(16)     default ''                 comment '类别(PERSONAL_REFERENCE推荐人 SPOUSE配偶)',
+  first_name        varchar(64)     default ''                 comment '名',
+  paternal_surname  varchar(64)     default ''                 comment '父姓',
+  maternal_surname  varchar(64)     default ''                 comment '母姓',
+  relationship      varchar(32)     default ''                 comment '与客户的关系',
+  mobile            varchar(20)     default ''                 comment '手机号(加密)',
+  alternate_phone   varchar(20)     default ''                 comment '备用电话(加密)',
+  years_known       int(11)         default null               comment '认识年限',
+  informed_flag     char(1)         default '0'                comment '推荐人是否已被告知(0否 1是)',
+  existing_customer_flag char(1)    default '0'                comment '是否本平台存量客户(0否 1是)',
+  marital_regime    varchar(32)     default ''                 comment '婚姻财产制(仅配偶)',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_contact_apply (apply_id),
+  key idx_credit_contact_customer (customer_id)
+) engine=innodb comment = '进件联系人表';
+
+-- ----------------------------
+-- 26、进件担保人表(aval/obligado solidario/共同借款人, 业务级, 1:N)
+-- ----------------------------
+create table credit_customer_guarantor (
+  id                     bigint(20)   not null                   comment '主键',
+  apply_id               bigint(20)   not null                   comment '授信申请ID',
+  customer_id            bigint(20)   not null                   comment '借款人客户ID(冗余)',
+  document_type          varchar(16)  default ''                 comment '借款人证件类型(冗余)',
+  document_number        varchar(64)  default ''                 comment '借款人证件号码(冗余,加密)',
+  customer_name          varchar(128) default ''                 comment '借款人姓名(冗余)',
+  guarantor_role         varchar(32)  default ''                 comment '角色(AVAL OBLIGADO_SOLIDARIO COAPPLICANT)',
+  guarantor_customer_id  bigint(20)   default null               comment '担保人自然人主档ID',
+  guarantor_document_type varchar(16)  default ''                 comment '担保人证件类型',
+  guarantor_document_number varchar(64) default ''               comment '担保人证件号码(加密)',
+  guarantor_customer_name varchar(128) default ''               comment '担保人姓名',
+  relationship           varchar(32)  default ''                 comment '与借款人的关系',
+  guarantor_mobile       varchar(20)  default ''                 comment '担保人手机号(加密)',
+  monthly_income         decimal(18,2) default null              comment '担保人月收入',
+  consent_status         varchar(16)  default ''                 comment '授权状态(AUTHORIZED已授权 PENDING待补授权)',
+  consent_id             bigint(20)   default null               comment '担保人授权记录ID',
+  create_dept            bigint(20)   default null               comment '创建部门',
+  create_by              bigint(20)   default null               comment '创建者',
+  create_time            datetime                                comment '创建时间',
+  update_by              bigint(20)   default null               comment '更新者',
+  update_time            datetime                                comment '更新时间',
+  remark                 varchar(500) default null               comment '备注',
+  del_flag               char(1)      default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_guarantor_apply (apply_id),
+  key idx_credit_guarantor_customer (customer_id),
+  key idx_credit_guarantor_person (guarantor_customer_id)
+) engine=innodb comment = '进件担保人表';
+
+-- ----------------------------
+-- 27、进件收入与负债表(业务级, 1:N)
+-- ----------------------------
+create table credit_customer_finance (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  finance_type      varchar(16)     default ''                 comment '类型(INCOME收入 OBLIGATION负债)',
+  category          varchar(32)     default ''                 comment '类别(NOMINA REMESA RENTA NEGOCIO PENSION等)',
+  amount            decimal(18,2)   default 0.00               comment '收入金额或月供',
+  frequency         varchar(16)     default ''                 comment '频率(仅收入)',
+  institution       varchar(128)    default ''                 comment '机构(仅负债)',
+  balance           decimal(18,2)   default null               comment '余额(仅负债)',
+  remaining_term    int(11)         default null               comment '剩余期数(仅负债)',
+  proof_type        varchar(32)     default ''                 comment '证明类型',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_finance_apply (apply_id),
+  key idx_credit_finance_customer (customer_id)
+) engine=innodb comment = '进件收入与负债表';
+
+-- ----------------------------
+-- 28、进件验证结果表(业务级, 1:N)
+-- ----------------------------
+create table credit_customer_verification (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  check_type        varchar(32)     default ''                 comment '验证类型',
+  result            varchar(16)     default ''                 comment '结果(PASS FAIL REVIEW)',
+  score             decimal(10,4)   default null               comment '分数',
+  source            varchar(64)     default ''                 comment '来源',
+  raw_response      text                                     comment '原始响应',
+  checked_time      datetime                                 comment '验证时间',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_verification_apply (apply_id),
+  key idx_credit_verification_customer (customer_id)
+) engine=innodb comment = '进件验证结果表';
+
+-- ----------------------------
+-- 29、进件授权记录表(业务级, 1:N)
+-- ----------------------------
+create table credit_customer_consent (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  consent_type      varchar(32)     default ''                 comment '授权类型',
+  notice_version    varchar(32)     default ''                 comment '告知版本',
+  consent_method    varchar(16)     default ''                 comment '授权方式(TACIT默示 EXPRESS明示 EXPRESS_WRITTEN明示书面)',
+  evidence          text                                     comment '授权证据(签名/验证码编号等)',
+  consent_time      datetime                                 comment '授权时间',
+  revoked_time      datetime                                 comment '撤回时间',
+  ip                varchar(128)    default ''                 comment '授权时IP',
+  device_id         varchar(128)    default ''                 comment '授权时设备',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_consent_apply (apply_id),
+  key idx_credit_consent_customer (customer_id)
+) engine=innodb comment = '进件授权记录表';
+
+-- ----------------------------
+-- 30、进件行为数据摘要表(通讯录/已装应用/位置轨迹/通话记录, 业务级, 1:N)
+-- ----------------------------
+create table credit_customer_behavior (
+  id                bigint(20)      not null                   comment '主键',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  document_type     varchar(16)     default ''                 comment '证件类型(冗余)',
+  document_number   varchar(64)     default ''                 comment '证件号码(冗余,加密)',
+  customer_name     varchar(128)    default ''                 comment '客户姓名(冗余)',
+  behavior_type     varchar(32)     default ''                 comment '数据类型(CONTACT_BOOK INSTALLED_APPS LOCATION_HISTORY CALL_LOG)',
+  record_count      int(11)         default 0                  comment '条数',
+  file_url          varchar(255)    default ''                 comment '加密文件地址(OSS)',
+  file_key          varchar(255)    default ''                 comment '加密文件存储键(OSS对象键,删除文件时使用)',
+  file_hash         varchar(64)     default ''                 comment '文件哈希(SHA-256)',
+  file_size         bigint(20)      default 0                  comment '加密文件大小(字节)',
+  consent_id        bigint(20)      not null                   comment '授权记录ID',
+  source            varchar(32)     default ''                 comment '来源',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_behavior_apply (apply_id),
+  key idx_credit_behavior_customer (customer_id),
+  key idx_credit_behavior_consent (consent_id)
+) engine=innodb comment = '进件行为数据摘要表';
+
+-- ----------------------------
+-- 31、进件行为数据哈希索引表(不存明文)
+-- ----------------------------
+create table credit_customer_behavior_item (
+  id                bigint(20)      not null                   comment '主键',
+  behavior_id       bigint(20)      not null                   comment '行为数据摘要ID',
+  apply_id          bigint(20)      not null                   comment '授信申请ID',
+  customer_id       bigint(20)      not null                   comment '自然人客户ID(冗余)',
+  hash_type         varchar(32)     default ''                 comment '哈希对象类型(PHONE PACKAGE LOCATION_GRID)',
+  hash_value        varchar(64)     default ''                 comment '哈希值(HMAC-SHA256,十六进制)',
+  key_version       varchar(16)     default ''                 comment '计算哈希所用密钥的版本',
+  create_dept       bigint(20)      default null               comment '创建部门',
+  create_by         bigint(20)      default null               comment '创建者',
+  create_time       datetime                                 comment '创建时间',
+  update_by         bigint(20)      default null               comment '更新者',
+  update_time       datetime                                 comment '更新时间',
+  remark            varchar(500)    default null               comment '备注',
+  del_flag          char(1)         default '0'                comment '删除标志(0存在 1删除)',
+  primary key (id),
+  key idx_credit_behavior_item_behavior (behavior_id),
+  key idx_credit_behavior_item_hash (hash_type, hash_value)
+) engine=innodb comment = '进件行为数据哈希索引表';
