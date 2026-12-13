@@ -1,0 +1,105 @@
+/**
+ * 商城主题:颜色变量定义在商城布局根节点 .shop-app 上,只对商城页面内部生效,
+ * 不影响后台管理页面的主题。
+ * 购买按钮暖黄、品牌与链接深蓝、折扣标与促销价红、有货与成功状态绿。
+ */
+.shop-app {
+  --shop-color-buy: #ffc400;
+  --shop-color-buy-text: #1f2430;
+  --shop-color-brand: #2d4ea2;
+  --shop-color-promo: #e5484d;
+  --shop-color-success: #0e9f6e;
+  --shop-color-bg: #f5f5f7;
+  --shop-color-card: #ffffff;
+  --shop-color-border: #e5e7eb;
+  --shop-color-text: #1f2430;
+  --shop-color-text-sub: #6b7280;
+  --shop-content-max-width: 1280px;
+  --shop-touch-min-height: 44px;
+
+  // 覆盖组件库主题变量,使商城内的组件使用商城配色
+  --el-color-primary: #2d4ea2;
+  --el-color-primary-light-3: #6c83be;
+  --el-color-primary-light-5: #96a7d1;
+  --el-color-primary-light-7: #c0cae3;
+  --el-color-primary-light-8: #d5dcec;
+  --el-color-primary-light-9: #eaedf6;
+  --el-color-primary-dark-2: #243e82;
+  --el-color-success: #0e9f6e;
+  --el-color-danger: #e5484d;
+  --el-font-size-base: 15px;
+
+  min-height: 100vh;
+  background-color: var(--shop-color-bg);
+  color: var(--shop-color-text);
+}
+
+// 购买、下单按钮:暖黄底 + 深色文字
+.shop-btn-buy.el-button {
+  background-color: var(--shop-color-buy);
+  border-color: var(--shop-color-buy);
+  color: var(--shop-color-buy-text);
+  font-weight: 600;
+
+  &:hover,
+  &:focus {
+    background-color: #ffd14d;
+    border-color: #ffd14d;
+    color: var(--shop-color-buy-text);
+  }
+
+  &.is-disabled {
+    background-color: var(--shop-color-border);
+    border-color: var(--shop-color-border);
+    color: var(--shop-color-text-sub);
+  }
+}
+
+// 商城内容区:PC 下居中并有最大宽度
+.shop-container {
+  width: 100%;
+  max-width: var(--shop-content-max-width);
+  margin: 0 auto;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+.shop-card {
+  background-color: var(--shop-color-card);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.shop-price {
+  color: var(--shop-color-brand);
+  font-weight: 700;
+}
+
+.shop-price-original {
+  color: var(--shop-color-text-sub);
+  text-decoration: line-through;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.shop-tag-promo {
+  color: var(--shop-color-promo);
+  font-weight: 600;
+}
+
+// 可点击元素的最小高度,保证手机上易点按
+.shop-tap {
+  min-height: var(--shop-touch-min-height);
+}
+
+// 悬停效果只在带鼠标的设备上出现
+@media (hover: hover) and (pointer: fine) {
+  .shop-hoverable {
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+
+    &:hover {
+      box-shadow: 0 6px 18px rgba(31, 36, 48, 0.12);
+      transform: translateY(-2px);
+    }
+  }
+}

@@ -9,6 +9,8 @@ import { getToken } from '@/utils/auth';
 import { isHandledRequestError, isRelogin } from '@/utils/request';
 import { isHttp, isPathMatch } from '@/utils/validate';
 import router from './router';
+import { isShopPath, SHOP_LOGIN_PATH } from '@/shop/router';
+import { applyShopLanguage, restoreAdminLanguage } from '@/shop/locale';
 
 const NProgress = ('default' in NProgressModule ? NProgressModule.default : NProgressModule) as typeof NProgressModule;
 
@@ -21,6 +23,16 @@ const isWhiteList = (path: string) => {
 
 router.beforeEach(async (to, from) => {
   NProgress.start();
+  if (isShopPath(to.path)) {
+    // 商城页面:使用商城语言与独立的登录规则,不加载后台用户信息与后台菜单
+    applyShopLanguage();
+    if (to.meta.requiresAuth === true && !getToken()) {
+      NProgress.done();
+      return { path: SHOP_LOGIN_PATH, query: { redirect: encodeURIComponent(to.fullPath) } };
+    }
+    return true;
+  }
+  restoreAdminLanguage();
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title as string);
     /* has token*/

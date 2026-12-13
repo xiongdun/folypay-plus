@@ -25,6 +25,8 @@ import Layout from '@/layout/index.vue';
  */
 
 // 公共路由
+import { shopRoutes } from '@/shop/router';
+
 export const constantRoutes: RouteRecordRaw[] = [
   {
     path: '/redirect',
@@ -88,7 +90,9 @@ export const constantRoutes: RouteRecordRaw[] = [
         meta: { title: '个人中心', icon: 'user' }
       }
     ]
-  }
+  },
+  // 商城对客页面:统一使用 /shop 前缀与独立的商城布局
+  ...shopRoutes
 ];
 
 // 动态路由，基于用户权限动态去加载

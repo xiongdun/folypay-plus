@@ -1,5 +1,17 @@
 # =====================================================
 # folypay-mall 商城服务 专属配置
-# 骨架阶段暂未接入独立数据库, 公共配置见 application-common.yml
-# 接入业务库后, 在此配置 spring.datasource.dynamic 数据源(参考 folypay-system.yml)
+# 公共配置见 application-common.yml, 数据源引用 datasource.yml 中的 mall 数据源(ry-mall 库)
 # =====================================================
+spring:
+  datasource:
+    dynamic:
+      # 设置默认的数据源或者数据源组,默认值即为 master
+      primary: master
+      datasource:
+        # 商城主库数据源(ry-mall)
+        master:
+          type: ${spring.datasource.type}
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: ${datasource.mall.url}
+          username: ${datasource.mall.username}
+          password: ${datasource.mall.password}

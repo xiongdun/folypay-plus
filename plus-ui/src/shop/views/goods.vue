@@ -1,0 +1,196 @@
+<template>
+  <div class="shop-page goods">
+    <div v-if="info" class="shop-container goods__layout">
+      <!-- 商品图片:手机上在信息上方,PC 上在左侧 -->
+      <div class="goods__gallery">
+        <el-carousel height="auto" indicator-position="outside" arrow="hover" :autoplay="false">
+          <el-carousel-item v-for="(url, index) in imageList" :key="index">
+            <img class="goods__image" :src="url" :alt="info.name" />
+          </el-carousel-item>
+        </el-carousel>
+      </div>
+
+      <!-- 商品信息 -->
+      <div class="goods__info">
+        <h1 class="goods__name">{{ info.name }}</h1>
+        <p v-if="info.categoryName" class="goods__category">{{ info.categoryName }}</p>
+
+        <div class="goods__price">
+          <span class="goods__price-current shop-price">{{ formatPrice(info.price) }}</span>
+          <span v-if="info.originalPrice" class="shop-price-original">{{ formatPrice(info.originalPrice) }}</span>
+        </div>
+        <p class="goods__tax">{{ t('shop.common.taxIncluded') }}</p>
+
+        <el-tag v-if="info.inStock" type="success" effect="plain">{{ t('shop.common.inStock') }}</el-tag>
+        <el-tag v-else type="danger" effect="plain">{{ t('shop.common.outOfStock') }}</el-tag>
+
+        <ul class="goods__meta">
+          <li v-if="info.brand"><span>{{ t('shop.common.brand') }}</span>{{ info.brand }}</li>
+          <li v-if="info.model"><span>{{ t('shop.common.model') }}</span>{{ info.model }}</li>
+          <li v-if="info.warrantyMonths">{{ t('shop.common.warranty', { n: info.warrantyMonths }) }}</li>
+        </ul>
+
+        <div class="goods__actions">
+          <el-button class="shop-btn-buy shop-tap" type="primary" size="large" :disabled="!info.inStock" @click="handleBuy">
+            {{ t('shop.goods.buyNow') }}
+          </el-button>
+        </div>
+      </div>
+
+      <!-- 商品介绍 -->
+      <section v-if="info.description" class="goods__description shop-card">
+        <h2>{{ t('shop.goods.description') }}</h2>
+        <div class="goods__description-text">{{ info.description }}</div>
+      </section>
+    </div>
+    <div v-else class="shop-container">
+      <el-empty :description="t('shop.common.noData')" />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n';
+import { getGoods } from '@/shop/api';
+import type { AppGoods } from '@/shop/api/types';
+import { useShopStore } from '@/shop/store/shop';
+import { formatPrice } from '@/shop/utils/format';
+
+/**
+ * 商品详情:图片轮播、名称、价格、品牌型号、保修、购买按钮
+ * 手机上图片与信息上下排列,PC 上左图右文
+ */
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const shop = useShopStore();
+
+const info = ref<AppGoods | null>(null);
+
+const imageList = computed(() => {
+  const list: string[] = [];
+  if (info.value?.coverUrl) {
+    list.push(info.value.coverUrl);
+  }
+  if (info.value?.imageUrls) {
+    info.value.imageUrls.split(',').forEach(url => {
+      const trimmed = url.trim();
+      if (trimmed && !list.includes(trimmed)) {
+        list.push(trimmed);
+      }
+    });
+  }
+  return list;
+});
+
+/** 立即购买:进入下单确认页;未登录时由路由守卫引导到商城登录页并在登录后回到本页 */
+const handleBuy = () => {
+  router.push({ name: 'ShopCheckout', params: { goodsId: info.value!.goodsId } });
+};
+
+onMounted(async () => {
+  const res = await getGoods(route.params.goodsId as string, shop.apiLang());
+  info.value = res.data;
+});
+</script>
+
+<style lang="scss" scoped>
+.goods {
+  padding-top: 12px;
+
+  &__layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  &__image {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    background-color: var(--shop-color-card);
+    border-radius: 12px;
+  }
+
+  &__info {
+    background-color: var(--shop-color-card);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  &__name {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  &__category {
+    margin: 6px 0 0;
+    color: var(--shop-color-text-sub);
+    font-size: 14px;
+  }
+
+  &__price {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 14px 0 4px;
+
+    &-current {
+      font-size: 28px;
+    }
+  }
+
+  &__tax {
+    margin: 0 0 12px;
+    color: var(--shop-color-text-sub);
+    font-size: 13px;
+  }
+
+  &__meta {
+    list-style: none;
+    margin: 16px 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+
+    span {
+      display: inline-block;
+      min-width: 72px;
+      color: var(--shop-color-text-sub);
+    }
+  }
+
+  &__actions .el-button {
+    width: 100%;
+    font-size: 17px;
+  }
+
+  &__description {
+    grid-column: 1 / -1;
+    padding: 16px;
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+    }
+
+    &-text {
+      white-space: pre-wrap;
+      line-height: 1.7;
+    }
+  }
+
+  @media (min-width: 768px) {
+    &__layout {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    &__actions .el-button {
+      width: auto;
+      min-width: 240px;
+    }
+  }
+}
+</style>
