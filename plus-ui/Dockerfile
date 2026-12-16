@@ -1,0 +1,18 @@
+# 构建阶段
+FROM node:22-alpine AS build
+WORKDIR /app
+
+# 先只复制依赖清单，利用镜像层缓存
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+
+# 复制源码并构建生产产物
+COPY . .
+RUN pnpm build
+
+# 运行阶段
+FROM nginx:1.31.1-alpine
+# 覆盖默认站点配置：包含 /prod-api 与 /snail-ai 反向代理
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
