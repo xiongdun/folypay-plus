@@ -1,6 +1,10 @@
 package com.folypay.credit;
 
 import com.folypay.credit.core.RepayPlanEngine;
+import com.folypay.credit.core.RiskDecisionRequestFactory;
+import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
+import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.core.WriteOffEngine;
 import com.folypay.credit.core.WriteOffResult;
 import com.folypay.credit.domain.CreditApply;
@@ -31,6 +35,9 @@ import com.folypay.credit.service.impl.CreditApplyServiceImpl;
 import com.folypay.credit.service.impl.CreditLineServiceImpl;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
 import com.folypay.credit.service.impl.RepayApplyServiceImpl;
+import com.folypay.credit.service.IApproveLogService;
+import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -76,6 +83,14 @@ class CreditLifecycleTest {
     private RepayApplyMapper repayApplyMapper;
     @Mock
     private RepayRecordMapper recordMapper;
+    @Mock
+    private IApproveLogService approveLogService;
+    @Mock
+    private RiskService riskService;
+    @Mock
+    private RiskDecisionRequestFactory riskRequestFactory;
+    @Mock
+    private ICreditOutboxEventService outboxEventService;
 
     private CreditApplyServiceImpl creditApplyService;
     private CreditLineServiceImpl creditLineService;
@@ -85,11 +100,13 @@ class CreditLifecycleTest {
     @BeforeEach
     void setup() {
         creditLineService = new CreditLineServiceImpl(lineMapper, lineLogMapper);
-        creditApplyService = new CreditApplyServiceImpl(applyMapper, contractMapper, lineMapper, productMapper);
+        creditApplyService = new CreditApplyServiceImpl(applyMapper, contractMapper, lineMapper, productMapper,
+            approveLogService, new RiskSuggestionValidator());
         loanApplyService = new LoanApplyServiceImpl(loanApplyMapper, loanContractMapper, scheduleMapper,
-            productMapper, creditLineService, new RepayPlanEngine());
+            productMapper, creditLineService, new RepayPlanEngine(), riskService, riskRequestFactory,
+            lineMapper, contractMapper, approveLogService, outboxEventService);
         repayApplyService = new RepayApplyServiceImpl(repayApplyMapper, scheduleMapper, recordMapper,
-            loanContractMapper, creditLineService, new WriteOffEngine());
+            loanContractMapper, creditLineService, new WriteOffEngine(), outboxEventService);
     }
 
     @Test
@@ -98,16 +115,30 @@ class CreditLifecycleTest {
         CreditApply apply = new CreditApply();
         apply.setApplyId(1L);
         apply.setApplyAmount(new BigDecimal("12000"));
+        apply.setApplyTerm(12);
         apply.setCurrency("MXN");
         apply.setCustomerId(11L);
         apply.setProductId(22L);
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
+        apply.setRiskDecisionId(77L);
+        apply.setRiskProcessStatus("SUCCESS");
+        apply.setRiskResult("PASS");
+        apply.setRiskFinalFlag("Y");
+        apply.setRiskSuggestAmount(new BigDecimal("12000"));
+        apply.setRiskSuggestRate(new BigDecimal("0.12"));
+        apply.setRiskSuggestTerm(12);
         when(applyMapper.selectById(1L)).thenReturn(apply);
         CreditProduct product = new CreditProduct();
         product.setInterestRate(new BigDecimal("0.12"));
         product.setCatRate(new BigDecimal("0.20"));
         product.setTaxRate(BigDecimal.ZERO);
         product.setFeeRate(BigDecimal.ZERO);
+        product.setBizStatus("ON_SHELF");
+        product.setCurrency("MXN");
+        product.setMinAmount(new BigDecimal("1000"));
+        product.setMaxAmount(new BigDecimal("20000"));
+        product.setMinTerm(1);
+        product.setMaxTerm(24);
         when(productMapper.selectById(22L)).thenReturn(product);
         CreditApplyBo approveBo = new CreditApplyBo();
         approveBo.setApplyId(1L);
@@ -117,7 +148,7 @@ class CreditLifecycleTest {
         verify(contractMapper).insert(any(CreditContract.class));
         verify(lineMapper).insert(any(CreditLine.class));
 
-        // 2. 用信审批 + 放款: 占额度 + 生成借据与还款计划
+        // 2. 用信审批 + 放款: 风险通过仅进入待放款，独立校验后占额度并生成借据
         LoanApply loanApply = new LoanApply();
         loanApply.setLoanApplyId(2L);
         loanApply.setApplyNo("LA001");
@@ -128,15 +159,16 @@ class CreditLifecycleTest {
         loanApply.setProductId(22L);
         loanApply.setCreditContractId(33L);
         loanApply.setRepayMethod("EQUAL_INSTALLMENT");
+        loanApply.setInterestRate(new BigDecimal("0.12"));
         loanApply.setLoanTerm(12);
         loanApply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
         when(loanApplyMapper.selectById(2L)).thenReturn(loanApply);
-        LoanApplyBo loanBo = new LoanApplyBo();
-        loanBo.setLoanApplyId(2L);
-        loanApplyService.approve(loanBo);
-        assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), loanApply.getBizStatus());
         CreditLine line = new CreditLine();
         line.setLineId(3L);
+        line.setCreditContractId(33L);
+        line.setCustomerId(11L);
+        line.setProductId(22L);
+        line.setCurrency("MXN");
         line.setTotalAmount(new BigDecimal("12000"));
         line.setUsedAmount(BigDecimal.ZERO);
         line.setAvailableAmount(new BigDecimal("12000"));
@@ -144,6 +176,22 @@ class CreditLifecycleTest {
         line.setBizStatus("NORMAL");
         line.setVersion(0);
         when(lineMapper.selectById(3L)).thenReturn(line);
+        CreditContract creditContract = new CreditContract();
+        creditContract.setContractId(33L);
+        creditContract.setCustomerId(11L);
+        creditContract.setProductId(22L);
+        creditContract.setCurrency("MXN");
+        creditContract.setBizStatus("EFFECTIVE");
+        when(contractMapper.selectById(33L)).thenReturn(creditContract);
+        RiskResult riskPass = RiskResult.pass(670);
+        riskPass.setDecisionId(88L);
+        riskPass.setRequestId("LA001");
+        when(riskRequestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenReturn(riskPass);
+        LoanApplyBo loanBo = new LoanApplyBo();
+        loanBo.setLoanApplyId(2L);
+        loanApplyService.approve(loanBo);
+        assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), loanApply.getBizStatus());
         when(lineMapper.updateById(any(CreditLine.class))).thenReturn(1);
         loanApplyService.disburse(2L);
         assertEquals(LoanBizStatusEnum.DISBURSED.getCode(), loanApply.getBizStatus());

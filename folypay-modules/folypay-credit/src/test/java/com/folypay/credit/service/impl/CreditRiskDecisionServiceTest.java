@@ -1,0 +1,215 @@
+package com.folypay.credit.service.impl;
+
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.encrypt.utils.EncryptUtils;
+import com.folypay.credit.core.RiskDecisionRequestFactory;
+import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
+import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.domain.LoanApply;
+import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.LoanApplyMapper;
+import com.folypay.credit.service.ICreditApplyService;
+import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.credit.service.ILoanApplyService;
+import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/**
+ * 风险拒绝、技术异常、Outbox补偿与getDecision恢复对账测试。
+ */
+@ExtendWith(MockitoExtension.class)
+class CreditRiskDecisionServiceTest {
+
+    @Mock
+    private ICreditOutboxEventService outboxService;
+    @Mock
+    private RiskService riskService;
+    @Mock
+    private ICreditApplyService creditApplyService;
+    @Mock
+    private ILoanApplyService loanApplyService;
+    @Mock
+    private CreditApplyMapper creditApplyMapper;
+    @Mock
+    private LoanApplyMapper loanApplyMapper;
+
+    private final JsonMapper jsonMapper = new JsonMapper();
+    private CreditRiskDecisionService decisionService;
+
+    @BeforeEach
+    void setup() {
+        decisionService = new CreditRiskDecisionService(outboxService, riskService, creditApplyService,
+            loanApplyService, creditApplyMapper, loanApplyMapper, jsonMapper);
+    }
+
+    private CreditOutboxEvent buildEvent(String status) {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(1L);
+        apply.setApplyNo("CA1");
+        apply.setCustomerId(2L);
+        apply.setProductId(3L);
+        RemoteRiskDecisionBo request = RiskDecisionRequestFactory.creditRequest(apply);
+        String payload = jsonMapper.writeValueAsString(request);
+        CreditOutboxEvent event = new CreditOutboxEvent();
+        event.setOutboxId(10L);
+        event.setSceneCode("CREDIT");
+        event.setRequestId("CA1");
+        event.setAggregateId("1");
+        event.setPayloadData(payload);
+        event.setPayloadHash(EncryptUtils.encryptBySha256(payload));
+        event.setPublishStatus(status);
+        return event;
+    }
+
+    private RiskResult result(String route) {
+        RiskResult result = new RiskResult();
+        result.setDecisionId(99L);
+        result.setRequestId("CA1");
+        result.setProcessStatus("SUCCESS");
+        result.setRiskResult(route);
+        result.setFinalFlag(true);
+        return result;
+    }
+
+    @Test
+    void testRiskRejectIsWrittenBackWithoutIntakeRollback() {
+        CreditOutboxEvent event = buildEvent("PENDING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult reject = result("REJECT");
+        when(riskService.evaluate(any())).thenReturn(reject);
+
+        assertDoesNotThrow(() -> decisionService.process(10L));
+
+        verify(creditApplyService).applyRiskResult(1L, reject);
+        verify(outboxService).markCompleted(10L);
+        verify(riskService, never()).getDecision(any(), any());
+    }
+
+    @Test
+    void testRiskTimeoutBecomesRetryableFailureAndDoesNotPropagate() {
+        CreditOutboxEvent event = buildEvent("PENDING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        when(riskService.evaluate(any())).thenThrow(new ServiceException("timeout"));
+
+        assertDoesNotThrow(() -> decisionService.process(10L));
+
+        ArgumentCaptor<RiskResult> captor = ArgumentCaptor.forClass(RiskResult.class);
+        verify(creditApplyService).applyRiskResult(eq(1L), captor.capture());
+        assertEquals("FAIL", captor.getValue().getProcessStatus());
+        assertEquals("FAIL", captor.getValue().getRiskResult());
+        assertFalse(captor.getValue().getFinalFlag());
+        verify(outboxService).markRetry(eq(10L), contains("timeout"));
+    }
+
+    @Test
+    void testInterruptedCallbackRecoversByGetDecisionWithoutEvaluate() {
+        CreditOutboxEvent event = buildEvent("PROCESSING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult pass = result("PASS");
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(pass);
+
+        decisionService.process(10L);
+
+        verify(riskService).getDecision("CREDIT", "CA1");
+        verify(riskService, never()).evaluate(any());
+        verify(outboxService).saveDecision(10L, pass);
+        verify(creditApplyService).applyRiskResult(1L, pass);
+    }
+
+    @Test
+    void testStoredResultIsUsedWhenCreditWritebackPreviouslyFailed() {
+        CreditOutboxEvent event = buildEvent("DECIDED");
+        RiskResult pass = result("PASS");
+        event.setDecisionId(99L);
+        event.setResultPayload(jsonMapper.writeValueAsString(pass));
+        when(outboxService.queryById(10L)).thenReturn(event);
+
+        decisionService.process(10L);
+
+        verify(riskService, never()).evaluate(any());
+        verify(riskService, never()).getDecision(any(), any());
+        verify(creditApplyService).applyRiskResult(1L, pass);
+    }
+
+    @Test
+    void testScheduledReconcileUsesOriginalBusinessKeys() {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(1L);
+        apply.setApplyNo("CA1");
+        when(creditApplyMapper.selectList(any())).thenReturn(List.of(apply));
+        when(loanApplyMapper.selectList(any())).thenReturn(List.of());
+        RiskResult reject = result("REJECT");
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(reject);
+
+        int recovered = decisionService.reconcile(100);
+
+        assertEquals(1, recovered);
+        verify(creditApplyService).applyRiskResult(1L, reject);
+        verify(riskService, never()).evaluate(any());
+        verify(loanApplyService, never()).applyRiskResult(any(), any());
+    }
+
+    @Test
+    void testCompensationReusesSameOutboxRequest() {
+        CreditOutboxEvent event = buildEvent("RETRY");
+        when(outboxService.listPending(50)).thenReturn(List.of(event));
+        when(outboxService.queryById(10L)).thenReturn(event);
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(null);
+        when(riskService.evaluate(any())).thenReturn(result("REJECT"));
+
+        int count = decisionService.compensate(50);
+
+        assertEquals(1, count);
+        verify(riskService).getDecision("CREDIT", "CA1");
+        verify(riskService).evaluate(any(RemoteRiskDecisionBo.class));
+        verify(creditApplyService).applyRiskResult(eq(1L), any(RiskResult.class));
+    }
+
+    @Test
+    void testTechnicalFailureResponseIsNotCachedAsFinalRecoveryPayload() {
+        CreditOutboxEvent event = buildEvent("PENDING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult failure = RiskResult.technicalFailure("CA1", "retryable");
+        when(riskService.evaluate(any())).thenReturn(failure);
+
+        decisionService.process(10L);
+
+        verify(outboxService, never()).saveDecision(any(), any());
+        verify(outboxService).markRetry(10L, "retryable");
+        verify(creditApplyService).applyRiskResult(1L, failure);
+    }
+
+    @Test
+    void testImmediateTriggerRunsOnlyAfterCommit() {
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            decisionService.triggerAfterCommit(10L);
+            verify(outboxService, never()).queryById(any());
+
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+            verify(outboxService).queryById(10L);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
+    }
+}

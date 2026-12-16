@@ -65,4 +65,24 @@ class WriteOffEngineTest {
         assertEquals(RepayScheduleStatusEnum.PARTIAL.getCode(), s.getBizStatus());
     }
 
+    @Test
+    void testOverdueWriteOffKeepsPeriodRemainingPenaltyAndOverdueStatus() {
+        RepaySchedule s = buildSchedule("0", "100", "0", "0", "1000");
+        s.setPeriod(2);
+        s.setBizStatus(RepayScheduleStatusEnum.OVERDUE.getCode());
+
+        WriteOffResult result = engine.writeOff(List.of(s), new BigDecimal("50"));
+
+        assertEquals(2, s.getPeriod());
+        assertEquals(0, result.getOverdue().compareTo(new BigDecimal("50")));
+        assertEquals(0, s.getOverdueFee().compareTo(new BigDecimal("50")));
+        assertEquals(0, s.getRemainAmount().compareTo(new BigDecimal("1050")));
+        assertEquals(RepayScheduleStatusEnum.OVERDUE.getCode(), s.getBizStatus());
+
+        engine.writeOff(List.of(s), new BigDecimal("1050"));
+        assertEquals(0, s.getRemainAmount().compareTo(BigDecimal.ZERO));
+        assertEquals(0, s.getOverdueFee().compareTo(BigDecimal.ZERO));
+        assertEquals(RepayScheduleStatusEnum.PAID.getCode(), s.getBizStatus());
+    }
+
 }

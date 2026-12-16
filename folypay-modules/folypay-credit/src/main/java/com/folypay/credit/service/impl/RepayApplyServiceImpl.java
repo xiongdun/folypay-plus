@@ -11,6 +11,7 @@ import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.credit.core.CreditRiskEventFactory;
 import com.folypay.credit.core.WriteOffEngine;
 import com.folypay.credit.core.WriteOffResult;
 import com.folypay.credit.domain.LoanContract;
@@ -27,6 +28,7 @@ import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.service.ICreditLineService;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IRepayApplyService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +55,7 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
     private final LoanContractMapper loanContractMapper;
     private final ICreditLineService lineService;
     private final WriteOffEngine writeOffEngine;
+    private final ICreditOutboxEventService outboxEventService;
 
     /**
      * select page apply list
@@ -190,6 +193,11 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         apply.setBizStatus("VERIFIED");
         apply.setVerifyTime(LocalDateTime.now());
         applyMapper.updateById(apply);
+        // 7. 核销及结清事件与账务在同一本地事务写入，事务回滚时不会产生虚假行为
+        outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.repaymentVerified(apply, contract, schedules, result));
+        if (contract != null && LoanContractStatusEnum.SETTLED.getCode().equals(contract.getBizStatus())) {
+            outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.settled(contract));
+        }
     }
 
 }

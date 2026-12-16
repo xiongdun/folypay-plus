@@ -2,6 +2,7 @@ package com.folypay.credit.service;
 
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.domain.bo.CreditApplyBo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
 
@@ -49,5 +50,13 @@ public interface ICreditApplyService {
      * 授信审批拒绝: 流程处理成功, 业务状态为已拒绝
      */
     void reject(CreditApplyBo bo);
+
+    /**
+     * 幂等回写风险处理状态和业务结果，仅最终通过且产品允许自动生效时生成合同及额度。
+     *
+     * @param applyId 授信申请ID
+     * @param result 风险当前状态或最终结果
+     */
+    void applyRiskResult(Long applyId, RiskResult result);
 
 }

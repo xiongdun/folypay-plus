@@ -93,6 +93,30 @@ public class CreditApplyVo implements Serializable {
      */
     private String riskResult;
 
+    /** 风险决策ID */
+    private Long riskDecisionId;
+
+    /** 风险处理状态 */
+    private String riskProcessStatus;
+
+    /** 风险最终结论标记(Y/N) */
+    private String riskFinalFlag;
+
+    /** 必要风险原因摘要 */
+    private String riskReasonSummary;
+
+    /** 风险建议额度 */
+    private BigDecimal riskSuggestAmount;
+
+    /** 风险建议期限 */
+    private Integer riskSuggestTerm;
+
+    /** 风险建议年利率 */
+    private BigDecimal riskSuggestRate;
+
+    /** 最终批准年利率 */
+    private BigDecimal approveRate;
+
     /**
      * 核准额度
      */

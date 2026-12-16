@@ -61,13 +61,14 @@ public class WriteOffEngine {
             });
             // 更新剩余应还与计划状态
             BigDecimal paidTotal = s.getPaidFee().add(s.getPaidInterest()).add(s.getPaidTax()).add(s.getPaidPrincipal());
-            BigDecimal totalDue = s.getFee().add(s.getInterest()).add(s.getTax()).add(s.getPrincipal());
+            BigDecimal totalDue = s.getFee().add(s.getInterest()).add(s.getTax()).add(s.getPrincipal())
+                .add(s.getOverdueFee());
             s.setRemainAmount(totalDue.subtract(paidTotal));
             if (s.getRemainAmount().compareTo(BigDecimal.ZERO) <= 0) {
                 s.setRemainAmount(BigDecimal.ZERO);
                 s.setBizStatus(RepayScheduleStatusEnum.PAID.getCode());
                 s.setSettleDate(LocalDateTime.now());
-            } else {
+            } else if (!RepayScheduleStatusEnum.OVERDUE.getCode().equals(s.getBizStatus())) {
                 s.setBizStatus(RepayScheduleStatusEnum.PARTIAL.getCode());
             }
         }

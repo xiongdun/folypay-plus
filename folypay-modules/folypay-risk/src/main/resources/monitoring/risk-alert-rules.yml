@@ -1,0 +1,96 @@
+groups:
+  - name: folypay-risk-technical
+    rules:
+      - alert: RiskDecisionFullP99High
+        expr: histogram_quantile(0.99, sum by (le) (rate(risk_decision_duration_seconds_bucket[5m]))) > 2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 风险决策全量P99超过2秒，统计包含FAIL、WAITING_DATA和降级
+      - alert: RiskDecisionFailureRateHigh
+        expr: sum(rate(risk_decision_requests_total{process_status="FAIL"}[5m])) / clamp_min(sum(rate(risk_decision_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 风险决策技术失败率超过5%
+      - alert: RiskDecisionWaitingRateHigh
+        expr: sum(rate(risk_decision_requests_total{process_status="WAITING_DATA"}[5m])) / clamp_min(sum(rate(risk_decision_requests_total[5m])), 0.001) > 0.20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 风险决策等待数据比例超过20%
+      - alert: RiskDecisionDegradeRateHigh
+        expr: sum(rate(risk_decision_requests_total{degraded="true"}[5m])) / clamp_min(sum(rate(risk_decision_requests_total[5m])), 0.001) > 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 风险决策降级率超过10%
+      - alert: RiskDataSourceFailures
+        expr: sum(rate(risk_datasource_calls_total{status=~"FAIL|TIMEOUT|CIRCUIT_OPEN"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 外部数据源持续失败、超时或熔断
+  - name: folypay-risk-operations
+    rules:
+      - alert: RiskStrategyShadowDifference
+        expr: sum(rate(risk_strategy_shadow_differences_total[10m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 策略影子执行与冠军结果存在差异
+      - alert: RiskVariableQualityAlert
+        expr: sum(rate(risk_variable_quality_alerts_total[10m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 变量缺失、新鲜度、离在线差异或漂移越界
+      - alert: RiskModelMonitoringAlert
+        expr: sum(rate(risk_model_monitoring_alerts_total[10m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 模型分布、输入质量或成熟效果越界
+      - alert: RiskOutboxBacklogHigh
+        expr: sum(risk_outbox_backlog{status=~"PENDING|SENDING|FAIL"}) > 100
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: 风险Outbox积压超过100条
+      - alert: RiskOutboxDeadLetter
+        expr: sum(risk_outbox_backlog{status="DEAD"}) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 风险Outbox存在死信
+      - alert: RiskActionFailureOrMismatch
+        expr: sum(risk_action_backlog{status="FAILED"}) + sum(risk_action_reconcile_mismatches) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 风险处置失败或回执状态不一致
+      - alert: RiskReviewQueueBacklogHigh
+        expr: sum(risk_review_queue) > 50
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 人工复审队列超过50项
+      - alert: RiskReviewQueueOldestHigh
+        expr: risk_review_queue_oldest_seconds > 3600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: 人工复审最早待处理任务超过1小时

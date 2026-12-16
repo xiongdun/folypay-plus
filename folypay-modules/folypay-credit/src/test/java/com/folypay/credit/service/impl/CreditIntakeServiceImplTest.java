@@ -9,6 +9,7 @@ import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
 import com.folypay.credit.mapper.*;
 import com.folypay.credit.service.ICreditIntakeExtraService;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ICustomerInfoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,15 +61,19 @@ class CreditIntakeServiceImplTest {
     private LambdaCrudChainWrapper<CreditApplyPayload, CreditApplyPayloadVo> payloadWrapper;
     @Mock
     private ICreditIntakeExtraService extraService;
+    @Mock
+    private ICreditOutboxEventService outboxService;
+    @Mock
+    private CreditRiskDecisionService riskDecisionService;
 
     private CreditIntakeServiceImpl service;
 
     @BeforeEach
     void setup() {
-        service = Mockito.spy(new CreditIntakeServiceImpl(
+        service = new CreditIntakeServiceImpl(
             customerInfoService, applyMapper, customerMapper, payloadMapper,
             employmentMapper, addressMapper, bankMapper, documentMapper, deviceMapper, buroMapper,
-            new JsonMapper(), extraService));
+            new JsonMapper(), extraService, outboxService, riskDecisionService);
     }
 
     private RemoteApplyMessage buildMessage() {
@@ -124,6 +129,12 @@ class CreditIntakeServiceImplTest {
         return info;
     }
 
+    private void stubOutbox() {
+        CreditOutboxEvent event = new CreditOutboxEvent();
+        event.setOutboxId(900L);
+        when(outboxService.enqueueCreditDecision(any(), any())).thenReturn(event);
+    }
+
     @Test
     void testApplyCredit_Duplicate() {
         CreditApplyPayload exist = new CreditApplyPayload();
@@ -147,7 +158,7 @@ class CreditIntakeServiceImplTest {
     void testApplyCredit_Success() {
         mockPayloadChain(null);
         stubCustomer();
-        doNothing().when(service).triggerCreditAudit(any(), any());
+        stubOutbox();
 
         RemoteApplyResult result = service.applyCredit(buildMessage());
 
@@ -189,9 +200,25 @@ class CreditIntakeServiceImplTest {
         assertEquals("SEQ-1", payloadCaptor.getValue().getSeqNo());
         assertTrue(payloadCaptor.getValue().getPayload().contains("SEQ-1"));
 
-        verify(service).triggerCreditAudit(any(), any());
+        verify(outboxService).enqueueCreditDecision(any(CreditApply.class), any(RemoteApplyMessage.class));
+        verify(riskDecisionService).triggerAfterCommit(900L);
         // 扩展分区随主流程一并落库
         verify(extraService).saveExtras(any(), eq(result.getApplyId()), eq(100L));
+    }
+
+    @Test
+    void testApplyCredit_ImmediateRiskFailureDoesNotRollbackIntake() {
+        mockPayloadChain(null);
+        stubCustomer();
+        stubOutbox();
+        doThrow(new ServiceException("risk timeout")).when(riskDecisionService).triggerAfterCommit(900L);
+
+        RemoteApplyResult result = service.applyCredit(buildMessage());
+
+        assertEquals("ACCEPTED", result.getStatus());
+        verify(applyMapper).insert(any(CreditApply.class));
+        verify(payloadMapper).insert(any(CreditApplyPayload.class));
+        verify(outboxService).enqueueCreditDecision(any(), any());
     }
 
     @Test

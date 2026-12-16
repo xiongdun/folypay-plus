@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import lombok.RequiredArgsConstructor;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
-import com.folypay.common.liteflow.utils.LiteFlowUtils;
+import com.folypay.credit.domain.CreditOutboxEvent;
 import tools.jackson.databind.json.JsonMapper;
 import com.folypay.credit.api.domain.apply.AddressInfo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
@@ -30,7 +30,6 @@ import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.enums.CustomerBizStatusEnum;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
-import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditApplyPayloadMapper;
 import com.folypay.credit.mapper.CreditCustomerAddressMapper;
@@ -42,7 +41,9 @@ import com.folypay.credit.mapper.CreditCustomerEmploymentMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.service.ICreditIntakeExtraService;
 import com.folypay.credit.service.ICreditIntakeService;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ICustomerInfoService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +56,7 @@ import java.util.List;
  * @author xiongdun
  * @since 2026/12/13
  */
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class CreditIntakeServiceImpl implements ICreditIntakeService {
@@ -71,6 +73,8 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     private final CreditCustomerBuroMapper buroMapper;
     private final JsonMapper jsonMapper;
     private final ICreditIntakeExtraService extraService;
+    private final ICreditOutboxEventService outboxService;
+    private final CreditRiskDecisionService riskDecisionService;
 
     /**
      * 进件受理主流程
@@ -127,26 +131,16 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         payload.setReceiveTime(LocalDateTime.now());
         payloadMapper.insert(payload);
 
-        // 7. 落库完成后触发授信审批链
-        triggerCreditAudit(apply, customer);
+        // 7. 同事务保存固定风险请求；即时触发仅发生在本地事务成功提交后
+        CreditOutboxEvent outbox = outboxService.enqueueCreditDecision(apply, message);
+        try {
+            riskDecisionService.triggerAfterCommit(outbox.getOutboxId());
+        } catch (RuntimeException exception) {
+            // 已受理进件不因即时触发异常回滚，SnailJob继续使用同一Outbox补偿
+            log.warn("授信进件提交后即时风险触发失败,applyNo={}", apply.getApplyNo(), exception);
+        }
 
         return RemoteApplyResult.accepted(applyId, apply.getApplyNo(), customerId, false);
-    }
-
-    /**
-     * 触发授信审批链(独立方法便于测试与后续异步化)
-     *
-     * @author xiongdun
-     * @since 2026/12/13
-     */
-    void triggerCreditAudit(CreditApply apply, CreditCustomer customer) {
-        CreditFlowContext context = new CreditFlowContext();
-        context.setBizType("CREDIT");
-        context.setBizId(apply.getApplyId());
-        context.setBizNo(apply.getApplyNo());
-        context.setCreditApply(apply);
-        context.setCustomer(customer);
-        LiteFlowUtils.execute("credit_audit_chain", context);
     }
 
     private CreditApply buildApply(RemoteApplyMessage message, Long applyId, Long customerId) {

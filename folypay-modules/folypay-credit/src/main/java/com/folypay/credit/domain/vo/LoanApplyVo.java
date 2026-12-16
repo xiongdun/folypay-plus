@@ -93,6 +93,24 @@ public class LoanApplyVo implements Serializable {
      */
     private String deviceId;
 
+    /** 风险决策ID */
+    private Long riskDecisionId;
+
+    /** 风险评分 */
+    private Integer riskScore;
+
+    /** 风险结果 */
+    private String riskResult;
+
+    /** 风险处理状态 */
+    private String riskProcessStatus;
+
+    /** 风险最终结论标记(Y/N) */
+    private String riskFinalFlag;
+
+    /** 必要风险原因摘要 */
+    private String riskReasonSummary;
+
     /**
      * 审批人
      */

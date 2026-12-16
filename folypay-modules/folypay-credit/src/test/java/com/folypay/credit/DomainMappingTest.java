@@ -66,6 +66,8 @@ class DomainMappingTest {
         assertLogicDelete(CreditCustomer.class);
         assertTableName(CustomerInfo.class, "customer_info");
         assertTableName(CreditApplyPayload.class, "credit_apply_payload");
+        assertTableName(CreditOutboxEvent.class, "credit_outbox_event");
+        assertLogicDelete(CreditOutboxEvent.class);
         assertTableName(CreditCustomerEmployment.class, "credit_customer_employment");
         assertTableName(CreditCustomerAddress.class, "credit_customer_address");
         assertTableName(CreditCustomerBank.class, "credit_customer_bank");
@@ -118,7 +120,7 @@ class DomainMappingTest {
     void mappersExtendBaseMapperPlus() {
         Class<?>[] mappers = {CustomerInfoMapper.class, CreditApplyPayloadMapper.class, CreditCustomerEmploymentMapper.class,
             CreditCustomerAddressMapper.class, CreditCustomerBankMapper.class, CreditCustomerDocumentMapper.class,
-            CreditCustomerDeviceMapper.class, CreditCustomerBuroMapper.class};
+            CreditCustomerDeviceMapper.class, CreditCustomerBuroMapper.class, CreditOutboxEventMapper.class};
         for (Class<?> m : mappers) {
             assertTrue(BaseMapperPlus.class.isAssignableFrom(m), m.getSimpleName() + " 应继承 BaseMapperPlus");
         }

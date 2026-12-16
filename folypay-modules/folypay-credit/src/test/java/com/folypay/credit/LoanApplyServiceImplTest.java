@@ -3,21 +3,34 @@ package com.folypay.credit;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
+import com.folypay.credit.core.RiskDecisionRequestFactory;
+import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
+import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.domain.bo.LoanApplyBo;
 import com.folypay.credit.enums.LoanBizStatusEnum;
+import com.folypay.credit.enums.ProcessStatusEnum;
+import com.folypay.credit.mapper.CreditContractMapper;
+import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.mapper.LoanApplyMapper;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.ICreditLineService;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
+import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,15 +39,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
- * 用信申请单元测试(审批/放款/额度联动)
- *
- * @author xiongdun
- * @since 2026/12/12
+ * 用信风险路由、恢复及放款前独立校验测试。
  */
 @ExtendWith(MockitoExtension.class)
 class LoanApplyServiceImplTest {
@@ -51,8 +60,27 @@ class LoanApplyServiceImplTest {
     private ICreditLineService lineService;
     @Mock
     private RepayPlanEngine repayPlanEngine;
-    @InjectMocks
+    @Mock
+    private RiskService riskService;
+    @Mock
+    private RiskDecisionRequestFactory requestFactory;
+    @Mock
+    private CreditLineMapper lineMapper;
+    @Mock
+    private CreditContractMapper creditContractMapper;
+    @Mock
+    private IApproveLogService approveLogService;
+    @Mock
+    private ICreditOutboxEventService outboxEventService;
+
     private LoanApplyServiceImpl applyService;
+
+    @BeforeEach
+    void setup() {
+        applyService = new LoanApplyServiceImpl(applyMapper, loanContractMapper, scheduleMapper, productMapper,
+            lineService, repayPlanEngine, riskService, requestFactory, lineMapper, creditContractMapper,
+            approveLogService, outboxEventService);
+    }
 
     private LoanApply buildApply(String status) {
         LoanApply apply = new LoanApply();
@@ -65,26 +93,168 @@ class LoanApplyServiceImplTest {
         apply.setProductId(22L);
         apply.setCreditContractId(33L);
         apply.setRepayMethod("EQUAL_INSTALLMENT");
+        apply.setInterestRate(new BigDecimal("0.12"));
         apply.setLoanTerm(12);
         apply.setBizStatus(status);
         return apply;
     }
 
-    @Test
-    void testApprove() {
-        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
-        when(applyMapper.selectById(1L)).thenReturn(apply);
-        LoanApplyBo bo = new LoanApplyBo();
-        bo.setLoanApplyId(1L);
-        applyService.approve(bo);
-        assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), apply.getBizStatus());
+    private RiskResult riskResult(String route, boolean finalFlag) {
+        RiskResult result = new RiskResult();
+        result.setDecisionId(88L);
+        result.setRequestId("LA001");
+        result.setProcessStatus("SUCCESS");
+        result.setRiskResult(route);
+        result.setFinalFlag(finalFlag);
+        result.setScore(new BigDecimal("670"));
+        result.setReasons(List.of("L001"));
+        return result;
+    }
+
+    private void storeFinalPass(LoanApply apply) {
+        apply.setRiskDecisionId(88L);
+        apply.setRiskScore(670);
+        apply.setRiskResult("PASS");
+        apply.setRiskProcessStatus("SUCCESS");
+        apply.setRiskFinalFlag("Y");
+        apply.setRiskReasonSummary("L001");
+    }
+
+    private CreditLine stubValidLine() {
+        CreditLine line = new CreditLine();
+        line.setLineId(3L);
+        line.setCreditContractId(33L);
+        line.setCustomerId(11L);
+        line.setProductId(22L);
+        line.setCurrency("MXN");
+        line.setAvailableAmount(new BigDecimal("12000"));
+        line.setBizStatus("NORMAL");
+        when(lineMapper.selectById(3L)).thenReturn(line);
+        return line;
+    }
+
+    private CreditLine stubValidBusiness() {
+        CreditLine line = stubValidLine();
+        CreditContract contract = new CreditContract();
+        contract.setContractId(33L);
+        contract.setCustomerId(11L);
+        contract.setProductId(22L);
+        contract.setCurrency("MXN");
+        contract.setBizStatus("EFFECTIVE");
+        when(creditContractMapper.selectById(33L)).thenReturn(contract);
+        CreditProduct product = new CreditProduct();
+        product.setProductId(22L);
+        product.setBizStatus("ON_SHELF");
+        product.setCurrency("MXN");
+        product.setMinAmount(new BigDecimal("1000"));
+        product.setMaxAmount(new BigDecimal("20000"));
+        product.setMinTerm(1);
+        product.setMaxTerm(24);
+        product.setInterestRate(new BigDecimal("0.12"));
+        product.setTaxRate(BigDecimal.ZERO);
+        product.setFeeRate(BigDecimal.ZERO);
+        when(productMapper.selectById(22L)).thenReturn(product);
+        return line;
+    }
+
+    private void stubRiskEvaluation(RiskResult result) {
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenReturn(result);
     }
 
     @Test
-    void testDisburse_OccupyLineAndGenerateContract() {
-        LoanApply apply = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+    void testApprovePassRoutesToDisburseWithoutLoanOrLineSideEffects() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
         when(applyMapper.selectById(1L)).thenReturn(apply);
-        when(productMapper.selectById(any())).thenReturn(new CreditProduct());
+        stubValidBusiness();
+        stubRiskEvaluation(riskResult("PASS", true));
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), apply.getBizStatus());
+        assertEquals(88L, apply.getRiskDecisionId());
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+    }
+
+    @Test
+    void testApproveRejectHasNoLoanOrLineSideEffects() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        stubRiskEvaluation(riskResult("REJECT", true));
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.REJECTED.getCode(), apply.getBizStatus());
+        assertEquals(ProcessStatusEnum.SUCCESS.getCode(), apply.getProcessStatus());
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MANUAL", "SUPPLEMENT"})
+    void testApproveIntermediateRoutesRemainApplying(String route) {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        stubRiskEvaluation(riskResult(route, false));
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.APPLYING.getCode(), apply.getBizStatus());
+        assertEquals(ProcessStatusEnum.PROCESSING.getCode(), apply.getProcessStatus());
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+    }
+
+    @Test
+    void testApproveTechnicalFailureIsRetryableWithoutSideEffects() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenThrow(new ServiceException("timeout"));
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.APPLYING.getCode(), apply.getBizStatus());
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), apply.getProcessStatus());
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+    }
+
+    @Test
+    void testRecoveryUsesOriginalDecisionAndDoesNotEvaluateAgain() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        apply.setRiskDecisionId(88L);
+        apply.setProcessStatus("FAIL");
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        when(riskService.getDecision("LOAN", "LA001")).thenReturn(riskResult("PASS", true));
+        stubValidBusiness();
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+        applyService.applyRiskResult(1L, riskResult("PASS", true));
+
+        verify(riskService).getDecision("LOAN", "LA001");
+        verify(riskService, never()).evaluate(any());
+        verify(approveLogService, times(1)).recordRisk(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void testDisburseOccupyLineAndGenerateContractAfterIndependentChecks() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+        storeFinalPass(apply);
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        stubValidBusiness();
         RepayPlanResult plan = new RepayPlanResult();
         List<RepaySchedule> schedules = new ArrayList<>();
         schedules.add(new RepaySchedule());
@@ -96,17 +266,48 @@ class LoanApplyServiceImplTest {
 
         applyService.disburse(1L);
 
-        verify(lineService).occupy(any(), any(), any(), any(), any());
+        verify(lineService).occupy(eq(3L), eq(new BigDecimal("10000")), any(), eq("LOAN"), eq("LA001"));
         verify(loanContractMapper).insert(any(LoanContract.class));
         verify(scheduleMapper).insert(any(RepaySchedule.class));
         assertEquals(LoanBizStatusEnum.DISBURSED.getCode(), apply.getBizStatus());
     }
 
     @Test
-    void testDisburse_WhenNotToDisburse() {
+    void testDisburseStopsWhenLineFrozenAfterRiskPass() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+        storeFinalPass(apply);
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        CreditLine line = stubValidLine();
+        line.setBizStatus("FROZEN");
+
+        ServiceException error = assertThrows(ServiceException.class, () -> applyService.disburse(1L));
+
+        assertTrue(error.getMessage().contains("额度状态"));
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+        verify(approveLogService).recordIndependent(any(), any(), any(), eq("DISBURSE_PRECHECK"),
+            any(), eq("DISBURSE_BLOCK"), contains("额度状态"), eq(88L));
+    }
+
+    @Test
+    void testDisburseStopsWhenLineCustomerOrContractMismatch() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+        storeFinalPass(apply);
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        CreditLine line = stubValidLine();
+        line.setCustomerId(999L);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> applyService.disburse(1L));
+
+        assertTrue(error.getMessage().contains("不一致"));
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+    }
+
+    @Test
+    void testDisburseWhenNotToDisburse() {
         LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
         when(applyMapper.selectById(1L)).thenReturn(apply);
         assertThrows(ServiceException.class, () -> applyService.disburse(1L));
     }
-
 }

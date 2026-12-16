@@ -146,11 +146,19 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         if (line == null) {
             throw new ServiceException("额度账户不存在");
         }
+        if (CreditLineStatusEnum.FROZEN.getCode().equals(line.getBizStatus())) {
+            return;
+        }
+        if (StringUtils.notEquals(CreditLineStatusEnum.NORMAL.getCode(), line.getBizStatus())) {
+            throw new ServiceException("当前额度状态不允许冻结:" + line.getBizStatus());
+        }
         CreditLine update = new CreditLine();
         update.setLineId(lineId);
         update.setBizStatus(CreditLineStatusEnum.FROZEN.getCode());
         update.setVersion(line.getVersion());
-        lineMapper.updateById(update);
+        if (lineMapper.updateById(update) == 0) {
+            throw new ServiceException("额度冻结失败,额度已被并发变更");
+        }
         recordLog(line, update, CreditLineChangeTypeEnum.FREEZE, BigDecimal.ZERO, reason, null, null);
     }
 
@@ -167,12 +175,46 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         if (line == null) {
             throw new ServiceException("额度账户不存在");
         }
+        if (CreditLineStatusEnum.NORMAL.getCode().equals(line.getBizStatus())) {
+            return;
+        }
+        if (StringUtils.notEquals(CreditLineStatusEnum.FROZEN.getCode(), line.getBizStatus())) {
+            throw new ServiceException("当前额度状态不允许解冻:" + line.getBizStatus());
+        }
         CreditLine update = new CreditLine();
         update.setLineId(lineId);
         update.setBizStatus(CreditLineStatusEnum.NORMAL.getCode());
         update.setVersion(line.getVersion());
-        lineMapper.updateById(update);
+        if (lineMapper.updateById(update) == 0) {
+            throw new ServiceException("额度解冻失败,额度已被并发变更");
+        }
         recordLog(line, update, CreditLineChangeTypeEnum.UNFREEZE, BigDecimal.ZERO, reason, null, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void adjustTotal(Long lineId, BigDecimal targetTotal, String reason, String refType, String refNo) {
+        CreditLine line = lineMapper.selectById(lineId);
+        if (line == null) {
+            throw new ServiceException("额度账户不存在");
+        }
+        if (targetTotal == null || targetTotal.compareTo(BigDecimal.ZERO) < 0
+            || targetTotal.compareTo(line.getUsedAmount()) < 0) {
+            throw new ServiceException("目标总额度不能小于已用额度或小于零");
+        }
+        if (targetTotal.compareTo(line.getTotalAmount()) == 0) {
+            return;
+        }
+        CreditLine update = new CreditLine();
+        update.setLineId(lineId);
+        update.setTotalAmount(targetTotal);
+        update.setAvailableAmount(targetTotal.subtract(line.getUsedAmount()));
+        update.setVersion(line.getVersion());
+        if (lineMapper.updateById(update) == 0) {
+            throw new ServiceException("额度调整失败,额度已被并发变更,请重试");
+        }
+        recordLog(line, update, CreditLineChangeTypeEnum.ADJUST, targetTotal.subtract(line.getTotalAmount()),
+            reason, refType, refNo);
     }
 
     /**

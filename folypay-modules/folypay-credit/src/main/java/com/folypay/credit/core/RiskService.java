@@ -2,10 +2,15 @@ package com.folypay.credit.core;
 
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.LoanApply;
+import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import com.folypay.risk.api.domain.RemoteRiskEventBo;
+import com.folypay.risk.api.domain.RemoteRiskEventReceipt;
+
+import java.util.List;
 
 /**
  * 风控决策服务(授信/用信)
- * 本地模拟实现, 预留 risk 模块 Dubbo 或真实风控引擎扩展点
+ * credit 内部防腐端口，真实实现通过 risk 模块 Dubbo 契约调用
  *
  * @author xiongdun
  * @since 2026/12/12
@@ -21,5 +26,25 @@ public interface RiskService {
      * 用信风控决策
      */
     RiskResult loanDecision(LoanApply apply);
+
+    /**
+     * 使用已经固定的完整快照执行或恢复风险决策。
+     *
+     * @param request 固定决策请求
+     * @return 当前处理状态或风险结果
+     */
+    RiskResult evaluate(RemoteRiskDecisionBo request);
+
+    /**
+     * 按原场景和请求流水号恢复结果，不重新作出业务决策。
+     *
+     * @param sceneCode 决策场景
+     * @param requestId 原请求流水号
+     * @return 已有状态或结果，不存在时返回null
+     */
+    RiskResult getDecision(String sceneCode, String requestId);
+
+    /** 批量投递贷后事件并取得逐项回执。 */
+    List<RemoteRiskEventReceipt> ingestEventBatch(List<RemoteRiskEventBo> events);
 
 }

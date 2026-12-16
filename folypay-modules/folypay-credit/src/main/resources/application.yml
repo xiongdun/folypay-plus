@@ -2,6 +2,12 @@
 server:
   port: 9208
 
+# Risk Client
+risk:
+  client:
+    # 生产及默认使用真实风控服务，仅开发或测试环境显式设置为 mock
+    mode: dubbo
+
 # Spring
 spring:
   application:

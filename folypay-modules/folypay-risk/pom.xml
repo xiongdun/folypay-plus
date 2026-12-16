@@ -67,6 +67,48 @@
             <artifactId>folypay-common-service-impl</artifactId>
         </dependency>
 
+        <!-- FolyPay Common Prometheus(技术与运营指标) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-prometheus</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Mybatis -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-mybatis</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Liteflow(决策技术主链) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-liteflow</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Job(补偿与离线任务) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-job</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Sensitive(数据脱敏) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-sensitive</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Encrypt(数据加解密) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-encrypt</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Oss(决策快照与模型制品) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-oss</artifactId>
+        </dependency>
+
         <!-- FolyPay Api System -->
         <dependency>
             <groupId>com.folypay</groupId>
@@ -77,6 +119,26 @@
         <dependency>
             <groupId>com.folypay</groupId>
             <artifactId>folypay-api-risk</artifactId>
+        </dependency>
+
+        <!-- FolyPay Api Credit(独立贷后处置命令与对账) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-credit</artifactId>
+        </dependency>
+
+        <!-- credit 真实服务离线集成验收，仅测试作用域 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-credit</artifactId>
+            <version>${revision}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
         </dependency>
 
     </dependencies>

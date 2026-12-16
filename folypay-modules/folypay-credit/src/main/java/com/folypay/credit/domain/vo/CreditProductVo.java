@@ -170,6 +170,9 @@ public class CreditProductVo implements Serializable {
     @ExcelProperty(value = "产品状态")
     private String bizStatus;
 
+    /** 最终风险通过后是否允许自动授信生效(Y/N) */
+    private String riskAutoGrant;
+
     /**
      * 备注
      */

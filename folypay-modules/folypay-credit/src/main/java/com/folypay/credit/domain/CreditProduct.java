@@ -143,6 +143,11 @@ public class CreditProduct extends BaseEntity {
     private String bizStatus;
 
     /**
+     * 最终风险通过后是否允许自动授信生效(Y/N,默认N)
+     */
+    private String riskAutoGrant;
+
+    /**
      * 备注
      */
     private String remark;

@@ -3,7 +3,9 @@ package com.folypay.credit;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.enums.RepayScheduleStatusEnum;
+import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.RepayScheduleServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +32,10 @@ class RepayScheduleServiceImplTest {
 
     @Mock
     private RepayScheduleMapper scheduleMapper;
+    @Mock
+    private LoanContractMapper loanContractMapper;
+    @Mock
+    private ICreditOutboxEventService outboxEventService;
 
     @InjectMocks
     private RepayScheduleServiceImpl scheduleService;
@@ -39,6 +45,7 @@ class RepayScheduleServiceImplTest {
         RepaySchedule s = new RepaySchedule();
         s.setScheduleId(1L);
         s.setPrincipal(new BigDecimal("1000"));
+        s.setPaidPrincipal(BigDecimal.ZERO);
         s.setOverdueFee(BigDecimal.ZERO);
         s.setRemainAmount(new BigDecimal("1000"));
         s.setDueDate(LocalDateTime.now().minusDays(10));
@@ -50,6 +57,26 @@ class RepayScheduleServiceImplTest {
             .multiply(BigDecimal.valueOf(days)).divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_UP);
         assertEquals(0, s.getOverdueFee().compareTo(expected));
         assertEquals(RepayScheduleStatusEnum.OVERDUE.getCode(), s.getBizStatus());
+    }
+
+    @Test
+    void testOverdueUsesRemainingPrincipal() {
+        RepaySchedule s = new RepaySchedule();
+        s.setScheduleId(2L);
+        s.setPrincipal(new BigDecimal("1000"));
+        s.setPaidPrincipal(new BigDecimal("400"));
+        s.setOverdueFee(BigDecimal.ZERO);
+        s.setRemainAmount(new BigDecimal("600"));
+        s.setDueDate(LocalDateTime.now().minusDays(10));
+        s.setBizStatus(RepayScheduleStatusEnum.DUE.getCode());
+        when(scheduleMapper.selectById(2L)).thenReturn(s);
+
+        scheduleService.overdue(2L, new BigDecimal("0.36"), null);
+
+        long days = ChronoUnit.DAYS.between(s.getDueDate(), LocalDateTime.now());
+        BigDecimal expected = new BigDecimal("600").multiply(new BigDecimal("0.36"))
+            .multiply(BigDecimal.valueOf(days)).divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_UP);
+        assertEquals(0, s.getOverdueFee().compareTo(expected));
     }
 
     @Test

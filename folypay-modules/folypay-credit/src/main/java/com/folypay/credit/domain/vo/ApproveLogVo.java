@@ -57,6 +57,11 @@ public class ApproveLogVo implements Serializable {
     private String action;
 
     /**
+     * 关联风险决策ID
+     */
+    private Long riskDecisionId;
+
+    /**
      * 审批意见
      */
     private String opinion;

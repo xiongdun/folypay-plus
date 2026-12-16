@@ -5,14 +5,21 @@
         节点通过 @LiteflowComponent("节点id") 注册, 在此编排执行顺序
     -->
 
-    <!-- 授信审批链: OCR->KYC->黑名单->征信->反欺诈->风控->额度测算->授信生效 -->
+    <!--
+        授信进件前置采集链: OCR/KYC/征信快照采集。
+        名单、反欺诈、风险评分和额度建议已收敛至risk，不在credit重复决策；
+        合同与额度开立在CreditApplyServiceImpl风险结果回写事务中执行。
+    -->
     <chain name="credit_audit_chain">
-        THEN(ocr, kyc, blacklist, buro, antiFraud, risk, creditLimit, creditEffect);
+        THEN(ocr, kyc, buro);
     </chain>
 
-    <!-- 用信审批链: 额度校验->黑名单->风控->利率试算->用信生效 -->
+    <!--
+        用信本地校验链: 额度状态/余额与利率试算；用信风险决策由LoanApplyServiceImpl提交。
+        loanEffect不直接放款，最终通过仅进入待放款，放款前由disburse再次独立校验。
+    -->
     <chain name="loan_audit_chain">
-        THEN(lineCheck, blacklist, risk, loanRate, loanEffect);
+        THEN(lineCheck, loanRate);
     </chain>
 
     <!-- 放款链: 账户校验->支付放款->生成还款计划->额度占用 -->

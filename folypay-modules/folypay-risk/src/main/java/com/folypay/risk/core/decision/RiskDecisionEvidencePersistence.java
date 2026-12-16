@@ -1,0 +1,307 @@
+package com.folypay.risk.core.decision;
+
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.risk.core.evidence.EvidencePayloadStorage;
+import com.folypay.risk.core.evidence.StoredEvidencePayload;
+import com.folypay.risk.domain.RiskDecision;
+import com.folypay.risk.domain.RiskDecisionFeature;
+import com.folypay.risk.domain.RiskDecisionModel;
+import com.folypay.risk.domain.RiskDecisionNode;
+import com.folypay.risk.domain.RiskDecisionPayload;
+import com.folypay.risk.domain.RiskDecisionRuleHit;
+import com.folypay.risk.domain.RiskOutboxEvent;
+import com.folypay.risk.enums.FinalFlag;
+import com.folypay.risk.enums.RiskResult;
+import com.folypay.risk.enums.VariableSource;
+import com.folypay.risk.mapper.RiskDecisionFeatureMapper;
+import com.folypay.risk.mapper.RiskDecisionModelMapper;
+import com.folypay.risk.mapper.RiskDecisionNodeMapper;
+import com.folypay.risk.mapper.RiskDecisionPayloadMapper;
+import com.folypay.risk.mapper.RiskDecisionRuleHitMapper;
+import com.folypay.risk.mapper.RiskOutboxEventMapper;
+import com.folypay.risk.service.IRiskReviewTaskService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * 批量保存当前技术尝试的完整必要证据，任何写入失败均向上抛出并触发事务回滚。
+ */
+@Component
+@RequiredArgsConstructor
+public class RiskDecisionEvidencePersistence implements DecisionEvidencePersistence {
+
+    private final RiskDecisionNodeMapper decisionNodeMapper;
+    private final RiskDecisionPayloadMapper decisionPayloadMapper;
+    private final RiskDecisionFeatureMapper decisionFeatureMapper;
+    private final RiskDecisionRuleHitMapper decisionRuleHitMapper;
+    private final RiskDecisionModelMapper decisionModelMapper;
+    private final RiskOutboxEventMapper outboxEventMapper;
+    private final RiskDecisionOutboxFactory outboxFactory;
+    private final IRiskReviewTaskService reviewTaskService;
+    private final JsonMapper jsonMapper;
+    private final EvidencePayloadStorage payloadStorage;
+
+    @Override
+    public void persist(DecisionContext context) {
+        RiskDecision decision = context.getDecision();
+        if (context.getVersion() == null || context.getAssessment() == null) {
+            throw new ServiceException("固定版本或风险裁决结果缺失，禁止保存最终证据");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        String snapshot = jsonMapper.writeValueAsString(new TreeMap<>(context.getVariables()));
+        StoredEvidencePayload storedSnapshot = payloadStorage.store(decision.getDecisionId(),
+            decision.getAttemptNo(), "SNAPSHOT", snapshot);
+        decision.setSnapshotHash(storedSnapshot.hash());
+        decision.setSnapshotUri(storedSnapshot.uri());
+        decision.setSensitiveLevel(sensitiveLevel(decision));
+        Long strategyNodeId = persistNodes(context, now);
+        persistRequestPayload(context);
+        persistFeatures(context, now);
+        persistRuleHits(context, strategyNodeId, now);
+        persistModelResults(context, now);
+        if (RiskResult.MANUAL.getCode().equals(decision.getRiskResult())
+            || RiskResult.SUPPLEMENT.getCode().equals(decision.getRiskResult())) {
+            reviewTaskService.ensureTask(decision);
+        }
+        persistOutbox(decision);
+        context.setEvidencePersisted(true);
+    }
+
+    private Long persistNodes(DecisionContext context, LocalDateTime now) {
+        RiskDecision decision = context.getDecision();
+        List<String> steps = List.copyOf(context.getExecutedSteps());
+        List<RiskDecisionNode> nodes = new ArrayList<>(steps.size());
+        Long strategyNodeId = null;
+        for (int index = 0; index < steps.size(); index++) {
+            String nodeId = steps.get(index);
+            RiskDecisionNode node = new RiskDecisionNode();
+            node.setDecisionId(decision.getDecisionId());
+            node.setAttemptNo(decision.getAttemptNo());
+            node.setNodeSeq(index + 1);
+            node.setNodeId(nodeId);
+            node.setNodeName(nodeId);
+            node.setNodeType("TECHNICAL");
+            node.setStrategyVersion(decision.getStrategyVersion());
+            node.setRuleArtifactHash(decision.getRuleArtifactHash());
+            node.setExecutionMode("ONLINE");
+            node.setNodeStatus("SUCCESS");
+            node.setStartTime(now);
+            node.setEndTime(now);
+            node.setCostTime(0L);
+            nodes.add(node);
+        }
+        requireInserted(decisionNodeMapper.insertBatch(nodes), "决策节点证据保存失败");
+        for (RiskDecisionNode node : nodes) {
+            if (node.getNodeRecordId() == null) {
+                throw new ServiceException("决策节点证据未生成主键");
+            }
+            if ("strategyExecute".equals(node.getNodeId())) {
+                strategyNodeId = node.getNodeRecordId();
+            }
+        }
+        return strategyNodeId;
+    }
+
+    private void persistRequestPayload(DecisionContext context) {
+        RiskDecision decision = context.getDecision();
+        String payload = jsonMapper.writeValueAsString(context.getRequest());
+        StoredEvidencePayload stored = payloadStorage.store(decision.getDecisionId(),
+            decision.getAttemptNo(), "REQUEST", payload);
+        RiskDecisionPayload entity = new RiskDecisionPayload();
+        entity.setDecisionId(decision.getDecisionId());
+        entity.setAttemptNo(decision.getAttemptNo());
+        entity.setPayloadType("REQUEST");
+        entity.setSchemaVersion("1.0");
+        entity.setPayloadFormat("JSON");
+        entity.setPayloadSummary(stored.summary());
+        entity.setStorageType(stored.storageType());
+        entity.setPayloadUri(stored.uri());
+        entity.setPayloadHash(stored.hash());
+        entity.setEncryptionFlag(stored.encryptionFlag());
+        entity.setSensitiveLevel(sensitiveLevel(decision));
+        requireInserted(decisionPayloadMapper.insert(entity) > 0, "决策请求证据保存失败");
+    }
+
+    private void persistFeatures(DecisionContext context, LocalDateTime now) {
+        RiskDecision decision = context.getDecision();
+        List<RiskDecisionFeature> features = new ArrayList<>(context.getVariables().size());
+        context.getVariables().forEach((code, value) -> features.add(feature(context, code, value, now)));
+        if (features.isEmpty()) {
+            throw new ServiceException("必要变量快照为空，禁止保存最终证据");
+        }
+        requireInserted(decisionFeatureMapper.insertBatch(features), "决策变量证据保存失败");
+    }
+
+    private RiskDecisionFeature feature(DecisionContext context, String code, Object value, LocalDateTime now) {
+        RiskDecision decision = context.getDecision();
+        RiskDecisionFeature feature = new RiskDecisionFeature();
+        feature.setDecisionId(decision.getDecisionId());
+        feature.setAttemptNo(decision.getAttemptNo());
+        feature.setVariableCode(code);
+        feature.setVariableVersion("CONTEXT-1");
+        feature.setVariableSetId(decision.getVariableSetId());
+        feature.setVariableSetVersion(decision.getVariableSetVersion());
+        feature.setSourceType(VariableSource.CONTEXT.getCode());
+        feature.setSourceCode("REQUEST_SNAPSHOT");
+        feature.setEventTime(decision.getDecisionTime());
+        feature.setAvailableTime(decision.getRequestTime());
+        feature.setCalculateTime(now);
+        feature.setOfflineDataVersion(decision.getOfflineDataVersion());
+        feature.setRequiredFlag(FinalFlag.Y.getCode());
+        feature.setSensitiveLevel(sensitiveLevel(decision));
+        feature.setEncryptionFlag(FinalFlag.N.getCode());
+        feature.setMissingReason(value == null ? "NOT_COLLECTED" : "NONE");
+        feature.setQualityStatus(value == null ? "MISSING" : qualityStatus(value));
+        setFeatureValue(feature, value);
+        return feature;
+    }
+
+    private void setFeatureValue(RiskDecisionFeature feature, Object value) {
+        if (value == null) {
+            feature.setDataType("STRING");
+        } else if (value instanceof Number) {
+            feature.setDataType("NUMBER");
+            feature.setValueNumber(new BigDecimal(value.toString()));
+        } else if (value instanceof Boolean booleanValue) {
+            feature.setDataType("BOOLEAN");
+            feature.setValueBool(booleanValue ? FinalFlag.Y.getCode() : FinalFlag.N.getCode());
+        } else if (value instanceof LocalDateTime timeValue) {
+            feature.setDataType("DATETIME");
+            feature.setValueTime(timeValue);
+        } else if (value instanceof Map<?, ?> || value instanceof Collection<?>) {
+            feature.setDataType("JSON");
+            feature.setValueString(jsonMapper.writeValueAsString(value));
+        } else {
+            feature.setDataType("STRING");
+            feature.setValueString(value.toString());
+        }
+    }
+
+    private void persistRuleHits(DecisionContext context, Long strategyNodeId, LocalDateTime now) {
+        RiskDecision decision = context.getDecision();
+        List<RiskDecisionRuleHit> ruleHits = new ArrayList<>(context.getRuleHits());
+        if (ruleHits.isEmpty()) {
+            ruleHits.add(assessmentRule(context, strategyNodeId, now));
+        }
+        for (RiskDecisionRuleHit ruleHit : ruleHits) {
+            ruleHit.setDecisionId(decision.getDecisionId());
+            ruleHit.setAttemptNo(decision.getAttemptNo());
+            if (ruleHit.getNodeRecordId() == null) {
+                ruleHit.setNodeRecordId(strategyNodeId);
+            }
+            if (ruleHit.getRuleVersion() == null) {
+                ruleHit.setRuleVersion(decision.getStrategyVersion());
+            }
+            if (ruleHit.getRuleArtifactHash() == null) {
+                ruleHit.setRuleArtifactHash(decision.getRuleArtifactHash());
+            }
+            if (ruleHit.getHitTime() == null) {
+                ruleHit.setHitTime(now);
+            }
+        }
+        requireInserted(decisionRuleHitMapper.insertBatch(ruleHits), "规则命中证据保存失败");
+    }
+
+    private RiskDecisionRuleHit assessmentRule(DecisionContext context, Long strategyNodeId, LocalDateTime now) {
+        RiskDecision decision = context.getDecision();
+        RiskAssessment assessment = context.getAssessment();
+        RiskDecisionRuleHit ruleHit = new RiskDecisionRuleHit();
+        ruleHit.setDecisionId(decision.getDecisionId());
+        ruleHit.setAttemptNo(decision.getAttemptNo());
+        ruleHit.setNodeRecordId(strategyNodeId);
+        ruleHit.setRuleCode("RISK_POLICY_ASSESSMENT");
+        ruleHit.setRuleName("基础风险策略评估");
+        ruleHit.setRuleVersion(decision.getStrategyVersion());
+        ruleHit.setRuleSetCode("RISK_POLICY");
+        ruleHit.setRuleArtifactHash(decision.getRuleArtifactHash());
+        ruleHit.setConditionExpr(jsonMapper.writeValueAsString(context.getVariables()));
+        ruleHit.setHitFlag(FinalFlag.Y.getCode());
+        ruleHit.setHitResult(switch (assessment.outcome()) {
+            case PASS, REJECT, MANUAL, SUPPLEMENT -> assessment.outcome().name();
+            case WAITING_DATA, FAIL -> "CONTINUE";
+        });
+        ruleHit.setReasonCode(assessment.reasonCodes().isEmpty() ? "" : assessment.reasonCodes().getFirst());
+        ruleHit.setEvidenceData(jsonMapper.writeValueAsString(assessment));
+        ruleHit.setHardStopFlag(FinalFlag.N.getCode());
+        ruleHit.setOverrideAllowedFlag(FinalFlag.Y.getCode());
+        ruleHit.setHitTime(now);
+        return ruleHit;
+    }
+
+    private void persistModelResults(DecisionContext context, LocalDateTime now) {
+        RiskDecision decision = context.getDecision();
+        List<RiskDecisionModel> models = context.getModelResults();
+        for (int index = 0; index < models.size(); index++) {
+            RiskDecisionModel model = models.get(index);
+            model.setDecisionId(decision.getDecisionId());
+            model.setAttemptNo(decision.getAttemptNo());
+            if (model.getCallSeq() == null) {
+                model.setCallSeq(index + 1);
+            }
+            if (model.getInputHash() == null && model.getInputSummary() != null) {
+                StoredEvidencePayload storedInput = payloadStorage.store(decision.getDecisionId(),
+                    decision.getAttemptNo(), "MODEL_INPUT_" + model.getCallSeq(), model.getInputSummary());
+                model.setInputSummary(storedInput.summary());
+                model.setInputUri(storedInput.uri());
+                model.setInputHash(storedInput.hash());
+                model.setEncryptionFlag(storedInput.encryptionFlag());
+            }
+            if (model.getEngineVersion() == null) {
+                model.setEngineVersion(decision.getEngineVersion());
+            }
+            if (model.getModelStatus() == null) {
+                model.setModelStatus("SUCCESS");
+            }
+            if (model.getStartTime() == null) {
+                model.setStartTime(now);
+            }
+            if (model.getEndTime() == null) {
+                model.setEndTime(now);
+            }
+            if (model.getCostTime() == null) {
+                model.setCostTime(0L);
+            }
+            if (model.getEncryptionFlag() == null) {
+                model.setEncryptionFlag(FinalFlag.N.getCode());
+            }
+            if (model.getSensitiveLevel() == null) {
+                model.setSensitiveLevel(sensitiveLevel(decision));
+            }
+        }
+        if (!models.isEmpty()) {
+            requireInserted(decisionModelMapper.insertBatch(models), "模型调用证据保存失败");
+        }
+    }
+
+    private void persistOutbox(RiskDecision decision) {
+        String eventType = FinalFlag.Y.getCode().equals(decision.getFinalFlag()) ? "DECISION_FINAL" : "DECISION_ROUTE";
+        RiskOutboxEvent event = outboxFactory.create(decision, eventType);
+        requireInserted(outboxEventMapper.insert(event) > 0, "决策 Outbox 保存失败");
+    }
+
+    private String qualityStatus(Object value) {
+        if (value instanceof Number && new BigDecimal(value.toString()).compareTo(BigDecimal.ZERO) == 0) {
+            return "ZERO";
+        }
+        return "NORMAL";
+    }
+
+    private String sensitiveLevel(RiskDecision decision) {
+        return decision.getSensitiveLevel() == null ? "INTERNAL" : decision.getSensitiveLevel();
+    }
+
+    private void requireInserted(boolean inserted, String message) {
+        if (!inserted) {
+            throw new ServiceException(message);
+        }
+    }
+}
