@@ -95,10 +95,10 @@ spring:
   # redis通用配置 子服务可以自行配置进行覆盖
   data:
     redis:
-      host: localhost
+      host: 149.232.136.182
       port: 6379
       # redis 密码必须配置
-      password: ruoyi123
+      password: Ar_0iUrTEuy0epI05M3AynaFpZuBTF-uai61vagCMdMWUzJ0
       database: 0
       # 需要使用数字
       timeout: 10000
@@ -240,7 +240,7 @@ springdoc:
     version: '版本号：系统版本...'
     # 作者信息
     contact:
-      name: xiongdun dun
+      name: xiongdun
       email: 1274328268@qq.com
       url: https://github.com/xiongdun/folypay-plus.git
 
@@ -257,7 +257,7 @@ seata:
     nacos:
       server-addr: ${spring.cloud.nacos.server-addr}
       group: ${spring.cloud.nacos.config.group}
-      namespace: public
+      namespace: ef5c3a33-ec64-43f9-b148-8d23d1e5f727
       username: ${spring.cloud.nacos.username}
       password: ${spring.cloud.nacos.password}
       data-id: seata-server.properties
@@ -269,6 +269,6 @@ seata:
       group: ${spring.cloud.nacos.discovery.group}
       username: ${spring.cloud.nacos.username}
       password: ${spring.cloud.nacos.password}
-      namespace: public
+      namespace: ef5c3a33-ec64-43f9-b148-8d23d1e5f727
   # 关闭自动代理
   enable-auto-data-source-proxy: false

@@ -1,6 +1,6 @@
 # =====================================================
 # folypay-mall 商城服务 专属配置
-# 公共配置见 application-common.yml, 数据源引用 datasource.yml 中的 mall 数据源(ry-mall 库)
+# 公共配置见 application-common.yml, 数据源引用 datasource.yml 中的 mall 数据源(polypay_plus_mall 库)
 # =====================================================
 spring:
   datasource:
@@ -8,7 +8,7 @@ spring:
       # 设置默认的数据源或者数据源组,默认值即为 master
       primary: master
       datasource:
-        # 商城主库数据源(ry-mall)
+        # 商城主库数据源(polypay_plus_mall)
         master:
           type: ${spring.datasource.type}
           driver-class-name: com.mysql.cj.jdbc.Driver

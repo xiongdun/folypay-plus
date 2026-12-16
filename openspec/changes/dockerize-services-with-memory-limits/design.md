@@ -40,7 +40,7 @@
 | 大 | 1024m | ~717m | gateway, job, workflow |
 
 - demo/test-mq 仅新增 Dockerfile、不入主 compose；若独立运行需通过 `mem_limit` 或 `JAVA_OPTS` 指定内存上限。
-- 端口映射保持各自：gateway 8080；auth 9210；system 9201；gen 9202；job 9203(+29203)；resource 9204；workflow 9205；ai 9206(+29206)；mall 9207；credit 9208；risk 9209；monitor 9100；snailai 8900(+18888)；snailjob 8800(+17888)；demo 9401；test-mq 9402。
+- 端口映射保持各自：gateway 9210；auth 9210；system 9201；gen 9202；job 9203(+29203)；resource 9204；workflow 9205；ai 9206(+29206)；mall 9207；credit 9208；risk 9209；monitor 9100；snailai 8900(+18888)；snailjob 8800(+17888)；demo 9401；test-mq 9402。
 
 ### 5. 构建上下文与 dockerignore
 - 保持 `ADD ./target/<artifactId>.jar`，构建前须 `mvn package`。
