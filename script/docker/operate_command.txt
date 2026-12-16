@@ -1,0 +1,17 @@
+docker ps 正在运行的
+docker ps -a 所有的
+docker images 查看镜像
+docker rmi folypay-gateway:1.0.0
+docker stop 容器id
+docker rm xxx 移除容器
+
+docker build -t folypay-gateway:1.0.0 . 构建镜像
+
+docker run -d \
+  --name folypay-gateway \
+  -p 8080:8080 \
+  -v /folypay/gateway/logs:/folypay/gateway/logs \
+  -v /folypay/gateway/temp:/folypay/gateway/temp \
+  --restart always \
+  folypay-gateway:1.0.0
+
