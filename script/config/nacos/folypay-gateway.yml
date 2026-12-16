@@ -18,6 +18,10 @@ security:
       - /snail-chat/**
       - /api/snail/chat/**
       - /mall/health
+      - /mall/app/home
+      - /mall/app/category/**
+      - /mall/app/goods/**
+      - /mall/app/store/**
       - /credit/health
       - /risk/health
 

@@ -1,0 +1,46 @@
+import type { OrderQuery, OrderVO } from '@/api/mall/order/types';
+import type { PageResult } from '@/api/types';
+import type { AxiosPromise } from '@/utils/api-types';
+import request from '@/utils/request';
+
+/**
+ * 查询订单列表
+ */
+export const listOrder = (query?: OrderQuery): AxiosPromise<PageResult<OrderVO>> => {
+  return request({
+    url: '/mall/order/list',
+    method: 'get',
+    params: query
+  });
+};
+
+/**
+ * 查询订单详细(含明细)
+ */
+export const getOrder = (orderId: string | number): AxiosPromise<OrderVO> => {
+  return request({
+    url: '/mall/order/' + orderId,
+    method: 'get'
+  });
+};
+
+/**
+ * 订单完成(客户已到店付款取货)
+ */
+export const completeOrder = (orderId: string | number) => {
+  return request({
+    url: '/mall/order/complete/' + orderId,
+    method: 'post'
+  });
+};
+
+/**
+ * 订单取消
+ */
+export const cancelOrder = (orderId: string | number, reason?: string) => {
+  return request({
+    url: '/mall/order/cancel/' + orderId,
+    method: 'post',
+    params: { reason }
+  });
+};

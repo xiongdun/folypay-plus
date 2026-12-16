@@ -3,6 +3,8 @@ package com.folypay.credit.dubbo;
 import lombok.RequiredArgsConstructor;
 import org.apache.dubbo.config.annotation.DubboService;
 import com.folypay.credit.api.RemoteCreditService;
+import com.folypay.credit.api.domain.RemoteCreditActionBo;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditLine;
 import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
@@ -11,6 +13,7 @@ import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.domain.vo.LoanContractVo;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICreditLineService;
+import com.folypay.credit.service.ICreditRiskActionService;
 import com.folypay.credit.service.ILoanContractService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,7 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     private final ICreditLineService creditLineService;
     private final ILoanContractService loanContractService;
     private final ICreditIntakeService creditIntakeService;
+    private final ICreditRiskActionService creditRiskActionService;
 
     /**
      * ping
@@ -84,6 +88,16 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     @Override
     public RemoteApplyResult applyCredit(RemoteApplyMessage message) {
         return creditIntakeService.applyCredit(message);
+    }
+
+    @Override
+    public RemoteCreditActionVo executeRiskAction(RemoteCreditActionBo command) {
+        return creditRiskActionService.execute(command);
+    }
+
+    @Override
+    public RemoteCreditActionVo getRiskAction(String actionRequestId) {
+        return creditRiskActionService.query(actionRequestId);
     }
 
 }

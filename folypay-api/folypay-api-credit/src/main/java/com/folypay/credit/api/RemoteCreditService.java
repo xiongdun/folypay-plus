@@ -1,5 +1,7 @@
 package com.folypay.credit.api;
 
+import com.folypay.credit.api.domain.RemoteCreditActionBo;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditLine;
 import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
@@ -45,5 +47,16 @@ public interface RemoteCreditService {
      * @return 受理结果(applyNo/customerId/applyId/受理状态)
      */
     RemoteApplyResult applyCredit(RemoteApplyMessage message);
+
+    /**
+     * 幂等执行风险处置；重复请求返回原回执，不重复产生额度流水或催收记录。
+     *
+     * @param command 处置命令
+     * @return 执行回执，拒绝时状态为 REJECTED
+     */
+    RemoteCreditActionVo executeRiskAction(RemoteCreditActionBo command);
+
+    /** 按原处置请求号查询执行状态，用于超时恢复和对账。 */
+    RemoteCreditActionVo getRiskAction(String actionRequestId);
 
 }

@@ -2,6 +2,7 @@ package com.folypay.credit.service;
 
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.domain.bo.LoanApplyBo;
 import com.folypay.credit.domain.vo.LoanApplyVo;
 
@@ -49,5 +50,13 @@ public interface ILoanApplyService {
      * 放款: 占用额度 + 生成借据与还款计划 + 更新申请为已放款
      */
     void disburse(Long loanApplyId);
+
+    /**
+     * 幂等回写用信风险状态，不在审批回写阶段放款或占用额度。
+     *
+     * @param loanApplyId 用信申请ID
+     * @param result 风险当前状态或最终结果
+     */
+    void applyRiskResult(Long loanApplyId, RiskResult result);
 
 }

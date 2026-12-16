@@ -50,4 +50,7 @@ public interface ICreditLineService {
      */
     void unfreeze(Long lineId, String reason);
 
+    /** 将总额度调整到目标值并记录风险处置来源。 */
+    void adjustTotal(Long lineId, BigDecimal targetTotal, String reason, String refType, String refNo);
+
 }

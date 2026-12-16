@@ -73,6 +73,18 @@
             <artifactId>folypay-api-system</artifactId>
         </dependency>
 
+        <!-- FolyPay Api Resource -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-resource</artifactId>
+        </dependency>
+
+        <!-- FolyPay Common Mybatis -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-mybatis</artifactId>
+        </dependency>
+
         <!-- FolyPay Api Mall -->
         <dependency>
             <groupId>com.folypay</groupId>

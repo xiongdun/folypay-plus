@@ -83,6 +83,12 @@ public class CollectionRecordBo implements Serializable {
      */
     private LocalDateTime nextFollowTime;
 
+    /** risk 预警关联ID */
+    private Long riskAlertId;
+
+    /** risk 处置请求编号 */
+    private String riskActionRequestId;
+
     /**
      * 备注
      */

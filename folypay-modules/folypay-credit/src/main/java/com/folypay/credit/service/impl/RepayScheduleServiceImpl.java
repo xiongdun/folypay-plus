@@ -9,13 +9,18 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.credit.core.CreditRiskEventFactory;
+import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.domain.bo.RepayScheduleBo;
 import com.folypay.credit.domain.vo.RepayScheduleVo;
 import com.folypay.credit.enums.RepayScheduleStatusEnum;
+import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IRepayScheduleService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -35,6 +40,8 @@ import java.util.Map;
 public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, RepaySchedule> implements IRepayScheduleService {
 
     private final RepayScheduleMapper scheduleMapper;
+    private final LoanContractMapper loanContractMapper;
+    private final ICreditOutboxEventService outboxEventService;
 
     /**
      * select page schedule list
@@ -70,6 +77,7 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
      * @since 2026/12/12
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void overdue(Long scheduleId, BigDecimal overdueRate, BigDecimal lateFee) {
         RepaySchedule s = scheduleMapper.selectById(scheduleId);
         if (s == null) {
@@ -83,7 +91,8 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
             throw new ServiceException("未到期,无需逾期处理");
         }
         // 罚息 = 剩余本金 * 日罚息率(年利率/360) * 逾期天数 + 滞纳金
-        BigDecimal overdueFee = s.getPrincipal().multiply(overdueRate)
+        BigDecimal remainingPrincipal = s.getPrincipal().subtract(s.getPaidPrincipal());
+        BigDecimal overdueFee = remainingPrincipal.multiply(overdueRate)
             .multiply(BigDecimal.valueOf(days))
             .divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_UP);
         if (lateFee != null) {
@@ -93,6 +102,8 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
         s.setRemainAmount(s.getRemainAmount().add(overdueFee));
         s.setBizStatus(RepayScheduleStatusEnum.OVERDUE.getCode());
         scheduleMapper.updateById(s);
+        LoanContract contract = loanContractMapper.selectById(s.getLoanContractId());
+        outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.overdue(s, days, contract));
     }
 
     private LambdaQueryWrapper<RepaySchedule> buildQueryWrapper(RepayScheduleBo bo) {

@@ -121,7 +121,7 @@ class LoadBalanceFunctionTest {
     }
 
     private static ServiceInstance instance(String instanceId, String host) {
-        return new DefaultServiceInstance(instanceId, "service", host, 8080, false);
+        return new DefaultServiceInstance(instanceId, "service", host, 9210, false);
     }
 
     @SuppressWarnings("unchecked")

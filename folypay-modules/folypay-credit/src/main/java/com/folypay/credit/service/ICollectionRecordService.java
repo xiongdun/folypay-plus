@@ -23,7 +23,7 @@ public interface ICollectionRecordService {
     /**
      * 新增催收记录
      */
-    void insertRecord(CollectionRecordBo bo);
+    Long insertRecord(CollectionRecordBo bo);
 
     /**
      * 根据借据ID查询催收时间线

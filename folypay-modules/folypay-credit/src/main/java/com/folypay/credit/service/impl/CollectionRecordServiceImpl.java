@@ -8,12 +8,15 @@ import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.credit.core.CreditRiskEventFactory;
 import com.folypay.credit.domain.CollectionRecord;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
 import com.folypay.credit.domain.vo.CollectionRecordVo;
 import com.folypay.credit.mapper.CollectionRecordMapper;
 import com.folypay.credit.service.ICollectionRecordService;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -29,6 +32,7 @@ import java.util.Map;
 public class CollectionRecordServiceImpl extends ServiceImpl<CollectionRecordMapper, CollectionRecord> implements ICollectionRecordService {
 
     private final CollectionRecordMapper collectionRecordMapper;
+    private final ICreditOutboxEventService outboxEventService;
 
     /**
      * select page list
@@ -50,9 +54,12 @@ public class CollectionRecordServiceImpl extends ServiceImpl<CollectionRecordMap
      * @since 2026/12/12
      */
     @Override
-    public void insertRecord(CollectionRecordBo bo) {
+    @Transactional(rollbackFor = Exception.class)
+    public Long insertRecord(CollectionRecordBo bo) {
         CollectionRecord record = MapstructUtils.convert(bo, CollectionRecord.class);
         collectionRecordMapper.insert(record);
+        outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.collectionResult(record));
+        return record.getRecordId();
     }
 
     /**

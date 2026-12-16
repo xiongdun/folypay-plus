@@ -13,7 +13,7 @@ public interface ICreditIntakeService {
 
     /**
      * 进件受理: 幂等校验 -> 自然人复用/建档 -> 申请与业务档案落库 -> 分类型明细落库
-     * -> 原始报文快照 -> 触发授信审批链
+     * -> 原始报文快照 -> 同事务保存风险Outbox -> 提交后触发风险决策
      *
      * @param message 进件报文
      * @return 受理结果(applyNo/customerId/applyId/受理状态)

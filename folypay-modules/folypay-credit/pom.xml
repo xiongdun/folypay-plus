@@ -79,6 +79,12 @@
             <artifactId>folypay-common-liteflow</artifactId>
         </dependency>
 
+        <!-- FolyPay Common Job(风险Outbox补偿与对账) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-job</artifactId>
+        </dependency>
+
         <!-- FolyPay Common Excel(导入导出) -->
         <dependency>
             <groupId>com.folypay</groupId>
@@ -97,6 +103,12 @@
             <artifactId>folypay-common-encrypt</artifactId>
         </dependency>
 
+        <!-- FolyPay Common Oss(对象存储, 行为数据加密文件) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-oss</artifactId>
+        </dependency>
+
         <!-- FolyPay Api System -->
         <dependency>
             <groupId>com.folypay</groupId>
@@ -107,6 +119,12 @@
         <dependency>
             <groupId>com.folypay</groupId>
             <artifactId>folypay-api-credit</artifactId>
+        </dependency>
+
+        <!-- FolyPay Api Risk -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-risk</artifactId>
         </dependency>
 
     </dependencies>

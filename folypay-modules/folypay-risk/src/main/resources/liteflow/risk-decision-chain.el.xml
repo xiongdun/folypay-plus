@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow>
+    <!-- LiteFlow 仅承载稳定技术主链，业务策略由版本化执行器完成。 -->
+    <chain name="risk_decision_chain">
+        THEN(decisionInit, requestValidate, versionResolve, variablePrepare,
+            strategyExecute, decisionArbitrate, evidencePersist);
+    </chain>
+</flow>

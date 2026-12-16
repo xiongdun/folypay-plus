@@ -1,6 +1,6 @@
 # =====================================================
 # folypay-credit 信贷服务 专属配置
-# 公共配置见 application-common.yml, 数据源引用 datasource.yml 中的 credit 数据源(ry-credit 库)
+# 公共配置见 application-common.yml, 数据源引用 datasource.yml 中的 credit 数据源(polypay_plus_credit 库)
 # =====================================================
 spring:
   datasource:
@@ -8,7 +8,7 @@ spring:
       # 设置默认的数据源或者数据源组,默认值即为 master
       primary: master
       datasource:
-        # 信贷主库数据源(ry-credit)
+        # 信贷主库数据源(polypay_plus_credit)
         master:
           type: ${spring.datasource.type}
           driver-class-name: com.mysql.cj.jdbc.Driver
@@ -21,3 +21,29 @@ spring:
 #          url: ${datasource.credit-postgres.url}
 #          username: ${datasource.credit-postgres.username}
 #          password: ${datasource.credit-postgres.password}
+
+# LiteFlow 显式规则源；名单、反欺诈、风险和额度建议已迁移到risk技术主链及策略DAG
+liteflow:
+  enable: true
+  metrics:
+    enabled: true
+  rule-source: classpath:liteflow/*.el.xml
+  enable-virtual-thread: true
+
+# SnailJob补偿进件风险Outbox，并按原业务键定时getDecision恢复对账
+snail-job:
+  enabled: true
+  group: "folypay_group"
+  token: "SJ_cKqBTPzCsWA3VyuCfFoccmuIEGXjr5KT"
+  server:
+    server-name: folypay-snailjob-server
+    host: 127.0.0.1
+    port: 17888
+  namespace: public
+  port: 2${server.port}
+  host:
+
+credit:
+  risk:
+    outbox-batch-size: 100
+    reconcile-batch-size: 100

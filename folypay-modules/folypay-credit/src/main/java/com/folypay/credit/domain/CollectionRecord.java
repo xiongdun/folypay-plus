@@ -81,6 +81,12 @@ public class CollectionRecord extends BaseEntity {
      */
     private LocalDateTime nextFollowTime;
 
+    /** risk 预警关联ID */
+    private Long riskAlertId;
+
+    /** risk 处置请求编号，同一建议仅生成一次催收记录 */
+    private String riskActionRequestId;
+
     /**
      * 备注
      */

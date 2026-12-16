@@ -1,0 +1,200 @@
+package com.folypay.risk.service;
+
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
+import com.folypay.risk.core.decision.DecisionChainExecutor;
+import com.folypay.risk.core.decision.DecisionContext;
+import com.folypay.risk.core.decision.DecisionRequestFingerprint;
+import com.folypay.risk.core.decision.DecisionRequestValidator;
+import com.folypay.risk.core.decision.DecisionResponseMapper;
+import com.folypay.risk.domain.RiskDecision;
+import com.folypay.risk.enums.FinalFlag;
+import com.folypay.risk.enums.ProcessStatus;
+import com.folypay.risk.monitoring.RiskOperationalMetrics;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * 风险决策应用服务，负责业务幂等、处理恢复和远程结果转换。
+ */
+@Service
+@RequiredArgsConstructor
+public class DecisionApplicationService {
+
+    private static final Duration PROCESSING_RECOVERY_TIMEOUT = Duration.ofMinutes(5);
+
+    private final IRiskDecisionService decisionService;
+    private final DecisionChainExecutor chainExecutor;
+    private final DecisionRequestValidator requestValidator;
+    private final DecisionRequestFingerprint requestFingerprint;
+    private final DecisionResponseMapper responseMapper;
+
+    @Autowired(required = false)
+    private RiskOperationalMetrics operationalMetrics;
+
+    /**
+     * 执行或恢复同一业务键的决策。
+     *
+     * @param request 决策请求
+     * @return 已有状态、最终结果或本次可重试技术失败
+     */
+    public RemoteRiskDecisionVo evaluate(RemoteRiskDecisionBo request) {
+        return evaluate(request, null);
+    }
+
+    /**
+     * 执行或恢复决策；补件重评通过原决策ID保留新旧关联。
+     *
+     * @param request 决策请求
+     * @param originalDecisionId 重评关联的原决策ID，普通请求为空
+     * @return 当前处理状态或最终结果
+     */
+    public RemoteRiskDecisionVo evaluate(RemoteRiskDecisionBo request, Long originalDecisionId) {
+        long startNanos = System.nanoTime();
+        RemoteRiskDecisionVo response = null;
+        Throwable failure = null;
+        try {
+            response = doEvaluate(request, originalDecisionId);
+            return response;
+        } catch (RuntimeException | Error exception) {
+            failure = exception;
+            throw exception;
+        } finally {
+            if (operationalMetrics != null) {
+                operationalMetrics.recordDecision(response, System.nanoTime() - startNanos, failure);
+            }
+        }
+    }
+
+    private RemoteRiskDecisionVo doEvaluate(RemoteRiskDecisionBo request, Long originalDecisionId) {
+        requestValidator.validate(request);
+        String requestHash = requestFingerprint.calculate(request);
+        RiskDecision decision = decisionService.queryByRequest(request.getSceneCode(), request.getRequestId());
+        if (decision == null) {
+            decision = newDecision(request, requestHash, originalDecisionId);
+            try {
+                decisionService.insertDecision(decision);
+            } catch (DuplicateKeyException exception) {
+                decision = decisionService.queryByRequest(request.getSceneCode(), request.getRequestId());
+            }
+        }
+        verifyRequestHash(decision, requestHash);
+        if (originalDecisionId != null && !originalDecisionId.equals(decision.getOriginalDecisionId())) {
+            throw new ServiceException("重评请求的原决策关联不一致");
+        }
+        if (isCompleted(decision)) {
+            return responseMapper.toRemote(decision);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (!decisionService.startAttempt(decision.getDecisionId(), now, now.minus(PROCESSING_RECOVERY_TIMEOUT))) {
+            return responseMapper.toRemote(decisionService.queryEntityById(decision.getDecisionId()));
+        }
+        decision = decisionService.queryEntityById(decision.getDecisionId());
+        DecisionContext context = new DecisionContext(request, decision);
+        try {
+            chainExecutor.execute(context);
+            if (!context.isEvidencePersisted()) {
+                throw new ServiceException("决策证据持久化节点未执行");
+            }
+            return responseMapper.toRemote(decisionService.queryEntityById(decision.getDecisionId()));
+        } catch (ServiceException exception) {
+            boolean evidenceFailure = context.getExecutedSteps().contains("evidencePersist");
+            decisionService.failAttempt(decision.getDecisionId(), decision.getAttemptNo(),
+                evidenceFailure ? "DECISION_EVIDENCE_ERROR" : "INVALID_DECISION_REQUEST",
+                exception.getMessage(), context.elapsedMillis());
+            if (evidenceFailure) {
+                return responseMapper.toRemote(decisionService.queryEntityById(decision.getDecisionId()));
+            }
+            throw exception;
+        } catch (RuntimeException exception) {
+            String errorCode = isTimeout(exception) ? "DECISION_TIMEOUT" : "DECISION_EXECUTION_ERROR";
+            decisionService.failAttempt(decision.getDecisionId(), decision.getAttemptNo(),
+                errorCode, exception.getMessage(), context.elapsedMillis());
+            RiskDecision current = decisionService.queryEntityById(decision.getDecisionId());
+            return responseMapper.toRemote(current);
+        }
+    }
+
+    /**
+     * 按业务键恢复处理进度或最终结果，不触发新的技术尝试。
+     *
+     * @param sceneCode 决策场景
+     * @param requestId 请求流水号
+     * @return 已有决策，不存在时返回 null
+     */
+    public RemoteRiskDecisionVo getDecision(String sceneCode, String requestId) {
+        requestValidator.validateBusinessKey(sceneCode, requestId);
+        return responseMapper.toRemote(decisionService.queryByRequest(sceneCode, requestId));
+    }
+
+    /** 查询内部决策实体，仅供 risk 内部复审编排使用。 */
+    public RiskDecision getDecisionEntity(Long decisionId) {
+        return decisionService.queryEntityById(decisionId);
+    }
+
+    private RiskDecision newDecision(RemoteRiskDecisionBo request, String requestHash, Long originalDecisionId) {
+        LocalDateTime now = LocalDateTime.now();
+        RiskDecision decision = new RiskDecision();
+        decision.setSceneCode(request.getSceneCode());
+        decision.setRequestId(request.getRequestId());
+        decision.setOriginalDecisionId(originalDecisionId);
+        decision.setBizType(request.getBizType());
+        decision.setBizId(request.getBizId());
+        decision.setBizNo(request.getBizNo());
+        decision.setCustomerId(request.getCustomerId());
+        decision.setProductId(request.getProductId());
+        decision.setChannel(request.getChannelCode());
+        decision.setCustomerGroup(text(request.getContextSnapshot().get("customerGroup")));
+        decision.setRequestTime(now);
+        decision.setDecisionTime(request.getOccurredAt());
+        decision.setProcessStatus(ProcessStatus.PENDING.getCode());
+        decision.setRiskResult("");
+        decision.setFinalFlag(FinalFlag.N.getCode());
+        decision.setCurrency("MXN");
+        decision.setExecutionMode("REAL");
+        decision.setAttemptNo(0);
+        decision.setArchiveStatus("ONLINE");
+        decision.setRequestHash(requestHash);
+        decision.setTraceId(text(request.getExtensions().get("traceId")));
+        return decision;
+    }
+
+    private void verifyRequestHash(RiskDecision decision, String requestHash) {
+        if (decision == null) {
+            throw new ServiceException("决策主体创建后未查询到记录");
+        }
+        if (decision.getRequestHash() != null && !decision.getRequestHash().equals(requestHash)) {
+            throw new ServiceException("相同场景和请求流水号对应的风险报文不一致");
+        }
+    }
+
+    private boolean isCompleted(RiskDecision decision) {
+        return FinalFlag.Y.getCode().equals(decision.getFinalFlag())
+            || ProcessStatus.SUCCESS.getCode().equals(decision.getProcessStatus())
+            || ProcessStatus.WAITING_DATA.getCode().equals(decision.getProcessStatus());
+    }
+
+    private boolean isTimeout(RuntimeException exception) {
+        Throwable current = exception;
+        while (current != null) {
+            if (current instanceof TimeoutException
+                || current.getClass().getSimpleName().toLowerCase().contains("timeout")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private String text(Object value) {
+        return value == null ? null : value.toString();
+    }
+}

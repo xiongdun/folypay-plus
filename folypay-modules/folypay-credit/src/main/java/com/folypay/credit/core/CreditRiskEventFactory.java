@@ -1,0 +1,132 @@
+package com.folypay.credit.core;
+
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.folypay.credit.domain.CollectionRecord;
+import com.folypay.credit.domain.LoanContract;
+import com.folypay.credit.domain.RepayApply;
+import com.folypay.credit.domain.RepaySchedule;
+import com.folypay.risk.api.domain.RemoteRiskEventBo;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * credit 贷后风险事件工厂，统一事件模式、业务关联和发生时点快照。
+ */
+public final class CreditRiskEventFactory {
+
+    public static final String SCHEMA_VERSION = "1.0";
+    public static final String SCENE_CODE = "POSTLOAN";
+    public static final String OVERDUE_CALCULATION_VERSION = "OVERDUE_V1";
+
+    private CreditRiskEventFactory() {
+    }
+
+    /** 放款成功事件。 */
+    public static RemoteRiskEventBo loanDisbursed(LoanContract contract) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("principal", contract.getPrincipal());
+        snapshot.put("currency", contract.getCurrency());
+        snapshot.put("loanTerm", contract.getLoanTerm());
+        snapshot.put("disburseTime", contract.getDisburseTime());
+        return event("LOAN_DISBURSED", "LOAN", contract.getLoanContractId(), contract.getBillNo(),
+            contract.getCustomerId(), contract.getProductId(), contract.getCreditContractId(),
+            contract.getLoanContractId(), contract.getDisburseTime(), snapshot);
+    }
+
+    /** 还款核销事件，包含核销后的各期快照以支持逾期纠正和行为重算。 */
+    public static RemoteRiskEventBo repaymentVerified(RepayApply apply, LoanContract contract,
+                                                       List<RepaySchedule> schedules, WriteOffResult result) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("verifiedAmount", apply.getRepayAmount());
+        snapshot.put("currency", apply.getCurrency());
+        snapshot.put("principalAmount", result.getPrincipal());
+        snapshot.put("interestAmount", result.getInterest());
+        snapshot.put("feeAmount", result.getFee());
+        snapshot.put("taxAmount", result.getTax());
+        snapshot.put("overdueAmount", result.getOverdue());
+        List<Map<String, Object>> periods = new ArrayList<>();
+        boolean overdue = false;
+        for (RepaySchedule schedule : schedules) {
+            Map<String, Object> period = new LinkedHashMap<>();
+            period.put("scheduleId", schedule.getScheduleId());
+            period.put("period", schedule.getPeriod());
+            period.put("dueDate", schedule.getDueDate());
+            period.put("remainAmount", schedule.getRemainAmount());
+            period.put("overdueFee", schedule.getOverdueFee());
+            period.put("status", schedule.getBizStatus());
+            periods.add(period);
+            overdue |= "OVERDUE".equals(schedule.getBizStatus());
+        }
+        snapshot.put("schedules", periods);
+        snapshot.put("overdue", overdue);
+        return event("REPAY_VERIFIED", "REPAY", apply.getRepayApplyId(), apply.getApplyNo(),
+            apply.getCustomerId(), contract == null ? null : contract.getProductId(), apply.getCreditContractId(),
+            apply.getLoanContractId(), apply.getVerifyTime(), snapshot);
+    }
+
+    /** 计划逾期事件。 */
+    public static RemoteRiskEventBo overdue(RepaySchedule schedule, long overdueDays, LoanContract contract) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("scheduleId", schedule.getScheduleId());
+        snapshot.put("period", schedule.getPeriod());
+        snapshot.put("dueDate", schedule.getDueDate());
+        snapshot.put("overdueDays", overdueDays);
+        snapshot.put("remainAmount", schedule.getRemainAmount());
+        snapshot.put("overdueFee", schedule.getOverdueFee());
+        snapshot.put("calculationVersion", OVERDUE_CALCULATION_VERSION);
+        snapshot.put("overdue", true);
+        return event("OVERDUE", "REPAY_SCHEDULE", schedule.getScheduleId(), String.valueOf(schedule.getScheduleId()),
+            contract == null ? null : contract.getCustomerId(), contract == null ? null : contract.getProductId(),
+            schedule.getCreditContractId(), schedule.getLoanContractId(), LocalDateTime.now(), snapshot);
+    }
+
+    /** 借据结清事件。 */
+    public static RemoteRiskEventBo settled(LoanContract contract) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("settleTime", contract.getSettleTime());
+        snapshot.put("overdue", false);
+        return event("SETTLED", "LOAN", contract.getLoanContractId(), contract.getBillNo(),
+            contract.getCustomerId(), contract.getProductId(), contract.getCreditContractId(),
+            contract.getLoanContractId(), contract.getSettleTime(), snapshot);
+    }
+
+    /** 催收登记事件，保留风险预警和建议来源关联。 */
+    public static RemoteRiskEventBo collectionResult(CollectionRecord record) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("collectionRecordId", record.getRecordId());
+        snapshot.put("scheduleId", record.getScheduleId());
+        snapshot.put("collectionType", record.getCollectionType());
+        snapshot.put("collectionResult", record.getCollectionResult());
+        snapshot.put("promiseDate", record.getPromiseDate());
+        snapshot.put("overdueDays", record.getOverdueDays());
+        snapshot.put("riskAlertId", record.getRiskAlertId());
+        snapshot.put("riskActionRequestId", record.getRiskActionRequestId());
+        return event("COLLECTION_RESULT", "COLLECTION", record.getRecordId(), String.valueOf(record.getRecordId()),
+            record.getCustomerId(), null, null, record.getLoanContractId(), LocalDateTime.now(), snapshot);
+    }
+
+    private static RemoteRiskEventBo event(String type, String bizType, Long bizId, String bizNo,
+                                           Long customerId, Long productId, Long creditContractId, Long loanContractId,
+                                           LocalDateTime occurredAt, Map<String, Object> snapshot) {
+        RemoteRiskEventBo event = new RemoteRiskEventBo();
+        event.setEventId(type + ":" + bizId + ":" + IdWorker.getId());
+        event.setEventType(type);
+        event.setSceneCode(SCENE_CODE);
+        event.setBizType(bizType);
+        event.setBizId(bizId);
+        event.setBizNo(bizNo);
+        event.setCustomerId(customerId);
+        event.setProductId(productId);
+        event.setCreditContractId(creditContractId);
+        event.setLoanContractId(loanContractId);
+        event.setOccurredAt(occurredAt == null ? LocalDateTime.now() : occurredAt);
+        event.setSchemaVersion(SCHEMA_VERSION);
+        event.setTraceId("credit:" + event.getEventId());
+        event.setContextSnapshot(snapshot);
+        return event;
+    }
+}

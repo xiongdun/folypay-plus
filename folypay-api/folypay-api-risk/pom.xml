@@ -23,6 +23,13 @@
             <artifactId>folypay-common-core</artifactId>
         </dependency>
 
+        <!-- 离线 Jackson 契约序列化测试 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jackson</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
 </project>

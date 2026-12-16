@@ -150,6 +150,9 @@ public class CreditProductBo implements Serializable {
      */
     private String bizStatus;
 
+    /** 最终风险通过后是否允许自动授信生效(Y/N) */
+    private String riskAutoGrant;
+
     /**
      * 备注
      */

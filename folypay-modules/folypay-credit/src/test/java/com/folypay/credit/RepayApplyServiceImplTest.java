@@ -14,6 +14,7 @@ import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.service.ICreditLineService;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.RepayApplyServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,6 +52,8 @@ class RepayApplyServiceImplTest {
     private ICreditLineService lineService;
     @Mock
     private WriteOffEngine writeOffEngine;
+    @Mock
+    private ICreditOutboxEventService outboxEventService;
     @InjectMocks
     private RepayApplyServiceImpl applyService;
 

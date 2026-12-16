@@ -66,6 +66,8 @@ class DomainMappingTest {
         assertLogicDelete(CreditCustomer.class);
         assertTableName(CustomerInfo.class, "customer_info");
         assertTableName(CreditApplyPayload.class, "credit_apply_payload");
+        assertTableName(CreditOutboxEvent.class, "credit_outbox_event");
+        assertLogicDelete(CreditOutboxEvent.class);
         assertTableName(CreditCustomerEmployment.class, "credit_customer_employment");
         assertTableName(CreditCustomerAddress.class, "credit_customer_address");
         assertTableName(CreditCustomerBank.class, "credit_customer_bank");
@@ -75,10 +77,50 @@ class DomainMappingTest {
     }
 
     @Test
+    void extraInfoSensitiveFieldsEncrypted() {
+        assertEncrypt(CreditCustomerContact.class, "mobile");
+        assertEncrypt(CreditCustomerContact.class, "alternatePhone");
+        assertEncrypt(CreditCustomerGuarantor.class, "guarantorDocumentNumber");
+        assertEncrypt(CreditCustomerGuarantor.class, "guarantorMobile");
+        Class<?>[] tables = {CreditCustomerContact.class, CreditCustomerGuarantor.class, CreditCustomerFinance.class,
+            CreditCustomerVerification.class, CreditCustomerConsent.class, CreditCustomerBehavior.class};
+        for (Class<?> c : tables) {
+            assertEncrypt(c, "documentNumber");
+        }
+    }
+
+    @Test
+    void extraInfoLogicDeleteAndTableName() {
+        assertTableName(CreditCustomerContact.class, "credit_customer_contact");
+        assertTableName(CreditCustomerGuarantor.class, "credit_customer_guarantor");
+        assertTableName(CreditCustomerFinance.class, "credit_customer_finance");
+        assertTableName(CreditCustomerVerification.class, "credit_customer_verification");
+        assertTableName(CreditCustomerConsent.class, "credit_customer_consent");
+        assertTableName(CreditCustomerBehavior.class, "credit_customer_behavior");
+        assertTableName(CreditCustomerBehaviorItem.class, "credit_customer_behavior_item");
+        Class<?>[] tables = {CreditCustomerContact.class, CreditCustomerGuarantor.class, CreditCustomerFinance.class,
+            CreditCustomerVerification.class, CreditCustomerConsent.class, CreditCustomerBehavior.class,
+            CreditCustomerBehaviorItem.class};
+        for (Class<?> c : tables) {
+            assertLogicDelete(c);
+        }
+    }
+
+    @Test
+    void extraInfoMappersExtendBaseMapperPlus() {
+        Class<?>[] mappers = {CreditCustomerContactMapper.class, CreditCustomerGuarantorMapper.class,
+            CreditCustomerFinanceMapper.class, CreditCustomerVerificationMapper.class, CreditCustomerConsentMapper.class,
+            CreditCustomerBehaviorMapper.class, CreditCustomerBehaviorItemMapper.class};
+        for (Class<?> m : mappers) {
+            assertTrue(BaseMapperPlus.class.isAssignableFrom(m), m.getSimpleName() + " 应继承 BaseMapperPlus");
+        }
+    }
+
+    @Test
     void mappersExtendBaseMapperPlus() {
         Class<?>[] mappers = {CustomerInfoMapper.class, CreditApplyPayloadMapper.class, CreditCustomerEmploymentMapper.class,
             CreditCustomerAddressMapper.class, CreditCustomerBankMapper.class, CreditCustomerDocumentMapper.class,
-            CreditCustomerDeviceMapper.class, CreditCustomerBuroMapper.class};
+            CreditCustomerDeviceMapper.class, CreditCustomerBuroMapper.class, CreditOutboxEventMapper.class};
         for (Class<?> m : mappers) {
             assertTrue(BaseMapperPlus.class.isAssignableFrom(m), m.getSimpleName() + " 应继承 BaseMapperPlus");
         }

@@ -100,10 +100,31 @@ class CreditLineServiceImplTest {
     void testFreeze() {
         CreditLine line = buildLine();
         when(lineMapper.selectById(1L)).thenReturn(line);
+        when(lineMapper.updateById(any(CreditLine.class))).thenReturn(1);
         lineService.freeze(1L, "风险冻结");
         ArgumentCaptor<CreditLine> captor = ArgumentCaptor.forClass(CreditLine.class);
         verify(lineMapper).updateById(captor.capture());
         assertEquals(CreditLineStatusEnum.FROZEN.getCode(), captor.getValue().getBizStatus());
+    }
+
+    @Test
+    void testAdjustTotalUsesTargetAndRecordsRiskRequest() {
+        CreditLine line = buildLine();
+        line.setUsedAmount(new BigDecimal("200"));
+        line.setAvailableAmount(new BigDecimal("800"));
+        when(lineMapper.selectById(1L)).thenReturn(line);
+        when(lineMapper.updateById(any(CreditLine.class))).thenReturn(1);
+
+        lineService.adjustTotal(1L, new BigDecimal("900"), "风险降额", "RISK_ACTION", "RA1");
+
+        ArgumentCaptor<CreditLine> captor = ArgumentCaptor.forClass(CreditLine.class);
+        verify(lineMapper).updateById(captor.capture());
+        assertEquals(new BigDecimal("900"), captor.getValue().getTotalAmount());
+        assertEquals(new BigDecimal("700"), captor.getValue().getAvailableAmount());
+        ArgumentCaptor<CreditLineLog> logCaptor = ArgumentCaptor.forClass(CreditLineLog.class);
+        verify(lineLogMapper).insert(logCaptor.capture());
+        assertEquals("RA1", logCaptor.getValue().getRefNo());
+        assertEquals(new BigDecimal("-100"), logCaptor.getValue().getChangeAmount());
     }
 
 }

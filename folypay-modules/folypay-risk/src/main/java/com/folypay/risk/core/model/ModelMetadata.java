@@ -1,0 +1,23 @@
+package com.folypay.risk.core.model;
+
+/**
+ * 单次执行固定的模型与变量集版本元数据。
+ *
+ * @param modelCode 模型编码
+ * @param modelType 模型类型
+ * @param modelVersion 模型版本
+ * @param variableSetCode 变量集编码
+ * @param variableSetVersion 变量集版本
+ * @param artifactHash 登记的制品 SHA-256 哈希
+ * @param approved 是否已完成部署审批
+ */
+public record ModelMetadata(
+    String modelCode,
+    String modelType,
+    String modelVersion,
+    String variableSetCode,
+    String variableSetVersion,
+    String artifactHash,
+    boolean approved
+) {
+}

@@ -1,0 +1,376 @@
+package com.folypay.risk.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.folypay.common.core.domain.PageResult;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.MapstructUtils;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.encrypt.utils.EncryptUtils;
+import com.folypay.common.json.utils.JsonUtils;
+import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.strategy.CompiledStrategy;
+import com.folypay.risk.core.strategy.StrategyCompiler;
+import com.folypay.risk.core.strategy.StrategyDefinition;
+import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
+import com.folypay.risk.core.strategy.StrategyDependencyValidator;
+import com.folypay.risk.core.strategy.StrategyRegressionReport;
+import com.folypay.risk.core.strategy.StrategyRegressionSample;
+import com.folypay.risk.core.strategy.StrategyRegressionService;
+import com.folypay.risk.core.strategy.StrategyValidationException;
+import com.folypay.risk.domain.RiskStrategy;
+import com.folypay.risk.domain.RiskStrategyVersion;
+import com.folypay.risk.domain.bo.RiskStrategyVersionBo;
+import com.folypay.risk.domain.vo.RiskStrategyVersionVo;
+import com.folypay.risk.mapper.RiskStrategyMapper;
+import com.folypay.risk.mapper.RiskStrategyVersionMapper;
+import com.folypay.risk.service.IRiskStrategyNodeService;
+import com.folypay.risk.service.IRiskStrategyVersionService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
+/**
+ * 风险策略版本、不可变制品和发布门禁服务实现。
+ */
+@Service
+@RequiredArgsConstructor
+public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVersionMapper, RiskStrategyVersion>
+    implements IRiskStrategyVersionService {
+
+    private static final int MAX_VERSION_CONFLICT_RETRIES = 8;
+    private static final Set<String> EDITABLE_STATUSES = Set.of("DRAFT", "REJECTED", "VALIDATING");
+    private static final Set<String> FROZEN_STATUSES = Set.of("APPROVED", "PUBLISHED", "RETIRED");
+
+    private final RiskStrategyVersionMapper strategyVersionMapper;
+    private final RiskStrategyMapper strategyMapper;
+    private final IRiskStrategyNodeService strategyNodeService;
+    private final StrategyCompiler strategyCompiler;
+    private final StrategyDefinitionCodec definitionCodec;
+    private final StrategyDependencyValidator dependencyValidator;
+    private final StrategyRegressionService regressionService;
+    private final ConcurrentMap<Long, CompiledStrategy> compiledCache = new ConcurrentHashMap<>();
+
+    @Override
+    public RiskStrategyVersionVo queryById(Long strategyVersionId) {
+        return strategyVersionMapper.selectVoById(strategyVersionId);
+    }
+
+    @Override
+    public PageResult<RiskStrategyVersionVo> queryPageList(RiskStrategyVersionBo bo, PageQuery pageQuery) {
+        Page<RiskStrategyVersionVo> result = strategyVersionMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
+        return PageResult.build(result.getRecords(), result.getTotal());
+    }
+
+    @Override
+    public List<RiskStrategyVersionVo> queryList(RiskStrategyVersionBo bo) {
+        return strategyVersionMapper.selectVoList(buildQueryWrapper(bo));
+    }
+
+    @Override
+    public List<RiskStrategyVersionVo> queryByStrategyId(Long strategyId) {
+        return MapstructUtils.convert(strategyVersionMapper.selectByStrategyId(strategyId), RiskStrategyVersionVo.class);
+    }
+
+    private LambdaQueryWrapper<RiskStrategyVersion> buildQueryWrapper(RiskStrategyVersionBo bo) {
+        return QueryBuilder.lambda(RiskStrategyVersion.class)
+            .eqIfPresent(RiskStrategyVersion::getStrategyId, bo.getStrategyId())
+            .eqIfText(RiskStrategyVersion::getVersionNo, bo.getVersionNo())
+            .eqIfText(RiskStrategyVersion::getVersionStatus, bo.getVersionStatus())
+            .orderByDesc(RiskStrategyVersion::getCreateTime)
+            .orderByAsc(RiskStrategyVersion::getStrategyVersionId)
+            .build();
+    }
+
+    @Override
+    public RiskStrategyVersionVo createNewVersion(RiskStrategyVersionBo bo) {
+        if (bo.getStrategyId() == null || strategyMapper.selectById(bo.getStrategyId()) == null) {
+            throw new ServiceException("策略不存在，无法创建版本");
+        }
+        RiskStrategyVersion candidate = MapstructUtils.convert(bo, RiskStrategyVersion.class);
+        if (StringUtils.isBlank(candidate.getDefinitionJson())) {
+            throw new ServiceException("策略定义不能为空");
+        }
+        candidate.setStrategyVersionId(IdWorker.getId());
+        candidate.setVersionStatus("DRAFT");
+        candidate.setStaticCheckStatus("NOT_RUN");
+        candidate.setDependencyCheckStatus("NOT_RUN");
+        candidate.setRegressionStatus("NOT_RUN");
+        candidate.setArtifactHash("");
+        candidate.setRegressionReportHash("");
+        candidate.setDiffSummary("");
+        candidate.setPublishedTime(null);
+        candidate.setRetiredTime(null);
+        if (StringUtils.isBlank(candidate.getEngineVersion())) {
+            candidate.setEngineVersion("ENGINE-1");
+        }
+        boolean automaticVersion = StringUtils.isBlank(candidate.getVersionNo());
+        for (int attempt = 0; attempt < MAX_VERSION_CONFLICT_RETRIES; attempt++) {
+            if (automaticVersion) {
+                candidate.setVersionNo(nextVersion(candidate.getStrategyId()));
+            }
+            try {
+                if (strategyVersionMapper.insert(candidate) <= 0) {
+                    throw new ServiceException("策略版本保存失败");
+                }
+                bo.setStrategyVersionId(candidate.getStrategyVersionId());
+                bo.setVersionNo(candidate.getVersionNo());
+                return MapstructUtils.convert(candidate, RiskStrategyVersionVo.class);
+            } catch (DuplicateKeyException exception) {
+                RiskStrategyVersion existing = strategyVersionMapper.selectByVersion(candidate.getStrategyId(),
+                    candidate.getVersionNo());
+                if (existing != null && sameDefinition(existing, candidate)) {
+                    bo.setStrategyVersionId(existing.getStrategyVersionId());
+                    bo.setVersionNo(existing.getVersionNo());
+                    return MapstructUtils.convert(existing, RiskStrategyVersionVo.class);
+                }
+                if (!automaticVersion) {
+                    throw new ServiceException("策略版本号已存在且定义不同: " + candidate.getVersionNo(), exception);
+                }
+                candidate.setStrategyVersionId(IdWorker.getId());
+            }
+        }
+        throw new ServiceException("并发分配策略版本号失败，请重试");
+    }
+
+    @Override
+    public Boolean insertByBo(RiskStrategyVersionBo bo) {
+        return createNewVersion(bo) != null;
+    }
+
+    private String nextVersion(Long strategyId) {
+        long maximum = 0;
+        for (RiskStrategyVersion version : strategyVersionMapper.selectByStrategyId(strategyId)) {
+            String value = version.getVersionNo();
+            if (value != null && value.matches("V?\\d+")) {
+                maximum = Math.max(maximum, Long.parseLong(value.startsWith("V") ? value.substring(1) : value));
+            }
+        }
+        return "V" + (maximum + 1);
+    }
+
+    private boolean sameDefinition(RiskStrategyVersion left, RiskStrategyVersion right) {
+        return Objects.equals(left.getStrategyId(), right.getStrategyId())
+            && Objects.equals(left.getVersionNo(), right.getVersionNo())
+            && Objects.equals(left.getDefinitionJson(), right.getDefinitionJson())
+            && Objects.equals(left.getEngineVersion(), right.getEngineVersion())
+            && Objects.equals(left.getVariableSetId(), right.getVariableSetId())
+            && Objects.equals(left.getVariableSetVersion(), right.getVariableSetVersion());
+    }
+
+    @Override
+    public Boolean updateByBo(RiskStrategyVersionBo bo) {
+        RiskStrategyVersion existing = requireVersion(bo.getStrategyVersionId());
+        if (!EDITABLE_STATUSES.contains(existing.getVersionStatus())) {
+            throw new ServiceException("已审批、已发布或退役版本不可修改，请复制新草稿");
+        }
+        if (!Objects.equals(existing.getStrategyId(), bo.getStrategyId())
+            || !Objects.equals(existing.getVersionNo(), bo.getVersionNo())) {
+            throw new ServiceException("策略归属和版本号不可修改");
+        }
+        if (StringUtils.isBlank(bo.getDefinitionJson())) {
+            throw new ServiceException("策略定义不能为空");
+        }
+        existing.setDefinitionJson(bo.getDefinitionJson());
+        existing.setArtifactUri(bo.getArtifactUri());
+        existing.setEngineVersion(StringUtils.isBlank(bo.getEngineVersion()) ? existing.getEngineVersion() : bo.getEngineVersion());
+        existing.setVariableSetId(bo.getVariableSetId());
+        existing.setVariableSetVersion(bo.getVariableSetVersion());
+        existing.setChangeSummary(bo.getChangeSummary());
+        existing.setRemark(bo.getRemark());
+        resetGates(existing);
+        existing.setVersionStatus("DRAFT");
+        compiledCache.remove(existing.getStrategyVersionId());
+        return strategyVersionMapper.updateById(existing) > 0;
+    }
+
+    private void resetGates(RiskStrategyVersion version) {
+        version.setArtifactHash("");
+        version.setRegressionReportHash("");
+        version.setDiffSummary("");
+        version.setStaticCheckStatus("NOT_RUN");
+        version.setDependencyCheckStatus("NOT_RUN");
+        version.setRegressionStatus("NOT_RUN");
+    }
+
+    @Override
+    public RiskStrategyVersionVo copyForEdit(Long sourceVersionId, String changeSummary) {
+        RiskStrategyVersion source = requireVersion(sourceVersionId);
+        RiskStrategyVersionBo bo = new RiskStrategyVersionBo();
+        bo.setStrategyId(source.getStrategyId());
+        bo.setDefinitionJson(source.getDefinitionJson());
+        bo.setArtifactUri(source.getArtifactUri());
+        bo.setEngineVersion(source.getEngineVersion());
+        bo.setVariableSetId(source.getVariableSetId());
+        bo.setVariableSetVersion(source.getVariableSetVersion());
+        bo.setChangeSummary(changeSummary);
+        return createNewVersion(bo);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RiskStrategyVersionVo validateVersion(Long strategyVersionId) {
+        RiskStrategyVersion version = requireVersion(strategyVersionId);
+        if (!EDITABLE_STATUSES.contains(version.getVersionStatus())) {
+            throw new ServiceException("冻结版本不可重新生成节点快照或制品");
+        }
+        version.setVersionStatus("VALIDATING");
+        CompiledStrategy compiled = compile(version);
+        version.setArtifactHash(compiled.artifactHash());
+        version.setStaticCheckStatus("PASSED");
+        dependencyValidator.validate(compiled, version.getVariableSetId(), version.getVariableSetVersion());
+        version.setDependencyCheckStatus("PASSED");
+        version.setRegressionStatus("NOT_RUN");
+        version.setRegressionReportHash("");
+        version.setDiffSummary("");
+        strategyNodeService.replaceDraftSnapshot(version, compiled);
+        version.setVersionStatus("DRAFT");
+        if (strategyVersionMapper.updateById(version) <= 0) {
+            throw new ServiceException("策略静态校验结果保存失败");
+        }
+        return MapstructUtils.convert(version, RiskStrategyVersionVo.class);
+    }
+
+    @Override
+    public StrategyRegressionReport runRegression(Long strategyVersionId, List<StrategyRegressionSample> samples,
+                                                  BigDecimal allowedDifferenceRate) {
+        RiskStrategyVersion version = requireVersion(strategyVersionId);
+        if (!EDITABLE_STATUSES.contains(version.getVersionStatus())
+            || !"PASSED".equals(version.getStaticCheckStatus())
+            || !"PASSED".equals(version.getDependencyCheckStatus())) {
+            throw new ServiceException("静态校验和依赖检查通过后才能执行历史样本回归");
+        }
+        CompiledStrategy compiled = compile(version);
+        if (!compiled.artifactHash().equals(version.getArtifactHash())) {
+            throw new ServiceException("策略制品已变化，请重新执行静态校验");
+        }
+        StrategyRegressionReport report = regressionService.regress(compiled, samples, allowedDifferenceRate);
+        String reportJson = JsonUtils.toJsonString(report);
+        version.setDiffSummary(reportJson);
+        version.setRegressionReportHash(EncryptUtils.encryptBySha256(reportJson));
+        version.setRegressionStatus(report.passed() ? "PASSED" : "FAILED");
+        if (strategyVersionMapper.updateById(version) <= 0) {
+            throw new ServiceException("策略回归报告保存失败");
+        }
+        return report;
+    }
+
+    @Override
+    public RiskStrategyVersionVo approve(Long strategyVersionId, String approver, String opinion) {
+        if (StringUtils.isBlank(approver)) {
+            throw new ServiceException("审批人不能为空");
+        }
+        RiskStrategyVersion version = requireVersion(strategyVersionId);
+        if (FROZEN_STATUSES.contains(version.getVersionStatus())) {
+            throw new ServiceException("版本已审批或已发布，不能重复审批");
+        }
+        assertGatesAndArtifact(version);
+        version.setVersionStatus("APPROVED");
+        if (strategyVersionMapper.updateById(version) <= 0) {
+            throw new ServiceException("策略版本审批失败");
+        }
+        return MapstructUtils.convert(version, RiskStrategyVersionVo.class);
+    }
+
+    @Override
+    public void assertPublishable(Long strategyVersionId, boolean rollback) {
+        RiskStrategyVersion version = requireVersion(strategyVersionId);
+        boolean statusAllowed = "APPROVED".equals(version.getVersionStatus())
+            || "PUBLISHED".equals(version.getVersionStatus())
+            || (rollback && "RETIRED".equals(version.getVersionStatus()));
+        if (!statusAllowed) {
+            throw new ServiceException("策略版本未经审批，不能发布: " + strategyVersionId);
+        }
+        assertGatesAndArtifact(version);
+    }
+
+    private void assertGatesAndArtifact(RiskStrategyVersion version) {
+        if (!"PASSED".equals(version.getStaticCheckStatus())
+            || !"PASSED".equals(version.getDependencyCheckStatus())
+            || !"PASSED".equals(version.getRegressionStatus())) {
+            throw new ServiceException("静态校验、依赖检查或历史样本回归未通过，禁止发布");
+        }
+        CompiledStrategy compiled = compile(version);
+        if (!compiled.artifactHash().equals(version.getArtifactHash())) {
+            throw new ServiceException("策略制品哈希与审批门禁不一致，禁止发布");
+        }
+        dependencyValidator.validate(compiled, version.getVariableSetId(), version.getVariableSetVersion());
+    }
+
+    private CompiledStrategy compile(RiskStrategyVersion version) {
+        RiskStrategy strategy = strategyMapper.selectById(version.getStrategyId());
+        if (strategy == null) {
+            throw new ServiceException("策略主档不存在: " + version.getStrategyId());
+        }
+        try {
+            StrategyDefinition definition = definitionCodec.parse(version.getDefinitionJson());
+            if (!strategy.getStrategyCode().equals(definition.strategyId())
+                || !version.getVersionNo().equals(definition.version())) {
+                throw new StrategyValidationException("策略定义中的编码或版本号与主档不一致");
+            }
+            return strategyCompiler.compile(definition);
+        } catch (StrategyValidationException exception) {
+            throw new ServiceException(exception.getMessage(), exception);
+        }
+    }
+
+    @Override
+    public void markPublished(Long strategyVersionId, LocalDateTime publishedTime) {
+        RiskStrategyVersion version = requireVersion(strategyVersionId);
+        if (!FROZEN_STATUSES.contains(version.getVersionStatus())) {
+            throw new ServiceException("未审批版本不能标记为已发布");
+        }
+        if (version.getPublishedTime() == null) {
+            version.setPublishedTime(publishedTime);
+        }
+        version.setVersionStatus("PUBLISHED");
+        if (strategyVersionMapper.updateById(version) <= 0) {
+            throw new ServiceException("策略版本发布状态保存失败");
+        }
+        compiledCache.put(strategyVersionId, compile(version));
+    }
+
+    @Override
+    public CompiledStrategy getCompiledStrategy(Long strategyVersionId) {
+        RiskStrategyVersion version = requireVersion(strategyVersionId);
+        if (FROZEN_STATUSES.contains(version.getVersionStatus())) {
+            CompiledStrategy cached = compiledCache.get(strategyVersionId);
+            if (cached != null && cached.artifactHash().equals(version.getArtifactHash())) {
+                return cached;
+            }
+            CompiledStrategy compiled = compile(version);
+            if (!compiled.artifactHash().equals(version.getArtifactHash())) {
+                throw new ServiceException("已冻结策略制品哈希不一致: " + strategyVersionId);
+            }
+            compiledCache.put(strategyVersionId, compiled);
+            return compiled;
+        }
+        return compile(version);
+    }
+
+    private RiskStrategyVersion requireVersion(Long strategyVersionId) {
+        RiskStrategyVersion version = strategyVersionId == null ? null : strategyVersionMapper.selectById(strategyVersionId);
+        if (version == null) {
+            throw new ServiceException("策略版本不存在: " + strategyVersionId);
+        }
+        return version;
+    }
+
+    @Override
+    public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
+        throw new ServiceException("策略历史版本不允许删除");
+    }
+}

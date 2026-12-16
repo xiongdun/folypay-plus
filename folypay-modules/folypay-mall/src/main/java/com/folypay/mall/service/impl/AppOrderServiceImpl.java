@@ -1,0 +1,274 @@
+package com.folypay.mall.service.impl;
+
+import cn.hutool.core.util.RandomUtil;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.folypay.common.core.domain.PageResult;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.common.satoken.utils.LoginHelper;
+import com.folypay.mall.core.MallTime;
+import com.folypay.mall.domain.MallGoods;
+import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.MallOrderItem;
+import com.folypay.mall.domain.bo.AppOrderCreateBo;
+import com.folypay.mall.domain.vo.MallGoodsVo;
+import com.folypay.mall.domain.vo.MallOrderVo;
+import com.folypay.mall.domain.vo.MallStoreVo;
+import com.folypay.mall.enums.EnableStatusEnum;
+import com.folypay.mall.enums.GoodsStatusEnum;
+import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.enums.PayTypeEnum;
+import com.folypay.mall.mapper.MallGoodsMapper;
+import com.folypay.mall.mapper.MallOrderItemMapper;
+import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.mapper.MallStoreMapper;
+import com.folypay.mall.service.IAppOrderService;
+import com.folypay.mall.service.IMallOrderService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 对客订单Service业务层处理
+ *
+ * @author xiongdun
+ * @since 2026/12/13
+ */
+@RequiredArgsConstructor
+@Service
+public class AppOrderServiceImpl implements IAppOrderService {
+
+    private static final String DEFAULT_CURRENCY = "MXN";
+    private static final String FLAG_YES = "1";
+    private static final String FLAG_NO = "0";
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    /**
+     * 取货码位数
+     */
+    static final int PICKUP_CODE_LENGTH = 6;
+    /**
+     * 取货码生成重试次数
+     */
+    static final int PICKUP_CODE_MAX_RETRY = 5;
+
+    private final MallOrderMapper orderMapper;
+    private final MallOrderItemMapper orderItemMapper;
+    private final MallGoodsMapper goodsMapper;
+    private final MallStoreMapper storeMapper;
+    private final MallOrderServiceImpl orderService;
+
+    /**
+     * 创建到店付款的订单
+     *
+     * @param bo 下单参数
+     * @return 订单ID
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long create(AppOrderCreateBo bo) {
+        // 1. 校验在前,保证数据不合法时不写入任何数据、不扣减库存
+        validItems(bo.getItems());
+        String payType = StringUtils.blankToDefault(bo.getPayType(), PayTypeEnum.CASH_ON_PICKUP.getCode());
+        if (!PayTypeEnum.CASH_ON_PICKUP.getCode().equals(payType)) {
+            throw new ServiceException("该支付方式暂不支持");
+        }
+        MallStoreVo store = storeMapper.selectVoById(bo.getStoreId());
+        if (store == null || !EnableStatusEnum.ENABLE.getCode().equals(store.getStatus())
+            || !FLAG_YES.equals(store.getSupportPickup())) {
+            throw new ServiceException("该门店不可自提");
+        }
+        validInvoice(bo);
+
+        // 2. 校验商品并计算金额(售价为含税价,总金额等于各商品小计之和)
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        List<MallOrderItem> items = new ArrayList<>();
+        for (AppOrderCreateBo.Item item : bo.getItems()) {
+            MallGoodsVo goods = goodsMapper.selectVoById(item.getGoodsId());
+            if (goods == null || !GoodsStatusEnum.ON_SHELF.getCode().equals(goods.getStatus())) {
+                throw new ServiceException("商品不可购买");
+            }
+            BigDecimal subtotal = goods.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
+                .setScale(2, RoundingMode.HALF_UP);
+            totalAmount = totalAmount.add(subtotal);
+            MallOrderItem orderItem = new MallOrderItem();
+            orderItem.setOrderItemId(IdWorker.getId());
+            orderItem.setGoodsId(goods.getGoodsId());
+            orderItem.setGoodsNameEs(goods.getNameEs());
+            orderItem.setGoodsNameZh(goods.getNameZh());
+            orderItem.setGoodsNameEn(goods.getNameEn());
+            orderItem.setImageOssId(goods.getCoverOssId());
+            orderItem.setPrice(goods.getPrice());
+            orderItem.setQuantity(item.getQuantity());
+            orderItem.setSubtotalAmount(subtotal);
+            items.add(orderItem);
+        }
+
+        // 3. 扣减库存,库存不足时整体不创建订单
+        for (MallOrderItem item : items) {
+            if (!orderService.deductStock(item.getGoodsId(), item.getQuantity())) {
+                throw new ServiceException("库存不足");
+            }
+        }
+
+        // 4. 按自提门店的增值税率拆分税前金额与增值税额
+        BigDecimal ivaRate = MallStoreServiceImpl.resolveIvaRate(store.getIvaRate());
+        BigDecimal subtotalAmount = totalAmount.divide(
+            BigDecimal.ONE.add(ivaRate.divide(HUNDRED, 10, RoundingMode.HALF_UP)), 2, RoundingMode.HALF_UP);
+        BigDecimal ivaAmount = totalAmount.subtract(subtotalAmount);
+
+        // 5. 保存订单与明细,商品和门店名称保存下单时的三种语言
+        MallOrder order = new MallOrder();
+        order.setOrderId(IdWorker.getId());
+        order.setOrderNo("MO" + IdWorker.getId());
+        order.setPickupCode(generatePickupCode());
+        order.setUserId(currentUserId());
+        order.setStoreId(store.getStoreId());
+        order.setStoreNameEs(store.getNameEs());
+        order.setStoreNameZh(store.getNameZh());
+        order.setStoreNameEn(store.getNameEn());
+        order.setContactName(bo.getContactName());
+        order.setContactPhone(bo.getContactPhone());
+        order.setTotalAmount(totalAmount);
+        order.setIvaRate(ivaRate);
+        order.setIvaAmount(ivaAmount);
+        order.setSubtotalAmount(subtotalAmount);
+        order.setCurrency(DEFAULT_CURRENCY);
+        order.setInvoiceRequired(invoiceFields(bo).isEmpty() ? FLAG_NO : FLAG_YES);
+        order.setInvoiceRfc(bo.getInvoiceRfc());
+        order.setInvoiceName(bo.getInvoiceName());
+        order.setInvoiceTaxRegime(bo.getInvoiceTaxRegime());
+        order.setInvoicePostalCode(bo.getInvoicePostalCode());
+        order.setPayType(PayTypeEnum.CASH_ON_PICKUP.getCode());
+        order.setStatus(OrderStatusEnum.UNPAID.getCode());
+        order.setUserRemark(bo.getUserRemark());
+        order.setCreateTime(MallTime.now());
+        orderMapper.insert(order);
+        items.forEach(item -> {
+            item.setOrderId(order.getOrderId());
+            item.setCreateTime(MallTime.now());
+        });
+        orderItemMapper.insertBatch(items);
+        return order.getOrderId();
+    }
+
+    /**
+     * 分页查询当前登录客户的订单
+     *
+     * @param status    订单状态筛选
+     * @param pageQuery 分页参数
+     * @return 订单分页列表
+     */
+    @Override
+    public PageResult<MallOrderVo> queryMyPage(String status, PageQuery pageQuery) {
+        Page<MallOrderVo> result = orderMapper.selectVoPage(pageQuery.build(), QueryBuilder.lambda(MallOrder.class)
+            .eq(true, MallOrder::getUserId, currentUserId())
+            .eqIfText(MallOrder::getStatus, status)
+            .orderByDesc(MallOrder::getOrderId)
+            .build());
+        orderService.fillItems(result.getRecords());
+        return PageResult.build(result.getRecords(), result.getTotal());
+    }
+
+    /**
+     * 查询当前登录客户的订单详情
+     *
+     * @param orderId 订单ID
+     * @return 订单详情
+     */
+    @Override
+    public MallOrderVo queryMyById(Long orderId) {
+        MallOrderVo order = orderService.queryById(orderId);
+        if (order == null || !currentUserId().equals(order.getUserId())) {
+            throw new ServiceException("订单不存在");
+        }
+        return order;
+    }
+
+    /**
+     * 取消当前登录客户的待付款订单
+     *
+     * @param orderId 订单ID
+     * @return 是否取消成功
+     */
+    @Override
+    public Boolean cancel(Long orderId) {
+        return orderService.cancelByCustomer(orderId);
+    }
+
+    /**
+     * 校验购买的商品及数量:至少一件,数量为正整数
+     */
+    void validItems(List<AppOrderCreateBo.Item> items) {
+        if (items == null || items.isEmpty()) {
+            throw new ServiceException("购买的商品不能为空");
+        }
+        for (AppOrderCreateBo.Item item : items) {
+            if (item.getGoodsId() == null || item.getQuantity() == null || item.getQuantity() <= 0) {
+                throw new ServiceException("购买数量不合法");
+            }
+        }
+    }
+
+    /**
+     * 校验发票信息:填写税号时税号、名称、税务身份、税务地址邮编均必填
+     */
+    void validInvoice(AppOrderCreateBo bo) {
+        if (invoiceFields(bo).isEmpty()) {
+            return;
+        }
+        if (invoiceFields(bo).size() < 4 || StringUtils.isBlank(bo.getInvoiceRfc())) {
+            throw new ServiceException("发票信息不完整,请填写税号、名称、税务身份和税务地址邮编");
+        }
+    }
+
+    /**
+     * 统计已填写的发票字段
+     */
+    private List<String> invoiceFields(AppOrderCreateBo bo) {
+        List<String> filled = new ArrayList<>();
+        if (StringUtils.isNotBlank(bo.getInvoiceRfc())) {
+            filled.add(bo.getInvoiceRfc());
+        }
+        if (StringUtils.isNotBlank(bo.getInvoiceName())) {
+            filled.add(bo.getInvoiceName());
+        }
+        if (StringUtils.isNotBlank(bo.getInvoiceTaxRegime())) {
+            filled.add(bo.getInvoiceTaxRegime());
+        }
+        if (StringUtils.isNotBlank(bo.getInvoicePostalCode())) {
+            filled.add(bo.getInvoicePostalCode());
+        }
+        return filled;
+    }
+
+    /**
+     * 生成取货码:6位数字,与已有取货码重复时重新生成
+     */
+    String generatePickupCode() {
+        for (int i = 0; i < PICKUP_CODE_MAX_RETRY; i++) {
+            String code = RandomUtil.randomNumbers(PICKUP_CODE_LENGTH);
+            if (!orderMapper.lambda()
+                .eq(MallOrder::getPickupCode, code)
+                .exists()) {
+                return code;
+            }
+        }
+        throw new ServiceException("取货码生成失败,请重试");
+    }
+
+    /**
+     * 当前登录客户的账号ID
+     */
+    Long currentUserId() {
+        return LoginHelper.getUserId();
+    }
+
+}

@@ -2,6 +2,12 @@
 server:
   port: 9208
 
+# Risk Client
+risk:
+  client:
+    # 生产及默认使用真实风控服务，仅开发或测试环境显式设置为 mock
+    mode: dubbo
+
 # Spring
 spring:
   application:
@@ -22,12 +28,13 @@ spring:
       discovery:
         # 注册组
         group: DEFAULT_GROUP
-        namespace: public
+        namespace: ef5c3a33-ec64-43f9-b148-8d23d1e5f727
       config:
         # 配置组
         group: DEFAULT_GROUP
-        namespace: public
+        namespace: ef5c3a33-ec64-43f9-b148-8d23d1e5f727
   config:
     import:
       - optional:nacos:application-common.yml
+      - optional:nacos:datasource.yml
       - optional:nacos:${spring.application.name}.yml

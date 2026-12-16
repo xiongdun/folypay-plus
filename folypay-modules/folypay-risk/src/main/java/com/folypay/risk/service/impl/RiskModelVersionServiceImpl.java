@@ -1,0 +1,361 @@
+package com.folypay.risk.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.folypay.common.core.domain.PageResult;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.MapstructUtils;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.encrypt.utils.EncryptUtils;
+import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.model.ModelMetadata;
+import com.folypay.risk.core.model.ModelValidationGate;
+import com.folypay.risk.core.model.OnlineModelArtifact;
+import com.folypay.risk.domain.RiskModel;
+import com.folypay.risk.domain.RiskModelValidation;
+import com.folypay.risk.domain.RiskModelVersion;
+import com.folypay.risk.domain.RiskYDef;
+import com.folypay.risk.domain.bo.RiskModelVersionBo;
+import com.folypay.risk.domain.vo.RiskModelVersionVo;
+import com.folypay.risk.mapper.RiskModelMapper;
+import com.folypay.risk.mapper.RiskModelValidationMapper;
+import com.folypay.risk.mapper.RiskModelVersionMapper;
+import com.folypay.risk.mapper.RiskYDefMapper;
+import com.folypay.risk.service.IRiskModelVersionService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/** 风险模型版本、独立验证、制品完整性、部署和退役服务实现。 */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMapper, RiskModelVersion>
+    implements IRiskModelVersionService {
+
+    private static final int MAX_VERSION_CONFLICT_RETRIES = 8;
+    private static final Set<String> EDITABLE_STATUSES = Set.of("DRAFT", "REJECTED", "VALIDATING", "PENDING_APPROVAL");
+    private static final Set<String> ONLINE_STATUSES = Set.of("APPROVED", "DEPLOYED", "CHALLENGER", "DEGRADED");
+
+    private final RiskModelVersionMapper modelVersionMapper;
+    private final RiskModelMapper modelMapper;
+    private final RiskYDefMapper yDefMapper;
+    private final RiskModelValidationMapper validationMapper;
+    private final ModelValidationGate validationGate;
+
+    @Override
+    public RiskModelVersionVo queryById(Long modelVersionId) {
+        return modelVersionMapper.selectVoById(modelVersionId);
+    }
+
+    @Override
+    public PageResult<RiskModelVersionVo> queryPageList(RiskModelVersionBo bo, PageQuery pageQuery) {
+        Page<RiskModelVersionVo> result = modelVersionMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
+        return PageResult.build(result.getRecords(), result.getTotal());
+    }
+
+    @Override
+    public List<RiskModelVersionVo> queryList(RiskModelVersionBo bo) {
+        return modelVersionMapper.selectVoList(buildQueryWrapper(bo));
+    }
+
+    @Override
+    public List<RiskModelVersionVo> queryByModelId(Long modelId) {
+        return MapstructUtils.convert(modelVersionMapper.selectList(QueryBuilder.lambda(RiskModelVersion.class)
+            .eq(RiskModelVersion::getModelId, modelId).orderByAsc(RiskModelVersion::getModelVersionId).build()),
+            RiskModelVersionVo.class);
+    }
+
+    private LambdaQueryWrapper<RiskModelVersion> buildQueryWrapper(RiskModelVersionBo bo) {
+        return QueryBuilder.lambda(RiskModelVersion.class)
+            .eqIfPresent(RiskModelVersion::getModelId, bo.getModelId())
+            .eqIfText(RiskModelVersion::getVersionNo, bo.getVersionNo())
+            .eqIfText(RiskModelVersion::getVersionStatus, bo.getVersionStatus())
+            .orderByAsc(RiskModelVersion::getModelVersionId).build();
+    }
+
+    @Override
+    public RiskModelVersionVo createNewVersion(RiskModelVersionBo bo) {
+        RiskModelVersion candidate = MapstructUtils.convert(bo, RiskModelVersion.class);
+        candidate.setModelVersionId(null);
+        validateRegistration(candidate);
+        candidate.setVersionStatus("DRAFT");
+        candidate.setApprovalStatus("PENDING");
+        candidate.setApprovedBy(null);
+        candidate.setApprovedTime(null);
+        candidate.setApprovalOpinion("");
+        candidate.setDeployedTime(null);
+        candidate.setRetiredTime(null);
+        candidate.setRetireReason("");
+        boolean automaticVersion = StringUtils.isBlank(candidate.getVersionNo());
+        for (int attempt = 0; attempt < MAX_VERSION_CONFLICT_RETRIES; attempt++) {
+            if (automaticVersion) {
+                candidate.setVersionNo(nextVersion(candidate.getModelId()));
+            }
+            try {
+                if (modelVersionMapper.insert(candidate) <= 0) {
+                    throw new ServiceException("模型版本保存失败");
+                }
+                bo.setModelVersionId(candidate.getModelVersionId());
+                bo.setVersionNo(candidate.getVersionNo());
+                return MapstructUtils.convert(candidate, RiskModelVersionVo.class);
+            } catch (DuplicateKeyException exception) {
+                RiskModelVersion existing = findByVersion(candidate.getModelId(), candidate.getVersionNo());
+                if (existing != null && sameRegistration(existing, candidate)) {
+                    return MapstructUtils.convert(existing, RiskModelVersionVo.class);
+                }
+                if (!automaticVersion) {
+                    throw new ServiceException("模型版本号已存在且制品登记不同: " + candidate.getVersionNo(), exception);
+                }
+                candidate.setModelVersionId(null);
+            }
+        }
+        throw new ServiceException("并发分配模型版本号失败，请重试");
+    }
+
+    private String nextVersion(Long modelId) {
+        long maximum = 0;
+        List<RiskModelVersion> versions = modelVersionMapper.selectList(QueryBuilder.lambda(RiskModelVersion.class)
+            .eq(RiskModelVersion::getModelId, modelId).build());
+        for (RiskModelVersion version : versions) {
+            String value = version.getVersionNo();
+            if (value != null && value.matches("V?\\d+")) {
+                maximum = Math.max(maximum, Long.parseLong(value.startsWith("V") ? value.substring(1) : value));
+            }
+        }
+        return "V" + (maximum + 1);
+    }
+
+    private RiskModelVersion findByVersion(Long modelId, String versionNo) {
+        return modelVersionMapper.selectOne(QueryBuilder.lambda(RiskModelVersion.class)
+            .eq(RiskModelVersion::getModelId, modelId).eq(RiskModelVersion::getVersionNo, versionNo).build());
+    }
+
+    private boolean sameRegistration(RiskModelVersion left, RiskModelVersion right) {
+        return Objects.equals(left.getModelId(), right.getModelId())
+            && Objects.equals(left.getVersionNo(), right.getVersionNo())
+            && Objects.equals(left.getArtifactUri(), right.getArtifactUri())
+            && Objects.equals(left.getArtifactHash(), right.getArtifactHash())
+            && Objects.equals(left.getConfigJson(), right.getConfigJson())
+            && Objects.equals(left.getVariableSetId(), right.getVariableSetId())
+            && Objects.equals(left.getVariableSetVersion(), right.getVariableSetVersion())
+            && Objects.equals(left.getYDefId(), right.getYDefId());
+    }
+
+    @Override
+    public Boolean updateByBo(RiskModelVersionBo bo) {
+        RiskModelVersion existing = requireVersion(bo.getModelVersionId());
+        if (!EDITABLE_STATUSES.contains(existing.getVersionStatus())) {
+            throw new ServiceException("已批准、部署或退役模型版本不可修改，请创建新版本");
+        }
+        Long validations = validationMapper.selectCount(QueryBuilder.lambda(RiskModelValidation.class)
+            .eq(RiskModelValidation::getModelVersionId, existing.getModelVersionId()).build());
+        if (validations > 0) {
+            throw new ServiceException("已有验证记录的模型版本不可修改，请创建新版本并重新验证");
+        }
+        RiskModelVersion update = MapstructUtils.convert(bo, RiskModelVersion.class);
+        if (!Objects.equals(existing.getModelId(), update.getModelId())
+            || !Objects.equals(existing.getVersionNo(), update.getVersionNo())) {
+            throw new ServiceException("模型归属和版本号不可修改");
+        }
+        validateRegistration(update);
+        update.setVersionStatus("DRAFT");
+        update.setApprovalStatus("PENDING");
+        update.setApprovedBy(null);
+        update.setApprovedTime(null);
+        update.setApprovalOpinion("");
+        update.setDeployedTime(null);
+        update.setRetiredTime(null);
+        update.setRetireReason("");
+        return modelVersionMapper.updateById(update) > 0;
+    }
+
+    private void validateRegistration(RiskModelVersion version) {
+        RiskModel model = version == null || version.getModelId() == null ? null : modelMapper.selectById(version.getModelId());
+        if (model == null) {
+            throw new ServiceException("模型主档不存在，无法登记版本");
+        }
+        RiskYDef yDef = version.getYDefId() == null ? null : yDefMapper.selectById(version.getYDefId());
+        if (yDef == null || !"PUBLISHED".equals(yDef.getYStatus())) {
+            throw new ServiceException("模型版本必须绑定已发布的Y定义");
+        }
+        if (!Objects.equals(model.getAlgorithmType(), version.getAlgorithmType())) {
+            throw new ServiceException("版本算法类型必须与模型主档一致");
+        }
+        if ("PMML".equalsIgnoreCase(version.getAlgorithmType())) {
+            throw new ServiceException("本次不开放PMML模型版本");
+        }
+        if (version.getVariableSetId() == null || StringUtils.isBlank(version.getVariableSetVersion())
+            || StringUtils.isBlank(version.getArtifactUri()) || StringUtils.isBlank(version.getArtifactType())
+            || StringUtils.isBlank(version.getEngineVersion()) || StringUtils.isBlank(version.getConfigJson())
+            || version.getDeveloperId() == null) {
+            throw new ServiceException("变量集、制品URI/类型/内容、引擎及开发负责人均不能为空");
+        }
+        if (version.getTrainingStartTime() == null || version.getTrainingEndTime() == null
+            || !version.getTrainingStartTime().isBefore(version.getTrainingEndTime())
+            || version.getTrainingSampleCount() == null || version.getTrainingSampleCount() <= 0) {
+            throw new ServiceException("训练样本范围、截止时间和样本数必须完整");
+        }
+        verifyArtifact(version, version.getConfigJson());
+        version.setArtifactSize((long) version.getConfigJson().getBytes(StandardCharsets.UTF_8).length);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RiskModelVersionVo approve(Long modelVersionId, Long approverId, String opinion, String artifactContent) {
+        if (approverId == null || StringUtils.isBlank(opinion)) {
+            throw new ServiceException("部署批准人和审批意见不能为空");
+        }
+        RiskModelVersion version = requireVersion(modelVersionId);
+        if (!EDITABLE_STATUSES.contains(version.getVersionStatus())) {
+            throw new ServiceException("模型版本已批准、部署或退役，不能重复批准");
+        }
+        verifyArtifact(version, artifactContent);
+        validationGate.assertPublishable(version, validations(modelVersionId));
+        version.setVersionStatus("APPROVED");
+        version.setApprovalStatus("APPROVED");
+        version.setApprovedBy(approverId);
+        version.setApprovedTime(LocalDateTime.now());
+        version.setApprovalOpinion(opinion);
+        if (modelVersionMapper.updateById(version) <= 0) {
+            throw new ServiceException("模型版本批准失败");
+        }
+        return MapstructUtils.convert(version, RiskModelVersionVo.class);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RiskModelVersionVo deploy(Long modelVersionId) {
+        RiskModelVersion version = requireVersion(modelVersionId);
+        RiskModel model = requireModel(version.getModelId());
+        if ("DEPLOYED".equals(version.getVersionStatus())
+            && Objects.equals(model.getChampionVersionId(), modelVersionId)) {
+            return MapstructUtils.convert(version, RiskModelVersionVo.class);
+        }
+        if (!"APPROVED".equals(version.getVersionStatus()) || !"APPROVED".equals(version.getApprovalStatus())
+            || version.getApprovedBy() == null || version.getApprovedTime() == null) {
+            throw new ServiceException("模型版本未经部署批准，禁止上线");
+        }
+        verifyArtifact(version, version.getConfigJson());
+        validationGate.assertPublishable(version, validations(modelVersionId));
+        version.setVersionStatus("DEPLOYED");
+        version.setDeployedTime(LocalDateTime.now());
+        model.setCurrentVersion(version.getVersionNo());
+        model.setChampionVersionId(version.getModelVersionId());
+        model.setModelStatus("DEPLOYED");
+        if (modelVersionMapper.updateById(version) <= 0 || modelMapper.updateById(model) <= 0) {
+            throw new ServiceException("模型部署状态保存失败");
+        }
+        return MapstructUtils.convert(version, RiskModelVersionVo.class);
+    }
+
+    @Override
+    public OnlineModelArtifact loadOnline(Long modelVersionId) {
+        RiskModelVersion version = requireVersion(modelVersionId);
+        return loadOnline(version, version.getConfigJson());
+    }
+
+    @Override
+    public OnlineModelArtifact loadOnline(Long modelVersionId, String artifactContent) {
+        return loadOnline(requireVersion(modelVersionId), artifactContent);
+    }
+
+    private OnlineModelArtifact loadOnline(RiskModelVersion version, String artifactContent) {
+        Long modelVersionId = version.getModelVersionId();
+        RiskModel model = requireModel(version.getModelId());
+        if (!ONLINE_STATUSES.contains(version.getVersionStatus()) || !"APPROVED".equals(version.getApprovalStatus())
+            || version.getApprovedBy() == null || version.getApprovedTime() == null || "RETIRED".equals(model.getModelStatus())) {
+            throw new ServiceException("模型版本未批准、已退役或模型主档不可用，拒绝在线加载: " + modelVersionId);
+        }
+        verifyArtifact(version, artifactContent);
+        validationGate.assertPublishable(version, validations(modelVersionId));
+        ModelMetadata metadata = new ModelMetadata(model.getModelCode(), version.getAlgorithmType(), version.getVersionNo(),
+            String.valueOf(version.getVariableSetId()), version.getVariableSetVersion(), version.getArtifactHash(), true);
+        return new OnlineModelArtifact(model.getModelId(), modelVersionId, version.getArtifactUri(),
+            version.getEngineVersion(), artifactContent, metadata);
+    }
+
+    private void verifyArtifact(RiskModelVersion version, String artifactContent) {
+        if (StringUtils.isBlank(artifactContent) || StringUtils.isBlank(version.getArtifactHash())
+            || !version.getArtifactHash().matches("(?i)[0-9a-f]{64}")) {
+            throw new ServiceException("模型制品内容或登记SHA-256哈希不完整");
+        }
+        String actualHash = EncryptUtils.encryptBySha256(artifactContent);
+        if (!version.getArtifactHash().equalsIgnoreCase(actualHash)) {
+            log.warn("模型制品完整性安全告警: modelVersionId={}, registeredHash={}, actualHash={}",
+                version.getModelVersionId(), version.getArtifactHash(), actualHash);
+            throw new ServiceException("安全告警：模型制品哈希不匹配，拒绝批准或在线加载: " + version.getModelVersionId());
+        }
+    }
+
+    private List<RiskModelValidation> validations(Long modelVersionId) {
+        return validationMapper.selectList(QueryBuilder.lambda(RiskModelValidation.class)
+            .eq(RiskModelValidation::getModelVersionId, modelVersionId)
+            .orderByAsc(RiskModelValidation::getValidationId).build());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RiskModelVersionVo retire(Long modelVersionId, Long operatorId, String reason) {
+        if (operatorId == null || StringUtils.isBlank(reason)) {
+            throw new ServiceException("退役授权人和退役原因不能为空");
+        }
+        RiskModelVersion version = requireVersion(modelVersionId);
+        if ("RETIRED".equals(version.getVersionStatus())) {
+            return MapstructUtils.convert(version, RiskModelVersionVo.class);
+        }
+        if (!ONLINE_STATUSES.contains(version.getVersionStatus())) {
+            throw new ServiceException("仅已批准或部署链路中的模型版本可以退役");
+        }
+        RiskModel model = requireModel(version.getModelId());
+        version.setVersionStatus("RETIRED");
+        version.setRetiredTime(LocalDateTime.now());
+        version.setRetireReason(reason);
+        version.setUpdateBy(operatorId);
+        if (Objects.equals(model.getChampionVersionId(), modelVersionId)) {
+            model.setChampionVersionId(null);
+            model.setCurrentVersion("");
+            model.setModelStatus("RETIRED");
+            model.setUpdateBy(operatorId);
+            if (modelMapper.updateById(model) <= 0) {
+                throw new ServiceException("模型主档退役状态保存失败");
+            }
+        }
+        if (modelVersionMapper.updateById(version) <= 0) {
+            throw new ServiceException("模型版本退役状态保存失败");
+        }
+        return MapstructUtils.convert(version, RiskModelVersionVo.class);
+    }
+
+    private RiskModelVersion requireVersion(Long modelVersionId) {
+        RiskModelVersion version = modelVersionId == null ? null : modelVersionMapper.selectById(modelVersionId);
+        if (version == null) {
+            throw new ServiceException("模型版本不存在: " + modelVersionId);
+        }
+        return version;
+    }
+
+    private RiskModel requireModel(Long modelId) {
+        RiskModel model = modelId == null ? null : modelMapper.selectById(modelId);
+        if (model == null) {
+            throw new ServiceException("模型主档不存在: " + modelId);
+        }
+        return model;
+    }
+
+    @Override
+    public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
+        throw new ServiceException("模型历史版本、制品及验证证据不允许删除");
+    }
+}
