@@ -14,6 +14,7 @@ import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
+import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.impl.CreditApplyServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,13 +49,15 @@ class CreditApplyServiceImplTest {
     private CreditProductMapper productMapper;
     @Mock
     private IApproveLogService approveLogService;
+    @Mock
+    private MallNotifyService mallNotifyService;
 
     private CreditApplyServiceImpl applyService;
 
     @BeforeEach
     void setup() {
         applyService = new CreditApplyServiceImpl(applyMapper, contractMapper, lineMapper, productMapper,
-            approveLogService, new RiskSuggestionValidator());
+            approveLogService, new RiskSuggestionValidator(), mallNotifyService);
     }
 
     private CreditApply buildApply(String bizStatus) {

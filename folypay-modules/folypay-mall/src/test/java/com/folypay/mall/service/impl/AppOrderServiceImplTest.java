@@ -2,6 +2,7 @@ package com.folypay.mall.service.impl;
 
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.MallOrderItem;
@@ -59,6 +60,9 @@ class AppOrderServiceImplTest {
 
     @Mock
     private MallOrderServiceImpl orderService;
+
+    @Mock
+    private MallCreditService mallCreditService;
 
     @Mock
     private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderWrapper;
@@ -191,7 +195,7 @@ class AppOrderServiceImplTest {
     void testCreate_WhenPayTypeUnsupported_ThenReject() {
         lenient().doReturn(7L).when(appOrderService).currentUserId();
         AppOrderCreateBo bo = bo(1L, 2);
-        bo.setPayType("INSTALLMENT");
+        bo.setPayType("CREDIT_CARD");
 
         ServiceException ex = assertThrows(ServiceException.class, () -> appOrderService.create(bo));
         assertEquals("该支付方式暂不支持", ex.getMessage());
@@ -295,6 +299,49 @@ class AppOrderServiceImplTest {
         assertEquals(0, new BigDecimal("2160.00").compareTo(captor.getValue().getTotalAmount()));
         assertEquals(0, new BigDecimal("2000.00").compareTo(captor.getValue().getSubtotalAmount()));
         assertEquals(0, new BigDecimal("160.00").compareTo(captor.getValue().getIvaAmount()));
+    }
+
+    @Test
+    void testCreate_InstallmentComputesApplyAmountAndTriggersCredit() {
+        mockSuccessContext(true);
+        when(mallCreditService.applyInstallmentCredit(any(), any(), any())).thenReturn("CA1");
+        AppOrderCreateBo bo = bo(1L, 2);
+        bo.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        bo.setDownPayment(new BigDecimal("320.00"));
+        bo.setInstallmentTerm(12);
+        bo.setDocumentType("INE");
+        bo.setDocumentNumber("INE123");
+
+        appOrderService.create(bo);
+
+        ArgumentCaptor<MallOrder> captor = ArgumentCaptor.forClass(MallOrder.class);
+        verify(orderMapper).insert(captor.capture());
+        MallOrder order = captor.getValue();
+        assertEquals(OrderStatusEnum.PENDING_CREDIT.getCode(), order.getStatus());
+        assertEquals(PayTypeEnum.INSTALLMENT.getCode(), order.getPayType());
+        assertEquals(0, new BigDecimal("320.00").compareTo(order.getDownPayment()));
+        assertEquals(0, new BigDecimal("2000.00").compareTo(order.getInstallmentAmount()));
+        assertEquals(12, order.getInstallmentTerm());
+        assertEquals("CA1", order.getCreditApplyNo());
+        verify(mallCreditService).applyInstallmentCredit(any(), any(), any());
+        verify(orderMapper).updateById(any(MallOrder.class));
+    }
+
+    @Test
+    void testCreate_InstallmentDownPaymentExceedsTotal_ThenReject() {
+        when(storeMapper.selectVoById(3L)).thenReturn(store(EnableStatusEnum.ENABLE.getCode(), "1", null));
+        when(goodsMapper.selectVoById(1L)).thenReturn(goods(1L, GoodsStatusEnum.ON_SHELF.getCode(), "1160.00"));
+        AppOrderCreateBo bo = bo(1L, 2);
+        bo.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        bo.setDownPayment(new BigDecimal("2320.00"));
+        bo.setInstallmentTerm(12);
+        bo.setDocumentType("INE");
+        bo.setDocumentNumber("INE123");
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> appOrderService.create(bo));
+        assertTrue(ex.getMessage().contains("首付"));
+        verify(orderMapper, never()).insert(any(MallOrder.class));
+        verify(mallCreditService, never()).applyInstallmentCredit(any(), any(), any());
     }
 
 }

@@ -2,6 +2,8 @@ package com.folypay.credit.service;
 
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.credit.api.domain.RemoteLoanApplyBo;
+import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.domain.bo.LoanApplyBo;
 import com.folypay.credit.domain.vo.LoanApplyVo;
@@ -58,5 +60,13 @@ public interface ILoanApplyService {
      * @param result 风险当前状态或最终结果
      */
     void applyRiskResult(Long loanApplyId, RiskResult result);
+
+    /**
+     * 商城分期用信受理: 按授信合同与商城订单号幂等创建用信申请并触发审批。
+     *
+     * @param request 用信请求(授信合同号/商城订单号/用信金额/期数)
+     * @return 受理结果(用信申请ID/借据编号/受理状态)
+     */
+    RemoteLoanApplyVo applyLoan(RemoteLoanApplyBo request);
 
 }

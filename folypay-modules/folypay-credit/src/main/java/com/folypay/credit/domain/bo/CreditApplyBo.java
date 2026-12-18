@@ -65,6 +65,26 @@ public class CreditApplyBo implements Serializable {
     private String purpose;
 
     /**
+     * 首付金额(分期场景)
+     */
+    private BigDecimal downPayment;
+
+    /**
+     * 关联商品ID(分期场景)
+     */
+    private Long goodsId;
+
+    /**
+     * 关联商品名称快照(分期场景)
+     */
+    private String goodsName;
+
+    /**
+     * 商城订单编号(分期场景)
+     */
+    private String mallOrderNo;
+
+    /**
      * 进件渠道
      */
     private String applyChannel;

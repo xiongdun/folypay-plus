@@ -91,6 +91,12 @@
             <artifactId>folypay-api-mall</artifactId>
         </dependency>
 
+        <!-- FolyPay Api Credit (分期下单授信/交付用信) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-credit</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>

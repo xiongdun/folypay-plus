@@ -72,6 +72,8 @@ class LoanApplyServiceImplTest {
     private IApproveLogService approveLogService;
     @Mock
     private ICreditOutboxEventService outboxEventService;
+    @Mock
+    private com.folypay.credit.notify.MallNotifyService mallNotifyService;
 
     private LoanApplyServiceImpl applyService;
 
@@ -79,7 +81,7 @@ class LoanApplyServiceImplTest {
     void setup() {
         applyService = new LoanApplyServiceImpl(applyMapper, loanContractMapper, scheduleMapper, productMapper,
             lineService, repayPlanEngine, riskService, requestFactory, lineMapper, creditContractMapper,
-            approveLogService, outboxEventService);
+            approveLogService, outboxEventService, mallNotifyService);
     }
 
     private LoanApply buildApply(String status) {

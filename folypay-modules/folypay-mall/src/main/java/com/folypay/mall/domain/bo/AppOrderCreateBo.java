@@ -29,9 +29,29 @@ public class AppOrderCreateBo implements Serializable {
     private Long storeId;
 
     /**
-     * 支付方式,本阶段仅支持到店付款(CASH_ON_PICKUP)
+     * 支付方式(到店付款 CASH_ON_PICKUP / 分期 INSTALLMENT)
      */
     private String payType;
+
+    /**
+     * 首付金额(分期支付时必填,含增值税)
+     */
+    private java.math.BigDecimal downPayment;
+
+    /**
+     * 分期期数(分期支付时必填)
+     */
+    private Integer installmentTerm;
+
+    /**
+     * 证件类型(分期支付时必填, INE/CURP/RFC/PASSPORT/NSS)
+     */
+    private String documentType;
+
+    /**
+     * 证件号码(分期支付时必填, 用于授信自然人建档)
+     */
+    private String documentNumber;
 
     /**
      * 联系人姓名

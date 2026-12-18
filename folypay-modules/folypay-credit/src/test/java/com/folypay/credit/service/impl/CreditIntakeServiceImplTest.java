@@ -231,4 +231,40 @@ class CreditIntakeServiceImplTest {
         assertTrue(ex.getMessage().contains("CLABE"));
     }
 
+    @Test
+    void testApplyCredit_InstallmentComputesApplyAmount() {
+        mockPayloadChain(null);
+        stubCustomer();
+        stubOutbox();
+        RemoteApplyMessage msg = buildMessage();
+        msg.getApplyInfo().setGoodsPrice(new BigDecimal("12000"));
+        msg.getApplyInfo().setDownPayment(new BigDecimal("2000"));
+        msg.getApplyInfo().setGoodsId(9L);
+        msg.getApplyInfo().setGoodsName("Moto X");
+        msg.getApplyInfo().setMallOrderNo("MO1");
+
+        service.applyCredit(msg);
+
+        ArgumentCaptor<CreditApply> captor = ArgumentCaptor.forClass(CreditApply.class);
+        verify(applyMapper).insert(captor.capture());
+        assertEquals(0, new BigDecimal("10000").compareTo(captor.getValue().getApplyAmount()));
+        assertEquals(0, new BigDecimal("2000").compareTo(captor.getValue().getDownPayment()));
+        assertEquals(9L, captor.getValue().getGoodsId());
+        assertEquals("Moto X", captor.getValue().getGoodsName());
+        assertEquals("MO1", captor.getValue().getMallOrderNo());
+    }
+
+    @Test
+    void testApplyCredit_InstallmentDownPaymentExceedsPrice() {
+        mockPayloadChain(null);
+        stubCustomer();
+        RemoteApplyMessage msg = buildMessage();
+        msg.getApplyInfo().setGoodsPrice(new BigDecimal("10000"));
+        msg.getApplyInfo().setDownPayment(new BigDecimal("10000"));
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.applyCredit(msg));
+        assertTrue(ex.getMessage().contains("首付"));
+        verify(applyMapper, never()).insert(any(CreditApply.class));
+    }
+
 }

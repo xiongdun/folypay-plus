@@ -26,6 +26,7 @@ import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
+import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.ICreditApplyService;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +56,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     private final CreditProductMapper productMapper;
     private final IApproveLogService approveLogService;
     private final RiskSuggestionValidator suggestionValidator;
+    private final MallNotifyService mallNotifyService;
 
     @Override
     public PageResult<CreditApplyVo> selectPageApplyList(CreditApplyBo bo, PageQuery pageQuery) {
@@ -153,6 +155,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         applyMapper.updateById(apply);
         approveLogService.recordRisk("CREDIT", apply.getApplyId(), apply.getApplyNo(), "GRANT_REJECT",
             bo.getApprover(), "REJECT", bo.getApproveOpinion(), apply.getRiskDecisionId());
+        mallNotifyService.notifyCreditResult(apply, null, "REJECTED", bo.getApproveOpinion());
     }
 
     /**
@@ -198,6 +201,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             apply.setApproveOpinion(summary);
             applyMapper.updateById(apply);
             recordRisk(apply, "RISK", "REJECT", summary);
+            mallNotifyService.notifyCreditResult(apply, null, "REJECTED", summary);
             return;
         }
         if ("PASS".equals(actual.getRiskResult()) && Boolean.TRUE.equals(actual.getFinalFlag())
@@ -292,6 +296,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             + ",自动生效=" + automatic + ",调整理由=" + StringUtils.blankToDefault(bo.getAdjustReason(), "无")
             + ",审批意见=" + StringUtils.blankToDefault(bo.getApproveOpinion(), "无");
         recordRisk(apply, automatic ? "RISK_AUTO_GRANT" : "MANUAL_GRANT", "APPROVE", opinion);
+        mallNotifyService.notifyCreditResult(apply, contract.getContractNo(), "APPROVED", null);
     }
 
     private void blockApproval(CreditApply apply, CreditApplyBo bo, String error, RiskResult risk) {

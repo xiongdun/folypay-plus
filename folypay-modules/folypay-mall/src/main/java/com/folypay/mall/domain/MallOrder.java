@@ -128,6 +128,36 @@ public class MallOrder extends BaseEntity {
     private String payType;
 
     /**
+     * 首付金额(分期,含增值税)
+     */
+    private BigDecimal downPayment;
+
+    /**
+     * 分期金额(商品价格减首付,含增值税)
+     */
+    private BigDecimal installmentAmount;
+
+    /**
+     * 分期期数
+     */
+    private Integer installmentTerm;
+
+    /**
+     * 授信申请编号
+     */
+    private String creditApplyNo;
+
+    /**
+     * 授信合同编号
+     */
+    private String creditContractNo;
+
+    /**
+     * 借据编号
+     */
+    private String billNo;
+
+    /**
      * 订单状态
      */
     private String status;

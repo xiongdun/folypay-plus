@@ -3,6 +3,8 @@ package com.folypay.credit.api;
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditLine;
+import com.folypay.credit.api.domain.RemoteLoanApplyBo;
+import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
@@ -58,5 +60,13 @@ public interface RemoteCreditService {
 
     /** 按原处置请求号查询执行状态，用于超时恢复和对账。 */
     RemoteCreditActionVo getRiskAction(String actionRequestId);
+
+    /**
+     * 用信申请(商城分期交付触发)
+     *
+     * @param request 用信请求(授信合同号/商城订单号/用信金额/期数)
+     * @return 受理结果(用信申请ID/借据编号/受理状态)
+     */
+    RemoteLoanApplyVo applyLoan(RemoteLoanApplyBo request);
 
 }

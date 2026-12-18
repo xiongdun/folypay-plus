@@ -14,7 +14,9 @@ import lombok.Getter;
 public enum PayTypeEnum {
 
     /** 到店付款(现金) */
-    CASH_ON_PICKUP("CASH_ON_PICKUP", "到店付款");
+    CASH_ON_PICKUP("CASH_ON_PICKUP", "到店付款"),
+    /** 分期(授信后分期还款) */
+    INSTALLMENT("INSTALLMENT", "分期");
 
     /** 支付方式编码(与字典值一致) */
     private final String code;

@@ -68,6 +68,18 @@ public class MallOrderController extends BaseController {
     }
 
     /**
+     * 分期订单交付(门店确认交付触发用信放款)
+     *
+     * @param orderId 主键
+     */
+    @SaCheckPermission("mall:order:complete")
+    @Log(title = "分期订单交付", businessType = BusinessType.UPDATE)
+    @PostMapping("/deliver/{orderId}")
+    public R<Void> deliver(@NotNull(message = "主键不能为空") @PathVariable Long orderId) {
+        return toAjax(orderService.deliver(orderId));
+    }
+
+    /**
      * 订单取消
      *
      * @param orderId 订单ID

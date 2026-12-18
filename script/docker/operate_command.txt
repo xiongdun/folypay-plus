@@ -4,14 +4,18 @@ docker images 查看镜像
 docker rmi folypay-gateway:1.0.0
 docker stop 容器id
 docker rm xxx 移除容器
-
+docker image prune -f  清理悬空/无用镜像（可选）
 docker build -t folypay-gateway:1.0.0 . 构建镜像
 
 docker run -d \
   --name folypay-gateway \
-  -p 8080:8080 \
+  -p 9200:9200 \
   -v /folypay/gateway/logs:/folypay/gateway/logs \
   -v /folypay/gateway/temp:/folypay/gateway/temp \
   --restart always \
   folypay-gateway:1.0.0
 
+⑥ 风险中台层：左半是风险数据集市（实时数据集市、离线数据集市、集市管理平台、数据服务），右半是风险平台（变量中心、运营监控、管理中心、策略中心）。一句话：数据进集市 → 加工成变量 → 配成策略 → 跑进规则 → 监控效果 → 回流迭代。
+
+风控中心
+：客户准入、授信准入、额度定价、反欺诈。

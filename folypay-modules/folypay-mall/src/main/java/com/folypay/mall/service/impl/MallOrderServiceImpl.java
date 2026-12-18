@@ -7,6 +7,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.mall.core.MallTime;
+import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.MallOrderItem;
@@ -51,6 +52,7 @@ public class MallOrderServiceImpl implements IMallOrderService {
     private final MallOrderMapper orderMapper;
     private final MallOrderItemMapper orderItemMapper;
     private final MallGoodsMapper goodsMapper;
+    private final MallCreditService mallCreditService;
 
     /**
      * 分页查询订单列表
@@ -102,6 +104,27 @@ public class MallOrderServiceImpl implements IMallOrderService {
     public Boolean complete(Long orderId) {
         MallOrder order = requireUnpaid(orderId);
         order.setStatus(OrderStatusEnum.COMPLETED.getCode());
+        order.setFinishTime(MallTime.now());
+        return orderMapper.updateById(order) > 0;
+    }
+
+    /**
+     * 分期订单交付: 门店确认交付时触发用信放款,订单须处于已授信状态
+     *
+     * @param orderId 订单ID
+     * @return 是否处理成功
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deliver(Long orderId) {
+        MallOrder order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new ServiceException("订单不存在");
+        }
+        if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
+            throw new ServiceException("当前订单状态不允许交付,状态:" + order.getStatus());
+        }
+        mallCreditService.applyInstallmentLoan(order);
         order.setFinishTime(MallTime.now());
         return orderMapper.updateById(order) > 0;
     }

@@ -10,6 +10,8 @@ import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.credit.api.domain.RemoteLoanApplyBo;
+import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.core.CreditRiskEventFactory;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
@@ -35,6 +37,7 @@ import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.mapper.LoanApplyMapper;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditOutboxEventService;
@@ -72,6 +75,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
     private final CreditContractMapper creditContractMapper;
     private final IApproveLogService approveLogService;
     private final ICreditOutboxEventService outboxEventService;
+    private final MallNotifyService mallNotifyService;
 
     @Override
     public PageResult<LoanApplyVo> selectPageApplyList(LoanApplyBo bo, PageQuery pageQuery) {
@@ -277,6 +281,73 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
         applyMapper.updateById(apply);
         outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.loanDisbursed(contract));
+        mallNotifyService.notifyLoanResult(apply, contract.getBillNo(), "SUCCESS", "放款成功");
+    }
+
+    /**
+     * 商城分期用信受理: 按授信合同与商城订单号幂等创建用信申请并触发审批。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RemoteLoanApplyVo applyLoan(RemoteLoanApplyBo request) {
+        // 1. 幂等: 同一商城订单重复用信返回首次受理结果
+        LoanApply exist = applyMapper.lambda()
+            .eq(LoanApply::getPartnerReqNo, request.getMallOrderNo()).one();
+        if (exist != null) {
+            LoanContract existContract = loanContractMapper.lambda()
+                .eq(LoanContract::getLoanApplyId, exist.getLoanApplyId()).one();
+            RemoteLoanApplyVo duplicated = new RemoteLoanApplyVo();
+            duplicated.setLoanApplyId(exist.getLoanApplyId());
+            duplicated.setBillNo(existContract != null ? existContract.getBillNo() : null);
+            duplicated.setDuplicated(true);
+            duplicated.setStatus("DUPLICATE");
+            duplicated.setMessage("重复用信,返回首次受理结果");
+            return duplicated;
+        }
+
+        // 2. 按授信合同编号定位合同与额度账户
+        CreditContract contract = creditContractMapper.lambda()
+            .eq(CreditContract::getContractNo, request.getCreditContractNo()).one();
+        if (contract == null) {
+            throw new ServiceException("授信合同不存在");
+        }
+        CreditLine line = lineMapper.lambda()
+            .eq(CreditLine::getCreditContractId, contract.getContractId()).one();
+        if (line == null) {
+            throw new ServiceException("额度账户不存在");
+        }
+        CreditProduct product = productMapper.selectById(contract.getProductId());
+
+        // 3. 创建用信申请
+        LoanApply apply = new LoanApply();
+        apply.setApplyNo("LA" + IdWorker.getId());
+        apply.setCreditContractId(contract.getContractId());
+        apply.setLineId(line.getLineId());
+        apply.setCustomerId(contract.getCustomerId());
+        apply.setProductId(contract.getProductId());
+        apply.setLoanAmount(request.getLoanAmount());
+        apply.setCurrency(contract.getCurrency());
+        apply.setLoanTerm(request.getTerm());
+        apply.setRepayMethod(product != null ? product.getRepayMethod() : null);
+        apply.setInterestRate(contract.getInterestRate());
+        apply.setPurpose("分期购买");
+        apply.setApplyChannel("MALL");
+        apply.setPartnerReqNo(request.getMallOrderNo());
+        apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
+        apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
+        applyMapper.insert(apply);
+
+        // 4. 触发用信审批(风险), 通过后进入待放款
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(apply.getLoanApplyId());
+        approve(bo);
+
+        RemoteLoanApplyVo vo = new RemoteLoanApplyVo();
+        vo.setLoanApplyId(apply.getLoanApplyId());
+        vo.setDuplicated(false);
+        vo.setStatus("ACCEPTED");
+        vo.setMessage("用信受理成功");
+        return vo;
     }
 
     private String validateCurrentBusiness(LoanApply apply) {

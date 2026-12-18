@@ -91,6 +91,8 @@ class CreditLifecycleTest {
     private RiskDecisionRequestFactory riskRequestFactory;
     @Mock
     private ICreditOutboxEventService outboxEventService;
+    @Mock
+    private com.folypay.credit.notify.MallNotifyService mallNotifyService;
 
     private CreditApplyServiceImpl creditApplyService;
     private CreditLineServiceImpl creditLineService;
@@ -101,10 +103,10 @@ class CreditLifecycleTest {
     void setup() {
         creditLineService = new CreditLineServiceImpl(lineMapper, lineLogMapper);
         creditApplyService = new CreditApplyServiceImpl(applyMapper, contractMapper, lineMapper, productMapper,
-            approveLogService, new RiskSuggestionValidator());
+            approveLogService, new RiskSuggestionValidator(), mallNotifyService);
         loanApplyService = new LoanApplyServiceImpl(loanApplyMapper, loanContractMapper, scheduleMapper,
             productMapper, creditLineService, new RepayPlanEngine(), riskService, riskRequestFactory,
-            lineMapper, contractMapper, approveLogService, outboxEventService);
+            lineMapper, contractMapper, approveLogService, outboxEventService, mallNotifyService);
         repayApplyService = new RepayApplyServiceImpl(repayApplyMapper, scheduleMapper, recordMapper,
             loanContractMapper, creditLineService, new WriteOffEngine(), outboxEventService);
     }

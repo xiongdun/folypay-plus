@@ -39,6 +39,14 @@ public interface IMallOrderService {
     Boolean complete(Long orderId);
 
     /**
+     * 分期订单交付: 门店确认交付时触发用信放款,订单须处于已授信状态
+     *
+     * @param orderId 订单ID
+     * @return 是否处理成功
+     */
+    Boolean deliver(Long orderId);
+
+    /**
      * 后台取消订单,订单须处于待付款状态,取消后把占用的商品库存加回
      *
      * @param orderId      订单ID

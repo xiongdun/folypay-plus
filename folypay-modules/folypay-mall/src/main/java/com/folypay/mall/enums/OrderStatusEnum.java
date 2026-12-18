@@ -18,7 +18,15 @@ public enum OrderStatusEnum {
     /** 已完成 */
     COMPLETED("COMPLETED", "已完成"),
     /** 已取消 */
-    CANCELLED("CANCELLED", "已取消");
+    CANCELLED("CANCELLED", "已取消"),
+    /** 待授信(分期) */
+    PENDING_CREDIT("PENDING_CREDIT", "待授信"),
+    /** 已授信(分期) */
+    CREDIT_APPROVED("CREDIT_APPROVED", "已授信"),
+    /** 还款中(分期) */
+    REPAYING("REPAYING", "还款中"),
+    /** 已拒绝(分期) */
+    CREDIT_REJECTED("CREDIT_REJECTED", "已拒绝");
 
     /** 状态编码(与字典值一致) */
     private final String code;

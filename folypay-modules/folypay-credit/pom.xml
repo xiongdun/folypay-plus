@@ -127,6 +127,12 @@
             <artifactId>folypay-api-risk</artifactId>
         </dependency>
 
+        <!-- FolyPay Api Mall (分期授信/用信结果回写商城) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-mall</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>

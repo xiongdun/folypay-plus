@@ -47,6 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -157,6 +158,8 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         apply.setCurrency(StringUtils.isNotBlank(applyInfo.getCurrency()) ? applyInfo.getCurrency() : "MXN");
         apply.setApplyTerm(applyInfo.getApplyTerm());
         apply.setPurpose(applyInfo.getPurpose());
+        // 分期场景: 申请额度 = 商品价格 - 首付, 授信提交时确定
+        applyInstallment(apply, applyInfo);
         apply.setApplyChannel(header.getChannel());
         apply.setPartnerReqNo(header.getPartnerReqNo());
         if (device != null) {
@@ -169,6 +172,24 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
         return apply;
+    }
+
+    /**
+     * 分期场景申请额度处理: 记录首付与商品关联, 并按「商品价格 - 首付」确定申请额度
+     */
+    private void applyInstallment(CreditApply apply, ApplyInfo applyInfo) {
+        if (applyInfo.getGoodsPrice() == null) {
+            return;
+        }
+        BigDecimal downPayment = applyInfo.getDownPayment() != null ? applyInfo.getDownPayment() : BigDecimal.ZERO;
+        if (downPayment.compareTo(applyInfo.getGoodsPrice()) >= 0) {
+            throw new ServiceException("首付金额不能大于或等于商品价格");
+        }
+        apply.setDownPayment(downPayment);
+        apply.setGoodsId(applyInfo.getGoodsId());
+        apply.setGoodsName(applyInfo.getGoodsName());
+        apply.setMallOrderNo(applyInfo.getMallOrderNo());
+        apply.setApplyAmount(applyInfo.getGoodsPrice().subtract(downPayment));
     }
 
     private CreditCustomer buildCustomerHead(RemoteApplyMessage message, Long applyId, Long customerId) {

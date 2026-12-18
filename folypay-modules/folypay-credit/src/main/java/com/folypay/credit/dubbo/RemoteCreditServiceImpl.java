@@ -6,6 +6,8 @@ import com.folypay.credit.api.RemoteCreditService;
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditLine;
+import com.folypay.credit.api.domain.RemoteLoanApplyBo;
+import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
@@ -14,6 +16,7 @@ import com.folypay.credit.domain.vo.LoanContractVo;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditRiskActionService;
+import com.folypay.credit.service.ILoanApplyService;
 import com.folypay.credit.service.ILoanContractService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -33,6 +36,7 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     private final ILoanContractService loanContractService;
     private final ICreditIntakeService creditIntakeService;
     private final ICreditRiskActionService creditRiskActionService;
+    private final ILoanApplyService loanApplyService;
 
     /**
      * ping
@@ -98,6 +102,11 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     @Override
     public RemoteCreditActionVo getRiskAction(String actionRequestId) {
         return creditRiskActionService.query(actionRequestId);
+    }
+
+    @Override
+    public RemoteLoanApplyVo applyLoan(RemoteLoanApplyBo request) {
+        return loanApplyService.applyLoan(request);
     }
 
 }
