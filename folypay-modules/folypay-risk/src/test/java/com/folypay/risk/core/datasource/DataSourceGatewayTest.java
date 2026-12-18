@@ -92,6 +92,24 @@ class DataSourceGatewayTest {
         assertEquals("DATA_SOURCE_TIMEOUT", log.getDegradeCode());
         assertNotNull(log.getStartTime());
         assertNotNull(log.getEndTime());
+        assertNotNull(log.getCostTime());
+        assertEquals("request-hash", log.getRequestHash());
+        assertEquals("{\"customer\":\"masked\"}", log.getRequestSummary());
+    }
+
+    @Test
+    void providerFailureBecomesFetchErrorInsteadOfBusinessRejection() {
+        DataSourceExternalVariableProvider provider = new DataSourceExternalVariableProvider(gateway, request -> {
+            throw new IllegalStateException("provider unavailable");
+        }, (variable, ignored) -> request(AUTHORIZATION, Duration.ofMillis(100)));
+
+        VariableSnapshot snapshot = provider.fetch(
+            VariableDefinition.basic("bureauScore", "NUMBER", VariableSource.EXTERNAL, "bureau", "v1"),
+            new VariableResolutionContext(NOW, "customer-1", "offline-v1", Map.of()));
+
+        assertEquals(MissingReason.FETCH_ERROR, snapshot.missingReason());
+        assertNull(snapshot.value());
+        assertEquals(DataSourceResponseStatus.FAIL.name(), logs.getFirst().getResponseStatus());
     }
 
     @Test
@@ -121,6 +139,8 @@ class DataSourceGatewayTest {
         assertEquals(NOW.minus(Duration.ofMinutes(5)).toString(),
             success.callLog().getDataEventTime().toInstant(ZoneOffset.UTC).toString());
         assertEquals(0, new BigDecimal("1.25").compareTo(success.callLog().getFeeAmount()));
+        assertEquals(0L, success.callLog().getCostTime());
+        assertEquals("{\"customer\":\"masked\"}", success.callLog().getRequestSummary());
     }
 
     @Test

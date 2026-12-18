@@ -15,3 +15,8 @@ spring:
           url: ${datasource.mall.url}
           username: ${datasource.mall.username}
           password: ${datasource.mall.password}
+
+# 商城分期配置；实际产品ID由部署环境注入，进件前校验为正数
+mall:
+  installment:
+    product-id: ${MALL_INSTALLMENT_PRODUCT_ID:}

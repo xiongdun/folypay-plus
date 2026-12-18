@@ -8,12 +8,14 @@ import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.bo.AppOrderCreateBo;
 import com.folypay.mall.domain.vo.MallGoodsVo;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -24,16 +26,13 @@ import org.springframework.stereotype.Service;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class MallCreditService {
+
+    private final MallInstallmentProperties installmentProperties;
 
     @DubboReference(check = false)
     private RemoteCreditService remoteCreditService;
-
-    /**
-     * 分期授信产品ID(配置中心注入)
-     */
-    @Value("${mall.installment.product-id:0}")
-    private Long installmentProductId;
 
     /**
      * 分期下单后发起授信进件, 返回授信申请编号
@@ -48,7 +47,7 @@ public class MallCreditService {
         message.setHeader(header);
 
         ApplyInfo applyInfo = new ApplyInfo();
-        applyInfo.setProductId(installmentProductId);
+        applyInfo.setProductId(requiredProductId());
         applyInfo.setApplyAmount(order.getInstallmentAmount());
         applyInfo.setCurrency(order.getCurrency());
         applyInfo.setApplyTerm(order.getInstallmentTerm());
@@ -70,6 +69,14 @@ public class MallCreditService {
 
         RemoteApplyResult result = remoteCreditService.applyCredit(message);
         return result != null ? result.getApplyNo() : null;
+    }
+
+    private Long requiredProductId() {
+        Long productId = installmentProperties.getProductId();
+        if (productId == null || productId <= 0) {
+            throw new ServiceException("未配置有效的分期授信产品ID: mall.installment.product-id");
+        }
+        return productId;
     }
 
     /**
