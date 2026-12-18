@@ -3,30 +3,29 @@ package com.folypay.credit.notify;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.LoanApply;
-import com.folypay.mall.api.RemoteMallService;
+import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * 分期授信/用信结果回写商城服务。
+ * 分期授信/用信结果回写商城事件入队。
  *
- * 仅在本地事务提交后回调 mall, 失败只记日志不影响信贷本地事务;
- * mall 侧按订单号幂等回写, 重复投递不重复变更状态。
+ * 在信贷结果确定的同一本地事务内写入 Outbox, 由 SnailJob 作业异步投递至 mall;
+ * 重复入队受 Outbox 唯一约束拦截, 投递由 {@link MallNotifyDeliveryService} 幂等重试。
  *
  * @author xiongdun
  * @since 2026/12/18
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class MallNotifyService {
 
-    @DubboReference(check = false)
-    private RemoteMallService remoteMallService;
+    private final ICreditOutboxEventService outboxService;
 
     /**
      * 回写分期授信结果(通过/拒绝)
@@ -41,7 +40,7 @@ public class MallNotifyService {
         bo.setCreditContractNo(contractNo);
         bo.setResult(result);
         bo.setRejectReason(rejectReason);
-        afterCommit(() -> doNotifyCredit(bo));
+        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_CREDIT_RESULT, apply.getMallOrderNo(), bo);
     }
 
     /**
@@ -56,36 +55,7 @@ public class MallNotifyService {
         bo.setBillNo(billNo);
         bo.setResult(result);
         bo.setMessage(message);
-        afterCommit(() -> doNotifyLoan(bo));
-    }
-
-    private void afterCommit(Runnable action) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    action.run();
-                }
-            });
-        } else {
-            action.run();
-        }
-    }
-
-    private void doNotifyCredit(RemoteInstallmentCreditResultBo bo) {
-        try {
-            remoteMallService.notifyCreditResult(bo);
-        } catch (RuntimeException exception) {
-            log.warn("分期授信结果回写商城失败,orderNo={},result={}", bo.getOrderNo(), bo.getResult(), exception);
-        }
-    }
-
-    private void doNotifyLoan(RemoteInstallmentLoanResultBo bo) {
-        try {
-            remoteMallService.notifyLoanResult(bo);
-        } catch (RuntimeException exception) {
-            log.warn("分期用信结果回写商城失败,orderNo={},result={}", bo.getOrderNo(), bo.getResult(), exception);
-        }
+        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT, apply.getPartnerReqNo(), bo);
     }
 
 }
