@@ -10,6 +10,8 @@ import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
@@ -22,13 +24,17 @@ import com.folypay.credit.enums.CreditContractStatusEnum;
 import com.folypay.credit.enums.CreditLineStatusEnum;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IApproveLogService;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditApplyService;
+import com.folypay.credit.service.ILoanContractService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +63,11 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     private final IApproveLogService approveLogService;
     private final RiskSuggestionValidator suggestionValidator;
     private final MallNotifyService mallNotifyService;
+    private final ILoanContractService loanContractService;
+    private final CreditFlowChainExecutor flowChainExecutor;
+    private final IBizStatusLogService bizStatusLogService;
+
+    private static final String CANCEL_ACTION_TYPE = "CANCEL_INSTALLMENT_CREDIT";
 
     @Override
     public PageResult<CreditApplyVo> selectPageApplyList(CreditApplyBo bo, PageQuery pageQuery) {
@@ -90,12 +101,28 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
         applyMapper.insert(apply);
+        CreditFlowContext context = new CreditFlowContext();
+        context.setBizType("CREDIT");
+        context.setBizId(apply.getApplyId());
+        context.setBizNo(apply.getApplyNo());
+        context.setCreditApply(apply);
+        flowChainExecutor.execute(CreditFlowChainExecutor.CREDIT_CHAIN, context);
+        bizStatusLogService.recordTransition("CREDIT", apply.getApplyId(), apply.getApplyNo(),
+            null, apply.getProcessStatus(), null, apply.getBizStatus(),
+            "CREDIT_INTAKE", bo.getApprover(), null, bo.getPartnerReqNo());
     }
 
     @Override
     public void updateApply(CreditApplyBo bo) {
+        CreditApply before = requiredApply(bo.getApplyId());
         CreditApply apply = MapstructUtils.convert(bo, CreditApply.class);
         applyMapper.updateById(apply);
+        if (!Objects.equals(before.getProcessStatus(), apply.getProcessStatus())
+            || !Objects.equals(before.getBizStatus(), apply.getBizStatus())) {
+            bizStatusLogService.recordTransition("CREDIT", apply.getApplyId(), apply.getApplyNo(),
+                before.getProcessStatus(), apply.getProcessStatus(), before.getBizStatus(), apply.getBizStatus(),
+                "CREDIT_UPDATE", bo.getApprover(), before.getRiskDecisionId(), null);
+        }
     }
 
     @Override
@@ -147,15 +174,99 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         if (StringUtils.notEquals(GrantBizStatusEnum.APPLYING.getCode(), apply.getBizStatus())) {
             throw new ServiceException("当前申请状态不允许审批,状态:" + apply.getBizStatus());
         }
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
         apply.setApprover(bo.getApprover());
         apply.setApproveOpinion(bo.getApproveOpinion());
         apply.setApproveTime(LocalDateTime.now());
         apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
         apply.setBizStatus(GrantBizStatusEnum.REJECTED.getCode());
-        applyMapper.updateById(apply);
+        updateApply(apply, fromProcess, fromBiz, "MANUAL_REJECT", bo.getApprover(), null);
         approveLogService.recordRisk("CREDIT", apply.getApplyId(), apply.getApplyNo(), "GRANT_REJECT",
             bo.getApprover(), "REJECT", bo.getApproveOpinion(), apply.getRiskDecisionId());
         mallNotifyService.notifyCreditResult(apply, null, "REJECTED", bo.getApproveOpinion());
+    }
+
+    /**
+     * 取消事实、合同终止和额度销户在同一本地事务中完成，重复请求仅返回首次事实。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RemoteCreditActionVo cancelInstallmentCredit(RemoteCreditCancelBo request) {
+        if (request == null || StringUtils.isBlank(request.getMallOrderNo()) || StringUtils.isBlank(request.getRequestId())) {
+            throw new ServiceException("商城订单号与取消请求号不能为空");
+        }
+        CreditApply apply = applyMapper.lambda()
+            .eq(CreditApply::getMallOrderNo, request.getMallOrderNo()).one();
+        if (apply == null) {
+            return cancelReceipt(request.getRequestId(), "授信申请不存在，无需取消", LocalDateTime.now());
+        }
+        if (StringUtils.isNotBlank(apply.getCancelRequestId())) {
+            if (StringUtils.notEquals(request.getRequestId(), apply.getCancelRequestId())) {
+                throw new ServiceException("同一商城订单的取消请求号不一致");
+            }
+            return cancelReceipt(apply.getCancelRequestId(), apply.getCancelReason(), apply.getCancelTime());
+        }
+
+        CreditContract contract = null;
+        CreditLine line = null;
+        if (GrantBizStatusEnum.EFFECTIVE.getCode().equals(apply.getBizStatus())) {
+            contract = contractMapper.lambda().eq(CreditContract::getApplyId, apply.getApplyId()).one();
+            if (contract == null) {
+                throw new ServiceException("已生效授信的合同不存在");
+            }
+            line = lineMapper.lambda().eq(CreditLine::getCreditContractId, contract.getContractId()).one();
+            if (line == null) {
+                throw new ServiceException("已生效授信的额度账户不存在");
+            }
+            if (line.getUsedAmount() != null && line.getUsedAmount().compareTo(BigDecimal.ZERO) > 0) {
+                throw new ServiceException("授信额度已占用，不允许普通取消");
+            }
+            if (!loanContractService.selectByCreditContractId(contract.getContractId()).isEmpty()) {
+                throw new ServiceException("授信已存在借据，不允许普通取消");
+            }
+        } else if (!GrantBizStatusEnum.APPLYING.getCode().equals(apply.getBizStatus())
+            && !GrantBizStatusEnum.REJECTED.getCode().equals(apply.getBizStatus())) {
+            throw new ServiceException("当前申请状态不允许取消,状态:" + apply.getBizStatus());
+        }
+
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
+        LocalDateTime cancelTime = LocalDateTime.now();
+        apply.setCancelRequestId(request.getRequestId());
+        apply.setCancelTime(cancelTime);
+        apply.setCancelReason(request.getReason());
+        apply.setProcessStatus(ProcessStatusEnum.CANCELED.getCode());
+        apply.setBizStatus(GrantBizStatusEnum.INVALID.getCode());
+        updateApply(apply, fromProcess, fromBiz, "CANCEL_INSTALLMENT_CREDIT", "system", request.getRequestId());
+        if (contract != null) {
+            String contractFrom = contract.getBizStatus();
+            contract.setBizStatus(CreditContractStatusEnum.TERMINATED.getCode());
+            contractMapper.updateById(contract);
+            bizStatusLogService.recordTransition("CREDIT_CONTRACT", contract.getContractId(), contract.getContractNo(),
+                contract.getProcessStatus(), contract.getProcessStatus(), contractFrom, contract.getBizStatus(),
+                "CANCEL_INSTALLMENT_CREDIT", "system", apply.getRiskDecisionId(), request.getRequestId());
+            String lineFrom = line.getBizStatus();
+            line.setBizStatus(CreditLineStatusEnum.CLOSED.getCode());
+            lineMapper.updateById(line);
+            bizStatusLogService.recordTransition("CREDIT_LINE", line.getLineId(), contract.getContractNo(),
+                null, null, lineFrom, line.getBizStatus(),
+                "CANCEL_INSTALLMENT_CREDIT", "system", apply.getRiskDecisionId(), request.getRequestId());
+        }
+        approveLogService.recordRisk("CREDIT", apply.getApplyId(), apply.getApplyNo(), "CREDIT_CANCEL",
+            "system", "CANCEL", "取消请求号=" + request.getRequestId()
+                + ",原因=" + StringUtils.blankToDefault(request.getReason(), "无"), apply.getRiskDecisionId());
+        return cancelReceipt(apply.getCancelRequestId(), apply.getCancelReason(), cancelTime);
+    }
+
+    private RemoteCreditActionVo cancelReceipt(String requestId, String reason, LocalDateTime cancelTime) {
+        RemoteCreditActionVo receipt = new RemoteCreditActionVo();
+        receipt.setActionRequestId(requestId);
+        receipt.setActionType(CANCEL_ACTION_TYPE);
+        receipt.setStatus("SUCCESS");
+        receipt.setReason(reason);
+        receipt.setFinishedTime(cancelTime);
+        return receipt;
     }
 
     /**
@@ -165,6 +276,10 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     @Transactional(rollbackFor = Exception.class)
     public void applyRiskResult(Long applyId, RiskResult result) {
         CreditApply apply = requiredApply(applyId);
+        if (ProcessStatusEnum.CANCELED.getCode().equals(apply.getProcessStatus())
+            || GrantBizStatusEnum.INVALID.getCode().equals(apply.getBizStatus())) {
+            return;
+        }
         RiskResult actual = result != null ? result : RiskResult.technicalFailure(apply.getApplyNo(), "风险结果为空");
         assertDecisionMatches(apply, actual);
         if (Objects.equals(apply.getRiskDecisionId(), actual.getDecisionId())
@@ -176,11 +291,13 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         if (isDuplicate(apply, actual, summary)) {
             return;
         }
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
         fillRiskSummary(apply, actual, summary);
         if ("FAIL".equals(actual.getProcessStatus()) || "FAIL".equals(actual.getRiskResult())) {
             apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
             apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "RISK_TECHNICAL_FAILURE", "risk-system", actual.getEventId());
             recordRisk(apply, "RISK", "RISK_FAIL", summary);
             return;
         }
@@ -188,7 +305,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
             apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
             apply.setRiskReasonSummary("风险响应缺少决策ID");
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "RISK_INVALID_RESPONSE", "risk-system", actual.getEventId());
             recordRisk(apply, "RISK", "RISK_FAIL", "风险响应缺少决策ID");
             return;
         }
@@ -199,7 +316,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             apply.setApproveTime(LocalDateTime.now());
             apply.setApprover("risk-system");
             apply.setApproveOpinion(summary);
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "RISK_FINAL_REJECT", "risk-system", actual.getEventId());
             recordRisk(apply, "RISK", "REJECT", summary);
             mallNotifyService.notifyCreditResult(apply, null, "REJECTED", summary);
             return;
@@ -213,13 +330,13 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             || !Boolean.TRUE.equals(actual.getFinalFlag())) {
             apply.setProcessStatus(ProcessStatusEnum.PROCESSING.getCode());
             apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "RISK_INTERMEDIATE", "risk-system", actual.getEventId());
             recordRisk(apply, "RISK", actual.getRiskResult(), summary);
             return;
         }
         apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-        applyMapper.updateById(apply);
+        updateApply(apply, fromProcess, fromBiz, "RISK_INVALID_RESPONSE", "risk-system", actual.getEventId());
         recordRisk(apply, "RISK", "RISK_FAIL", "风险处理状态、结果与最终标记组合无效");
     }
 
@@ -227,9 +344,11 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         CreditProduct product = productMapper.selectById(apply.getProductId());
         boolean automatic = product != null && "Y".equals(product.getRiskAutoGrant());
         if (!automatic) {
+            String fromProcess = apply.getProcessStatus();
+            String fromBiz = apply.getBizStatus();
             apply.setProcessStatus(ProcessStatusEnum.PROCESSING.getCode());
             apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "RISK_WAIT_MANUAL", "risk-system", risk.getEventId());
             recordRisk(apply, "RISK", "WAIT_MANUAL", "最终风险通过，等待授权人工授信生效");
             return;
         }
@@ -250,6 +369,8 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
 
     private void doApprove(CreditApply apply, CreditApplyBo bo, RiskResult risk, CreditProduct product,
                            BigDecimal approveAmount, Integer approveTerm, BigDecimal approveRate, boolean automatic) {
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
         apply.setApproveAmount(approveAmount);
         apply.setApproveTerm(approveTerm);
         apply.setApproveRate(approveRate);
@@ -258,7 +379,8 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         apply.setApproveTime(LocalDateTime.now());
         apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
         apply.setBizStatus(GrantBizStatusEnum.EFFECTIVE.getCode());
-        applyMapper.updateById(apply);
+        updateApply(apply, fromProcess, fromBiz, automatic ? "RISK_AUTO_GRANT" : "MANUAL_GRANT",
+            bo.getApprover(), risk.getEventId());
 
         CreditContract contract = new CreditContract();
         contract.setContractNo("CC" + IdWorker.getId());
@@ -276,6 +398,9 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         contract.setProcessStatus("SIGNED");
         contract.setBizStatus(CreditContractStatusEnum.EFFECTIVE.getCode());
         contractMapper.insert(contract);
+        bizStatusLogService.recordTransition("CREDIT_CONTRACT", contract.getContractId(), contract.getContractNo(),
+            null, contract.getProcessStatus(), null, contract.getBizStatus(),
+            automatic ? "RISK_AUTO_GRANT" : "MANUAL_GRANT", bo.getApprover(), apply.getRiskDecisionId(), risk.getEventId());
 
         CreditLine line = new CreditLine();
         line.setCreditContractId(contract.getContractId());
@@ -290,6 +415,9 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         line.setExpireDate(apply.getExpireDate());
         line.setBizStatus(CreditLineStatusEnum.NORMAL.getCode());
         lineMapper.insert(line);
+        bizStatusLogService.recordTransition("CREDIT_LINE", line.getLineId(), contract.getContractNo(),
+            null, null, null, line.getBizStatus(), automatic ? "RISK_AUTO_GRANT" : "MANUAL_GRANT",
+            bo.getApprover(), apply.getRiskDecisionId(), risk.getEventId());
 
         String opinion = "建议额度=" + risk.getSuggestAmount() + ",批准额度=" + approveAmount
             + ",建议利率=" + risk.getRate() + ",批准利率=" + approveRate
@@ -300,14 +428,26 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     }
 
     private void blockApproval(CreditApply apply, CreditApplyBo bo, String error, RiskResult risk) {
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
         apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
         apply.setApproveOpinion(error);
         if (bo != null) {
             apply.setApprover(bo.getApprover());
         }
-        applyMapper.updateById(apply);
+        updateApply(apply, fromProcess, fromBiz, "PRODUCT_CONSTRAINT_REJECT",
+            bo != null ? bo.getApprover() : "risk-system", risk != null ? risk.getEventId() : null);
         recordRisk(apply, "PRODUCT_CONSTRAINT", "CONSTRAINT_REJECT", error);
+    }
+
+    private void updateApply(CreditApply apply, String fromProcess, String fromBiz,
+                             String action, String operator, String eventId) {
+        applyMapper.updateById(apply);
+        bizStatusLogService.recordTransition("CREDIT", apply.getApplyId(), apply.getApplyNo(),
+            fromProcess, apply.getProcessStatus(), fromBiz, apply.getBizStatus(),
+            action, eventId != null && eventId.startsWith("RECONCILE:") ? "snail-job" : operator,
+            apply.getRiskDecisionId(), eventId);
     }
 
     private CreditApply requiredApply(Long applyId) {

@@ -7,6 +7,7 @@ import java.util.Locale;
  */
 public enum StrategyNodeType {
     RULE_SET,
+    LIST,
     DECISION_TABLE,
     SCORECARD,
     MODEL,

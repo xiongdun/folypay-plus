@@ -10,6 +10,7 @@ import com.folypay.credit.domain.CreditRiskAction;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
 import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.mapper.CreditRiskActionMapper;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICollectionRecordService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditRiskActionService;
@@ -35,6 +36,7 @@ public class CreditRiskActionServiceImpl implements ICreditRiskActionService {
     private final ICreditLineService lineService;
     private final ICollectionRecordService collectionRecordService;
     private final JsonMapper jsonMapper;
+    private final IBizStatusLogService bizStatusLogService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -75,6 +77,9 @@ public class CreditRiskActionServiceImpl implements ICreditRiskActionService {
         action.setRejectReason(receipt.getReason());
         action.setResponsePayload(jsonMapper.writeValueAsString(receipt));
         actionMapper.updateById(action);
+        bizStatusLogService.recordTransition("POSTLOAN_ACTION", action.getCreditActionId(), action.getActionRequestId(),
+            "PROCESSING", action.getActionStatus(), "PROCESSING", action.getActionStatus(),
+            command.getActionType(), "risk-system", null, command.getActionRequestId());
         return receipt;
     }
 

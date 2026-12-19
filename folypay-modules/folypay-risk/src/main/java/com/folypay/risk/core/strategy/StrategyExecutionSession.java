@@ -26,6 +26,16 @@ public final class StrategyExecutionSession {
         return primary.releaseId();
     }
 
+    /** 本次决策开始即固定的策略版本ID。 */
+    public Long strategyVersionId() {
+        return primary.strategyVersionId();
+    }
+
+    /** 本次决策开始即固定的策略版本号。 */
+    public String strategyVersion() {
+        return primary.strategyVersion();
+    }
+
     /** 本次决策开始即固定的编译制品哈希。 */
     public String artifactHash() {
         return primary.artifactHash();

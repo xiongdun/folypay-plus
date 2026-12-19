@@ -9,6 +9,8 @@ import com.folypay.risk.core.rule.LogicalOperator;
 import com.folypay.risk.core.rule.ValueType;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
+
+import java.math.BigDecimal;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
@@ -55,6 +57,7 @@ public class StrategyDefinitionCodec {
         try {
             Map<String, Object> root = jsonMapper.readValue(content, new TypeReference<>() {
             });
+            root = decimalValues(root);
             List<StrategyNode> nodes = new ArrayList<>();
             for (Map<String, Object> item : mapList(root.get("nodes"))) {
                 nodes.add(new StrategyNode(text(item.get("nodeId")), text(item.get("nodeType")),
@@ -63,7 +66,7 @@ public class StrategyDefinitionCodec {
             List<StrategyEdge> edges = new ArrayList<>();
             for (Map<String, Object> item : mapList(root.get("edges"))) {
                 edges.add(new StrategyEdge(text(item.get("fromNodeId")), text(item.get("toNodeId")),
-                    condition(item.get("condition"))));
+                    parseCondition(item.get("condition"))));
             }
             return new StrategyDefinition(text(root.get("strategyId")), text(root.get("version")),
                 text(root.get("entryNodeId")), nodes, edges);
@@ -79,12 +82,18 @@ public class StrategyDefinitionCodec {
             edge.condition() == null ? null : ConditionCanonicalizer.canonicalize(edge.condition()));
     }
 
-    private Condition condition(Object value) {
+    /** 解析策略节点或边中的受约束结构化条件。 */
+    public Condition parseCondition(Object value) {
         if (value == null) {
             return null;
         }
         Map<String, Object> document = objectMap(value);
         String kind = text(document.get("kind"));
+        if (kind == null && document.get("variableCode") != null) {
+            kind = "COMPARISON";
+        } else if (kind == null && document.get("children") != null) {
+            kind = "LOGICAL";
+        }
         if ("COMPARISON".equals(kind)) {
             return new ComparisonCondition(text(document.get("variableCode")),
                 ValueType.valueOf(text(document.get("valueType"))),
@@ -93,11 +102,32 @@ public class StrategyDefinitionCodec {
         if ("LOGICAL".equals(kind)) {
             List<Condition> children = new ArrayList<>();
             for (Object child : objectList(document.get("children"))) {
-                children.add(condition(child));
+                children.add(parseCondition(child));
             }
             return new LogicalCondition(LogicalOperator.valueOf(text(document.get("operator"))), children);
         }
         throw new StrategyValidationException("未知条件类型: " + kind);
+    }
+
+    private Map<String, Object> decimalValues(Map<String, Object> source) {
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        source.forEach((key, value) -> result.put(key, decimalValue(value)));
+        return result;
+    }
+
+    private Object decimalValue(Object value) {
+        if (value instanceof Double || value instanceof Float) {
+            return new BigDecimal(value.toString());
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> result = new java.util.LinkedHashMap<>();
+            map.forEach((key, nested) -> result.put(key.toString(), decimalValue(nested)));
+            return result;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(this::decimalValue).toList();
+        }
+        return value;
     }
 
     private String text(Object value) {

@@ -49,7 +49,10 @@ final class VariableValueConverter {
             return new BigDecimal(text.trim());
         }
         if (value instanceof Float || value instanceof Double) {
-            throw new IllegalArgumentException("NUMBER 不接受二进制浮点数");
+            return BigDecimal.valueOf(((Number) value).doubleValue());
+        }
+        if (value instanceof Number) {
+            return new BigDecimal(value.toString());
         }
         throw new IllegalArgumentException("不是十进制数值");
     }

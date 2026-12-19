@@ -38,6 +38,7 @@
     "jsencrypt": "3.5.4",
     "nprogress": "0.2.0",
     "pinia": "4.1.0",
+    "qrcode": "^1.5.4",
     "vue": "3.5.44",
     "vue-cropper": "1.1.4",
     "vue-i18n": "11.4.16",
@@ -50,6 +51,7 @@
   "devDependencies": {
     "@types/node": "^26.6.5",
     "@types/nprogress": "0.2.3",
+    "@types/qrcode": "^1.5.6",
     "@unocss/preset-attributify": "66.11.0",
     "@unocss/preset-wind3": "66.11.0",
     "@vitejs/plugin-vue": "^6.0.10",

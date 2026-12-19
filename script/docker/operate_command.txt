@@ -6,7 +6,7 @@ docker stop 容器id
 docker rm xxx 移除容器
 docker image prune -f  清理悬空/无用镜像（可选）
 docker build -t folypay-gateway:1.0.0 . 构建镜像
-
+docker build -t folypay-system:1.0.0 .
 docker run -d \
   --name folypay-gateway \
   -p 9200:9200 \
@@ -19,3 +19,26 @@ docker run -d \
 
 风控中心
 ：客户准入、授信准入、额度定价、反欺诈。
+docker run -d \
+  --name folypay-system \
+  -p 9220:9220 \
+  -v /folypay/system/logs:/folypay/system/logs \
+  -v /folypay/system/temp:/folypay/system/temp \
+  --restart always \
+  folypay-system:1.0.0
+
+docker run -d \
+  --name folypay-auth \
+  -p 9210:9210 \
+  -v /folypay/auth/logs:/folypay/auth/logs \
+  -v /folypay/auth/temp:/folypay/auth/temp \
+  --restart always \
+  folypay-auth:1.0.0
+
+docker run -d \
+  --name folypay-gateway \
+  -p 9200:9200 \
+  -v /folypay/gateway/logs:/folypay/gateway/logs \
+  -v /folypay/gateway/temp:/folypay/gateway/temp \
+  --restart always \
+  folypay-gateway:1.0.0

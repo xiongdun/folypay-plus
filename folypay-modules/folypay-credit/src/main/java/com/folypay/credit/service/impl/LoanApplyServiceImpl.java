@@ -31,6 +31,8 @@ import com.folypay.credit.enums.LoanBizStatusEnum;
 import com.folypay.credit.enums.LoanContractStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
 import com.folypay.credit.enums.ProductStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
@@ -39,6 +41,7 @@ import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IApproveLogService;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ILoanApplyService;
@@ -76,6 +79,8 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
     private final IApproveLogService approveLogService;
     private final ICreditOutboxEventService outboxEventService;
     private final MallNotifyService mallNotifyService;
+    private final CreditFlowChainExecutor flowChainExecutor;
+    private final IBizStatusLogService bizStatusLogService;
 
     @Override
     public PageResult<LoanApplyVo> selectPageApplyList(LoanApplyBo bo, PageQuery pageQuery) {
@@ -109,12 +114,22 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
         apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
         applyMapper.insert(apply);
+        bizStatusLogService.recordTransition("LOAN", apply.getLoanApplyId(), apply.getApplyNo(),
+            null, apply.getProcessStatus(), null, apply.getBizStatus(),
+            "LOAN_INTAKE", bo.getApprover(), null, bo.getPartnerReqNo());
     }
 
     @Override
     public void updateApply(LoanApplyBo bo) {
+        LoanApply before = requiredApply(bo.getLoanApplyId());
         LoanApply apply = MapstructUtils.convert(bo, LoanApply.class);
         applyMapper.updateById(apply);
+        if (!Objects.equals(before.getProcessStatus(), apply.getProcessStatus())
+            || !Objects.equals(before.getBizStatus(), apply.getBizStatus())) {
+            bizStatusLogService.recordTransition("LOAN", apply.getLoanApplyId(), apply.getApplyNo(),
+                before.getProcessStatus(), apply.getProcessStatus(), before.getBizStatus(), apply.getBizStatus(),
+                "LOAN_UPDATE", bo.getApprover(), before.getRiskDecisionId(), null);
+        }
     }
 
     @Override
@@ -136,6 +151,14 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         if (StringUtils.notEquals(LoanBizStatusEnum.APPLYING.getCode(), apply.getBizStatus())) {
             throw new ServiceException("当前申请状态不允许审批,状态:" + apply.getBizStatus());
         }
+        CreditFlowContext flowContext = new CreditFlowContext();
+        flowContext.setBizType("LOAN");
+        flowContext.setBizId(apply.getLoanApplyId());
+        flowContext.setBizNo(apply.getApplyNo());
+        flowContext.setLoanApply(apply);
+        flowContext.setCreditLine(lineMapper.selectById(apply.getLineId()));
+        flowContext.setProduct(productMapper.selectById(apply.getProductId()));
+        flowChainExecutor.execute(CreditFlowChainExecutor.LOAN_CHAIN, flowContext);
         RiskResult result;
         try {
             if (apply.getRiskDecisionId() != null || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
@@ -157,6 +180,13 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         bo.setLoanApplyId(loanApplyId);
         bo.setApprover("risk-system");
         routeRiskResult(apply, bo, result);
+        if (isMallApply(apply) && LoanBizStatusEnum.TO_DISBURSE.getCode().equals(apply.getBizStatus())) {
+            disburse(loanApplyId);
+        }
+    }
+
+    private boolean isMallApply(LoanApply apply) {
+        return "MALL".equals(apply.getApplyChannel());
     }
 
     private void routeRiskResult(LoanApply apply, LoanApplyBo bo, RiskResult result) {
@@ -172,16 +202,18 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         if (isDuplicate(apply, actual, summary)) {
             return;
         }
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
         fillRiskSummary(apply, actual, summary);
         if ("FAIL".equals(actual.getProcessStatus()) || "FAIL".equals(actual.getRiskResult())) {
             apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
             apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_TECHNICAL_FAILURE", "risk-system", actual.getEventId());
             recordRisk(apply, "LOAN_RISK", "RISK_FAIL", summary);
             return;
         }
         if (actual.getDecisionId() == null) {
-            blockRiskRoute(apply, "风险响应缺少决策ID");
+            blockRiskRoute(apply, "风险响应缺少决策ID", actual.getEventId());
             return;
         }
         if ("REJECT".equals(actual.getRiskResult()) && Boolean.TRUE.equals(actual.getFinalFlag())
@@ -191,15 +223,18 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             apply.setApprover("risk-system");
             apply.setApproveTime(LocalDateTime.now());
             apply.setApproveOpinion(summary);
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_FINAL_REJECT", "risk-system", actual.getEventId());
             recordRisk(apply, "LOAN_RISK", "REJECT", summary);
+            if (isMallApply(apply)) {
+                mallNotifyService.notifyLoanResult(apply, null, "REJECTED", summary);
+            }
             return;
         }
         if ("PASS".equals(actual.getRiskResult()) && Boolean.TRUE.equals(actual.getFinalFlag())
             && ProcessStatusEnum.SUCCESS.getCode().equals(actual.getProcessStatus())) {
             String error = validateCurrentBusiness(apply);
             if (error != null) {
-                blockRiskRoute(apply, error);
+                blockRiskRoute(apply, error, actual.getEventId());
                 return;
             }
             apply.setApprover(StringUtils.blankToDefault(bo.getApprover(), "risk-system"));
@@ -207,7 +242,8 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             apply.setApproveTime(LocalDateTime.now());
             apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
             apply.setBizStatus(LoanBizStatusEnum.TO_DISBURSE.getCode());
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_FINAL_PASS",
+                StringUtils.blankToDefault(bo.getApprover(), "risk-system"), actual.getEventId());
             recordRisk(apply, "LOAN_RISK", "APPROVE", "最终风险通过，进入待放款");
             return;
         }
@@ -215,11 +251,11 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             || !Boolean.TRUE.equals(actual.getFinalFlag())) {
             apply.setProcessStatus(ProcessStatusEnum.PROCESSING.getCode());
             apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
-            applyMapper.updateById(apply);
+            updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_INTERMEDIATE", "risk-system", actual.getEventId());
             recordRisk(apply, "LOAN_RISK", actual.getRiskResult(), summary);
             return;
         }
-        blockRiskRoute(apply, "风险处理状态、结果与最终标记组合无效");
+        blockRiskRoute(apply, "风险处理状态、结果与最终标记组合无效", actual.getEventId());
     }
 
     /**
@@ -242,8 +278,24 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
                 "放款前状态变化或关联校验失败:" + validationError, apply.getRiskDecisionId());
             throw new ServiceException(validationError);
         }
-
-        lineService.occupy(apply.getLineId(), apply.getLoanAmount(), "用信放款", "LOAN", apply.getApplyNo());
+        int claimed = applyMapper.update(null,
+            com.baomidou.mybatisplus.core.toolkit.Wrappers.<LoanApply>lambdaUpdate()
+                .set(LoanApply::getProcessStatus, ProcessStatusEnum.PROCESSING.getCode())
+                .eq(LoanApply::getLoanApplyId, loanApplyId)
+                .eq(LoanApply::getBizStatus, LoanBizStatusEnum.TO_DISBURSE.getCode()));
+        if (claimed == 0) {
+            LoanApply current = requiredApply(loanApplyId);
+            if (LoanBizStatusEnum.DISBURSED.getCode().equals(current.getBizStatus())) {
+                return;
+            }
+            throw new ServiceException("放款正在处理或状态已变化");
+        }
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
+        apply.setProcessStatus(ProcessStatusEnum.PROCESSING.getCode());
+        bizStatusLogService.recordTransition("LOAN", apply.getLoanApplyId(), apply.getApplyNo(),
+            fromProcess, apply.getProcessStatus(), fromBiz, apply.getBizStatus(), "DISBURSE_START", "system",
+            apply.getRiskDecisionId(), StringUtils.blankToDefault(apply.getLoanRequestId(), apply.getPartnerReqNo()));
 
         CreditProduct product = productMapper.selectById(apply.getProductId());
         LoanContract contract = new LoanContract();
@@ -261,16 +313,26 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         contract.setLoanTerm(apply.getLoanTerm());
         contract.setDisburseTime(LocalDateTime.now());
         contract.setDisburseChannel("SPEI");
-        contract.setDisburseTransNo("SIM" + IdWorker.getId());
         contract.setPartnerReqNo(apply.getPartnerReqNo());
         contract.setProcessStatus("DISBURSED");
         contract.setBizStatus(LoanContractStatusEnum.REPAYING.getCode());
 
-        RepayPlanResult plan = repayPlanEngine.generate(contract, product.getTaxRate(), product.getFeeRate());
-        contract.setTotalInterest(plan.getTotalInterest());
-        contract.setTotalTax(plan.getTotalTax());
-        contract.setTotalAmount(plan.getTotalAmount());
+        CreditFlowContext flowContext = new CreditFlowContext();
+        flowContext.setBizType("DISBURSE");
+        flowContext.setBizId(apply.getLoanApplyId());
+        flowContext.setBizNo(apply.getApplyNo());
+        flowContext.setLoanApply(apply);
+        flowContext.setLoanContract(contract);
+        flowContext.setCreditLine(lineMapper.selectById(apply.getLineId()));
+        flowContext.setProduct(product);
+        flowChainExecutor.execute(CreditFlowChainExecutor.DISBURSE_CHAIN, flowContext);
+        if (!(flowContext.getResult() instanceof RepayPlanResult plan)) {
+            throw new ServiceException("放款链未生成有效还款计划");
+        }
         loanContractMapper.insert(contract);
+        bizStatusLogService.recordTransition("LOAN_CONTRACT", contract.getLoanContractId(), contract.getBillNo(),
+            null, contract.getProcessStatus(), null, contract.getBizStatus(), "DISBURSE_SUCCESS", "system",
+            apply.getRiskDecisionId(), StringUtils.blankToDefault(apply.getLoanRequestId(), apply.getPartnerReqNo()));
 
         plan.getSchedules().forEach(schedule -> {
             schedule.setLoanContractId(contract.getLoanContractId());
@@ -279,33 +341,30 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
 
         apply.setBizStatus(LoanBizStatusEnum.DISBURSED.getCode());
         apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
-        applyMapper.updateById(apply);
+        updateApply(apply, ProcessStatusEnum.PROCESSING.getCode(), LoanBizStatusEnum.TO_DISBURSE.getCode(),
+            "DISBURSE_SUCCESS", "system", StringUtils.blankToDefault(apply.getLoanRequestId(), apply.getPartnerReqNo()));
         outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.loanDisbursed(contract));
         mallNotifyService.notifyLoanResult(apply, contract.getBillNo(), "SUCCESS", "放款成功");
     }
 
     /**
-     * 商城分期用信受理: 按授信合同与商城订单号幂等创建用信申请并触发审批。
+     * 商城分期用信受理: 按商城订单号与用信请求号幂等创建申请，最终通过后继续放款。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public RemoteLoanApplyVo applyLoan(RemoteLoanApplyBo request) {
-        // 1. 幂等: 同一商城订单重复用信返回首次受理结果
+        validateLoanRequest(request);
         LoanApply exist = applyMapper.lambda()
             .eq(LoanApply::getPartnerReqNo, request.getMallOrderNo()).one();
         if (exist != null) {
-            LoanContract existContract = loanContractMapper.lambda()
-                .eq(LoanContract::getLoanApplyId, exist.getLoanApplyId()).one();
-            RemoteLoanApplyVo duplicated = new RemoteLoanApplyVo();
-            duplicated.setLoanApplyId(exist.getLoanApplyId());
-            duplicated.setBillNo(existContract != null ? existContract.getBillNo() : null);
-            duplicated.setDuplicated(true);
-            duplicated.setStatus("DUPLICATE");
-            duplicated.setMessage("重复用信,返回首次受理结果");
-            return duplicated;
+            validateRepeatedRequest(request, exist);
+            if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(exist.getBizStatus())) {
+                disburse(exist.getLoanApplyId());
+                exist = requiredApply(exist.getLoanApplyId());
+            }
+            return toRemoteResult(exist, true);
         }
 
-        // 2. 按授信合同编号定位合同与额度账户
         CreditContract contract = creditContractMapper.lambda()
             .eq(CreditContract::getContractNo, request.getCreditContractNo()).one();
         if (contract == null) {
@@ -318,7 +377,6 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         }
         CreditProduct product = productMapper.selectById(contract.getProductId());
 
-        // 3. 创建用信申请
         LoanApply apply = new LoanApply();
         apply.setApplyNo("LA" + IdWorker.getId());
         apply.setCreditContractId(contract.getContractId());
@@ -333,21 +391,92 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         apply.setPurpose("分期购买");
         apply.setApplyChannel("MALL");
         apply.setPartnerReqNo(request.getMallOrderNo());
+        apply.setLoanRequestId(request.getLoanRequestId());
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
         apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
         applyMapper.insert(apply);
+        bizStatusLogService.recordTransition("LOAN", apply.getLoanApplyId(), apply.getApplyNo(),
+            null, apply.getProcessStatus(), null, apply.getBizStatus(), "MALL_LOAN_INTAKE", "mall",
+            null, request.getLoanRequestId());
 
-        // 4. 触发用信审批(风险), 通过后进入待放款
         LoanApplyBo bo = new LoanApplyBo();
         bo.setLoanApplyId(apply.getLoanApplyId());
         approve(bo);
+        apply = requiredApply(apply.getLoanApplyId());
+        if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(apply.getBizStatus())) {
+            disburse(apply.getLoanApplyId());
+            apply = requiredApply(apply.getLoanApplyId());
+        }
+        return toRemoteResult(apply, false);
+    }
 
-        RemoteLoanApplyVo vo = new RemoteLoanApplyVo();
-        vo.setLoanApplyId(apply.getLoanApplyId());
-        vo.setDuplicated(false);
-        vo.setStatus("ACCEPTED");
-        vo.setMessage("用信受理成功");
-        return vo;
+    @Override
+    public RemoteLoanApplyVo getLoanApply(String mallOrderNo, String loanRequestId) {
+        if (StringUtils.isBlank(mallOrderNo) || StringUtils.isBlank(loanRequestId)) {
+            throw new ServiceException("商城订单号与用信请求号不能为空");
+        }
+        LoanApply apply = applyMapper.lambda()
+            .eq(LoanApply::getPartnerReqNo, mallOrderNo)
+            .eq(LoanApply::getLoanRequestId, loanRequestId).one();
+        if (apply == null) {
+            RemoteLoanApplyVo notFound = new RemoteLoanApplyVo();
+            notFound.setLoanRequestId(loanRequestId);
+            notFound.setStatus("NOT_FOUND");
+            notFound.setDuplicated(false);
+            notFound.setMessage("用信申请不存在");
+            return notFound;
+        }
+        return toRemoteResult(apply, false);
+    }
+
+    private void validateLoanRequest(RemoteLoanApplyBo request) {
+        if (request == null || StringUtils.isBlank(request.getCreditContractNo())
+            || StringUtils.isBlank(request.getMallOrderNo()) || StringUtils.isBlank(request.getLoanRequestId())) {
+            throw new ServiceException("授信合同号、商城订单号与用信请求号不能为空");
+        }
+        if (request.getLoanAmount() == null || request.getLoanAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException("用信金额必须大于零");
+        }
+        if (request.getTerm() == null || request.getTerm() <= 0) {
+            throw new ServiceException("用信期数必须大于零");
+        }
+    }
+
+    private void validateRepeatedRequest(RemoteLoanApplyBo request, LoanApply exist) {
+        if (StringUtils.notEquals(request.getLoanRequestId(), exist.getLoanRequestId())
+            || exist.getLoanAmount() == null || request.getLoanAmount().compareTo(exist.getLoanAmount()) != 0
+            || !Objects.equals(request.getTerm(), exist.getLoanTerm())) {
+            throw new ServiceException("同一商城订单的用信请求号、金额或期数不一致");
+        }
+        CreditContract contract = creditContractMapper.selectById(exist.getCreditContractId());
+        if (contract == null || StringUtils.notEquals(request.getCreditContractNo(), contract.getContractNo())) {
+            throw new ServiceException("同一商城订单的授信合同不一致");
+        }
+    }
+
+    private RemoteLoanApplyVo toRemoteResult(LoanApply apply, boolean duplicated) {
+        LoanContract contract = loanContractMapper.lambda()
+            .eq(LoanContract::getLoanApplyId, apply.getLoanApplyId()).one();
+        RemoteLoanApplyVo result = new RemoteLoanApplyVo();
+        result.setLoanApplyId(apply.getLoanApplyId());
+        result.setApplyNo(apply.getApplyNo());
+        result.setLoanRequestId(apply.getLoanRequestId());
+        result.setProcessStatus(apply.getProcessStatus());
+        result.setBizStatus(apply.getBizStatus());
+        result.setDuplicated(duplicated);
+        if (contract != null) {
+            result.setStatus("SUCCESS");
+            result.setBillNo(contract.getBillNo());
+            result.setMessage("放款成功");
+        } else if (LoanBizStatusEnum.REJECTED.getCode().equals(apply.getBizStatus())) {
+            result.setStatus("REJECTED");
+            result.setMessage(StringUtils.blankToDefault(apply.getApproveOpinion(), "用信审批拒绝"));
+        } else {
+            result.setStatus("ACCEPTED");
+            result.setMessage(ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())
+                ? "用信处理失败,等待恢复" : "用信已受理,等待最终处理结果");
+        }
+        return result;
     }
 
     private String validateCurrentBusiness(LoanApply apply) {
@@ -427,6 +556,15 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         return null;
     }
 
+    private void updateApply(LoanApply apply, String fromProcess, String fromBiz,
+                             String action, String operator, String eventId) {
+        applyMapper.updateById(apply);
+        bizStatusLogService.recordTransition("LOAN", apply.getLoanApplyId(), apply.getApplyNo(),
+            fromProcess, apply.getProcessStatus(), fromBiz, apply.getBizStatus(),
+            action, eventId != null && eventId.startsWith("RECONCILE:") ? "snail-job" : operator,
+            apply.getRiskDecisionId(), eventId);
+    }
+
     private LoanApply requiredApply(Long loanApplyId) {
         LoanApply apply = applyMapper.selectById(loanApplyId);
         if (apply == null) {
@@ -435,11 +573,13 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         return apply;
     }
 
-    private void blockRiskRoute(LoanApply apply, String error) {
+    private void blockRiskRoute(LoanApply apply, String error, String eventId) {
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
         apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
         apply.setApproveOpinion(error);
-        applyMapper.updateById(apply);
+        updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_ROUTE_BLOCK", "risk-system", eventId);
         recordRisk(apply, "LOAN_RISK", "RISK_FAIL", error);
     }
 

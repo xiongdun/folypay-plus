@@ -130,6 +130,24 @@ class ResourceIntegrationConfigTest {
         }
     }
 
+    @Test
+    void installmentUploadUsesExternalizedEncryptionAndControlledCustomerEndpoint() throws Exception {
+        String yaml = readProjectFile("script/config/nacos/folypay-resource.yml");
+        assertTrue(yaml.contains("encryption-key: ${RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY:}"));
+        assertFalse(yaml.contains("RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY:change"));
+
+        String controller = readProjectFile(
+            "folypay-modules/folypay-resource/src/main/java/com/folypay/resource/controller/AppInstallmentFileController.java");
+        String service = readProjectFile(
+            "folypay-modules/folypay-resource/src/main/java/com/folypay/resource/service/AppInstallmentFileService.java");
+        assertTrue(controller.contains("@SaCheckLogin"));
+        assertTrue(controller.contains("LoginHelper.getUserId()"));
+        assertFalse(controller.contains("@SaCheckPermission(\"system:oss:upload\")"));
+        assertFalse(controller.contains("@RequestParam Long customerId"));
+        assertFalse(service.contains("log.info"));
+        assertFalse(service.contains("log.debug"));
+    }
+
     private void assertExternalizedProperty(String yaml, String section, String key, String environmentVariable) {
         int sectionStart = yaml.indexOf("    " + section + ":");
         assertTrue(sectionStart >= 0, "缺少配置段: " + section);

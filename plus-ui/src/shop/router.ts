@@ -60,6 +60,24 @@ export const shopRoutes: RouteRecordRaw[] = [
         meta: { requiresAuth: true }
       },
       {
+        path: 'installments',
+        name: 'ShopInstallments',
+        component: () => import('@/shop/installment/views/list.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
+        path: 'installment/:orderNo',
+        name: 'ShopInstallmentEntry',
+        component: () => import('@/shop/installment/views/journey.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
+        path: 'installment/:orderNo/:step(draft|identity|risk|plan|contract|progress|unknown)',
+        name: 'ShopInstallmentJourney',
+        component: () => import('@/shop/installment/views/journey.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
         path: 'account',
         name: 'ShopAccount',
         component: () => import('@/shop/views/account.vue'),

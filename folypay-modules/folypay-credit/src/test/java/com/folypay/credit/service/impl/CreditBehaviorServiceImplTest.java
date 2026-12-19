@@ -25,6 +25,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -255,6 +256,16 @@ class CreditBehaviorServiceImplTest {
         assertEquals("LOCATION_GRID", item.getHashType());
         String expected = new HMac(HmacAlgorithm.HmacSHA256, HASH_KEY.getBytes(StandardCharsets.UTF_8)).digestHex("19.433,-99.133");
         assertEquals(expected, item.getHashValue());
+    }
+
+    @Test
+    void testEncryptionFailureDoesNotLeakSensitiveConfiguration() {
+        String secret = "invalid-secret-key-visible";
+        ServiceException error = assertThrows(ServiceException.class, () -> ReflectionTestUtils.invokeMethod(
+            service, "encrypt", CONTACTS.getBytes(StandardCharsets.UTF_8), secret));
+
+        assertFalse(error.getMessage().contains(secret));
+        assertEquals("行为数据加密配置或处理失败", error.getMessage());
     }
 
     @Test

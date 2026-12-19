@@ -152,6 +152,11 @@ public class CreditCustomer extends BaseEntity {
     private String kycLevel;
 
     /**
+     * 当前申请全部必需身份验证通过的完成时间
+     */
+    private LocalDateTime kycCompletedTime;
+
+    /**
      * INE证件正面照
      */
     private String ineFrontUrl;

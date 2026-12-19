@@ -1,0 +1,403 @@
+import type { AxiosPromise } from '@/utils/api-types';
+
+/** 与 mall InstallmentJourneyStepEnum 完全一致。 */
+export type InstallmentStep =
+  | 'DRAFT'
+  | 'SUBMITTING'
+  | 'IDENTITY'
+  | 'RISK'
+  | 'SUPPLEMENT'
+  | 'PLAN'
+  | 'CONTRACT'
+  | 'DELIVERY'
+  | 'DISBURSEMENT'
+  | 'REPAYMENT'
+  | 'COMPLETED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'UNKNOWN';
+export type InstallmentDraftSection = 'PERSONAL' | 'ADDRESS' | 'EMPLOYMENT' | 'CONTACTS' | 'BANK' | 'DOCUMENTS' | 'CONSENTS';
+export type RiskDecision = 'PASS' | 'REJECT' | 'MANUAL' | 'SUPPLEMENT' | 'PROCESSING' | 'TECHNICAL_FAILURE';
+export type VerificationStatus = 'PROCESSING' | 'PENDING_REVIEW' | 'PASS' | 'REJECT' | 'TECHNICAL_FAILURE' | 'EXPIRED';
+export type VerificationType = 'OCR' | 'LIVENESS' | 'FACE_MATCH';
+export type InstallmentAction =
+  | 'SAVE_DRAFT'
+  | 'SUBMIT_PROFILE'
+  | 'START_IDENTITY'
+  | 'QUERY_IDENTITY'
+  | 'RECOVER_IDENTITY'
+  | 'QUERY_RISK'
+  | 'SUBMIT_SUPPLEMENT'
+  | 'CONFIRM_PLAN'
+  | 'SIGN_CONTRACT'
+  | 'REVISE_CONTRACT'
+  | 'REVOKE_CONSENT'
+  | 'VIEW_CONTRACT'
+  | 'VIEW_ORDER'
+  | 'QUERY_LOAN'
+  | 'VIEW_REPAYMENT'
+  | 'RETRY_QUERY';
+
+export interface CustomerBasicInfo {
+  documentType: string;
+  documentNumber: string;
+  customerName: string;
+  curp: string;
+  rfc: string;
+  ine: string;
+  gender: string;
+  birthday: string;
+  nationality: string;
+  birthState: string;
+  maritalStatus: string;
+  dependents?: number;
+  educationLevel: string;
+  mobile: string;
+  email: string;
+  lang: string;
+}
+
+export interface AddressInfo {
+  addressType: string;
+  state: string;
+  municipality: string;
+  colonia: string;
+  street: string;
+  numExterior: string;
+  numInterior: string;
+  postalCode: string;
+  reference: string;
+  yearsAtAddress?: number;
+  residenceType: string;
+}
+
+export interface EmploymentInfo {
+  employmentType: string;
+  employerName: string;
+  employerRfc: string;
+  occupation: string;
+  industry: string;
+  monthlyIncome?: number;
+  incomeProofType: string;
+  seniorityMonths?: number;
+  payFrequency: string;
+  companyAddress: string;
+  companyPhone: string;
+}
+
+export interface BankInfo {
+  clabe: string;
+  bankCode: string;
+  bankName: string;
+  accountType: string;
+  debitCardNo: string;
+}
+
+export interface ContactInfo {
+  contactRole: string;
+  firstName: string;
+  paternalSurname: string;
+  maternalSurname: string;
+  relationship: string;
+  mobile: string;
+  alternatePhone: string;
+  yearsKnown?: number;
+  informed: boolean;
+}
+
+export interface FinanceInfo {
+  financeType: string;
+  category: string;
+  amount?: number;
+  frequency: string;
+  institution: string;
+  balance?: number;
+  remainingTerm?: number;
+  proofType: string;
+}
+
+/** 与 credit DocumentInfo 对齐，只接受资源服务控制的 oss:// 引用。 */
+export interface InstallmentDocument {
+  docType: 'INE_FRONT' | 'INE_BACK' | 'CURP' | 'ADDRESS_PROOF' | 'INCOME_PROOF' | 'SELFIE' | 'BANK_CARD';
+  fileUrl: string;
+  qualityScore?: number;
+  /** 受控上传回执；只随草稿恢复，正式 DocumentInfo 提交前会剔除这两个扩展字段。 */
+  evidenceSha256?: string;
+  documentHash?: string;
+}
+
+export interface InstallmentFileReceipt {
+  evidenceResourceRef: string;
+  evidenceSha256: string;
+  documentHash: string;
+  evidenceType: 'DOCUMENT_FRONT' | 'DOCUMENT_BACK' | 'LIVENESS' | 'FACE' | 'SIGNATURE'
+    | 'INCOME_DOCUMENT' | 'IDENTITY_DOCUMENT' | 'ADDRESS_DOCUMENT' | 'EMPLOYMENT_DOCUMENT' | 'OTHER_SUPPLEMENT';
+  size: number;
+}
+
+export interface ConsentInfo {
+  consentType: string;
+  noticeVersion: string;
+  consentMethod: 'TACIT' | 'EXPRESS' | 'EXPRESS_WRITTEN';
+  evidence?: string;
+  consentTime: string;
+}
+
+export interface InstallmentApplicationData {
+  customerInfo: CustomerBasicInfo;
+  addresses: AddressInfo[];
+  employments: EmploymentInfo[];
+  banks: BankInfo[];
+  contacts: ContactInfo[];
+  finances: FinanceInfo[];
+  documents: InstallmentDocument[];
+  consents: ConsentInfo[];
+}
+
+export interface InstallmentDraft {
+  orderId: number;
+  section: InstallmentDraftSection;
+  content: string;
+  version: number;
+  readOnly: boolean;
+  updateTime?: string;
+}
+
+export interface InstallmentOcrField {
+  fieldName: string;
+  fieldValue: string;
+  confidence?: number;
+}
+
+export interface InstallmentVerification {
+  verificationRequestId: string;
+  mallOrderNo: string;
+  creditApplyNo: string;
+  verificationType: VerificationType;
+  status: VerificationStatus;
+  provider?: string;
+  score?: number;
+  threshold?: number;
+  thresholdVersion?: string;
+  providerVersion?: string;
+  manualReviewStatus?: string;
+  validFlag?: string;
+  duplicated?: boolean;
+  kycStatus?: string;
+  failureCode?: string;
+  ocrFields: InstallmentOcrField[];
+  expireTime?: string;
+  completedTime?: string;
+  version?: number;
+}
+
+export interface InstallmentSupplement {
+  itemCode: string;
+  dueTime?: string;
+  status: string;
+  expired: boolean;
+}
+
+export interface RepaymentScheduleItem {
+  period: number;
+  dueDate: string;
+  principal: number;
+  interest: number;
+  fee: number;
+  tax: number;
+  overdueFee?: number;
+  paidPrincipal?: number;
+  paidInterest?: number;
+  paidFee?: number;
+  paidTax?: number;
+  remainAmount: number;
+  bizStatus: string;
+  settleDate?: string;
+}
+
+/** 与 AppInstallmentPlanVo 对齐。 */
+export interface InstallmentPlan {
+  planId: string;
+  planVersion: number;
+  status: string;
+  amount: number;
+  term: number;
+  interestRate: number;
+  feeAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+  currency: string;
+  expireTime: string;
+  repaymentPreview: RepaymentScheduleItem[];
+}
+
+export interface InstallmentRepayPlan {
+  mallOrderNo: string;
+  billNo?: string;
+  loanStatus: string;
+  currency?: string;
+  schedules: RepaymentScheduleItem[];
+  queriedAt: string;
+}
+
+export interface InstallmentListItem {
+  mallOrderNo: string;
+  creditApplyNo?: string;
+  loanRequestId?: string;
+  billNo?: string;
+  orderStatus: string;
+  totalAmount: number;
+  downPayment?: number;
+  installmentAmount?: number;
+  installmentTerm?: number;
+  currency: string;
+  createTime: string;
+}
+
+export interface InstallmentContractContent {
+  contractId: number;
+  contractVersion: number;
+  contentResourceRef?: string;
+  downloadUrl?: string;
+  expireTime?: string;
+}
+
+export interface InstallmentSubmissionReceipt {
+  mallOrderNo: string;
+  creditApplyNo: string;
+  requestId: string;
+  status: 'PENDING' | 'ACCEPTED' | 'PROCESSING' | 'REJECTED' | 'UNKNOWN';
+  duplicated: boolean;
+  acceptedTime?: string;
+  message?: string;
+}
+
+/** 与 AppInstallmentJourneyVo 一一对应，不包含影像正文、供应商原始报文或客户身份字段。 */
+export interface InstallmentJourney {
+  mallOrderNo: string;
+  creditApplyNo?: string;
+  loanRequestId?: string;
+  billNo?: string;
+  orderStatus: string;
+  processStatus: string;
+  bizStatus: string;
+  riskStatus: string;
+  kycStatus: string;
+  creditAvailability: 'AVAILABLE' | 'DEGRADED';
+  currentStep: InstallmentStep;
+  allowedActions: InstallmentAction[];
+  requiredVerificationTypes: VerificationType[];
+  requiredSupplements: InstallmentSupplement[];
+  verifications: InstallmentVerification[];
+  planId?: string;
+  planVersion?: number;
+  planStatus?: string;
+  availablePlans: InstallmentPlan[];
+  contractId?: number;
+  contractVersion?: number;
+  contractStatus?: string;
+  contentResourceRef?: string;
+  evidenceResourceRef?: string;
+  evidenceSha256?: string;
+  signedTime?: string;
+  submissionRequestId?: string;
+  submissionStatus?: 'PENDING' | 'ACCEPTED' | 'PROCESSING' | 'REJECTED' | 'UNKNOWN';
+  version: number;
+  queriedAt: string;
+}
+
+export interface InstallmentActionReceipt {
+  actionRequestId: string;
+  receiptNo?: string;
+  status: 'SUCCESS' | 'REJECTED' | 'PROCESSING' | 'FAILED' | 'REVISION_PENDING' | 'UNKNOWN';
+  actionType: string;
+  reason?: string;
+  requestHash?: string;
+  finishedTime?: string;
+  contractId?: number;
+  previousContractVersion?: number;
+  contractVersion?: number;
+  contentResourceRef?: string;
+  riskDecisionId?: number;
+  reassessmentDecisionId?: number;
+  reassessmentRequestId?: string;
+  itemCode?: string;
+  riskResult?: string;
+  reviewStatus?: string;
+}
+
+export interface SaveDraftCommand {
+  content: string;
+  version: number;
+}
+
+export interface InstallmentSubmitPayload extends InstallmentApplicationData {
+  header: {
+    seqNo: string;
+    partnerReqNo?: string;
+    channel: 'MALL_H5';
+    timestamp?: string;
+  };
+  applyInfo: {
+    productId?: number;
+    applyAmount?: number;
+    currency?: string;
+    applyTerm?: number;
+    purpose?: string;
+    downPayment?: number;
+    goodsPrice?: number;
+    goodsId?: number;
+    goodsName?: string;
+    mallOrderNo?: string;
+  };
+}
+
+export interface SubmitApplicationCommand {
+  requestId: string;
+  application: InstallmentSubmitPayload;
+}
+
+export interface VerificationCommand {
+  verificationType: VerificationType;
+  verificationRequestId: string;
+  evidenceResourceRef?: string;
+  evidenceSha256?: string;
+  documentHash?: string;
+}
+
+export interface ConfirmPlanCommand {
+  confirmationRequestId: string;
+  planId: string;
+  planVersion: number;
+}
+
+export interface SignContractCommand {
+  signRequestId: string;
+  contractId: number;
+  contractVersion: number;
+  evidenceResourceRef: string;
+  evidenceSha256: string;
+}
+
+export interface SubmitSupplementCommand {
+  requestId: string;
+  itemCode: string;
+  content: Record<string, unknown>;
+  evidenceRefs: Array<{ evidenceResourceRef: string; evidenceSha256: string }>;
+}
+
+export interface ReviseContractCommand {
+  revisionRequestId: string;
+  contractId: number;
+  contractVersion: number;
+  reason: string;
+  evidenceResourceRef?: string;
+  evidenceSha256?: string;
+}
+
+export interface RevokeConsentCommand {
+  requestId: string;
+  consentType: string;
+}
+
+export type InstallmentRequest<T> = AxiosPromise<T>;

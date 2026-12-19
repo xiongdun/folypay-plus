@@ -2,6 +2,7 @@ package com.folypay.credit.liteflow.repay;
 
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
+import com.folypay.credit.enums.RepayScheduleStatusEnum;
 import com.folypay.credit.liteflow.CreditFlowContext;
 
 /**
@@ -22,7 +23,10 @@ public class SettleComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        context.getVariables().put("settled", true);
+        boolean settled = context.getRepaySchedules() != null && !context.getRepaySchedules().isEmpty()
+            && context.getRepaySchedules().stream()
+            .allMatch(schedule -> RepayScheduleStatusEnum.PAID.getCode().equals(schedule.getBizStatus()));
+        context.getVariables().put("settled", settled);
     }
 
 }

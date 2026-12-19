@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * 支付通道服务(放款/扣款)
- * 本地模拟实现, 预留真实支付通道(SPEI/OXXO/CARD)扩展点
+ * 生产使用真实支付通道实现，本地模拟实现仅在非生产 Profile 加载
  *
  * @author xiongdun
  * @since 2026/12/12

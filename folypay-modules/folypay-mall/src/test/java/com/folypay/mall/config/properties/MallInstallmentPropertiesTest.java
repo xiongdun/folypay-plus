@@ -31,4 +31,12 @@ class MallInstallmentPropertiesTest {
             assertThat(properties.getProductId()).isNull();
         });
     }
+
+    @Test
+    void journeyIsDisabledByDefaultAndBindsExplicitEnablement() {
+        contextRunner.run(context -> assertThat(context.getBean(MallInstallmentProperties.class)
+            .getJourney().isEnabled()).isFalse());
+        contextRunner.withPropertyValues("mall.installment.journey.enabled=true").run(context ->
+            assertThat(context.getBean(MallInstallmentProperties.class).getJourney().isEnabled()).isTrue());
+    }
 }

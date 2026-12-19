@@ -1,0 +1,1066 @@
+package com.folypay.credit;
+
+import cn.hutool.crypto.digest.DigestUtil;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.config.GlobalConfig;
+import com.baomidou.mybatisplus.core.injector.DefaultSqlInjector;
+import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
+import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.encrypt.annotation.EncryptField;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
+import com.folypay.credit.api.domain.RemoteIdentityOcrFieldVo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
+import com.folypay.credit.api.domain.RemoteInstallmentConsentRevokeBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
+import com.folypay.credit.api.domain.RemoteRepayPlanVo;
+import com.folypay.credit.api.domain.RemoteSupplementEvidence;
+import com.folypay.credit.config.properties.CreditBehaviorProperties;
+import com.folypay.credit.config.properties.CreditIdentityProperties;
+import com.folypay.credit.core.RepayPlanEngine;
+import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
+import com.folypay.credit.core.identity.IdentityEvidenceStorage;
+import com.folypay.credit.core.identity.IdentityProviderResult;
+import com.folypay.credit.core.identity.IdentityVerificationProvider;
+import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditCustomer;
+import com.folypay.credit.domain.CreditCustomerConsent;
+import com.folypay.credit.domain.CreditIdentityVerification;
+import com.folypay.credit.domain.CreditIdentityVerificationResult;
+import com.folypay.credit.domain.CreditInstallmentCommand;
+import com.folypay.credit.domain.CreditInstallmentSupplement;
+import com.folypay.credit.domain.CreditProduct;
+import com.folypay.credit.domain.LoanApply;
+import com.folypay.credit.domain.LoanContract;
+import com.folypay.credit.domain.RepaySchedule;
+import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditContractMapper;
+import com.folypay.credit.mapper.CreditCustomerConsentMapper;
+import com.folypay.credit.mapper.CreditCustomerMapper;
+import com.folypay.credit.mapper.CreditInstallmentCommandMapper;
+import com.folypay.credit.mapper.CreditInstallmentSupplementMapper;
+import com.folypay.credit.mapper.CreditProductMapper;
+import com.folypay.credit.mapper.LoanApplyMapper;
+import com.folypay.credit.mapper.LoanContractMapper;
+import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.mapper.CreditIdentityVerificationMapper;
+import com.folypay.credit.mapper.CreditIdentityVerificationResultMapper;
+import com.folypay.credit.service.impl.CreditConsentServiceImpl;
+import com.folypay.credit.service.impl.IdentityVerificationServiceImpl;
+import com.folypay.credit.service.impl.InstallmentJourneyServiceImpl;
+import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
+import com.folypay.risk.api.domain.RemoteRiskSupplementSubmitBo;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.sql.DataSource;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** 真实MyBatis Mapper与H2事务的申请级身份验证离线验收。 */
+class IdentityVerificationServiceImplH2Test {
+
+    private static final String JDBC_URL = "jdbc:h2:mem:credit_identity;MODE=MySQL;"
+        + "DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000";
+    private static final String DOC_HASH = DigestUtil.sha256Hex("document-v1");
+    private static final String IMAGE_HASH = DigestUtil.sha256Hex("image-v1");
+
+    private AnnotationConfigApplicationContext context;
+    private CreditApplyMapper applyMapper;
+    private CreditCustomerMapper customerMapper;
+    private CreditCustomerConsentMapper consentMapper;
+    private CreditIdentityVerificationMapper verificationMapper;
+    private CreditIdentityVerificationResultMapper resultMapper;
+    private CreditIdentityProperties properties;
+    private StubProvider provider;
+    private StubEvidenceStorage evidenceStorage;
+    private FailingIdentityVerificationService service;
+    private InstallmentJourneyServiceImpl journeyService;
+    private CreditContractMapper contractMapper;
+    private CreditInstallmentCommandMapper commandMapper;
+    private CreditProductMapper productMapper;
+    private LoanApplyMapper loanApplyMapper;
+    private LoanContractMapper loanContractMapper;
+    private RepayScheduleMapper repayScheduleMapper;
+    private RiskService riskService;
+    private CreditInstallmentSupplementMapper supplementMapper;
+
+    @BeforeEach
+    void setUp() {
+        DataSource dataSource = new DriverManagerDataSource(JDBC_URL, "sa", "");
+        createSchema(dataSource);
+        context = new AnnotationConfigApplicationContext(MybatisConfig.class);
+        applyMapper = context.getBean(CreditApplyMapper.class);
+        customerMapper = context.getBean(CreditCustomerMapper.class);
+        consentMapper = context.getBean(CreditCustomerConsentMapper.class);
+        verificationMapper = context.getBean(CreditIdentityVerificationMapper.class);
+        resultMapper = context.getBean(CreditIdentityVerificationResultMapper.class);
+        properties = new CreditIdentityProperties();
+        properties.setProvider("mock");
+        properties.setFaceThreshold(new BigDecimal("0.80"));
+        properties.setLivenessThreshold(new BigDecimal("0.80"));
+        properties.setThresholdVersion("threshold-v1");
+        properties.setEvidenceUrlTtl(Duration.ofMinutes(5));
+        properties.setEvidenceRetention(Duration.ofDays(30));
+        provider = new StubProvider();
+        evidenceStorage = new StubEvidenceStorage();
+        service = new FailingIdentityVerificationService(applyMapper, customerMapper, consentMapper, verificationMapper, resultMapper,
+            properties, List.of(provider), evidenceStorage, new JsonMapper(),
+            context.getBean(PlatformTransactionManager.class));
+        contractMapper = context.getBean(CreditContractMapper.class);
+        commandMapper = context.getBean(CreditInstallmentCommandMapper.class);
+        productMapper = context.getBean(CreditProductMapper.class);
+        loanApplyMapper = context.getBean(LoanApplyMapper.class);
+        loanContractMapper = context.getBean(LoanContractMapper.class);
+        repayScheduleMapper = context.getBean(RepayScheduleMapper.class);
+        riskService = Mockito.mock(RiskService.class);
+        supplementMapper = context.getBean(CreditInstallmentSupplementMapper.class);
+        journeyService = new InstallmentJourneyServiceImpl(applyMapper, contractMapper, verificationMapper, commandMapper,
+            productMapper, consentMapper, loanApplyMapper, loanContractMapper, repayScheduleMapper, service,
+            new CreditConsentServiceImpl(consentMapper, new CreditBehaviorProperties()), properties,
+            new RepayPlanEngine(), evidenceStorage, supplementMapper, new JsonMapper(), riskService,
+            context.getBean(PlatformTransactionManager.class));
+        seedApply(1L, "CA1", "MO1", 100L);
+        seedApply(2L, "CA2", "MO2", 100L);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (context != null) {
+            context.close();
+        }
+    }
+
+    @Test
+    void newApplicationIsolatedAndDuplicateUsesOriginalProviderRequest() {
+        whenResult("OCR", "PASS", "0.91");
+        RemoteIdentityVerificationVo first = service.start(request("REQ-OCR-1", "MO1", "CA1", "OCR", DOC_HASH));
+        RemoteIdentityVerificationVo duplicate = service.start(request("REQ-OCR-1", "MO1", "CA1", "OCR", DOC_HASH));
+        RemoteIdentityVerificationVo otherApplication = service.start(request("REQ-OCR-2", "MO2", "CA2", "OCR", DOC_HASH));
+
+        assertEquals("PENDING_REVIEW", first.getStatus());
+        assertTrue(duplicate.getDuplicated());
+        assertEquals(first.getProviderRequestId(), duplicate.getProviderRequestId());
+        assertEquals(2, provider.startCount.get());
+        assertFalse(otherApplication.getDuplicated());
+        assertEquals(1, service.listHistory("MO1", "CA1", 100L).size());
+        assertEquals(1, service.listHistory("MO2", "CA2", 100L).size());
+        assertNull(service.query("MO2", "CA2", 100L, "REQ-OCR-1"));
+        assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-OCR-1", "MO2", "CA2", "OCR", DOC_HASH)));
+    }
+
+    @Test
+    void processingDoesNotAdvanceKycAndThresholdEqualityPasses() {
+        whenResult("FACE_MATCH", "PASS", "0.799999");
+        RemoteIdentityVerificationVo rejected = service.start(request("REQ-FACE-1", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
+        assertEquals("REJECT", rejected.getStatus());
+        assertEquals("threshold-v1", rejected.getThresholdVersion());
+
+        whenResult("FACE_MATCH", "PASS", "0.800000");
+        RemoteIdentityVerificationVo boundary = service.start(request("REQ-FACE-2", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
+        assertEquals("PASS", boundary.getStatus());
+        assertEquals(0, boundary.getScore().compareTo(boundary.getThreshold()));
+        assertEquals("N", service.query("MO1", "CA1", 100L, "REQ-FACE-1").getValidFlag());
+
+        whenResult("LIVENESS", "PROCESSING", "0.80");
+        RemoteIdentityVerificationVo processing = service.start(request("REQ-LIVE-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        assertEquals("PROCESSING", processing.getStatus());
+        assertFalse("PASS".equals(processing.getKycStatus()));
+        assertNull(processing.getCompletedTime());
+    }
+
+    @Test
+    void documentChangeInvalidatesAllActiveTypesWithoutOverwritingHistory() {
+        whenResult("OCR", "PASS", "0.91");
+        service.start(request("REQ-OCR-OLD", "MO1", "CA1", "OCR", DOC_HASH));
+        service.reviewOcr("MO1", "CA1", 100L, "REQ-OCR-OLD", true, "reviewer-1", "fields-match");
+        whenResult("LIVENESS", "PASS", "0.80");
+        service.start(request("REQ-LIVE-OLD", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        whenResult("FACE_MATCH", "PASS", "0.80");
+        service.start(request("REQ-FACE-OLD", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
+        assertEquals("PASS", service.currentKycStatus(1L));
+        assertNotNull(customerMapper.lambda().eq(CreditCustomer::getApplyId, 1L).one().getKycCompletedTime());
+
+        String newDocument = DigestUtil.sha256Hex("document-v2");
+        RemoteIdentityVerificationVo replacement = service.start(request("REQ-OCR-NEW", "MO1", "CA1", "OCR", newDocument));
+        assertEquals("PENDING_REVIEW", replacement.getStatus());
+        assertEquals("PROCESSING", service.currentKycStatus(1L));
+        assertNull(customerMapper.lambda().eq(CreditCustomer::getApplyId, 1L).one().getKycCompletedTime());
+        for (String requestId : List.of("REQ-OCR-OLD", "REQ-LIVE-OLD", "REQ-FACE-OLD")) {
+            CreditIdentityVerification old = verificationMapper.lambda()
+                .eq(CreditIdentityVerification::getVerificationRequestId, requestId).one();
+            assertEquals("N", old.getValidFlag());
+            assertEquals("REQ-OCR-NEW", old.getInvalidatedBy());
+            assertEquals("PASS", old.getStatus());
+        }
+        assertThrows(ServiceException.class,
+            () -> service.reviewOcr("MO1", "CA1", 100L, "REQ-OCR-OLD", true, "reviewer-1", "late-review"));
+        List<CreditIdentityVerificationResult> oldHistory = resultMapper.lambda()
+            .eq(CreditIdentityVerificationResult::getVerificationRequestId, "REQ-OCR-OLD")
+            .orderByAsc(CreditIdentityVerificationResult::getResultId).list();
+        assertEquals(List.of("PENDING_REVIEW", "PASS", "PASS"),
+            oldHistory.stream().map(CreditIdentityVerificationResult::getStatus).toList());
+        assertEquals("INVALIDATED", oldHistory.get(2).getObservationType());
+        assertEquals(4, service.listHistory("MO1", "CA1", 100L).size());
+    }
+
+    @Test
+    void supplierSuccessLocalFailureRecoversByOriginalRequestWithoutSecondStart() {
+        whenResult("OCR", "PASS", "0.95");
+        service.failKycAtCall(2);
+        assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-RECOVER-1", "MO1", "CA1", "OCR", DOC_HASH)));
+
+        CreditIdentityVerification pending = verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-RECOVER-1").one();
+        assertEquals("PROCESSING", pending.getStatus());
+        assertEquals(1, provider.startCount.get());
+        assertEquals(0, resultMapper.selectCount(null));
+
+        RemoteIdentityVerificationVo recovered = service.recover("MO1", "CA1", 100L, "REQ-RECOVER-1");
+        assertEquals("PENDING_REVIEW", recovered.getStatus());
+        assertEquals("MOCK-REQ-RECOVER-1", recovered.getProviderRequestId());
+        assertEquals(1, provider.startCount.get());
+        assertEquals(1, provider.queryCount.get());
+        assertEquals(1, resultMapper.selectCount(null));
+    }
+
+    @Test
+    void ocrRequiresManualReviewAndEmptyFieldsCannotPass() {
+        whenResult("OCR", "PASS", "0.93");
+        RemoteIdentityVerificationVo pending = service.start(request("REQ-REVIEW-1", "MO1", "CA1", "OCR", DOC_HASH));
+        assertEquals("PENDING_REVIEW", pending.getStatus());
+        assertFalse(pending.getOcrFields().isEmpty());
+        assertNotNull(pending.getOcrFields().get(0).getConfidence());
+        RemoteIdentityVerificationVo reviewed = service.reviewOcr("MO1", "CA1", 100L, "REQ-REVIEW-1",
+            false, "reviewer-2", "document-mismatch");
+        assertEquals("REJECT", reviewed.getStatus());
+        assertEquals("FAIL", reviewed.getManualReviewStatus());
+
+        provider.emptyOcrFields = true;
+        RemoteIdentityVerificationVo unrecognized = service.start(request("REQ-OCR-EMPTY", "MO1", "CA1", "OCR",
+            DigestUtil.sha256Hex("document-v2")));
+        assertEquals("REJECT", unrecognized.getStatus());
+        assertEquals("OCR_FIELD_MISSING", unrecognized.getFailureCode());
+    }
+
+    @Test
+    void technicalFailureAndExpiredKeepDistinctRecoverableSemantics() {
+        provider.startFailure = true;
+        RemoteIdentityVerificationVo technical = service.start(request("REQ-TECH-1", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
+        assertEquals("TECHNICAL_FAILURE", technical.getStatus());
+        assertEquals("PROVIDER_START_FAILED", technical.getFailureCode());
+        assertFalse("PASS".equals(technical.getKycStatus()));
+
+        whenResult("FACE_MATCH", "EXPIRED", "0.90");
+        RemoteIdentityVerificationVo expired = service.recover("MO1", "CA1", 100L, "REQ-TECH-1");
+        assertEquals("EXPIRED", expired.getStatus());
+        assertNotNull(expired.getCompletedTime());
+        assertEquals("EXPIRED", expired.getKycStatus());
+    }
+
+    @Test
+    void uncontrolledProviderResponseReferenceCannotPassOrEnterDatabase() {
+        whenResult("FACE_MATCH", "PASS", "0.90");
+        provider.results.get("FACE_MATCH").setRawResponseRef("https://provider.example/raw-response");
+        provider.results.get("FACE_MATCH").setRawResponseSha256(IMAGE_HASH);
+        RemoteIdentityVerificationVo result = service.start(request("REQ-RAW-URL", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
+        assertEquals("TECHNICAL_FAILURE", result.getStatus());
+        assertEquals("PROVIDER_EVIDENCE_UNCONTROLLED", result.getFailureCode());
+        CreditIdentityVerification stored = verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-RAW-URL").one();
+        assertNull(stored.getRawResponseRef());
+        assertFalse("PASS".equals(result.getKycStatus()));
+    }
+
+    @Test
+    void evidenceUrlChecksPermissionOwnershipRetentionAndNeverReturnsStoredRawBody() {
+        whenResult("LIVENESS", "PROCESSING", "0.80");
+        service.start(request("REQ-EVIDENCE-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        assertThrows(ServiceException.class, () -> service.createEvidenceTemporaryUrl("MO1", "CA1", 100L,
+            "REQ-EVIDENCE-1", false));
+        assertThrows(ServiceException.class, () -> service.createEvidenceTemporaryUrl("MO2", "CA2", 100L,
+            "REQ-EVIDENCE-1", true));
+
+        String url = service.createEvidenceTemporaryUrl("MO1", "CA1", 100L, "REQ-EVIDENCE-1", true);
+        assertEquals("signed:oss://credit/identity/customer-100/document.enc", url);
+        assertTrue(evidenceStorage.ttl.compareTo(Duration.ofMinutes(5)) <= 0);
+        CreditIdentityVerification stored = verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-EVIDENCE-1").one();
+        assertFalse(stored.getEvidenceResourceRef().startsWith("http"));
+        RemoteIdentityVerificationVo remote = service.query("MO1", "CA1", 100L, "REQ-EVIDENCE-1");
+        assertFalse(remote.toString().contains("document.enc"));
+
+        stored.setEvidenceRetainUntil(LocalDateTime.now().minusSeconds(1));
+        verificationMapper.updateById(stored);
+        assertThrows(ServiceException.class, () -> service.createEvidenceTemporaryUrl("MO1", "CA1", 100L,
+            "REQ-EVIDENCE-1", true));
+        assertTrue(hasEncryptAnnotation(CreditIdentityVerification.class, "ocrFieldsJson"));
+        assertTrue(hasEncryptAnnotation(CreditIdentityVerificationResult.class, "ocrFieldsJson"));
+    }
+
+    @Test
+    void journeyPlanContractAndRepaymentUsePersistedFactsAndStableReceipts() {
+        passAllRequiredKyc();
+        CreditApply apply = applyMapper.selectById(1L);
+        apply.setProductId(1L);
+        apply.setCurrency("MXN");
+        apply.setApproveAmount(new BigDecimal("1200"));
+        apply.setApproveTerm(2);
+        apply.setApproveRate(new BigDecimal("0.12"));
+        apply.setRiskFinalFlag("Y");
+        apply.setRiskResult("PASS");
+        applyMapper.updateById(apply);
+        CreditProduct product = new CreditProduct();
+        product.setProductId(1L);
+        product.setCurrency("MXN");
+        product.setInterestRate(new BigDecimal("0.12"));
+        product.setFeeRate(new BigDecimal("0.01"));
+        product.setTaxRate(new BigDecimal("0.16"));
+        product.setRepayMethod("EQUAL_PRINCIPAL");
+        productMapper.insert(product);
+        CreditContract contract = new CreditContract();
+        contract.setContractId(99L);
+        contract.setContractNo("CC99");
+        contract.setApplyId(1L);
+        contract.setCustomerId(100L);
+        contract.setFileUrl("oss://credit/contract/100/MO1/content.enc");
+        contract.setProcessStatus("SIGNED");
+        contractMapper.insert(contract);
+
+        RemoteInstallmentPlanConfirmBo plan = new RemoteInstallmentPlanConfirmBo();
+        plan.setConfirmationRequestId("PLAN-REQUEST-1");
+        plan.setMallOrderNo("MO1");
+        plan.setCreditApplyNo("CA1");
+        plan.setCustomerId(100L);
+        plan.setPlanId("PLAN-CA1");
+        plan.setPlanVersion(1);
+        RemoteCreditActionVo planReceipt = journeyService.confirmPlan(plan);
+        assertEquals(planReceipt.getReceiptNo(), journeyService.confirmPlan(plan).getReceiptNo());
+        RemoteInstallmentContractSignBo sign = new RemoteInstallmentContractSignBo();
+        sign.setSignRequestId("SIGN-REQUEST-1");
+        sign.setMallOrderNo("MO1");
+        sign.setCreditApplyNo("CA1");
+        sign.setCustomerId(100L);
+        sign.setContractId(99L);
+        sign.setContractVersion(1);
+        sign.setEvidenceResourceRef("oss://credit/contract/100/MO1/signature.enc");
+        sign.setEvidenceSha256(IMAGE_HASH);
+        RemoteCreditActionVo signReceipt = journeyService.signContract(sign);
+        assertEquals(signReceipt.getReceiptNo(), journeyService.signContract(sign).getReceiptNo());
+        assertEquals(2, commandMapper.selectCount(null));
+
+        RemoteCreditJourneyVo journey = journeyService.getJourney("MO1", 100L);
+        assertEquals(1, journey.getAvailablePlans().size());
+        assertEquals(2, journey.getAvailablePlans().get(0).getRepaymentPreview().size());
+        assertTrue(journey.getAvailablePlans().get(0).getFeeAmount().compareTo(BigDecimal.ZERO) > 0);
+        assertEquals("oss://credit/contract/100/MO1/content.enc", journey.getContentResourceRef());
+        assertEquals(IMAGE_HASH, journey.getEvidenceSha256());
+        assertEquals("signed:oss://credit/contract/100/MO1/content.enc",
+            journeyService.getContractContent("MO1", 100L, 99L, 1, true).getDownloadUrl());
+        assertNull(journeyService.getContractContent("MO2", 100L, 99L, 1, true));
+
+        RemoteRepayPlanVo notDisbursed = journeyService.getRepaymentPlan("MO1", 100L);
+        assertEquals("NOT_DISBURSED", notDisbursed.getLoanStatus());
+        assertTrue(notDisbursed.getSchedules().isEmpty());
+        LoanApply loanApply = new LoanApply();
+        loanApply.setLoanApplyId(11L);
+        loanApply.setPartnerReqNo("MO1");
+        loanApply.setCustomerId(100L);
+        loanApply.setProcessStatus("DISBURSING");
+        loanApplyMapper.insert(loanApply);
+        assertEquals("NOT_DISBURSED", journeyService.getRepaymentPlan("MO1", 100L).getLoanStatus());
+        loanApply.setProcessStatus("SUCCESS");
+        loanApplyMapper.updateById(loanApply);
+        LoanContract loan = new LoanContract();
+        loan.setLoanContractId(21L);
+        loan.setLoanApplyId(11L);
+        loan.setCustomerId(100L);
+        loan.setBillNo("BILL-21");
+        loan.setCurrency("MXN");
+        loan.setBizStatus("REPAYING");
+        loanContractMapper.insert(loan);
+        RepaySchedule schedule = new RepaySchedule();
+        schedule.setScheduleId(31L);
+        schedule.setLoanContractId(21L);
+        schedule.setPeriod(1);
+        schedule.setPrincipal(new BigDecimal("600"));
+        schedule.setInterest(new BigDecimal("6"));
+        schedule.setFee(new BigDecimal("6"));
+        schedule.setTax(new BigDecimal("0.96"));
+        schedule.setPaidPrincipal(BigDecimal.ZERO);
+        schedule.setRemainAmount(new BigDecimal("612.96"));
+        schedule.setBizStatus("NOT_DUE");
+        repayScheduleMapper.insert(schedule);
+        RemoteRepayPlanVo repaying = journeyService.getRepaymentPlan("MO1", 100L);
+        assertEquals("BILL-21", repaying.getBillNo());
+        assertEquals(1, repaying.getSchedules().size());
+        assertEquals(0, new BigDecimal("612.96").compareTo(repaying.getSchedules().get(0).getRemainAmount()));
+
+        CreditInstallmentCommand originalSign = commandMapper.lambda()
+            .eq(CreditInstallmentCommand::getRequestId, "SIGN-REQUEST-1").one();
+        RemoteInstallmentContractRevisionBo revision = new RemoteInstallmentContractRevisionBo();
+        revision.setRevisionRequestId("REVISION-REQUEST-1");
+        revision.setMallOrderNo("MO1");
+        revision.setCreditApplyNo("CA1");
+        revision.setCustomerId(100L);
+        revision.setContractId(99L);
+        revision.setContractVersion(1);
+        revision.setReason("customer-corrected-contract-data");
+        revision.setEvidenceResourceRef("oss://credit/contract/100/MO1/revision.enc");
+        revision.setEvidenceSha256(IMAGE_HASH);
+        RemoteCreditActionVo revised = journeyService.requestContractRevision(revision);
+        RemoteCreditActionVo revisedDuplicate = journeyService.requestContractRevision(revision);
+        assertEquals("REVISION_PENDING", revised.getStatus());
+        assertEquals(1, revised.getPreviousContractVersion());
+        assertEquals(2, revised.getContractVersion());
+        assertEquals(revised.getReceiptNo(), revisedDuplicate.getReceiptNo());
+        assertEquals(revised.getContractVersion(), revisedDuplicate.getContractVersion());
+        RemoteInstallmentContractRevisionBo secondRevision = new RemoteInstallmentContractRevisionBo();
+        secondRevision.setRevisionRequestId("REVISION-REQUEST-CONCURRENT");
+        secondRevision.setMallOrderNo("MO1");
+        secondRevision.setCreditApplyNo("CA1");
+        secondRevision.setCustomerId(100L);
+        secondRevision.setContractId(99L);
+        secondRevision.setContractVersion(1);
+        secondRevision.setReason("another-revision-before-resign");
+        assertThrows(ServiceException.class, () -> journeyService.requestContractRevision(secondRevision));
+        assertEquals("oss://credit/contract/100/MO1/content.enc", revised.getContentResourceRef());
+        assertEquals(3, commandMapper.selectCount(null));
+        CreditInstallmentCommand originalSignAfterRevision = commandMapper.lambda()
+            .eq(CreditInstallmentCommand::getRequestId, "SIGN-REQUEST-1").one();
+        assertEquals(originalSign.getRequestHash(), originalSignAfterRevision.getRequestHash());
+        assertEquals(originalSign.getEvidenceSha256(), originalSignAfterRevision.getEvidenceSha256());
+        assertEquals("oss://credit/contract/100/MO1/content.enc", contractMapper.selectById(99L).getFileUrl());
+        RemoteCreditJourneyVo pendingRevision = journeyService.getJourney("MO1", 100L);
+        assertEquals("REVISION_PENDING", pendingRevision.getContractStatus());
+        assertEquals(2, pendingRevision.getContractVersion());
+        assertEquals("PLAN", pendingRevision.getCurrentStep());
+        assertNull(pendingRevision.getEvidenceResourceRef());
+
+        RemoteInstallmentContractSignBo resign = new RemoteInstallmentContractSignBo();
+        resign.setSignRequestId("SIGN-REQUEST-2");
+        resign.setMallOrderNo("MO1");
+        resign.setCreditApplyNo("CA1");
+        resign.setCustomerId(100L);
+        resign.setContractId(99L);
+        resign.setContractVersion(2);
+        resign.setEvidenceResourceRef("oss://credit/contract/100/MO1/signature-v2.enc");
+        resign.setEvidenceSha256(IMAGE_HASH);
+        assertThrows(ServiceException.class, () -> journeyService.signContract(resign));
+        plan.setConfirmationRequestId("PLAN-REQUEST-2");
+        journeyService.confirmPlan(plan);
+        RemoteCreditJourneyVo readyToResign = journeyService.getJourney("MO1", 100L);
+        assertEquals("CONTRACT", readyToResign.getCurrentStep());
+        journeyService.signContract(resign);
+        RemoteCreditJourneyVo resignedJourney = journeyService.getJourney("MO1", 100L);
+        assertEquals("COMPLETED", resignedJourney.getCurrentStep());
+        assertEquals(2, resignedJourney.getContractVersion());
+        assertEquals("oss://credit/contract/100/MO1/signature-v2.enc", resignedJourney.getEvidenceResourceRef());
+        CreditInstallmentCommand revisionFact = commandMapper.lambda()
+            .eq(CreditInstallmentCommand::getRequestId, "REVISION-REQUEST-1").one();
+        assertEquals(1, revisionFact.getPreviousContractVersion());
+        assertEquals("customer-corrected-contract-data", revisionFact.getRevisionReason());
+        assertEquals("oss://credit/contract/100/MO1/revision.enc", revisionFact.getEvidenceResourceRef());
+        assertEquals(5, commandMapper.selectCount(null));
+    }
+
+    @Test
+    void contractRevisionRejectsUnsignedExpiredAndOwnershipConflicts() {
+        CreditContract contract = new CreditContract();
+        contract.setContractId(99L);
+        contract.setApplyId(1L);
+        contract.setCustomerId(100L);
+        contract.setFileUrl("oss://credit/contract/100/MO1/content.enc");
+        contractMapper.insert(contract);
+        RemoteInstallmentContractRevisionBo revision = new RemoteInstallmentContractRevisionBo();
+        revision.setRevisionRequestId("REVISION-REJECT-1");
+        revision.setMallOrderNo("MO1");
+        revision.setCreditApplyNo("CA1");
+        revision.setCustomerId(100L);
+        revision.setContractId(99L);
+        revision.setContractVersion(1);
+        revision.setReason("controlled-revision");
+        assertThrows(ServiceException.class, () -> journeyService.requestContractRevision(revision));
+
+        CreditInstallmentCommand signed = new CreditInstallmentCommand();
+        signed.setCommandId(100L);
+        signed.setRequestId("SIGNED-EXISTING-1");
+        signed.setCommandType("CONTRACT_SIGN");
+        signed.setApplyId(1L);
+        signed.setMallOrderNo("MO1");
+        signed.setCustomerId(100L);
+        signed.setContractId(99L);
+        signed.setContractVersion(1);
+        signed.setRequestHash("signed-hash");
+        signed.setReceiptNo("RC-SIGNED-1");
+        signed.setStatus("SUCCESS");
+        signed.setVersion(0);
+        commandMapper.insert(signed);
+        contract.setExpireDate(LocalDateTime.now().minusDays(1));
+        contractMapper.updateById(contract);
+        assertThrows(ServiceException.class, () -> journeyService.requestContractRevision(revision));
+        revision.setMallOrderNo("MO2");
+        revision.setCreditApplyNo("CA2");
+        assertThrows(ServiceException.class, () -> journeyService.requestContractRevision(revision));
+        assertEquals(1, commandMapper.selectCount(null));
+        assertEquals("oss://credit/contract/100/MO1/content.enc", contractMapper.selectById(99L).getFileUrl());
+    }
+
+    @Test
+    void journeyProjectsOnlyCurrentSupplementDecisionWithRealDeadline() {
+        CreditApply apply = applyMapper.selectById(1L);
+        apply.setRiskDecisionId(100L);
+        apply.setRiskResult("SUPPLEMENT");
+        apply.setRiskFinalFlag("N");
+        apply.setRiskProcessStatus("SUCCESS");
+        applyMapper.updateById(apply);
+        LocalDateTime deadline = LocalDateTime.now().plusDays(2);
+        LocalDateTime dueTime = LocalDateTime.now().plusHours(6);
+        RiskResult decision = new RiskResult();
+        decision.setDecisionId(100L);
+        decision.setRequestId("CA1");
+        decision.setProcessStatus("SUCCESS");
+        decision.setRiskResult("SUPPLEMENT");
+        decision.setFinalFlag(false);
+        decision.setSupplementItems(List.of("INCOME", "INCOME", "IDENTITY"));
+        decision.setSupplementDeadline(deadline);
+        decision.setDueTime(dueTime);
+        decision.setReviewStatus("WAITING_SUPPLEMENT");
+        Mockito.when(riskService.getDecision("CREDIT", "CA1")).thenReturn(decision);
+
+        RemoteCreditJourneyVo journey = journeyService.getJourney("MO1", 100L);
+        assertEquals(2, journey.getRequiredSupplements().size());
+        assertEquals("INCOME", journey.getRequiredSupplements().get(0).getItemCode());
+        assertEquals(dueTime, journey.getRequiredSupplements().get(0).getDueTime());
+        assertEquals(dueTime, journey.getRequiredSupplements().get(1).getDueTime());
+        assertEquals("WAITING_SUPPLEMENT", journey.getRequiredSupplements().get(0).getStatus());
+        assertEquals("SUPPLEMENT", applyMapper.selectById(1L).getRiskResult());
+
+        decision.setDecisionId(99L);
+        assertTrue(journeyService.getJourney("MO1", 100L).getRequiredSupplements().isEmpty());
+        decision.setDecisionId(100L);
+        decision.setRequestId("CA2");
+        assertTrue(journeyService.getJourney("MO1", 100L).getRequiredSupplements().isEmpty());
+        decision.setRequestId("CA1");
+        decision.setRiskResult("PASS");
+        decision.setFinalFlag(true);
+        assertTrue(journeyService.getJourney("MO1", 100L).getRequiredSupplements().isEmpty());
+        decision.setRiskResult("PROCESSING");
+        decision.setFinalFlag(false);
+        assertTrue(journeyService.getJourney("MO1", 100L).getRequiredSupplements().isEmpty());
+        Mockito.verify(riskService, Mockito.times(5)).getDecision("CREDIT", "CA1");
+    }
+
+    @Test
+    void supplementSubmitDuplicateAndTimeoutRecoverOriginalDecisionWithoutSecondReassessment() {
+        RiskResult current = currentSupplementDecision();
+        Mockito.when(riskService.getDecision("CREDIT", "CA1")).thenReturn(current);
+        RemoteInstallmentSupplementSubmitBo request = supplementRequest("SUPPLEMENT-REQUEST-1");
+        java.util.concurrent.atomic.AtomicReference<RemoteRiskSupplementSubmitBo> riskRequest =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        Mockito.when(riskService.submitSupplement(Mockito.any())).thenAnswer(invocation -> {
+            riskRequest.set(invocation.getArgument(0));
+            throw new RuntimeException("offline-risk-timeout-after-accept");
+        });
+        RemoteCreditActionVo unknown = journeyService.submitSupplement(request);
+        assertEquals("UNKNOWN", unknown.getStatus());
+        assertEquals(100L, unknown.getRiskDecisionId());
+        assertEquals(1, supplementMapper.selectCount(null));
+        assertEquals(100L, riskRequest.get().getDecisionId());
+        assertEquals(1L, riskRequest.get().getBizId());
+        assertEquals("CA1", riskRequest.get().getBizNo());
+        assertEquals(List.of("INCOME"), riskRequest.get().getItemCodes());
+        assertEquals("INCOME", riskRequest.get().getEvidences().getFirst().getItemCode());
+        assertEquals("oss://credit/supplement/100/income.enc",
+            riskRequest.get().getEvidences().getFirst().getEvidenceResourceRef());
+
+        assertEquals("UNKNOWN", journeyService.submitSupplement(request).getStatus());
+        Mockito.verify(riskService, Mockito.times(1)).submitSupplement(Mockito.any());
+        RemoteRiskSupplementResultVo recovered = new RemoteRiskSupplementResultVo();
+        recovered.setRequestId("SUPPLEMENT-REQUEST-1");
+        recovered.setDecisionId(100L);
+        recovered.setReassessmentDecisionId(200L);
+        recovered.setReassessmentRequestId("REASSESS-100-SUPPLEMENT-REQUEST-1");
+        recovered.setProcessStatus("SUCCESS");
+        recovered.setRiskResult("PASS");
+        recovered.setFinalFlag(true);
+        recovered.setReviewStatus("COMPLETED");
+        Mockito.when(riskService.getSupplement("CREDIT", 100L, 100L, "SUPPLEMENT-REQUEST-1"))
+            .thenReturn(recovered);
+        RemoteCreditActionVo success = journeyService.getSupplement("MO1", "CA1", 100L, "SUPPLEMENT-REQUEST-1");
+        assertEquals("SUCCESS", success.getStatus());
+        assertEquals(200L, success.getReassessmentDecisionId());
+        assertEquals("REASSESS-100-SUPPLEMENT-REQUEST-1", success.getReassessmentRequestId());
+        assertEquals("PASS", success.getRiskResult());
+        journeyService.getSupplement("MO1", "CA1", 100L, "SUPPLEMENT-REQUEST-1");
+        Mockito.verify(riskService, Mockito.times(1)).getSupplement(Mockito.anyString(), Mockito.anyLong(),
+            Mockito.anyLong(), Mockito.anyString());
+        assertEquals(2, applyMapper.selectCount(null));
+        assertEquals(2, customerMapper.selectCount(null));
+
+        RemoteInstallmentSupplementSubmitBo second = supplementRequest("SUPPLEMENT-REQUEST-2");
+        assertThrows(ServiceException.class, () -> journeyService.submitSupplement(second));
+        Mockito.verify(riskService, Mockito.times(1)).submitSupplement(Mockito.any());
+        assertEquals(1, supplementMapper.selectCount(null));
+    }
+
+    @Test
+    void supplementSubmitReturnsCompletedReassessmentAndDuplicateKeepsFirstReceipt() {
+        RiskResult current = currentSupplementDecision();
+        Mockito.when(riskService.getDecision("CREDIT", "CA1")).thenReturn(current);
+        RemoteInstallmentSupplementSubmitBo request = supplementRequest("SUPPLEMENT-NORMAL-1");
+        RemoteRiskSupplementResultVo result = new RemoteRiskSupplementResultVo();
+        result.setRequestId("SUPPLEMENT-NORMAL-1");
+        result.setDecisionId(100L);
+        result.setReassessmentDecisionId(201L);
+        result.setReassessmentRequestId("REASSESS-NORMAL-1");
+        result.setProcessStatus("SUCCESS");
+        result.setRiskResult("PASS");
+        result.setFinalFlag(true);
+        result.setReviewStatus("COMPLETED");
+        Mockito.when(riskService.submitSupplement(Mockito.any())).thenReturn(result);
+        RemoteCreditActionVo first = journeyService.submitSupplement(request);
+        RemoteCreditActionVo duplicate = journeyService.submitSupplement(request);
+        assertEquals("SUCCESS", first.getStatus());
+        assertEquals(first.getReceiptNo(), duplicate.getReceiptNo());
+        assertEquals(201L, duplicate.getReassessmentDecisionId());
+        assertEquals(1, supplementMapper.selectCount(null));
+        Mockito.verify(riskService, Mockito.times(1)).submitSupplement(Mockito.any());
+        Mockito.verify(riskService, Mockito.never()).getSupplement(Mockito.anyString(), Mockito.anyLong(),
+            Mockito.anyLong(), Mockito.anyString());
+    }
+
+    @Test
+    void supplementRejectsExpiredWrongItemOwnershipAndMismatchedRecovery() {
+        RiskResult current = currentSupplementDecision();
+        Mockito.when(riskService.getDecision("CREDIT", "CA1")).thenReturn(current);
+        RemoteInstallmentSupplementSubmitBo wrongItem = supplementRequest("SUPPLEMENT-WRONG-ITEM");
+        wrongItem.setItemCode("IDENTITY");
+        assertThrows(ServiceException.class, () -> journeyService.submitSupplement(wrongItem));
+        current.setDueTime(LocalDateTime.now().minusMinutes(1));
+        RemoteInstallmentSupplementSubmitBo expired = supplementRequest("SUPPLEMENT-EXPIRED");
+        assertThrows(ServiceException.class, () -> journeyService.submitSupplement(expired));
+        current.setDueTime(LocalDateTime.now().plusHours(2));
+        RemoteInstallmentSupplementSubmitBo wrongCustomer = supplementRequest("SUPPLEMENT-WRONG-CUSTOMER");
+        wrongCustomer.setCustomerId(200L);
+        assertThrows(ServiceException.class, () -> journeyService.submitSupplement(wrongCustomer));
+        Mockito.verify(riskService, Mockito.never()).submitSupplement(Mockito.any());
+        assertEquals(0, supplementMapper.selectCount(null));
+
+        RemoteInstallmentSupplementSubmitBo request = supplementRequest("SUPPLEMENT-OLD-RESULT");
+        Mockito.when(riskService.submitSupplement(Mockito.any())).thenReturn(null);
+        assertEquals("UNKNOWN", journeyService.submitSupplement(request).getStatus());
+        RemoteRiskSupplementResultVo oldResult = new RemoteRiskSupplementResultVo();
+        oldResult.setRequestId("SUPPLEMENT-OLD-RESULT");
+        oldResult.setDecisionId(99L);
+        oldResult.setProcessStatus("SUCCESS");
+        oldResult.setRiskResult("PASS");
+        Mockito.when(riskService.getSupplement("CREDIT", 100L, 100L, "SUPPLEMENT-OLD-RESULT"))
+            .thenReturn(oldResult);
+        RemoteCreditActionVo mismatch = journeyService.getSupplement("MO1", "CA1", 100L, "SUPPLEMENT-OLD-RESULT");
+        assertEquals("UNKNOWN", mismatch.getStatus());
+        assertNull(mismatch.getReassessmentDecisionId());
+        assertEquals(100L, applyMapper.selectById(1L).getRiskDecisionId());
+        assertEquals("SUPPLEMENT", applyMapper.selectById(1L).getRiskResult());
+        oldResult.setDecisionId(100L);
+        oldResult.setRequestId("OTHER-REQUEST");
+        assertEquals("UNKNOWN", journeyService.getSupplement("MO1", "CA1", 100L, "SUPPLEMENT-OLD-RESULT").getStatus());
+        assertEquals(2, applyMapper.selectCount(null));
+        assertEquals(2, customerMapper.selectCount(null));
+    }
+
+    private RiskResult currentSupplementDecision() {
+        CreditApply apply = applyMapper.selectById(1L);
+        apply.setRiskDecisionId(100L);
+        apply.setRiskResult("SUPPLEMENT");
+        apply.setRiskFinalFlag("N");
+        apply.setRiskProcessStatus("SUCCESS");
+        applyMapper.updateById(apply);
+        RiskResult decision = new RiskResult();
+        decision.setDecisionId(100L);
+        decision.setRequestId("CA1");
+        decision.setProcessStatus("SUCCESS");
+        decision.setRiskResult("SUPPLEMENT");
+        decision.setFinalFlag(false);
+        decision.setSupplementItems(List.of("INCOME"));
+        decision.setDueTime(LocalDateTime.now().plusHours(2));
+        decision.setReviewStatus("WAITING_SUPPLEMENT");
+        return decision;
+    }
+
+    private RemoteInstallmentSupplementSubmitBo supplementRequest(String requestId) {
+        RemoteInstallmentSupplementSubmitBo request = new RemoteInstallmentSupplementSubmitBo();
+        request.setRequestId(requestId);
+        request.setMallOrderNo("MO1");
+        request.setCreditApplyNo("CA1");
+        request.setCustomerId(100L);
+        request.setItemCode("INCOME");
+        request.setContent(Map.of("incomeAmount", "12000"));
+        RemoteSupplementEvidence evidence = new RemoteSupplementEvidence();
+        evidence.setEvidenceResourceRef("oss://credit/supplement/100/income.enc");
+        evidence.setEvidenceSha256(IMAGE_HASH);
+        request.setEvidenceRefs(List.of(evidence));
+        return request;
+    }
+
+    @Test
+    void consentRevokeReceiptIsIdempotentAndBlocksIdentityImmediately() {
+        RemoteInstallmentConsentRevokeBo revoke = new RemoteInstallmentConsentRevokeBo();
+        revoke.setRequestId("REVOKE-REQUEST-1");
+        revoke.setMallOrderNo("MO1");
+        revoke.setCreditApplyNo("CA1");
+        revoke.setCustomerId(100L);
+        revoke.setConsentType("IDENTITY_VERIFICATION");
+        RemoteCreditActionVo first = journeyService.revokeConsent(revoke);
+        assertEquals(first.getReceiptNo(), journeyService.revokeConsent(revoke).getReceiptNo());
+        assertEquals(1, commandMapper.selectCount(null));
+        assertNotNull(consentMapper.selectById(5001L).getRevokedTime());
+        assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-AFTER-REVOKE", "MO1", "CA1", "OCR", DOC_HASH)));
+        assertEquals(0, provider.startCount.get());
+    }
+
+    private void passAllRequiredKyc() {
+        whenResult("OCR", "PASS", "0.91");
+        service.start(request("REQ-JOURNEY-OCR", "MO1", "CA1", "OCR", DOC_HASH));
+        service.reviewOcr("MO1", "CA1", 100L, "REQ-JOURNEY-OCR", true, "reviewer-1", "match");
+        whenResult("LIVENESS", "PASS", "0.80");
+        service.start(request("REQ-JOURNEY-LIVE", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        whenResult("FACE_MATCH", "PASS", "0.80");
+        service.start(request("REQ-JOURNEY-FACE", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
+        assertEquals("PASS", service.currentKycStatus(1L));
+    }
+
+    @Test
+    void revokedLatestConsentBlocksSupplierInvocation() {
+        CreditCustomerConsent consent = consentMapper.lambda().eq(CreditCustomerConsent::getApplyId, 1L).one();
+        consent.setRevokedTime(LocalDateTime.now());
+        consentMapper.updateById(consent);
+        assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-CONSENT-REVOKED", "MO1", "CA1", "OCR", DOC_HASH)));
+        assertEquals(0, provider.startCount.get());
+        assertEquals(0, verificationMapper.selectCount(null));
+    }
+
+    @Test
+    void missingProviderConfigurationRejectsBeforeCreatingRequest() {
+        properties.setProvider(null);
+        assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-NO-PROVIDER", "MO1", "CA1", "OCR", DOC_HASH)));
+        assertEquals(0, verificationMapper.selectCount(null));
+    }
+
+    private RemoteIdentityVerificationBo request(String requestId, String orderNo, String applyNo, String type,
+                                                 String documentHash) {
+        RemoteIdentityVerificationBo request = new RemoteIdentityVerificationBo();
+        request.setVerificationRequestId(requestId);
+        request.setMallOrderNo(orderNo);
+        request.setCreditApplyNo(applyNo);
+        request.setCustomerId(100L);
+        request.setVerificationType(type);
+        request.setEvidenceResourceRef("oss://credit/identity/customer-100/document.enc");
+        request.setEvidenceSha256(IMAGE_HASH);
+        request.setDocumentHash(documentHash);
+        return request;
+    }
+
+    private void whenResult(String type, String status, String score) {
+        IdentityProviderResult result = new IdentityProviderResult();
+        result.setStatus(status);
+        result.setScore(new BigDecimal(score));
+        result.setProviderRequestId("MOCK-REQUEST");
+        result.setOcrFields(new ArrayList<>(List.of(ocrField("documentNumber", "MOCK-ID", score))));
+        provider.results.put(type, result);
+        provider.startFailure = false;
+        provider.emptyOcrFields = false;
+    }
+
+    private static RemoteIdentityOcrFieldVo ocrField(String name, String value, String score) {
+        RemoteIdentityOcrFieldVo field = new RemoteIdentityOcrFieldVo();
+        field.setFieldName(name);
+        field.setFieldValue(value);
+        field.setConfidence(new BigDecimal(score));
+        return field;
+    }
+
+    private void seedApply(Long id, String applyNo, String orderNo, Long customerId) {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(id);
+        apply.setApplyNo(applyNo);
+        apply.setMallOrderNo(orderNo);
+        apply.setCustomerId(customerId);
+        apply.setProcessStatus("PENDING");
+        apply.setBizStatus("APPLYING");
+        applyMapper.insert(apply);
+        CreditCustomer customer = new CreditCustomer();
+        customer.setId(id + 1000);
+        customer.setApplyId(id);
+        customer.setCustomerId(customerId);
+        customer.setProcessStatus("PENDING");
+        customerMapper.insert(customer);
+        CreditCustomerConsent consent = new CreditCustomerConsent();
+        consent.setId(id + 5000);
+        consent.setApplyId(id);
+        consent.setCustomerId(customerId);
+        consent.setConsentType("IDENTITY_VERIFICATION");
+        consent.setConsentMethod("EXPRESS");
+        consent.setEvidence("oss://credit/identity/customer-100/consent.enc");
+        consentMapper.insert(consent);
+    }
+
+    private static boolean hasEncryptAnnotation(Class<?> type, String fieldName) {
+        try {
+            return type.getDeclaredField(fieldName).getAnnotation(EncryptField.class) != null;
+        } catch (NoSuchFieldException exception) {
+            return false;
+        }
+    }
+
+    private static void createSchema(DataSource dataSource) {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("DROP ALL OBJECTS");
+        List<Class<?>> entities = List.of(CreditApply.class, CreditCustomer.class, CreditCustomerConsent.class,
+            CreditContract.class, CreditProduct.class, LoanApply.class, LoanContract.class, RepaySchedule.class,
+            CreditIdentityVerification.class, CreditIdentityVerificationResult.class, CreditInstallmentCommand.class,
+            CreditInstallmentSupplement.class);
+        entities.forEach(type -> createTable(jdbc, type));
+        jdbc.execute("ALTER TABLE credit_identity_verification ADD CONSTRAINT uk_h2_identity_request UNIQUE (verification_request_id)");
+        jdbc.execute("ALTER TABLE credit_identity_verification ADD CONSTRAINT uk_h2_identity_active UNIQUE (active_key)");
+        jdbc.execute("ALTER TABLE credit_installment_command ADD CONSTRAINT uk_h2_installment_request UNIQUE (request_id)");
+        jdbc.execute("ALTER TABLE credit_installment_command ADD CONSTRAINT uk_h2_installment_plan UNIQUE (apply_id, command_type, plan_id, plan_version, contract_version)");
+        jdbc.execute("ALTER TABLE credit_installment_command ADD CONSTRAINT uk_h2_installment_contract UNIQUE (command_type, contract_id, contract_version)");
+        jdbc.execute("ALTER TABLE credit_installment_supplement ADD CONSTRAINT uk_h2_supplement_request UNIQUE (request_id)");
+        jdbc.execute("ALTER TABLE credit_installment_supplement ADD CONSTRAINT uk_h2_supplement_item UNIQUE (risk_decision_id, item_code)");
+    }
+
+    private static void createTable(JdbcTemplate jdbc, Class<?> entityType) {
+        List<Field> fields = new ArrayList<>();
+        for (Class<?> type = entityType; type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || Modifier.isTransient(field.getModifiers())) {
+                    continue;
+                }
+                TableField tableField = field.getAnnotation(TableField.class);
+                if (tableField != null && !tableField.exist()) {
+                    continue;
+                }
+                fields.add(field);
+            }
+        }
+        List<String> columns = fields.stream().map(IdentityVerificationServiceImplH2Test::column).toList();
+        jdbc.execute("CREATE TABLE " + entityType.getAnnotation(TableName.class).value()
+            + " (" + String.join(", ", columns) + ")");
+    }
+
+    private static String column(Field field) {
+        TableId id = field.getAnnotation(TableId.class);
+        TableField tableField = field.getAnnotation(TableField.class);
+        String name = id != null && !id.value().isBlank() ? id.value()
+            : tableField != null && !tableField.value().isBlank() ? tableField.value() : underscore(field.getName());
+        StringBuilder definition = new StringBuilder(name).append(' ').append(sqlType(field.getType(), field.getName()));
+        if (id != null) {
+            definition.append(" PRIMARY KEY");
+        }
+        if ("delFlag".equals(field.getName())) {
+            definition.append(" DEFAULT '0'");
+        } else if ("version".equals(field.getName())) {
+            definition.append(" DEFAULT 0");
+        }
+        return definition.toString();
+    }
+
+    private static String sqlType(Class<?> type, String fieldName) {
+        if (type == Long.class || type == long.class) {
+            return "BIGINT";
+        }
+        if (type == Integer.class || type == int.class) {
+            return "INT";
+        }
+        if (type == Boolean.class || type == boolean.class) {
+            return "BOOLEAN";
+        }
+        if (type == BigDecimal.class) {
+            return "DECIMAL(38,10)";
+        }
+        if (type == LocalDateTime.class || type == LocalDate.class) {
+            return "TIMESTAMP";
+        }
+        if (type == String.class) {
+            return "delFlag".equals(fieldName) ? "CHAR(1)" : "VARCHAR(10000)";
+        }
+        throw new IllegalArgumentException("Unsupported H2 field: " + type);
+    }
+
+    private static String underscore(String value) {
+        return value.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @MapperScan("com.folypay.credit.mapper")
+    static class MybatisConfig {
+        @Bean
+        DataSource dataSource() {
+            return new DriverManagerDataSource(JDBC_URL, "sa", "");
+        }
+
+        @Bean
+        SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception {
+            MybatisConfiguration configuration = new MybatisConfiguration();
+            configuration.setMapUnderscoreToCamelCase(true);
+            GlobalConfigUtils.setGlobalConfig(configuration, new GlobalConfig().setDbConfig(new GlobalConfig.DbConfig())
+                .setSqlInjector(new DefaultSqlInjector()));
+            MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
+            factory.setDataSource(dataSource);
+            factory.setConfiguration(configuration);
+            MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+            interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
+            factory.setPlugins(interceptor);
+            return factory.getObject();
+        }
+
+        @Bean
+        PlatformTransactionManager transactionManager(DataSource dataSource) {
+            return new DataSourceTransactionManager(dataSource);
+        }
+    }
+
+    static class FailingIdentityVerificationService extends IdentityVerificationServiceImpl {
+        private final AtomicInteger kycCalls = new AtomicInteger();
+        private int failAt = -1;
+
+        FailingIdentityVerificationService(CreditApplyMapper applyMapper, CreditCustomerMapper customerMapper,
+                                           CreditCustomerConsentMapper consentMapper,
+                                           CreditIdentityVerificationMapper verificationMapper,
+                                           CreditIdentityVerificationResultMapper resultMapper,
+                                           CreditIdentityProperties properties, List<IdentityVerificationProvider> providers,
+                                           IdentityEvidenceStorage evidenceStorage, JsonMapper jsonMapper,
+                                           PlatformTransactionManager transactionManager) {
+            super(applyMapper, customerMapper, consentMapper, verificationMapper, resultMapper, properties, providers,
+                evidenceStorage, jsonMapper, transactionManager);
+        }
+
+        void failKycAtCall(int call) {
+            this.failAt = call;
+        }
+
+        @Override
+        protected void updateKycStatus(Long applyId) {
+            if (kycCalls.incrementAndGet() == failAt) {
+                throw new ServiceException("injected-local-kyc-failure");
+            }
+            super.updateKycStatus(applyId);
+        }
+    }
+
+    static class StubProvider implements IdentityVerificationProvider {
+        private final Map<String, IdentityProviderResult> results = new HashMap<>();
+        private final AtomicInteger startCount = new AtomicInteger();
+        private final AtomicInteger queryCount = new AtomicInteger();
+        private boolean startFailure;
+        private boolean emptyOcrFields;
+
+        @Override
+        public String providerCode() {
+            return "MOCK";
+        }
+
+        @Override
+        public String providerVersion() {
+            return "stub-v1";
+        }
+
+        @Override
+        public IdentityProviderResult start(RemoteIdentityVerificationBo request) {
+            startCount.incrementAndGet();
+            if (startFailure) {
+                throw new IllegalStateException("sensitive-provider-body-must-not-be-logged");
+            }
+            return copy(request);
+        }
+
+        @Override
+        public IdentityProviderResult query(CreditIdentityVerification verification) {
+            queryCount.incrementAndGet();
+            IdentityProviderResult result = copyResult(verification.getVerificationType());
+            result.setProviderRequestId("MOCK-" + verification.getVerificationRequestId());
+            return result;
+        }
+
+        private IdentityProviderResult copy(RemoteIdentityVerificationBo request) {
+            IdentityProviderResult result = copyResult(request.getVerificationType());
+            result.setProviderRequestId("MOCK-" + request.getVerificationRequestId());
+            return result;
+        }
+
+        private IdentityProviderResult copyResult(String type) {
+            IdentityProviderResult source = results.get(type);
+            IdentityProviderResult result = new IdentityProviderResult();
+            if (source == null) {
+                result.setStatus("PROCESSING");
+                result.setScore(BigDecimal.ZERO);
+                return result;
+            }
+            result.setStatus(source.getStatus());
+            result.setScore(source.getScore());
+            result.setProviderRequestId(source.getProviderRequestId());
+            result.setFailureCode(source.getFailureCode());
+            result.setExpireTime(source.getExpireTime());
+            result.setRawResponseRef(source.getRawResponseRef());
+            result.setRawResponseSha256(source.getRawResponseSha256());
+            result.setOcrFields(emptyOcrFields ? new ArrayList<>() : new ArrayList<>(source.getOcrFields()));
+            return result;
+        }
+    }
+
+    static class StubEvidenceStorage implements IdentityEvidenceStorage {
+        private Duration ttl;
+
+        @Override
+        public String createTemporaryUrl(String resourceRef, Duration ttl) {
+            this.ttl = ttl;
+            return "signed:" + resourceRef;
+        }
+    }
+}

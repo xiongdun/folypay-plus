@@ -44,11 +44,13 @@ public class FlowNodeLogAspect {
         nodeLog.setStartTime(LocalDateTime.now());
         long start = System.currentTimeMillis();
         fillBizInfo(target, nodeLog);
+        Throwable failure = null;
         try {
             Object result = pjp.proceed();
             nodeLog.setNodeStatus("SUCCESS");
             return result;
         } catch (Throwable t) {
+            failure = t;
             nodeLog.setNodeStatus("FAIL");
             nodeLog.setErrorMsg(t.getMessage());
             throw t;
@@ -58,7 +60,11 @@ public class FlowNodeLogAspect {
             try {
                 flowNodeLogMapper.insert(nodeLog);
             } catch (Exception e) {
-                log.warn("记录流程节点日志失败 nodeId={} msg={}", nodeLog.getNodeId(), e.getMessage());
+                if (failure != null) {
+                    failure.addSuppressed(e);
+                } else {
+                    throw e;
+                }
             }
         }
     }
@@ -101,8 +107,10 @@ public class FlowNodeLogAspect {
             case "CREDIT" -> "credit_audit_chain";
             case "LOAN" -> "loan_audit_chain";
             case "DISBURSE" -> "disburse_chain";
+            case "REPAY_DEDUCT" -> "repay_deduct_chain";
             case "REPAY" -> "repay_chain";
-            case "POSTLOAN" -> "postloan_chain";
+            case "POSTLOAN_OVERDUE" -> "postloan_overdue_chain";
+            case "POSTLOAN" -> "postloan_collection_chain";
             default -> null;
         };
     }

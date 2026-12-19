@@ -1,0 +1,120 @@
+<template>
+  <section class="store-card">
+    <h2>{{ t('storeWorkbench.ticket.title') }}</h2>
+    <p class="store-muted">{{ t('storeWorkbench.ticket.hint') }}</p>
+    <div v-if="ticket" class="ticket-body">
+      <canvas v-if="ticket.ticket && availability === 'AVAILABLE'" ref="canvasRef" class="ticket-canvas" :aria-label="t('storeWorkbench.ticket.title')" />
+      <strong :class="availability === 'AVAILABLE' ? 'store-success' : 'store-danger'">{{ t(`storeWorkbench.ticket.${availability === 'AVAILABLE' ? 'active' : availability.toLowerCase()}`) }}</strong>
+      <span v-if="availability === 'AVAILABLE'">{{ t('storeWorkbench.ticket.countdown', { time: formattedCountdown }) }}</span>
+      <span>Generation: {{ ticket.generation }}</span>
+    </div>
+    <div class="store-actions">
+      <el-button type="primary" class="store-tap" :loading="busy" :disabled="disabled || busy" @click="generate">{{ ticket ? t('storeWorkbench.action.regenerate') : t('storeWorkbench.ticket.generate') }}</el-button>
+      <el-button v-if="availability === 'AVAILABLE'" type="danger" plain class="store-tap" :disabled="busy" @click="revoke">{{ t('storeWorkbench.action.revoke') }}</el-button>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import QRCode from 'qrcode';
+import { useI18n } from 'vue-i18n';
+import { ElMessage } from 'element-plus/es';
+import { createUploadTicket, getCurrentUploadTicket, revokeUploadTicket } from '@/store/api';
+import type { UploadTicket } from '@/store/api/types';
+import { STORE_UPLOAD_PATH } from '@/store/constants';
+import { ticketAvailability, ticketCountdown } from '@/store/utils/ticket';
+import { useStoreErrors } from '@/store/composables/useStoreErrors';
+
+const props = defineProps<{ orderNo: string; disabled?: boolean }>();
+const emit = defineEmits<{ refresh: [] }>();
+const { t } = useI18n();
+const router = useRouter();
+const { handleStoreError } = useStoreErrors();
+const ticket = ref<UploadTicket | null>(null);
+const canvasRef = ref<HTMLCanvasElement>();
+const busy = ref(false);
+const polling = ref(false);
+const now = ref(Date.now());
+let timer: ReturnType<typeof setInterval> | undefined;
+let lastPoll = 0;
+const availability = computed(() => ticketAvailability(ticket.value, now.value));
+const countdown = computed(() => ticket.value ? ticketCountdown(ticket.value.expiresAt, now.value) : 0);
+const formattedCountdown = computed(() => `${Math.floor(countdown.value / 60)}:${String(countdown.value % 60).padStart(2, '0')}`);
+
+async function renderCode(): Promise<void> {
+  if (!ticket.value?.ticket || !canvasRef.value || availability.value !== 'AVAILABLE') return;
+  const uploadUrl = new URL(router.resolve(STORE_UPLOAD_PATH).href, window.location.origin);
+  uploadUrl.searchParams.set('ticket', ticket.value.ticket);
+  await QRCode.toCanvas(canvasRef.value, uploadUrl.toString(), { width: 260, margin: 1, errorCorrectionLevel: 'M' });
+}
+
+async function refreshTicket(): Promise<void> {
+  if (polling.value || busy.value) return;
+  polling.value = true;
+  try {
+    const response = await getCurrentUploadTicket(props.orderNo);
+    const current = response.data;
+    if (current.status === 'NONE' || !current.expiresAt || !current.generation) {
+      ticket.value = null;
+      return;
+    }
+    const previous = ticket.value;
+    // 原始 ticket 只在出码响应中短暂持有，刷新页面后绝不从状态接口猜测。
+    const rawTicket = previous?.generation === current.generation && current.status === 'NEW' ? previous.ticket : '';
+    ticket.value = {
+      orderNo: props.orderNo,
+      ticket: rawTicket,
+      status: current.status,
+      generation: current.generation,
+      expiresAt: current.expiresAt
+    };
+    now.value = Date.now();
+    await nextTick();
+    await renderCode();
+  } catch (error) { await handleStoreError(error); }
+  finally { polling.value = false; }
+}
+
+async function generate(): Promise<void> {
+  if (busy.value || props.disabled) return;
+  busy.value = true;
+  try {
+    const response = await createUploadTicket(props.orderNo);
+    ticket.value = { ...response.data, orderNo: props.orderNo, status: 'NEW' };
+    now.value = Date.now();
+    await nextTick();
+    await renderCode();
+  } catch (error) { await handleStoreError(error); }
+  finally { busy.value = false; }
+}
+
+async function revoke(): Promise<void> {
+  if (!ticket.value || busy.value) return;
+  busy.value = true;
+  try {
+    await revokeUploadTicket(props.orderNo);
+    ticket.value = { ...ticket.value, ticket: '', status: 'REVOKED', revokedAt: new Date().toISOString() };
+    ElMessage.success(t('storeWorkbench.ticket.revokedOk'));
+  } catch (error) { await handleStoreError(error); }
+  finally { busy.value = false; }
+}
+
+watch(availability, value => { if (value !== 'AVAILABLE' && canvasRef.value) canvasRef.value.width = 0; });
+onMounted(async () => {
+  await refreshTicket();
+  timer = setInterval(() => {
+    now.value = Date.now();
+    if (ticket.value && availability.value === 'AVAILABLE' && now.value - lastPoll >= 5000) {
+      lastPoll = now.value;
+      void refreshTicket();
+      emit('refresh');
+    }
+  }, 1000);
+});
+onBeforeUnmount(() => { if (timer) clearInterval(timer); });
+</script>
+
+<style scoped>
+.ticket-body { display: grid; justify-items: start; gap: 8px; margin: 16px 0; }
+.ticket-canvas { display: block; width: min(260px, 100%); height: auto; }
+</style>

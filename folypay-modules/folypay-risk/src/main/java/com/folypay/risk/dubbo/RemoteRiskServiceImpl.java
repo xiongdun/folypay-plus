@@ -5,8 +5,11 @@ import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
 import com.folypay.risk.api.domain.RemoteRiskEventBo;
 import com.folypay.risk.api.domain.RemoteRiskEventReceipt;
+import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
+import com.folypay.risk.api.domain.RemoteRiskSupplementSubmitBo;
 import com.folypay.risk.event.RiskEventApplicationService;
 import com.folypay.risk.service.DecisionApplicationService;
+import com.folypay.risk.service.RiskSupplementCommandService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +33,7 @@ public class RemoteRiskServiceImpl implements RemoteRiskService {
 
     private final DecisionApplicationService decisionApplicationService;
     private final RiskEventApplicationService riskEventApplicationService;
+    private final RiskSupplementCommandService supplementCommandService;
 
     /**
      * ping
@@ -60,6 +64,19 @@ public class RemoteRiskServiceImpl implements RemoteRiskService {
         @Parameter(description = "决策场景", example = "CREDIT", required = true) String sceneCode,
         @Parameter(description = "原请求流水号", example = "REQ-20261216-0001", required = true) String requestId) {
         return decisionApplicationService.getDecision(sceneCode, requestId);
+    }
+
+    @Operation(summary = "客户补件提交", description = "关联原补件任务提交材料并按稳定请求号重评")
+    @Override
+    public RemoteRiskSupplementResultVo submitSupplement(RemoteRiskSupplementSubmitBo request) {
+        return supplementCommandService.submit(request);
+    }
+
+    @Operation(summary = "客户补件查单", description = "按原决策和请求号读取补件/重评事实,不触发重评")
+    @Override
+    public RemoteRiskSupplementResultVo getSupplement(String sceneCode, Long decisionId, Long customerId,
+                                                       String requestId) {
+        return supplementCommandService.get(sceneCode, decisionId, customerId, requestId);
     }
 
     @Operation(summary = "批量接收贷后风险事件", description = "返回与输入顺序一致的 ACCEPTED/DUPLICATE/REJECTED 回执；"

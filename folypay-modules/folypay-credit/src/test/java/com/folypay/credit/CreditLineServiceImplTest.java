@@ -6,6 +6,7 @@ import com.folypay.credit.domain.CreditLineLog;
 import com.folypay.credit.enums.CreditLineStatusEnum;
 import com.folypay.credit.mapper.CreditLineLogMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.impl.CreditLineServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +36,9 @@ class CreditLineServiceImplTest {
 
     @Mock
     private CreditLineLogMapper lineLogMapper;
+
+    @Mock
+    private IBizStatusLogService bizStatusLogService;
 
     @InjectMocks
     private CreditLineServiceImpl lineService;

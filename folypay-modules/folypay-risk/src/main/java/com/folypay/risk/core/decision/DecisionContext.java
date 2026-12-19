@@ -2,11 +2,16 @@ package com.folypay.risk.core.decision;
 
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.domain.RiskDecision;
+import com.folypay.risk.core.strategy.StrategyExecutionResult;
+import com.folypay.risk.core.strategy.StrategyExecutionSession;
+import com.folypay.risk.core.variable.ResolvedVariable;
 import com.folypay.risk.domain.RiskDecisionModel;
+import com.folypay.risk.domain.RiskDecisionNode;
 import com.folypay.risk.domain.RiskDecisionRuleHit;
 import lombok.Data;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,10 +27,18 @@ public class DecisionContext {
     private final long startNanos = System.nanoTime();
     private final List<String> executedSteps = new ArrayList<>();
     private Map<String, Object> variables = new LinkedHashMap<>();
+    private Map<String, ResolvedVariable> resolvedVariables = new LinkedHashMap<>();
     private DecisionVersion version;
+    private StrategyExecutionSession strategySession;
+    private StrategyExecutionResult strategyResult;
     private RiskAssessment assessment;
+    private DecisionOutcome variableResolutionOutcome;
+    private String variableResolutionReason;
     private final List<RiskDecisionRuleHit> ruleHits = new ArrayList<>();
+    private final Map<RiskDecisionRuleHit, String> ruleHitNodeIds = new IdentityHashMap<>();
     private final List<RiskDecisionModel> modelResults = new ArrayList<>();
+    private final Map<RiskDecisionModel, String> modelNodeIds = new IdentityHashMap<>();
+    private final List<RiskDecisionNode> strategyNodes = new ArrayList<>();
     private boolean evidencePersisted;
 
     public DecisionContext(RemoteRiskDecisionBo request, RiskDecision decision) {
@@ -40,6 +53,18 @@ public class DecisionContext {
      */
     public void recordStep(String nodeId) {
         executedSteps.add(nodeId);
+    }
+
+    /** 追加一条真实规则或名单命中及其业务节点定位。 */
+    public void addRuleHit(String nodeId, RiskDecisionRuleHit ruleHit) {
+        ruleHits.add(ruleHit);
+        ruleHitNodeIds.put(ruleHit, nodeId);
+    }
+
+    /** 追加一次真实模型调用及其业务节点定位。 */
+    public void addModelResult(String nodeId, RiskDecisionModel model) {
+        modelResults.add(model);
+        modelNodeIds.put(model, nodeId);
     }
 
     /**

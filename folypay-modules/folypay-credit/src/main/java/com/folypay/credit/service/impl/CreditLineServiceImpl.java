@@ -17,6 +17,7 @@ import com.folypay.credit.enums.CreditLineChangeTypeEnum;
 import com.folypay.credit.enums.CreditLineStatusEnum;
 import com.folypay.credit.mapper.CreditLineLogMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditLineService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,7 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
 
     private final CreditLineMapper lineMapper;
     private final CreditLineLogMapper lineLogMapper;
+    private final IBizStatusLogService bizStatusLogService;
 
     /**
      * select line by id
@@ -160,6 +162,8 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
             throw new ServiceException("额度冻结失败,额度已被并发变更");
         }
         recordLog(line, update, CreditLineChangeTypeEnum.FREEZE, BigDecimal.ZERO, reason, null, null);
+        bizStatusLogService.recordTransition("CREDIT_LINE", lineId, String.valueOf(lineId),
+            null, null, line.getBizStatus(), update.getBizStatus(), "LINE_FREEZE", "system", null, null);
     }
 
     /**
@@ -189,6 +193,8 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
             throw new ServiceException("额度解冻失败,额度已被并发变更");
         }
         recordLog(line, update, CreditLineChangeTypeEnum.UNFREEZE, BigDecimal.ZERO, reason, null, null);
+        bizStatusLogService.recordTransition("CREDIT_LINE", lineId, String.valueOf(lineId),
+            null, null, line.getBizStatus(), update.getBizStatus(), "LINE_UNFREEZE", "system", null, null);
     }
 
     @Override

@@ -23,7 +23,7 @@
           "{{ keyword }}" · {{ total }}
         </span>
         <span class="category__count" v-else>{{ total }}</span>
-        <el-select v-model="orderBy" class="category__sort" size="small" @change="reload">
+        <el-select v-model="orderBy" class="category__sort" size="small" popper-class="shop-select-popper" @change="reload">
           <el-option :label="t('shop.common.defaultSort')" value="" />
           <el-option :label="t('shop.common.priceAsc')" value="priceAsc" />
           <el-option :label="t('shop.common.priceDesc')" value="priceDesc" />

@@ -71,6 +71,29 @@ class MallNotifyDeliveryServiceTest {
         verify(outboxService, never()).markCompleted(1L);
     }
 
+    @Test
+    void shouldDispatchLoanResultAndComplete() {
+        com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo bo =
+            new com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo();
+        bo.setOrderNo("MO1");
+        bo.setLoanRequestId("LRMO1");
+        bo.setResult("SUCCESS");
+        bo.setBillNo("LN1");
+        String payload = jsonMapper.writeValueAsString(bo);
+        CreditOutboxEvent event = new CreditOutboxEvent();
+        event.setOutboxId(2L);
+        event.setEventType(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT);
+        event.setPayloadData(payload);
+        event.setPayloadHash(EncryptUtils.encryptBySha256(payload));
+        when(outboxService.listPendingMall(100)).thenReturn(List.of(event));
+
+        assertEquals(1, deliveryService.compensate(100));
+
+        verify(remoteMallService).notifyLoanResult(any(
+            com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo.class));
+        verify(outboxService).markCompleted(2L);
+    }
+
     private CreditOutboxEvent creditEvent(Long id, String orderNo, String result) {
         RemoteInstallmentCreditResultBo bo = new RemoteInstallmentCreditResultBo();
         bo.setOrderNo(orderNo);

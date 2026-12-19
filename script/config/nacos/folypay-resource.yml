@@ -24,6 +24,14 @@ spring:
 #          username: ${datasource.system-postgres.username}
 #          password: ${datasource.system-postgres.password}
 
+# 商城客户分期影像：密钥只经环境注入；缺失时拒绝上传，数据库和日志不保存正文
+resource:
+  installment-file:
+    encryption-key: ${RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY:}
+  # 门店交付影像独立密钥；缺失时拒绝上传，不回落到客户或后台 OSS 权限
+  store-file:
+    encryption-key: ${RESOURCE_STORE_FILE_ENCRYPT_KEY:}
+
 # 统一消息推送配置
 message:
   enabled: true

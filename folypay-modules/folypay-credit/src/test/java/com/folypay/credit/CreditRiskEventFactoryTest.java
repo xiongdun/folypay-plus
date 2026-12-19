@@ -73,7 +73,7 @@ class CreditRiskEventFactoryTest {
         assertNotNull(com.folypay.credit.service.impl.CollectionRecordServiceImpl.class
             .getMethod("insertRecord", com.folypay.credit.domain.bo.CollectionRecordBo.class)
             .getAnnotation(Transactional.class));
-        assertNull(com.folypay.credit.service.impl.RepayApplyServiceImpl.class
+        assertNotNull(com.folypay.credit.service.impl.RepayApplyServiceImpl.class
             .getMethod("deduct", Long.class).getAnnotation(Transactional.class));
     }
 }

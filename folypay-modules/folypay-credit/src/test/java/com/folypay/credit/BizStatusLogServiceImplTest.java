@@ -43,6 +43,26 @@ class BizStatusLogServiceImplTest {
     }
 
     @Test
+    void testRecordTransitionPersistsDualStatesAndRelations() {
+        bizStatusLogService.recordTransition("CREDIT", 1L, "CA001",
+            "PROCESSING", "SUCCESS", "APPLYING", "EFFECTIVE",
+            "RISK_FINAL_PASS", "risk-system", 99L, "EVT-001");
+
+        ArgumentCaptor<BizStatusLog> captor = ArgumentCaptor.forClass(BizStatusLog.class);
+        verify(bizStatusLogMapper).insert(captor.capture());
+        BizStatusLog log = captor.getValue();
+        assertEquals("PROCESSING", log.getFromProcessStatus());
+        assertEquals("SUCCESS", log.getToProcessStatus());
+        assertEquals("APPLYING", log.getFromBizStatus());
+        assertEquals("EFFECTIVE", log.getToBizStatus());
+        assertEquals("RISK_FINAL_PASS", log.getAction());
+        assertEquals("risk-system", log.getOperator());
+        assertEquals(99L, log.getRiskDecisionId());
+        assertEquals("EVT-001", log.getEventId());
+        assertNotNull(log.getOccurredTime());
+    }
+
+    @Test
     void testSelectByBiz() {
         when(bizStatusLogMapper.selectVoList(any())).thenReturn(List.of(new BizStatusLogVo()));
         List<BizStatusLogVo> result = bizStatusLogService.selectByBiz("CREDIT", "CA001");

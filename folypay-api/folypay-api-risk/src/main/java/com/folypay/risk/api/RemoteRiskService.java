@@ -4,6 +4,8 @@ import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
 import com.folypay.risk.api.domain.RemoteRiskEventBo;
 import com.folypay.risk.api.domain.RemoteRiskEventReceipt;
+import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
+import com.folypay.risk.api.domain.RemoteRiskSupplementSubmitBo;
 
 import java.util.List;
 
@@ -40,6 +42,12 @@ public interface RemoteRiskService {
      * @return 决策当前状态，不存在时返回 null
      */
     RemoteRiskDecisionVo getDecision(String sceneCode, String requestId);
+
+    /** 关联原补件任务提交材料并执行同一稳定请求号的重评。 */
+    RemoteRiskSupplementResultVo submitSupplement(RemoteRiskSupplementSubmitBo request);
+
+    /** 按原决策和补件请求号查询受理/重评事实,不触发提交或重评。 */
+    RemoteRiskSupplementResultVo getSupplement(String sceneCode, Long decisionId, Long customerId, String requestId);
 
     /**
      * 批量接收风险事件并返回与输入顺序一致的逐项回执。

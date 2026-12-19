@@ -5,9 +5,11 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.core.evidence.EvidencePayloadStorage;
 import com.folypay.risk.core.evidence.StoredEvidencePayload;
+import com.folypay.risk.core.model.ModelExecutionException;
 import com.folypay.risk.core.model.ModelExecutionRequest;
 import com.folypay.risk.core.model.ModelExecutionResult;
 import com.folypay.risk.core.model.ModelExecutor;
+import com.folypay.risk.core.model.ModelInvocationException;
 import com.folypay.risk.core.model.ModelInvocationCommand;
 import com.folypay.risk.core.model.ModelInvocationResult;
 import com.folypay.risk.core.model.OnlineModelArtifact;
@@ -23,6 +25,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** 每次模型调用独立执行并追加决策证据，多模型不得合并版本或调用记录。 */
 @Service
@@ -89,8 +95,8 @@ public class ModelInvocationService {
             ModelExecutor executor = modelExecutors.stream()
                 .filter(candidate -> candidate.supportedModelType().equalsIgnoreCase(artifact.metadata().modelType()))
                 .findFirst().orElseThrow(() -> new ServiceException("模型类型无可用执行器: " + artifact.metadata().modelType()));
-            ModelExecutionResult result = executor.execute(new ModelExecutionRequest(artifact.metadata(),
-                artifact.artifactContent(), command.inputs()));
+            ModelExecutionResult result = invoke(executor, new ModelExecutionRequest(artifact.metadata(),
+                artifact.artifactContent(), command.inputs()), command.timeoutMillis());
             evidence.setOutputData(jsonMapper.writeValueAsString(result));
             evidence.setScore(result.score());
             evidence.setRiskLevel(result.grade());
@@ -106,7 +112,31 @@ public class ModelInvocationService {
             evidence.setOutputData("");
             finish(evidence, startNanos);
             insertEvidence(evidence);
-            throw new ServiceException("模型调用失败，已独立保存失败证据: " + evidence.getModelCode(), exception);
+            String message = "模型调用失败，已独立保存失败证据: " + evidence.getModelCode();
+            throw new ServiceException(message, new ModelInvocationException(message, exception, evidence));
+        }
+    }
+
+    private ModelExecutionResult invoke(ModelExecutor executor, ModelExecutionRequest request, Long timeoutMillis) {
+        if (timeoutMillis == null) {
+            return executor.execute(request);
+        }
+        CompletableFuture<ModelExecutionResult> future = CompletableFuture.supplyAsync(() -> executor.execute(request));
+        try {
+            return future.get(timeoutMillis, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException exception) {
+            future.cancel(true);
+            throw new ModelExecutionException("模型调用超过批准时间预算: " + timeoutMillis + "ms",
+                new TimeoutException("model invocation timeout"));
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            future.cancel(true);
+            throw new ModelExecutionException("模型调用被中断", exception);
+        } catch (ExecutionException exception) {
+            if (exception.getCause() instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new ModelExecutionException("模型调用执行失败", exception.getCause());
         }
     }
 
@@ -118,6 +148,9 @@ public class ModelInvocationService {
         Map<String, ?> inputs = command.inputs();
         if (inputs == null) {
             throw new ServiceException("模型调用输入不能为null");
+        }
+        if (command.timeoutMillis() != null && command.timeoutMillis() <= 0) {
+            throw new ServiceException("模型调用超时预算必须大于0毫秒");
         }
     }
 

@@ -101,18 +101,18 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     }
 
     @Override
-    public CreditOutboxEvent enqueueMallNotify(String eventType, String orderNo, Object payload) {
+    public CreditOutboxEvent enqueueMallNotify(String eventType, String orderNo, String eventKey, Object payload) {
         String json = jsonMapper.writer()
             .with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
             .writeValueAsString(payload);
         LocalDateTime now = LocalDateTime.now();
         CreditOutboxEvent event = new CreditOutboxEvent();
-        event.setEventId("MALL:" + orderNo + ":" + eventType);
+        event.setEventId("MALL:" + orderNo + ":" + eventType + ":" + eventKey);
         event.setEventType(eventType);
         event.setAggregateType("MALL");
         event.setAggregateId(orderNo);
         event.setSceneCode(MALL_SCENE);
-        event.setRequestId(orderNo);
+        event.setRequestId(orderNo + ":" + eventKey);
         event.setContextVersion("1");
         event.setPayloadData(json);
         event.setPayloadHash(EncryptUtils.encryptBySha256(json));

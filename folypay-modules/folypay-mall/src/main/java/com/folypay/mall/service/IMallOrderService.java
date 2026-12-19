@@ -47,6 +47,41 @@ public interface IMallOrderService {
     Boolean deliver(Long orderId);
 
     /**
+     * 应用 credit 回写或查单得到的同一用信结果。
+     *
+     * @param orderNo 商城订单号
+     * @param loanRequestId 用信请求号
+     * @param status 用信状态
+     * @param billNo 借据编号，仅 SUCCESS 有效
+     * @param message 结果说明
+     */
+    void applyLoanResult(String orderNo, String loanRequestId, String status, String billNo, String message);
+
+    /**
+     * 对账一笔放款处理中的订单。
+     *
+     * @param orderId 订单ID
+     * @return 是否完成本次对账处理
+     */
+    Boolean reconcileLoan(Long orderId);
+
+    /**
+     * 分批对账放款处理中的订单。
+     *
+     * @param batchSize 批次大小
+     * @return 本次成功处理的订单数
+     */
+    int reconcileLoans(int batchSize);
+
+    /**
+     * 分批恢复已取消订单的信贷关闭请求，使用原取消请求号幂等执行。
+     *
+     * @param batchSize 批次大小
+     * @return 本次完成关闭的订单数
+     */
+    int reconcileCreditCancellations(int batchSize);
+
+    /**
      * 后台取消订单,订单须处于待付款状态,取消后把占用的商品库存加回
      *
      * @param orderId      订单ID

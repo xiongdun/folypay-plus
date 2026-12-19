@@ -1,6 +1,7 @@
 package com.folypay.credit.service.impl;
 
 import com.folypay.common.core.exception.ServiceException;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
@@ -83,6 +84,12 @@ public class CreditConsentServiceImpl implements ICreditConsentService {
             consent.setRevokedTime(LocalDateTime.now());
             consentMapper.updateById(consent);
         }
+    }
+
+    @Override
+    public void deleteByApplyId(Long applyId) {
+        consentMapper.delete(Wrappers.lambdaQuery(CreditCustomerConsent.class)
+            .eq(CreditCustomerConsent::getApplyId, applyId));
     }
 
     /**

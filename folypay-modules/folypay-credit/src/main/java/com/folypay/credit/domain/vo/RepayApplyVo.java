@@ -78,6 +78,9 @@ public class RepayApplyVo implements Serializable {
      */
     private String oxxoReference;
 
+    /** 支付通道扣款流水号 */
+    private String paymentTransNo;
+
     /**
      * 申请时间
      */

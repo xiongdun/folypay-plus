@@ -66,13 +66,17 @@ class DecisionReplayServiceTest {
     @DisplayName("使用各自原快照、原策略和原模型制品跨版本得到一致报告")
     void shouldReplayAcrossStrategyAndModelVersions(String version) {
         DecisionEvidence evidence = evidence(version);
+        CompiledStrategy original = new StrategyCompiler().compile(definition(version));
+        CompiledStrategy roundTrip = new StrategyCompiler().compile(strategyCodec.parse(strategyContent(version)));
+        assertEquals(original.artifactHash(), roundTrip.artifactHash(),
+            () -> original.normalizedContent() + "\n---\n" + roundTrip.normalizedContent());
         artifactStore.register(evidence, strategyContent(version), modelArtifact(version, modelContent(version)));
         DecisionReplayService service = service(evidence);
 
         DecisionReplayReportVo report = service.replay(1000L + (version.charAt(1) - '0'));
 
         assertAll(
-            () -> assertEquals("CONSISTENT", report.status()),
+            () -> assertEquals("CONSISTENT", report.status(), () -> report.differences().toString()),
             () -> assertTrue(report.consistent()),
             () -> assertEquals("PASS", report.originalMachineResult()),
             () -> assertEquals("PASS", report.replayedResult()),
@@ -117,7 +121,7 @@ class DecisionReplayServiceTest {
         DecisionReplayReportVo report = service.replay(1001L);
 
         assertAll(
-            () -> assertEquals("CONSISTENT", report.status()),
+            () -> assertEquals("CONSISTENT", report.status(), () -> report.differences().toString()),
             () -> assertTrue(report.consistent()),
             () -> assertEquals("MODEL-V1", report.models().getFirst().modelVersion()),
             () -> assertEquals(evidence.models().getFirst().getArtifactHash(), report.models().getFirst().artifactHash()),
@@ -228,8 +232,13 @@ class DecisionReplayServiceTest {
     }
 
     private StrategyDefinition definition(String version) {
-        return new StrategyDefinition("1", "STRATEGY-" + version, "POLICY",
-            List.of(StrategyNode.of("POLICY", "RULE_SET")), List.of());
+        Map<String, Object> condition = Map.of("kind", "COMPARISON", "variableCode", "baseScore",
+            "valueType", "DECIMAL", "operator", "GE", "operands", List.of(new BigDecimal("650")));
+        Map<String, Object> rule = Map.of("ruleCode", "POLICY_PASS", "condition", condition,
+            "action", "PASS", "reasonCode", "POLICY_PASS", "riskScore", new BigDecimal("780.0000"),
+            "fraudScore", new BigDecimal("100.0000"), "riskGrade", "LOW");
+        StrategyNode policy = new StrategyNode("POLICY", "RULE_SET", Map.of("rules", List.of(rule)));
+        return new StrategyDefinition("1", "STRATEGY-" + version, "POLICY", List.of(policy), List.of());
     }
 
     private String strategyContent(String version) {

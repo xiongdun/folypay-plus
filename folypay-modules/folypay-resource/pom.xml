@@ -59,6 +59,11 @@
 
         <dependency>
             <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-encrypt</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-mail</artifactId>
         </dependency>
 
@@ -104,6 +109,36 @@
             <artifactId>folypay-api-resource</artifactId>
         </dependency>
 
+        <!-- 客户影像上传前校验订单和登录客户在credit旅程中的归属 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-credit</artifactId>
+        </dependency>
+
+        <!-- 公开门店上传仅通过 mall 校验单订单短会话 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-mall</artifactId>
+        </dependency>
+
+        <!-- H5跨模块离线故障验收，仅测试作用域 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-credit</artifactId>
+            <version>${revision}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-mall</artifactId>
+            <version>${revision}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

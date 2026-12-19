@@ -106,7 +106,12 @@ const loadMore = () => {
 
 const handleCancel = async (order: AppOrder) => {
   try {
-    await ElMessageBox.confirm(t('shop.order.confirmCancel'), { confirmButtonText: t('shop.common.confirm'), cancelButtonText: t('shop.common.cancel'), type: 'warning' });
+    await ElMessageBox.confirm(t('shop.order.confirmCancel'), {
+      confirmButtonText: t('shop.common.confirm'),
+      cancelButtonText: t('shop.common.cancel'),
+      customClass: 'shop-confirm-box',
+      type: 'warning'
+    });
   } catch {
     return;
   }

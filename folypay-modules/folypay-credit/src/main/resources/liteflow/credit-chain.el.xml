@@ -27,13 +27,23 @@
         THEN(accountCheck, payment, repayPlan, lineOccupy);
     </chain>
 
-    <!-- 还款核销链: 渠道处理->支付扣款->核销->额度释放->结清 -->
-    <chain name="repay_chain">
-        THEN(channel, payment, writeOff, lineRelease, settle);
+    <!-- 扣款链: 还款渠道校验->支付扣款；扣款成功不等于核销 -->
+    <chain name="repay_deduct_chain">
+        THEN(channel, payment);
     </chain>
 
-    <!-- 贷后链: 逾期判定->催收 -->
-    <chain name="postloan_chain">
-        THEN(overdue, collection);
+    <!-- 核销链: 顺序冲抵->按本金释放额度->全部期次还清时结清 -->
+    <chain name="repay_chain">
+        THEN(writeOff, lineRelease, settle);
+    </chain>
+
+    <!-- 贷后逾期链: 到期判定、罚息计算和逾期状态迁移 -->
+    <chain name="postloan_overdue_chain">
+        THEN(overdue);
+    </chain>
+
+    <!-- 贷后催收链: 保存催收事实并生成对应风险事件 -->
+    <chain name="postloan_collection_chain">
+        THEN(collection);
     </chain>
 </flow>

@@ -14,7 +14,7 @@
             </div>
             <div class="checkout__quantity">
               <span>{{ t('shop.checkout.quantity') }}</span>
-              <el-input-number v-model="quantity" :min="1" :max="99" size="small" />
+              <el-input-number v-model="quantity" :min="1" :max="99" />
             </div>
           </div>
         </section>
@@ -22,7 +22,7 @@
         <!-- 自提门店 -->
         <section class="checkout__block shop-card">
           <h2 class="checkout__heading">{{ t('shop.checkout.store') }}</h2>
-          <el-select v-model="storeId" class="checkout__store" filterable :placeholder="t('shop.checkout.store')">
+          <el-select v-model="storeId" class="checkout__store" filterable popper-class="shop-select-popper" :placeholder="t('shop.checkout.store')">
             <el-option v-for="store in pickupStores" :key="store.storeId" :label="store.name" :value="store.storeId" />
           </el-select>
         </section>
@@ -252,6 +252,15 @@ onMounted(async () => {
     gap: 8px;
     font-size: 14px;
     color: var(--shop-color-text-sub);
+
+    :deep(.el-input-number) {
+      min-height: var(--shop-touch-min-height);
+    }
+
+    :deep(.el-input-number__decrease),
+    :deep(.el-input-number__increase) {
+      width: var(--shop-touch-min-height);
+    }
   }
 
   &__store {
@@ -283,6 +292,17 @@ onMounted(async () => {
   &__submit {
     width: 100%;
     font-size: 17px;
+  }
+
+  @media (max-width: 480px) {
+    &__goods {
+      flex-wrap: wrap;
+    }
+
+    &__quantity {
+      width: 100%;
+      justify-content: flex-end;
+    }
   }
 }
 </style>

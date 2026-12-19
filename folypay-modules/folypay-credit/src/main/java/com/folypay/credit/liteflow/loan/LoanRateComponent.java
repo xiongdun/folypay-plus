@@ -22,7 +22,9 @@ public class LoanRateComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        context.getVariables().put("rateCalculated", true);
+        if (context.getLoanApply() != null) {
+            context.getVariables().put("interestRate", context.getLoanApply().getInterestRate());
+        }
     }
 
 }

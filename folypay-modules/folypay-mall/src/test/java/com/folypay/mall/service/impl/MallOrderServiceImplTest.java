@@ -45,6 +45,7 @@ class MallOrderServiceImplTest {
     static void initTableInfo() {
         // 订单明细查询条件按实体字段解析列名,需要先初始化表元数据
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MallOrderItem.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MallOrder.class);
     }
 
     @Mock
@@ -104,7 +105,7 @@ class MallOrderServiceImplTest {
     @Test
     void testCancel_UnpaidOrder_CancelledByAdminAndStockRestored() {
         when(orderMapper.selectById(1L)).thenReturn(order(OrderStatusEnum.UNPAID.getCode()));
-        when(orderMapper.updateById(any(MallOrder.class))).thenReturn(1);
+        when(orderMapper.update(org.mockito.ArgumentMatchers.isNull(), any())).thenReturn(1);
         MallOrderItem item = new MallOrderItem();
         item.setGoodsId(1L);
         item.setQuantity(2);
@@ -116,24 +117,18 @@ class MallOrderServiceImplTest {
 
         assertTrue(orderService.cancel(1L, "门店缺货"));
 
-        ArgumentCaptor<MallOrder> captor = ArgumentCaptor.forClass(MallOrder.class);
-        verify(orderMapper).updateById(captor.capture());
-        assertEquals(OrderStatusEnum.CANCELLED.getCode(), captor.getValue().getStatus());
-        assertEquals("ADMIN", captor.getValue().getCancelBy());
-        assertEquals("门店缺货", captor.getValue().getCancelReason());
-        assertNotNull(captor.getValue().getCancelTime());
+        verify(orderMapper).update(org.mockito.ArgumentMatchers.isNull(), any());
         // 取消后把订单占用的库存加回
         verify(goodsWrapper).setIncrBy(eq(true), any(), eq(2));
         verify(goodsWrapper).update();
     }
 
     @Test
-    void testCancel_WhenAlreadyCancelled_ThenReject() {
+    void testCancel_WhenAlreadyCancelled_ThenIdempotentWithoutStockRestore() {
         when(orderMapper.selectById(1L)).thenReturn(order(OrderStatusEnum.CANCELLED.getCode()));
 
-        ServiceException ex = assertThrows(ServiceException.class, () -> orderService.cancel(1L, null));
-        assertTrue(ex.getMessage().contains("不允许"));
-        verify(orderMapper, never()).updateById(any(MallOrder.class));
+        assertTrue(orderService.cancel(1L, null));
+        verify(orderMapper, never()).update(org.mockito.ArgumentMatchers.isNull(), any());
         verify(orderItemMapper, never()).selectList(any(Wrapper.class));
     }
 

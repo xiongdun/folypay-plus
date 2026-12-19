@@ -11,6 +11,10 @@ import { isHttp, isPathMatch } from '@/utils/validate';
 import router from './router';
 import { isShopPath, SHOP_LOGIN_PATH } from '@/shop/router';
 import { applyShopLanguage, restoreAdminLanguage } from '@/shop/locale';
+import { isStorePath } from '@/store/router';
+import { STORE_BASE_PATH, STORE_LOGIN_PATH, STORE_SELECT_PATH, STORE_UPLOAD_PATH } from '@/store/constants';
+import { applyStoreLanguage } from '@/store/locale';
+import { useStoreSession } from '@/store/stores/session';
 
 const NProgress = ('default' in NProgressModule ? NProgressModule.default : NProgressModule) as typeof NProgressModule;
 
@@ -23,6 +27,27 @@ const isWhiteList = (path: string) => {
 
 router.beforeEach(async (to, from) => {
   NProgress.start();
+  if (isStorePath(to.path)) {
+    // 门店与公开上传均不进入后台用户、菜单或客户商城会话流程。
+    applyStoreLanguage();
+    if (to.path === STORE_UPLOAD_PATH) return true;
+    const session = useStoreSession();
+    session.syncFromStorage();
+    if (to.meta.requiresStoreAuth === true && !session.authenticated) {
+      NProgress.done();
+      return session.expire(to.fullPath);
+    }
+    if (to.path === STORE_SELECT_PATH) {
+      if (session.authenticated) return true;
+      if (!session.loginContext || session.contextExpired(session.loginContext)) {
+        session.clear();
+        NProgress.done();
+        return { path: STORE_LOGIN_PATH, query: { reason: 'expired' } };
+      }
+    }
+    if (to.path === STORE_LOGIN_PATH && session.authenticated) return STORE_BASE_PATH;
+    return true;
+  }
   if (isShopPath(to.path)) {
     // 商城页面:使用商城语言与独立的登录规则,不加载后台用户信息与后台菜单
     applyShopLanguage();

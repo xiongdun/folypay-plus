@@ -54,6 +54,11 @@ public class AppOrderCreateBo implements Serializable {
     private String documentNumber;
 
     /**
+     * 订单约定车辆VIN(门店代客下单)
+     */
+    private String vin;
+
+    /**
      * 联系人姓名
      */
     @NotBlank(message = "联系人姓名不能为空")

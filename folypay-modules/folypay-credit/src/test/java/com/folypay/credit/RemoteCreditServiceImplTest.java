@@ -1,8 +1,11 @@
 package com.folypay.credit;
 
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.credit.dubbo.RemoteCreditServiceImpl;
+import com.folypay.credit.service.ICreditApplyService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ILoanContractService;
@@ -31,9 +34,23 @@ class RemoteCreditServiceImplTest {
     private ILoanContractService loanContractService;
     @Mock
     private ICreditIntakeService creditIntakeService;
+    @Mock
+    private ICreditApplyService creditApplyService;
 
     @InjectMocks
     private RemoteCreditServiceImpl remoteCreditService;
+
+    @Test
+    void testCancelInstallmentCredit_DelegatesToApplyService() {
+        RemoteCreditCancelBo request = new RemoteCreditCancelBo();
+        RemoteCreditActionVo expected = new RemoteCreditActionVo();
+        when(creditApplyService.cancelInstallmentCredit(request)).thenReturn(expected);
+
+        RemoteCreditActionVo result = remoteCreditService.cancelInstallmentCredit(request);
+
+        assertSame(expected, result);
+        verify(creditApplyService).cancelInstallmentCredit(request);
+    }
 
     @Test
     void testApplyCredit_DelegatesToIntake() {

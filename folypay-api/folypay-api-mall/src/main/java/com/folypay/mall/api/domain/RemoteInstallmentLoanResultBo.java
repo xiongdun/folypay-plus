@@ -23,12 +23,22 @@ public class RemoteInstallmentLoanResultBo implements Serializable {
     private String orderNo;
 
     /**
-     * 借据编号(放款成功时生成)
+     * 用信请求编号
+     */
+    private String loanRequestId;
+
+    /**
+     * 用信申请编号
+     */
+    private String applyNo;
+
+    /**
+     * 借据编号(仅放款成功返回)
      */
     private String billNo;
 
     /**
-     * 用信结果(SUCCESS放款成功 FAILED放款失败)
+     * 用信结果(ACCEPTED处理中 SUCCESS放款成功 REJECTED已拒绝)
      */
     private String result;
 

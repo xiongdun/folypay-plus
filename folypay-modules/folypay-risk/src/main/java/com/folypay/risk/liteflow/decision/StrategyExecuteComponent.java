@@ -1,19 +1,19 @@
 package com.folypay.risk.liteflow.decision;
 
 import com.folypay.risk.core.decision.DecisionContext;
-import com.folypay.risk.core.decision.RiskAssessmentCalculator;
+import com.folypay.risk.core.decision.DecisionStrategyExecutor;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 执行当前固定版本对应的纯风险策略计算。
+ * 执行当前固定发布版本对应的真实策略；固定计算器只能由显式测试执行器注入。
  */
 @RequiredArgsConstructor
 @LiteflowComponent("strategyExecute")
 public class StrategyExecuteComponent extends NodeComponent {
 
-    private final RiskAssessmentCalculator assessmentCalculator;
+    private final DecisionStrategyExecutor strategyExecutor;
 
     @Override
     public void process() {
@@ -22,7 +22,7 @@ public class StrategyExecuteComponent extends NodeComponent {
 
     /** 执行策略计算节点。 */
     public void execute(DecisionContext context) {
-        context.setAssessment(assessmentCalculator.calculate(context.getVariables()));
+        strategyExecutor.execute(context);
         context.recordStep("strategyExecute");
     }
 }

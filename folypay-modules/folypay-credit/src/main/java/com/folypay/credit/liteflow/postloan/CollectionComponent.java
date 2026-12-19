@@ -22,7 +22,10 @@ public class CollectionComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        context.getVariables().put("collectionNotified", true);
+        if (context.getBizId() == null || context.getResult() == null) {
+            throw new com.folypay.common.core.exception.ServiceException("催收记录尚未持久化");
+        }
+        context.getVariables().put("collectionRecordId", context.getResult());
     }
 
 }

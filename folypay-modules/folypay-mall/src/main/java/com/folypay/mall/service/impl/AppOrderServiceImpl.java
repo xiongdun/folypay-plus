@@ -9,6 +9,7 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.satoken.utils.LoginHelper;
+import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
@@ -66,6 +67,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
     private final MallStoreMapper storeMapper;
     private final MallOrderServiceImpl orderService;
     private final MallCreditService mallCreditService;
+    private final MallInstallmentProperties installmentProperties;
 
     /**
      * 创建到店付款的订单
@@ -76,10 +78,30 @@ public class AppOrderServiceImpl implements IAppOrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(AppOrderCreateBo bo) {
+        return create(bo, currentUserId(), null);
+    }
+
+    /**
+     * 门店员工代客下单，复用客户订单的校验、库存和授信主链并保存员工快照。
+     *
+     * @param bo 下单参数
+     * @param employeeId 门店员工ID
+     * @param requestId 门店稳定请求号
+     * @return 订单ID
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Long createForStore(AppOrderCreateBo bo, Long employeeId, String requestId) {
+        return create(bo, employeeId, requestId);
+    }
+
+    private Long create(AppOrderCreateBo bo, Long ownerId, String storeRequestId) {
         // 1. 校验在前,保证数据不合法时不写入任何数据、不扣减库存
         validItems(bo.getItems());
         String payType = StringUtils.blankToDefault(bo.getPayType(), PayTypeEnum.CASH_ON_PICKUP.getCode());
         boolean installment = PayTypeEnum.INSTALLMENT.getCode().equals(payType);
+        if (installment && !installmentProperties.getJourney().isEnabled()) {
+            throw new ServiceException("分期新单暂未开放");
+        }
         if (!installment && !PayTypeEnum.CASH_ON_PICKUP.getCode().equals(payType)) {
             throw new ServiceException("该支付方式暂不支持");
         }
@@ -143,7 +165,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
         order.setOrderId(IdWorker.getId());
         order.setOrderNo("MO" + IdWorker.getId());
         order.setPickupCode(generatePickupCode());
-        order.setUserId(currentUserId());
+        order.setUserId(ownerId);
         order.setStoreId(store.getStoreId());
         order.setStoreNameEs(store.getNameEs());
         order.setStoreNameZh(store.getNameZh());
@@ -168,6 +190,14 @@ public class AppOrderServiceImpl implements IAppOrderService {
             order.setInstallmentTerm(bo.getInstallmentTerm());
         }
         order.setUserRemark(bo.getUserRemark());
+        order.setVehicleVin(bo.getVin());
+        if (storeRequestId != null) {
+            order.setSource("STORE_PC");
+            order.setEmployeeId(ownerId);
+            order.setStoreRequestId(storeRequestId);
+        } else {
+            order.setSource("CUSTOMER");
+        }
         order.setCreateTime(MallTime.now());
         orderMapper.insert(order);
         items.forEach(item -> {

@@ -47,3 +47,7 @@
 - 增加 `common-mybatis`、`common-liteflow`、`common-job`、`common-encrypt`、`common-sensitive`、按需 `common-oss` 等依赖。
 - 修改 Nacos、网关业务路由配置、菜单权限、字典及 `plus-ui` 的 risk 页面和 API；`/risk/health` 继续保持探活用途。
 - 现有 `RemoteRiskService` 尚无业务消费方，本次扩展不构成已知外部兼容破坏；生产环境不得将调用异常降级为 Mock 通过。
+
+## 功能收口与环境验收移交
+
+本变更按功能与离线验证范围收口。任务 10.3 的真实依赖压测和 10.5 的影子/灰度验证移交 `verify-migrated-business-environments` 的 2.4、2.5，原验收内容继续有效且当前未执行。第 5、10、11 节其余在线纠偏、离线集成、回放、安全和最终校验任务仍属于本变更，不得随环境任务移交。

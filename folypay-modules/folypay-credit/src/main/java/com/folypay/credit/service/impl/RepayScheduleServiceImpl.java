@@ -10,13 +10,17 @@ import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.core.CreditRiskEventFactory;
+import com.folypay.credit.domain.CreditOutboxEvent;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.domain.bo.RepayScheduleBo;
 import com.folypay.credit.domain.vo.RepayScheduleVo;
 import com.folypay.credit.enums.RepayScheduleStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IRepayScheduleService;
 import org.springframework.stereotype.Service;
@@ -42,6 +46,8 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
     private final RepayScheduleMapper scheduleMapper;
     private final LoanContractMapper loanContractMapper;
     private final ICreditOutboxEventService outboxEventService;
+    private final CreditFlowChainExecutor flowChainExecutor;
+    private final IBizStatusLogService bizStatusLogService;
 
     /**
      * select page schedule list
@@ -98,12 +104,23 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
         if (lateFee != null) {
             overdueFee = overdueFee.add(lateFee);
         }
+        String fromBiz = s.getBizStatus();
         s.setOverdueFee(s.getOverdueFee().add(overdueFee));
         s.setRemainAmount(s.getRemainAmount().add(overdueFee));
         s.setBizStatus(RepayScheduleStatusEnum.OVERDUE.getCode());
+        CreditFlowContext flowContext = new CreditFlowContext();
+        flowContext.setBizType("POSTLOAN_OVERDUE");
+        flowContext.setBizId(s.getScheduleId());
+        flowContext.setBizNo(String.valueOf(s.getScheduleId()));
+        flowContext.setRepaySchedule(s);
+        flowContext.getVariables().put("days", days);
+        flowChainExecutor.execute(CreditFlowChainExecutor.POSTLOAN_OVERDUE_CHAIN, flowContext);
         scheduleMapper.updateById(s);
         LoanContract contract = loanContractMapper.selectById(s.getLoanContractId());
-        outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.overdue(s, days, contract));
+        CreditOutboxEvent outbox = outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.overdue(s, days, contract));
+        bizStatusLogService.recordTransition("POSTLOAN_SCHEDULE", s.getScheduleId(), String.valueOf(s.getScheduleId()),
+            null, null, fromBiz, s.getBizStatus(), "POSTLOAN_OVERDUE", "snail-job", null,
+            outbox != null ? outbox.getEventId() : null);
     }
 
     private LambdaQueryWrapper<RepaySchedule> buildQueryWrapper(RepayScheduleBo bo) {

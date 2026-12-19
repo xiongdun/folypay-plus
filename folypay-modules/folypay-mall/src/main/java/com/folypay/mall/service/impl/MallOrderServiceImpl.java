@@ -5,7 +5,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
@@ -24,6 +27,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Map;
@@ -109,24 +114,167 @@ public class MallOrderServiceImpl implements IMallOrderService {
     }
 
     /**
-     * 分期订单交付: 门店确认交付时触发用信放款,订单须处于已授信状态
+     * 分期订单交付: 先持久化交付事实和稳定请求号，再在事务外触发或恢复用信。
      *
      * @param orderId 订单ID
-     * @return 是否处理成功
+     * @return 是否已受理交付或已处于后续状态
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Boolean deliver(Long orderId) {
-        MallOrder order = orderMapper.selectById(orderId);
-        if (order == null) {
-            throw new ServiceException("订单不存在");
+        MallOrder order = requireOrder(orderId);
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
+            return true;
         }
-        if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
+        if (OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
+            String loanRequestId = StringUtils.blankToDefault(order.getLoanRequestId(), "LR" + order.getOrderNo());
+            int updated = orderMapper.update(null,
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                    .set(MallOrder::getStatus, OrderStatusEnum.DISBURSING.getCode())
+                    .set(MallOrder::getLoanRequestId, loanRequestId)
+                    .set(MallOrder::getDeliverTime, MallTime.now())
+                    .eq(MallOrder::getOrderId, orderId)
+                    .eq(MallOrder::getStatus, OrderStatusEnum.CREDIT_APPROVED.getCode()));
+            if (updated > 0) {
+                order.setStatus(OrderStatusEnum.DISBURSING.getCode());
+                order.setLoanRequestId(loanRequestId);
+                order.setDeliverTime(MallTime.now());
+            } else {
+                order = requireOrder(orderId);
+            }
+        }
+        if (!OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())) {
             throw new ServiceException("当前订单状态不允许交付,状态:" + order.getStatus());
         }
-        mallCreditService.applyInstallmentLoan(order);
-        order.setFinishTime(MallTime.now());
-        return orderMapper.updateById(order) > 0;
+        if (StringUtils.isBlank(order.getLoanRequestId())) {
+            throw new ServiceException("订单缺少用信请求号,无法恢复交付");
+        }
+        try {
+            RemoteLoanApplyVo result = mallCreditService.applyInstallmentLoan(order);
+            if (result != null) {
+                applyLoanResult(order.getOrderNo(), order.getLoanRequestId(), result.getStatus(),
+                    result.getBillNo(), result.getMessage());
+            }
+        } catch (RuntimeException exception) {
+            log.warn("交付用信调用结果未知,等待主动对账恢复,orderNo={},loanRequestId={}",
+                order.getOrderNo(), order.getLoanRequestId());
+        }
+        return true;
+    }
+
+    @Override
+    public void applyLoanResult(String orderNo, String loanRequestId, String status, String billNo, String message) {
+        MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
+        if (order == null) {
+            log.warn("用信结果回写未找到订单,orderNo={}", orderNo);
+            return;
+        }
+        if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            log.warn("已取消订单收到迟到用信结果,保持取消状态,orderNo={},result={}", orderNo, status);
+            return;
+        }
+        if (StringUtils.isBlank(loanRequestId) || StringUtils.notEquals(loanRequestId, order.getLoanRequestId())) {
+            log.warn("用信结果请求号不匹配,orderNo={},expected={},actual={}",
+                orderNo, order.getLoanRequestId(), loanRequestId);
+            return;
+        }
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus()) && !"SUCCESS".equals(status)) {
+            log.warn("还款中订单收到乱序用信中间态,保持当前状态,orderNo={},result={}", orderNo, status);
+            return;
+        }
+        if ("SUCCESS".equals(status)) {
+            if (StringUtils.isBlank(billNo)) {
+                log.warn("放款成功结果缺少借据编号,orderNo={},loanRequestId={}", orderNo, loanRequestId);
+                return;
+            }
+            if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
+                if (StringUtils.notEquals(billNo, order.getBillNo())) {
+                    log.error("还款中订单收到不同借据编号,orderNo={},current={},incoming={}",
+                        orderNo, order.getBillNo(), billNo);
+                }
+                return;
+            }
+            orderMapper.update(null,
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                    .set(MallOrder::getStatus, OrderStatusEnum.REPAYING.getCode())
+                    .set(MallOrder::getBillNo, billNo)
+                    .set(MallOrder::getFinishTime, MallTime.now())
+                    .set(MallOrder::getRepayStartTime, MallTime.now())
+                    .set(MallOrder::getLoanResultMessage, message)
+                    .eq(MallOrder::getOrderId, order.getOrderId())
+                    .eq(MallOrder::getLoanRequestId, loanRequestId)
+                    .in(MallOrder::getStatus, OrderStatusEnum.CREDIT_APPROVED.getCode(),
+                        OrderStatusEnum.DISBURSING.getCode()));
+            return;
+        }
+        if ("REJECTED".equals(status)) {
+            orderMapper.update(null,
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                    .set(MallOrder::getStatus, OrderStatusEnum.LOAN_REJECTED.getCode())
+                    .set(MallOrder::getLoanResultMessage, message)
+                    .eq(MallOrder::getOrderId, order.getOrderId())
+                    .eq(MallOrder::getLoanRequestId, loanRequestId)
+                    .eq(MallOrder::getStatus, OrderStatusEnum.DISBURSING.getCode()));
+            return;
+        }
+        orderMapper.update(null,
+            com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                .set(MallOrder::getStatus, OrderStatusEnum.DISBURSING.getCode())
+                .set(MallOrder::getLoanResultMessage, message)
+                .eq(MallOrder::getOrderId, order.getOrderId())
+                .eq(MallOrder::getLoanRequestId, loanRequestId)
+                .in(MallOrder::getStatus, OrderStatusEnum.CREDIT_APPROVED.getCode(),
+                    OrderStatusEnum.DISBURSING.getCode()));
+    }
+
+    @Override
+    public Boolean reconcileLoan(Long orderId) {
+        MallOrder order = requireOrder(orderId);
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            || OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus())) {
+            return true;
+        }
+        if (!OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())
+            || StringUtils.isBlank(order.getLoanRequestId())) {
+            throw new ServiceException("当前订单状态不允许对账");
+        }
+        try {
+            RemoteLoanApplyVo result = mallCreditService.queryInstallmentLoan(order);
+            if (result != null && ("NOT_FOUND".equals(result.getStatus())
+                || "ACCEPTED".equals(result.getStatus())
+                && "TO_DISBURSE".equals(result.getBizStatus()))) {
+                result = mallCreditService.applyInstallmentLoan(order);
+            }
+            if (result != null && !"NOT_FOUND".equals(result.getStatus())) {
+                applyLoanResult(order.getOrderNo(), order.getLoanRequestId(), result.getStatus(),
+                    result.getBillNo(), result.getMessage());
+            }
+            return true;
+        } catch (RuntimeException exception) {
+            log.warn("分期用信主动对账失败,orderNo={},loanRequestId={},error={}",
+                order.getOrderNo(), order.getLoanRequestId(), exception.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public int reconcileLoans(int batchSize) {
+        int limit = Math.max(1, Math.min(batchSize, 500));
+        LambdaQueryWrapper<MallOrder> query = QueryBuilder.lambda(MallOrder.class)
+            .eq(true, MallOrder::getStatus, OrderStatusEnum.DISBURSING.getCode())
+            .orderByAsc(MallOrder::getOrderId)
+            .build();
+        query.last("limit " + limit);
+        int count = 0;
+        for (MallOrder order : orderMapper.selectList(query)) {
+            try {
+                if (Boolean.TRUE.equals(reconcileLoan(order.getOrderId()))) {
+                    count++;
+                }
+            } catch (RuntimeException exception) {
+                log.warn("单笔分期用信对账失败,orderId={},error={}", order.getOrderId(), exception.getMessage());
+            }
+        }
+        return count;
     }
 
     /**
@@ -158,28 +306,128 @@ public class MallOrderServiceImpl implements IMallOrderService {
     }
 
     private Boolean doCancel(Long orderId, String cancelBy, String cancelReason) {
-        MallOrder order = requireUnpaid(orderId);
-        order.setStatus(OrderStatusEnum.CANCELLED.getCode());
-        order.setCancelTime(MallTime.now());
-        order.setCancelBy(cancelBy);
-        order.setCancelReason(cancelReason);
-        boolean flag = orderMapper.updateById(order) > 0;
-        if (flag) {
-            restoreStock(orderId);
+        MallOrder order = requireOrder(orderId);
+        if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            registerCreditCancel(order);
+            return true;
         }
-        return flag;
+        List<String> cancellableStatuses = List.of(
+            OrderStatusEnum.UNPAID.getCode(),
+            OrderStatusEnum.PENDING_CREDIT.getCode(),
+            OrderStatusEnum.CREDIT_REJECTED.getCode(),
+            OrderStatusEnum.CREDIT_APPROVED.getCode());
+        String creditCancelRequestId = "INSTALLMENT".equals(order.getPayType())
+            ? StringUtils.blankToDefault(order.getCreditCancelRequestId(), "CR" + order.getOrderNo()) : null;
+        int updated = orderMapper.update(null,
+            com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                .set(MallOrder::getStatus, OrderStatusEnum.CANCELLED.getCode())
+                .set(MallOrder::getCancelTime, MallTime.now())
+                .set(MallOrder::getCancelBy, cancelBy)
+                .set(StringUtils.isNotBlank(cancelReason), MallOrder::getCancelReason, cancelReason)
+                .set(creditCancelRequestId != null, MallOrder::getCreditCancelRequestId, creditCancelRequestId)
+                .set(creditCancelRequestId != null, MallOrder::getCreditCancelStatus, "PENDING")
+                .eq(MallOrder::getOrderId, orderId)
+                .in(MallOrder::getStatus, cancellableStatuses));
+        if (updated == 0) {
+            MallOrder current = requireOrder(orderId);
+            if (OrderStatusEnum.CANCELLED.getCode().equals(current.getStatus())) {
+                registerCreditCancel(current);
+                return true;
+            }
+            throw new ServiceException("当前订单状态不允许取消,状态:" + current.getStatus());
+        }
+        order.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        order.setCancelBy(cancelBy);
+        order.setCancelTime(MallTime.now());
+        if (StringUtils.isNotBlank(cancelReason)) {
+            order.setCancelReason(cancelReason);
+        }
+        order.setCreditCancelRequestId(creditCancelRequestId);
+        if (creditCancelRequestId != null) {
+            order.setCreditCancelStatus("PENDING");
+        }
+        restoreStock(orderId);
+        registerCreditCancel(order);
+        return true;
+    }
+
+    private void registerCreditCancel(MallOrder order) {
+        if (!"INSTALLMENT".equals(order.getPayType()) || !"PENDING".equals(order.getCreditCancelStatus())) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    dispatchCreditCancel(order);
+                }
+            });
+        } else {
+            dispatchCreditCancel(order);
+        }
+    }
+
+    private boolean dispatchCreditCancel(MallOrder order) {
+        try {
+            RemoteCreditActionVo result = mallCreditService.cancelInstallmentCredit(order);
+            String nextStatus = result != null && "SUCCESS".equals(result.getStatus()) ? "SUCCESS"
+                : result != null && "REJECTED".equals(result.getStatus()) ? "REJECTED" : "PENDING";
+            if (!"PENDING".equals(nextStatus)) {
+                markCreditCancelStatus(order, nextStatus);
+            }
+            return "SUCCESS".equals(nextStatus);
+        } catch (RuntimeException exception) {
+            log.warn("信贷取消关闭结果未知,等待补偿,orderNo={},cancelRequestId={}",
+                order.getOrderNo(), order.getCreditCancelRequestId());
+            return false;
+        }
+    }
+
+    private void markCreditCancelStatus(MallOrder order, String status) {
+        orderMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+            .set(MallOrder::getCreditCancelStatus, status)
+            .eq(MallOrder::getOrderId, order.getOrderId())
+            .eq(MallOrder::getCreditCancelRequestId, order.getCreditCancelRequestId()));
+        order.setCreditCancelStatus(status);
+    }
+
+    @Override
+    public int reconcileCreditCancellations(int batchSize) {
+        int limit = Math.max(1, Math.min(batchSize, 500));
+        LambdaQueryWrapper<MallOrder> query = QueryBuilder.lambda(MallOrder.class)
+            .eq(true, MallOrder::getStatus, OrderStatusEnum.CANCELLED.getCode())
+            .eq(true, MallOrder::getCreditCancelStatus, "PENDING")
+            .orderByAsc(MallOrder::getOrderId)
+            .build();
+        query.last("limit " + limit);
+        int count = 0;
+        for (MallOrder order : orderMapper.selectList(query)) {
+            try {
+                if (dispatchCreditCancel(order)) {
+                    count++;
+                }
+            } catch (RuntimeException exception) {
+                log.warn("单笔信贷取消补偿失败,orderId={},error={}", order.getOrderId(), exception.getMessage());
+            }
+        }
+        return count;
     }
 
     /**
-     * 取消或完成前的状态校验:只有待付款订单可以处理
+     * 完成现金订单前的状态校验:只有待付款订单可以处理
      */
     private MallOrder requireUnpaid(Long orderId) {
+        MallOrder order = requireOrder(orderId);
+        if (!OrderStatusEnum.UNPAID.getCode().equals(order.getStatus())) {
+            throw new ServiceException("当前订单状态不允许该操作,状态:" + order.getStatus());
+        }
+        return order;
+    }
+
+    private MallOrder requireOrder(Long orderId) {
         MallOrder order = orderMapper.selectById(orderId);
         if (order == null) {
             throw new ServiceException("订单不存在");
-        }
-        if (!OrderStatusEnum.UNPAID.getCode().equals(order.getStatus())) {
-            throw new ServiceException("当前订单状态不允许该操作,状态:" + order.getStatus());
         }
         return order;
     }

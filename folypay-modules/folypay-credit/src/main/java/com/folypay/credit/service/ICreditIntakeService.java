@@ -1,5 +1,6 @@
 package com.folypay.credit.service;
 
+import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 
@@ -19,5 +20,11 @@ public interface ICreditIntakeService {
      * @return 受理结果(applyNo/customerId/applyId/受理状态)
      */
     RemoteApplyResult applyCredit(RemoteApplyMessage message);
+
+    /** 按requestId幂等补全原申请，不新建申请或风险请求。 */
+    RemoteApplyResult submitInstallmentIntake(RemoteInstallmentIntakeBo request);
+
+    /** 按订单、申请、客户和requestId查询首次正式提交事实。 */
+    RemoteApplyResult getInstallmentIntake(String mallOrderNo, String creditApplyNo, Long customerId, String requestId);
 
 }

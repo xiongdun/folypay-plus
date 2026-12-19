@@ -29,7 +29,7 @@
           <h2 class="stores__manual-title">{{ t('shop.store.manualTitle') }}</h2>
           <p class="stores__hint">{{ t('shop.store.locationDenied') }}</p>
           <div class="stores__filters">
-            <el-select v-model="municipality" clearable filterable :placeholder="t('shop.store.cityPlaceholder')" class="stores__filter">
+            <el-select v-model="municipality" clearable filterable :placeholder="t('shop.store.cityPlaceholder')" class="stores__filter" popper-class="shop-select-popper">
               <el-option v-for="city in cityOptions" :key="city" :label="city" :value="city" />
             </el-select>
             <el-input v-model="postalCode" clearable :placeholder="t('shop.store.postalPlaceholder')" class="stores__filter" />

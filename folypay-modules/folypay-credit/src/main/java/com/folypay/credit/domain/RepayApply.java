@@ -77,6 +77,9 @@ public class RepayApply extends BaseEntity {
      */
     private String oxxoReference;
 
+    /** 支付通道扣款流水号 */
+    private String paymentTransNo;
+
     /**
      * 申请时间
      */

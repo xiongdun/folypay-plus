@@ -83,6 +83,11 @@ public class MallOrderBo implements Serializable {
     private String billNo;
 
     /**
+     * 用信请求编号
+     */
+    private String loanRequestId;
+
+    /**
      * 订单状态
      */
     private String status;

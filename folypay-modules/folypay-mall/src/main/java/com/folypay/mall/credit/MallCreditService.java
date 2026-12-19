@@ -2,7 +2,20 @@ package com.folypay.mall.credit;
 
 import com.folypay.credit.api.RemoteCreditService;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditCancelBo;
+import com.folypay.credit.api.domain.RemoteContractContentVo;
+import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
+import com.folypay.credit.api.domain.RemoteInstallmentConsentRevokeBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
+import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
+import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
@@ -80,16 +93,116 @@ public class MallCreditService {
     }
 
     /**
-     * 门店确认交付后发起用信, 返回借据编号(放款成功时)
+     * 门店确认交付后发起或恢复用信，返回当前真实状态。
      */
-    public String applyInstallmentLoan(MallOrder order) {
+    public RemoteLoanApplyVo applyInstallmentLoan(MallOrder order) {
         RemoteLoanApplyBo request = new RemoteLoanApplyBo();
         request.setCreditContractNo(order.getCreditContractNo());
         request.setMallOrderNo(order.getOrderNo());
+        request.setLoanRequestId(order.getLoanRequestId());
         request.setLoanAmount(order.getInstallmentAmount());
         request.setTerm(order.getInstallmentTerm());
-        RemoteLoanApplyVo result = remoteCreditService.applyLoan(request);
-        return result != null ? result.getBillNo() : null;
+        return remoteCreditService.applyLoan(request);
+    }
+
+    /**
+     * 取消分期订单对应的授信，使用订单上的稳定请求号保持幂等。
+     */
+    public RemoteCreditActionVo cancelInstallmentCredit(MallOrder order) {
+        RemoteCreditCancelBo request = new RemoteCreditCancelBo();
+        request.setMallOrderNo(order.getOrderNo());
+        request.setRequestId(order.getCreditCancelRequestId());
+        request.setReason(order.getCancelReason());
+        return remoteCreditService.cancelInstallmentCredit(request);
+    }
+
+    /**
+     * 按订单号和用信请求号只读查询同一用信事实。
+     */
+    public RemoteLoanApplyVo queryInstallmentLoan(MallOrder order) {
+        return remoteCreditService.getLoanApply(order.getOrderNo(), order.getLoanRequestId());
+    }
+
+    /**
+     * 按既有申请幂等补全正式资料,不调用新建进件接口。
+     */
+    public RemoteApplyResult submitInstallmentIntake(RemoteInstallmentIntakeBo request) {
+        return remoteCreditService.submitInstallmentIntake(request);
+    }
+
+    /**
+     * 按原requestId查询正式提交事实,用于响应超时恢复。
+     */
+    public RemoteApplyResult getInstallmentIntake(String orderNo, String creditApplyNo,
+                                                   Long customerId, String requestId) {
+        return remoteCreditService.getInstallmentIntake(orderNo, creditApplyNo, customerId, requestId);
+    }
+
+    /**
+     * 查询credit旅程摘要,customerId由商城登录上下文提供。
+     */
+    public RemoteCreditJourneyVo queryInstallmentJourney(MallOrder order, Long customerId) {
+        return remoteCreditService.getInstallmentJourney(order.getOrderNo(), customerId);
+    }
+
+    /** 发起或按原请求号恢复身份验证。 */
+    public RemoteIdentityVerificationVo startIdentityVerification(RemoteIdentityVerificationBo request) {
+        return remoteCreditService.startIdentityVerification(request);
+    }
+
+    /** 只读查询身份验证,不主动调用供应商。 */
+    public RemoteIdentityVerificationVo getIdentityVerification(String orderNo, String creditApplyNo,
+                                                                Long customerId, String verificationRequestId) {
+        return remoteCreditService.getIdentityVerification(orderNo, creditApplyNo, customerId, verificationRequestId);
+    }
+
+    /** 按原请求号向供应商查单恢复身份验证。 */
+    public RemoteIdentityVerificationVo recoverIdentityVerification(String orderNo, String creditApplyNo,
+                                                                    Long customerId, String verificationRequestId) {
+        return remoteCreditService.recoverIdentityVerification(orderNo, creditApplyNo, customerId, verificationRequestId);
+    }
+
+    /** 幂等确认方案版本。 */
+    public RemoteCreditActionVo submitInstallmentSupplement(RemoteInstallmentSupplementSubmitBo request) {
+        return remoteCreditService.submitInstallmentSupplement(request);
+    }
+
+    /** 按原requestId只读恢复补件及重评结果。 */
+    public RemoteCreditActionVo getInstallmentSupplement(String orderNo, String creditApplyNo,
+                                                          Long customerId, String requestId) {
+        return remoteCreditService.getInstallmentSupplement(orderNo, creditApplyNo, customerId, requestId);
+    }
+
+    public RemoteCreditActionVo confirmInstallmentPlan(RemoteInstallmentPlanConfirmBo request) {
+        return remoteCreditService.confirmInstallmentPlan(request);
+    }
+
+    /** 幂等签署合同版本。 */
+    public RemoteCreditActionVo signInstallmentContract(RemoteInstallmentContractSignBo request) {
+        return remoteCreditService.signInstallmentContract(request);
+    }
+
+    /** 已签合同追加受控修订版本,不覆盖原签署事实。 */
+    public RemoteCreditActionVo requestInstallmentContractRevision(RemoteInstallmentContractRevisionBo request) {
+        return remoteCreditService.requestInstallmentContractRevision(request);
+    }
+
+    /** 幂等撤回指定类型授权,后续采集由credit最新授权门禁控制。 */
+    public RemoteCreditActionVo revokeInstallmentConsent(RemoteInstallmentConsentRevokeBo request) {
+        return remoteCreditService.revokeInstallmentConsent(request);
+    }
+
+    /** 查询真实借据和还款计划,未放款不生成还款中事实。 */
+    public RemoteRepayPlanVo getInstallmentRepaymentPlan(String orderNo, Long customerId) {
+        return remoteCreditService.getInstallmentRepaymentPlan(orderNo, customerId);
+    }
+
+    /** 按合同版本读取受控引用或短期下载地址。 */
+    public RemoteContractContentVo getInstallmentContractContent(String orderNo, Long customerId,
+                                                                 Long contractId, Integer contractVersion,
+                                                                 boolean temporaryUrlRequired) {
+        return remoteCreditService.getInstallmentContractContent(orderNo, customerId, contractId,
+            contractVersion, temporaryUrlRequired);
     }
 
 }

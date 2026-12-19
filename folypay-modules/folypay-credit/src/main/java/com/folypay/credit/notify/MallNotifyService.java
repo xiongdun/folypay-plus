@@ -40,7 +40,8 @@ public class MallNotifyService {
         bo.setCreditContractNo(contractNo);
         bo.setResult(result);
         bo.setRejectReason(rejectReason);
-        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_CREDIT_RESULT, apply.getMallOrderNo(), bo);
+        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_CREDIT_RESULT,
+            apply.getMallOrderNo(), apply.getApplyNo() + ":" + result, bo);
     }
 
     /**
@@ -52,10 +53,13 @@ public class MallNotifyService {
         }
         RemoteInstallmentLoanResultBo bo = new RemoteInstallmentLoanResultBo();
         bo.setOrderNo(apply.getPartnerReqNo());
+        bo.setLoanRequestId(apply.getLoanRequestId());
+        bo.setApplyNo(apply.getApplyNo());
         bo.setBillNo(billNo);
         bo.setResult(result);
         bo.setMessage(message);
-        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT, apply.getPartnerReqNo(), bo);
+        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT,
+            apply.getPartnerReqNo(), apply.getLoanRequestId() + ":" + result, bo);
     }
 
 }

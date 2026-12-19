@@ -5,6 +5,8 @@ import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IRepayScheduleService;
 import com.folypay.credit.service.impl.RepayScheduleServiceImpl;
@@ -37,6 +39,10 @@ class CreditPostloanTransactionRollbackTest {
     @Mock
     private ICreditOutboxEventService outboxService;
     @Mock
+    private CreditFlowChainExecutor flowChainExecutor;
+    @Mock
+    private IBizStatusLogService bizStatusLogService;
+    @Mock
     private DataSource dataSource;
     @Mock
     private Connection connection;
@@ -58,7 +64,8 @@ class CreditPostloanTransactionRollbackTest {
         doThrow(new ServiceException("模拟Outbox写入失败")).when(outboxService).enqueuePostloanEvent(any());
         when(dataSource.getConnection()).thenReturn(connection);
         when(connection.getAutoCommit()).thenReturn(true);
-        RepayScheduleServiceImpl target = new RepayScheduleServiceImpl(scheduleMapper, loanContractMapper, outboxService);
+        RepayScheduleServiceImpl target = new RepayScheduleServiceImpl(scheduleMapper, loanContractMapper,
+            outboxService, flowChainExecutor, bizStatusLogService);
         DataSourceTransactionManager transactionManager = new DataSourceTransactionManager(dataSource);
         TransactionInterceptor interceptor = new TransactionInterceptor(transactionManager,
             new AnnotationTransactionAttributeSource());

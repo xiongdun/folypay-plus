@@ -49,3 +49,10 @@
 - 状态流转完整：`待授信 → 已授信 → 还款中`（或终止于 `已拒绝` / `已取消`）。
 - 三号（授信申请号、授信合同号、借据编号）贯通可查。
 - 授信前置成立：交付前绝无借据/放款；交付后才用信放款。
+
+## 六、2026-12-19 离线功能与故障验证
+
+- 前端执行 `pnpm --dir plus-ui lint` 与 `pnpm --dir plus-ui build:dev` 均通过；本地浏览器使用合成数据验证分期详情字段、权限移除和交付按钮防重，未连接远程后台。
+- `MallCreditOfflineFaultIntegrationTest` 由 Surefire 实际执行 6 条，0 失败/错误/跳过，覆盖拒绝后重复取消、授信后交付前取消、响应丢失后查单恢复、并发交付、H2 条件更新及用信请求唯一约束。
+- 当次报告：mall 103 条、credit 160 条，均 0 失败、0 错误、0 跳过；组合服务、真实 MyBatis Mapper 和 H2 验证库存只回补一次、额度/借据/还款计划不重复。
+- 新增取消脚本：`ry-mall-credit-cancel.sql`、`postgres/ry-mall-credit-cancel.sql`、`ry-credit-installment-cancel.sql`、`postgres/postgres_ry_credit_installment_cancel.sql`。部署环境执行与真实 Dubbo/供应商验证仍属 `verify-migrated-business-environments`，本记录不代表生产验收通过。

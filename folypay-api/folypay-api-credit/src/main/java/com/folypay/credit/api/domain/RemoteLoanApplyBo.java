@@ -24,9 +24,14 @@ public class RemoteLoanApplyBo implements Serializable {
     private String creditContractNo;
 
     /**
-     * 商城订单编号(幂等依据, 同一订单重复用信返回首次结果)
+     * 商城订单编号(业务归属依据)
      */
     private String mallOrderNo;
+
+    /**
+     * 用信请求编号(同一订单交付重试保持不变)
+     */
+    private String loanRequestId;
 
     /**
      * 用信金额(分期金额, 等于下单时的申请额度)

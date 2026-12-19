@@ -177,6 +177,21 @@ public class CreditApplyBo implements Serializable {
     private String partnerReqNo;
 
     /**
+     * 取消请求编号(商城订单取消重试保持不变)
+     */
+    private String cancelRequestId;
+
+    /**
+     * 授信取消时间
+     */
+    private LocalDateTime cancelTime;
+
+    /**
+     * 授信取消原因
+     */
+    private String cancelReason;
+
+    /**
      * 流程状态
      */
     private String processStatus;

@@ -1,0 +1,42 @@
+package com.folypay.credit.core.impl;
+
+import com.folypay.credit.core.BuroService;
+import com.folypay.credit.core.PaymentService;
+import com.folypay.credit.core.RiskService;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 支付、征信和风控本地 Mock 的生产 Profile 隔离回归。 */
+class NonProductionImplementationProfileTest {
+
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
+        .withUserConfiguration(MockPaymentServiceImpl.class, MockBuroServiceImpl.class, MockRiskServiceImpl.class)
+        .withPropertyValues("risk.client.mode=mock");
+
+    @Test
+    void nonProductionMayExplicitlyUseLocalMocks() {
+        contextRunner.withInitializer(context -> context.getEnvironment().setActiveProfiles("test"))
+            .run(context -> {
+                assertThat(context).hasSingleBean(MockPaymentServiceImpl.class);
+                assertThat(context).hasSingleBean(MockBuroServiceImpl.class);
+                assertThat(context).hasSingleBean(MockRiskServiceImpl.class);
+            });
+    }
+
+    @Test
+    void productionProfilesNeverLoadLocalMocks() {
+        for (String profile : new String[]{"prod", "production"}) {
+            contextRunner.withInitializer(context -> context.getEnvironment().setActiveProfiles(profile))
+                .run(context -> {
+                    assertThat(context).doesNotHaveBean(PaymentService.class);
+                    assertThat(context).doesNotHaveBean(BuroService.class);
+                    assertThat(context).doesNotHaveBean(RiskService.class);
+                    assertThat(context).doesNotHaveBean(MockPaymentServiceImpl.class);
+                    assertThat(context).doesNotHaveBean(MockBuroServiceImpl.class);
+                    assertThat(context).doesNotHaveBean(MockRiskServiceImpl.class);
+                });
+        }
+    }
+}

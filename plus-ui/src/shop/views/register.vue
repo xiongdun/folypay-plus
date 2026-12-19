@@ -2,7 +2,7 @@
   <div class="shop-app shop-auth">
     <div class="shop-auth__card shop-card">
       <div class="shop-auth__top">
-        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand">FolyPay</router-link>
+        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand shop-tap">FolyPay</router-link>
         <ShopLanguageSwitch />
       </div>
 
@@ -142,10 +142,17 @@ onMounted(() => {
   }
 
   &__brand {
+    display: inline-flex;
+    align-items: center;
     font-size: 24px;
     font-weight: 800;
     color: var(--shop-color-brand);
     text-decoration: none;
+  }
+
+  &__captcha-img {
+    height: var(--shop-touch-min-height);
+    min-width: var(--shop-touch-min-height);
   }
 
   &__title {

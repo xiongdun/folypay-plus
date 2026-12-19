@@ -11,6 +11,8 @@ import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
 import com.folypay.risk.api.domain.RemoteRiskEventBo;
 import com.folypay.risk.api.domain.RemoteRiskEventReceipt;
+import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
+import com.folypay.risk.api.domain.RemoteRiskSupplementSubmitBo;
 
 import java.util.List;
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -68,6 +70,17 @@ public class DubboRiskServiceImpl implements RiskService {
         return receipts;
     }
 
+    @Override
+    public RemoteRiskSupplementResultVo submitSupplement(RemoteRiskSupplementSubmitBo request) {
+        return remoteRiskService.submitSupplement(request);
+    }
+
+    @Override
+    public RemoteRiskSupplementResultVo getSupplement(String sceneCode, Long decisionId, Long customerId,
+                                                      String requestId) {
+        return remoteRiskService.getSupplement(sceneCode, decisionId, customerId, requestId);
+    }
+
     private RiskResult mapResponse(RemoteRiskDecisionVo response) {
         RiskResult result = new RiskResult();
         result.setDecisionId(response.getDecisionId());
@@ -84,6 +97,10 @@ public class DubboRiskServiceImpl implements RiskService {
         result.setVersions(response.getVersions());
         result.setDegrade(response.getDegradeCode());
         result.setCost(response.getTotalCostMs());
+        result.setSupplementItems(response.getSupplementItems());
+        result.setSupplementDeadline(response.getSupplementDeadline());
+        result.setDueTime(response.getDueTime());
+        result.setReviewStatus(response.getReviewStatus());
         return result;
     }
 

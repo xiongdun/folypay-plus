@@ -30,7 +30,7 @@ public interface ICreditOutboxEventService {
     CreditOutboxEvent enqueuePostloanEvent(RemoteRiskEventBo event);
 
     /** 将分期授信/用信结果回写商城事件写入调用方的本地事务。 */
-    CreditOutboxEvent enqueueMallNotify(String eventType, String orderNo, Object payload);
+    CreditOutboxEvent enqueueMallNotify(String eventType, String orderNo, String eventKey, Object payload);
 
     /** 按主键查询 Outbox。 */
     CreditOutboxEvent queryById(Long outboxId);

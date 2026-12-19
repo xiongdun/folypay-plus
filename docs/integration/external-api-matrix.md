@@ -38,30 +38,30 @@
 
 - 旧证据根目录：`Folypay/Folypay.Server/sulu/`；主要调用类为 `sulu-biz/src/main/java/com/sulu/biz/foal/client/FoalCarHttpClient.java`，配置类为 `sulu-biz/src/main/java/com/sulu/biz/foal/config/FoalCarApiConfig.java`。
 - 旧配置：`foal.car.api.base-url/client-id/client-secret/oauth2-client-id/oauth2-client-secret/connect-timeout/read-timeout/create-order-mock/create-order-path/query-order-path`。
-- 目标归属：`folypay-mall` + `script/config/nacos/folypay-mall.yml`；前缀 `mall.integration.foal.*`，环境变量使用 `FOAL_ENABLED`、`FOAL_BASE_URL`、`FOAL_CLIENT_ID`、`FOAL_CLIENT_SECRET`、`FOAL_OAUTH2_CLIENT_ID`、`FOAL_OAUTH2_CLIENT_SECRET`、`FOAL_CONNECT_TIMEOUT`、`FOAL_READ_TIMEOUT`。
-- 全部为 `OPTIONAL`：当前分期主链路不经过 FOAL，具体客户端由后续门店工作台或 FOAL 兼容变更实现；地址、凭证和签名配置变更要求成组重启，未验证原子刷新前不得声明动态生效。
-- 普通接口按 `clientId + timestamp + nonce + HTTP method + path + clientSecret` 签名，OAuth2 使用独立凭证；客户手机号、订单、门店、VIN 和员工信息不得完整写入日志。只读查询可按预算重试，建单/交车/设备控制结果未知时先查单或人工核对，禁止直接重发。
+- 目标归属：`folypay-mall` 的 `integration.foal` 包 + `script/config/nacos/folypay-mall.yml`；前缀 `mall.integration.foal.*`。`FOAL_ENABLED`、`FOAL_NEW_ORDERS_ENABLED` 默认关闭；`FOAL_CONFIG_VERSION` 标识成组发布/回滚，地址、普通/OAuth 凭证、全部路径、超时、回调密钥和时区分别由 `FOAL_*` 环境变量注入，无旧地址或凭证默认值。
+- 分类仍为 `OPTIONAL`：当前只有离线协议与故障验证，沙箱、生产、真实回调和配置回滚均待 `verify-migrated-business-environments` 验收，不得标为 `ACTIVE`。`FOAL_NEW_ORDERS_ENABLED=false` 只关闭新单，在途查单、Outbox 和对账继续；生产/ `production` 禁止 `FOAL_CREATE_ORDER_MOCK=true`，地址、凭证、路径或时区不完整时服务拒绝启动。
+- 普通/OAuth 出站签名原文为 `clientId|timestamp|nonce|METHOD|path|clientSecret`，HMAC-SHA256 密钥为对应 clientSecret；入站为 `channelCode LF apiKey LF timestamp LF nonce LF SHA256(rawBody)`。敏感请求/事件/Outbox 报文字段加密保存，日志仅记录操作、trace/request、attempt、耗时、结果和恢复类别，不记录密码、token、密钥、完整 VIN/手机号或报文。
 
-| 操作 | 旧调用证据 | 协议、回调与恢复差异 | 验证 / 后续 |
+| 操作 | 旧调用证据 | 目标实现、协议与恢复 | 离线验证 / 环境状态 |
 |---|---|---|---|
-| 商品列表同步 | `FoalCarHttpClient#getCarList`，`/v1/product/list` | 分页与时间范围；只读，同步任务须防多实例重复 | 后续门店/FOAL 同步变更；沙箱待验证 |
-| 门店列表同步 | `FoalCarHttpClient#getStoreList`，`/v1/store/list` | 只读；缓存旧数据必须标记非实时 | 后续门店/FOAL 同步变更；沙箱待验证 |
-| 经销商列表同步 | `FoalCarHttpClient#getDistributorList`，`/v1/distributor/list` | 只读；保留分页和地区映射 | 后续门店/FOAL 同步变更；沙箱待验证 |
-| 员工登录 | `FoalCarHttpClient#staffLogin`，`/v1/foal/staff/login` | 员工凭证为敏感数据；选择门店后才签发新系统门店会话 | 后续门店工作台变更；不得记录密码 |
-| 创建订单 | `FoalCarHttpClient#createOrder`，路径取 `create-order-path` | 以渠道订单号幂等；第三方成功本地失败时通过查单和补偿恢复；旧 `create-order-mock` 不得进入生产 | 后续 FOAL 兼容变更；需覆盖悬挂建单 |
-| 查询订单 | `FoalCarHttpClient#queryOrder`，路径取 `query-order-path` | 用于建单恢复和每日对账；只读重试须有预算 | 后续 FOAL 兼容变更；需核对真实路径配置 |
-| 确认交车 | `FoalCarHttpClient#deliverOrder`，`/v1/foal/order/delivery` | 以订单号和交付事件幂等；交车成功后才允许新系统用信，失败可恢复 | 后续门店交付变更；禁止 Mock 直接生效 |
-| 车辆信息查询 | `FoalCarHttpClient#getCarInfo`，`/v1/foal/finance/moto/{VIN}` | VIN 为业务敏感标识；只读 | 后续门店交付变更；覆盖 VIN 不匹配 |
-| 车辆在线检测/控制 | `FoalCarHttpClient#ensureDeviceOnline`，`/v1/foal/finance/device/control` | 有设备副作用，不能因超时盲目重试；结果未知须查询或人工核对 | 后续锁车/交付变更；需渠道状态证据 |
-| 安全控制申请 | `FoalCarHttpClient#secureApply`，`/v1/foal/finance/device/control/secure/apply` | 保存申请令牌并限制重用；与执行操作分步审计 | 后续锁车变更；需覆盖重复申请 |
-| 安全控制执行 | `FoalCarHttpClient#secureExecute`，`/v1/foal/finance/device/control/secure/execute` | 以申请令牌和业务请求号幂等；结果未知不得重复执行 | 后续锁车变更；需故障注入 |
-| 每日统计 | `FoalCarHttpClient#getDailyStatistics`，`/v1/foal/statistics/daily` | 只读；报表口径不得驱动交易状态 | 后续报表变更；核对待定 |
-| OAuth2 创建授权 | `FoalCarHttpClient#oauth2Authorize`，`/v1/foal/oauth2/authorize` | 使用 OAuth2 专用 Client；回跳地址由新系统公网入口生成，一次性 code 不得重复使用 | 后续 App/H5 会话变更；需 Deep Link 真机验证 |
-| OAuth2 授权码换用户 | `FoalCarHttpClient#oauth2ExchangeCode`，`/v1/foal/oauth2/code/exchange` | 一次性 code 由原生端只消费一次；失败结果也不能交 H5 重试同一 code | 后续 App/H5 会话变更；需时序与重复验证 |
-| 签约完成 `PAY_DONE` 出站通知 | `sulu-biz/.../foal/client/FoalCheckoutNotifyClient.java#notifyPayDone`、`FoalCheckoutContractNotifyService` | 旧实现硬编码地址且记录业务报文；新实现必须改为配置、脱敏并以 eventId 幂等 | 后续 FOAL 通知变更；硬编码与完整报文日志为强制整改项 |
-| `vehicle.delivered` 出站通知 | `sulu-biz/.../webhook/service/WebhookToFoalService.java`、`WebhookHttpClient` | 使用 `webhook.clients.foal.*`；以 eventId 去重，失败进入既有重试而非伪造交付 | 后续 FOAL 通知变更；需重复和恢复测试 |
-| FOAL 渠道订单查询入站 | `sulu-folypay/.../channel/FoalChannelOrderController.java`、`FoalChannelAuthService`、`FoalChannelAuthProperties` | `X-Channel-*` + HMAC-SHA256(body SHA256)，毫秒时间戳和 nonce 防重；未来路径由门店兼容变更登记 | 后续门店兼容变更；需验签失败与重放测试 |
-| FOAL 车辆事件入站 | `sulu-biz/.../foal/service/FoalNotifyService.java` | `car.delivered` 等事件按 eventId 和订单归属幂等；新系统不得在归属不明时推进交付 | 后续门店兼容变更；需新旧分流验证 |
+| 商品列表同步 | `FoalCarHttpClient#getCarList`，`/v1/product/list` | `FoalMasterDataSyncService` + `foalMasterDataSyncJob`；分页/时间窗、多实例锁、外部映射、断点页与一致版本分离 | `FoalMasterDataSyncServiceTest` 覆盖部分页失败、重复同步、时点/非实时缓存；沙箱待验证 |
+| 门店列表同步 | `FoalCarHttpClient#getStoreList`，`/v1/store/list` | 同上；`STORE` 外部标识可映射内部门店，缓存只代表最后成功时点 | 同上；真实门店映射与沙箱待验证 |
+| 经销商列表同步 | `FoalCarHttpClient#getDistributorList`，`/v1/distributor/list` | 同上；保留 `DISTRIBUTOR` 分页和地区原始加密映射 | 同上；沙箱待验证 |
+| 员工登录 | `FoalCarHttpClient#staffLogin`，`/v1/foal/staff/login` | `FoalStoreChannelAdapter` 实现 `StoreChannelAdapter`，外部员工/门店须映射已启用内部 ID，token 不进入门店会话 | `FoalClientContractTest` 覆盖凭证失败、token 过期和脱敏日志；真实登录待沙箱 |
+| 创建订单 | `FoalCarHttpClient#createOrder`，路径取 `create-order-path` | `FoalChannelService`：本地请求事实独立提交→外部建单→结果/待确认；稳定 requestId 和外部订单唯一映射，超时时原号查单 | `FoalChannelServiceTest`、H2 故障测试覆盖重复、超时、FOAL 成功本地失败；沙箱待验证 |
+| 查询订单 | `FoalCarHttpClient#queryOrder`，路径取 `query-order-path` | `foalChannelRecoveryJob` 有预算查单；不重新创建订单、不扣库存、不直接触发授信 | 同上；真实 `RequestId` 查询支持待沙箱确认 |
+| 确认交车 | `FoalCarHttpClient#deliverOrder`，`/v1/foal/order/delivery` | `FoalStoreChannelAdapter` 复用同一 `deliveryRequestId`，先取得 FOAL 成功再由门店主链触发同一用信；未知只查单 | `FoalChannelServiceTest` 覆盖重复和超时恢复；证据 URL 可访问性与真实交车待沙箱 |
+| 车辆信息查询 | `FoalCarHttpClient#getCarInfo`，`/v1/foal/finance/moto/{VIN}` | `FoalClient#vehicle` + 订单/VIN 归属核对；不匹配不修改车辆信息 | `FoalClientContractTest`、适配器测试覆盖 VIN/订单不匹配；沙箱待验证 |
+| 车辆在线检测/控制 | `FoalCarHttpClient#ensureDeviceOnline`，`/v1/foal/finance/device/control` | 本变更未实现设备控制，不开放配置路径或回调 | 另行锁车变更；不得因交车适配存在而声明已迁移 |
+| 安全控制申请 | `FoalCarHttpClient#secureApply`，`/v1/foal/finance/device/control/secure/apply` | 未实现 | 另行锁车变更 |
+| 安全控制执行 | `FoalCarHttpClient#secureExecute`，`/v1/foal/finance/device/control/secure/execute` | 未实现 | 另行锁车变更 |
+| 每日统计与对账 | `FoalCarHttpClient#getDailyStatistics`，`/v1/foal/statistics/daily` | `FoalReconcileService` + `foalDailyReconcileJob` 按业务日/时区核对商品、订单、交付和统计；证据不完整只转人工，统计不改交易 | `FoalReconcileServiceTest` 覆盖已交付未确认、口径差异、恢复门禁和人工不重复用信；沙箱待验证 |
+| OAuth2 创建授权 | `FoalCarHttpClient#oauth2Authorize`，`/v1/foal/oauth2/authorize` | `FoalClient#oauthAuthorize` 使用独立 OAuth Client，state/code 不落日志 | `FoalClientContractTest` 合成契约；Deep Link 与真机仍属 H5 环境验收 |
+| OAuth2 授权码换用户 | `FoalCarHttpClient#oauth2ExchangeCode`，`/v1/foal/oauth2/code/exchange` | `FoalClient#oauthExchange`；一次性 code 只由服务端使用 | 合成契约已覆盖；真机/时序待环境验收 |
+| 签约完成 `PAY_DONE` 出站通知 | `FoalCheckoutNotifyClient#notifyPayDone`、`FoalCheckoutContractNotifyService` | `FoalOutboxService` 以 `FOAL:CONTRACT_SIGNED:orderNo:requestId` 持久化，路径由 `FOAL_CONTRACT_NOTIFY_PATH` 注入 | `FoalOutboxServiceTest` 覆盖稳定 eventId、失败重试和恢复；真实接收方待沙箱 |
+| `vehicle.delivered` 出站通知 | `WebhookToFoalService`、`WebhookHttpClient` | `FoalOutboxService` 以 `FOAL:VEHICLE_DELIVERED:orderNo:deliveryRequestId` 重试；字段加密，日志脱敏 | 同上；真实接收方待沙箱 |
+| FOAL 渠道订单查询入站 | `FoalChannelOrderController`、`FoalChannelAuthService` | 本变更没有实际查询处理方，未新增该白名单或路由 | 不提前开放；后续确有处理方再实现并测试 |
+| FOAL 车辆事件入站 | `FoalNotifyService` | 唯一回调：Gateway `/mall/integration/foal/events` → mall `/integration/foal/events`；原始 body HMAC、时间窗、nonce/eventId 唯一约束、NEW/LEGACY/UNKNOWN 分流、乱序不倒退和异常队列 | `FoalInboundEventServiceTest`、`FoalCallbackRouteContractTest` 覆盖匿名/非法签名/重放/归属/HTTPS/路由前缀；共享入口真实分流待环境验收 |
 
 ### 外部 RiskEngine / 墨西哥分期
 
@@ -94,6 +94,8 @@
 - 旧配置：`kynect.base-url/account-id/app-key/chroma-account-id/chroma-app-key/return-url/return-rollover-url/lang/orientation-mode/sign-include-all-params`，以及 `liveness.kynect.chroma-enabled`、`liveness.supplier.kynect.enabled`、`kynect.face.compare.threshold`。
 - 目标归属：`folypay-credit` + `script/config/nacos/folypay-credit.yml`；预留 `credit.integration.kyc.kynect.*` 与 `KYNECT_BASE_URL`、`KYNECT_ACCOUNT_ID`、`KYNECT_APP_KEY`、`KYNECT_CHROMA_ACCOUNT_ID`、`KYNECT_CHROMA_APP_KEY`、`KYNECT_SIGN_INCLUDE_ALL_PARAMS`。回跳页面使用新 H5 公网入口，不复制旧完整 URL。
 - 分类为 `UNKNOWN`：需确认是否继续选择 Kynect、ChromaLive 独立账号和生产凭证。证件图像、CURP/RFC、人脸和活体检索均属于敏感数据；只在有效授权下调用，结果沿用 credit 验证记录，日志不保存图像或完整识别字段。
+- `migrate-customer-installment-h5` 已落地统一验证核心和远程契约，但未选择或联通真实供应商。实际内部配置为 `credit.identity.provider/required-verification-types/required-consent-type/face-threshold/liveness-threshold/threshold-version/evidence-url-ttl/evidence-retention/mock.*`，对应 `CREDIT_IDENTITY_*`；默认无供应商，非生产显式 `provider=mock` 才加载 Mock 且默认只返回处理中，生产禁止加载。真实供应商适配、签名和沙箱仍由 3.4 保持未完成。
+- 旅程新单开关归 `folypay-mall` + `folypay-mall.yml`：`mall.installment.journey.enabled` / `MALL_INSTALLMENT_JOURNEY_ENABLED` 默认关闭；关闭只阻止新单旅程，已有订单查询、原请求号恢复和只读证据不被回滚删除。商城草稿密钥使用 `MALL_MYBATIS_ENCRYPT_PASSWORD`，分期产品仍强制 `MALL_INSTALLMENT_PRODUCT_ID`。
 
 | 操作 | 旧调用证据 | 协议、回调与恢复差异 | 验证 / 后续 |
 |---|---|---|---|
@@ -137,6 +139,7 @@
 ### SMS、WhatsApp、邮件与对象存储
 
 - 目标统一由 `folypay-resource` 承接，业务模块使用 `folypay-api-resource` 的远程契约，不复制供应商配置。SMS/邮件配置位于 `script/config/nacos/folypay-resource.yml`；OSS 优先复用现有 `common-oss` 和 `sys_oss_config`。
+- 本期客户影像上传为 `POST /resource/app/installment-files/upload`，要求现有客户登录和 credit 订单归属校验，参数仅 `file/mallOrderNo/evidenceType/documentHash`；复用 JPEG/PNG 魔数、5MiB 限制和 common-oss，返回受控 `oss://` 引用与 SHA-256，不返回永久 URL。`resource.installment-file.encryption-key` 使用 `RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY` 注入，缺失时拒绝接收；合同/证据短期 URL 由 mall/credit 在归属校验后获取。真实 OSS 环境验证保持未完成。
 - SMS 保留 `sms.blends.<id>.*`，使用 `SMS_CONFIG1_ACCESS_KEY_ID`、`SMS_CONFIG1_ACCESS_KEY_SECRET`、`SMS_CONFIG1_SIGNATURE`、`SMS_CONFIG1_SDK_APP_ID` 等同结构环境变量；邮件使用 `MAIL_HOST`、`MAIL_PORT`、`MAIL_FROM`、`MAIL_USER`、`MAIL_PASS`、`MAIL_TIMEOUT`、`MAIL_CONNECTION_TIMEOUT`。真实启用项仍需部署确认。
 - WhatsApp 预留 `resource.integration.whatsapp.*` 和 `RESOURCE_WHATSAPP_URL`、`RESOURCE_WHATSAPP_SIGN`；旧实现不是直接可用的资源服务契约，后续催收通知变更再实现。
 
@@ -220,8 +223,9 @@
 | `folypay-resource` 的 `RemoteMailServiceImpl` | `mail.*` 与 `MAIL_*`；关联邮件和告警条目 | `ResourceIntegrationConfigTest` 覆盖绑定及配置异常不泄露合成密钥 | 使用现有 Dubbo 追踪；同步失败由调用方处理，告警通知不得反向改变交易状态 | 仅配置与契约验证；供应商待环境确认 |
 | `folypay-resource` 的 `RemoteFileServiceImpl` 与 common-oss | `sys_oss_config`、common-oss；关联文件上传、下载和 URL 翻译条目 | `ResourceIntegrationConfigTest` 及既有 common-oss 测试覆盖契约和配置边界 | 文件 ID、访问 URL 和调用追踪沿用现有能力；失败无待恢复状态，敏感文件不得使用永久公开地址 | 复用现有能力；实际 OSS 配置与联通待环境确认 |
 | mall/credit/risk 内部调用 | `RemoteCreditService`、`RemoteMallService`、`RemoteRiskService`，不配置外部 HTTP 地址 | `ExternalIntegrationBoundaryTest`、`RiskClientModeConfigurationTest`、`DubboRiskServiceImplTest` | 现有 Dubbo 追踪、Outbox 和 SnailJob 保持职责；生产 Mock 被拒绝 | 仅内部契约，不计为外部供应商联通证据 |
+| `folypay-mall` 的 `integration.foal` 包 | `mall.integration.foal.*` 与全部 `FOAL_*`；关联本节商品/门店/员工/订单/交付/OAuth/通知/事件/对账 | `FoalIntegrationPropertiesTest`、`FoalClientContractTest`、`FoalChannelServiceTest`、`FoalMasterDataSyncServiceTest`、`FoalInboundEventServiceTest`、`FoalOutboxServiceTest`、`FoalReconcileServiceTest`、H2 约束测试 | 请求事实、外部映射、事件、Outbox、对账差异和 SnailJob 恢复；配置组版本、操作、trace/request、attempt、耗时、结果、恢复类别可审计，报文字段加密且日志脱敏 | 仅离线实现与合成样本验证；默认关闭，沙箱/生产未验证、非 ACTIVE |
 
-FOAL、Kynect/YLJZ、真实支付、WhatsApp、Harvester 协议及监控渠道当前没有本期新增的实际目标调用方，仅保留契约与后续变更；不得创建空适配器，也不得在验收记录中写成“已联通”。
+FOAL 已有上述实际离线调用方，但没有真实供应商联通证据。Kynect/YLJZ、真实支付、WhatsApp、Harvester 协议及监控渠道当前没有本期新增的实际目标调用方，仅保留契约与后续变更；不得创建空适配器，也不得在验收记录中写成“已联通”。
 
 ## 新旧系统回调分流策略
 

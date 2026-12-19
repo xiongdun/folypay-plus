@@ -30,7 +30,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * 批量保存当前技术尝试的完整必要证据，任何写入失败均向上抛出并触发事务回滚。
@@ -57,17 +56,17 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
             throw new ServiceException("固定版本或风险裁决结果缺失，禁止保存最终证据");
         }
         LocalDateTime now = LocalDateTime.now();
-        String snapshot = jsonMapper.writeValueAsString(new TreeMap<>(context.getVariables()));
+        String snapshot = DecisionSnapshotCanonicalizer.toJson(jsonMapper, context.getVariables());
         StoredEvidencePayload storedSnapshot = payloadStorage.store(decision.getDecisionId(),
             decision.getAttemptNo(), "SNAPSHOT", snapshot);
         decision.setSnapshotHash(storedSnapshot.hash());
         decision.setSnapshotUri(storedSnapshot.uri());
         decision.setSensitiveLevel(sensitiveLevel(decision));
-        Long strategyNodeId = persistNodes(context, now);
+        PersistedNodes persistedNodes = persistNodes(context, now);
         persistRequestPayload(context);
         persistFeatures(context, now);
-        persistRuleHits(context, strategyNodeId, now);
-        persistModelResults(context, now);
+        persistRuleHits(context, persistedNodes, now);
+        persistModelResults(context, persistedNodes, now);
         if (RiskResult.MANUAL.getCode().equals(decision.getRiskResult())
             || RiskResult.SUPPLEMENT.getCode().equals(decision.getRiskResult())) {
             reviewTaskService.ensureTask(decision);
@@ -76,11 +75,10 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
         context.setEvidencePersisted(true);
     }
 
-    private Long persistNodes(DecisionContext context, LocalDateTime now) {
+    private PersistedNodes persistNodes(DecisionContext context, LocalDateTime now) {
         RiskDecision decision = context.getDecision();
         List<String> steps = List.copyOf(context.getExecutedSteps());
-        List<RiskDecisionNode> nodes = new ArrayList<>(steps.size());
-        Long strategyNodeId = null;
+        List<RiskDecisionNode> nodes = new ArrayList<>(steps.size() + context.getStrategyNodes().size());
         for (int index = 0; index < steps.size(); index++) {
             String nodeId = steps.get(index);
             RiskDecisionNode node = new RiskDecisionNode();
@@ -99,7 +97,34 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
             node.setCostTime(0L);
             nodes.add(node);
         }
+        int sequence = nodes.size();
+        for (RiskDecisionNode node : context.getStrategyNodes()) {
+            node.setDecisionId(decision.getDecisionId());
+            node.setAttemptNo(decision.getAttemptNo());
+            node.setNodeSeq(++sequence);
+            if (node.getStrategyVersion() == null) {
+                node.setStrategyVersion(decision.getStrategyVersion());
+            }
+            if (node.getRuleArtifactHash() == null) {
+                node.setRuleArtifactHash(decision.getRuleArtifactHash());
+            }
+            if (node.getNodeStatus() == null) {
+                node.setNodeStatus("SUCCESS");
+            }
+            if (node.getStartTime() == null) {
+                node.setStartTime(now);
+            }
+            if (node.getEndTime() == null) {
+                node.setEndTime(now);
+            }
+            if (node.getCostTime() == null) {
+                node.setCostTime(0L);
+            }
+            nodes.add(node);
+        }
         requireInserted(decisionNodeMapper.insertBatch(nodes), "决策节点证据保存失败");
+        Long strategyNodeId = null;
+        Map<String, Long> businessNodeIds = new java.util.HashMap<>();
         for (RiskDecisionNode node : nodes) {
             if (node.getNodeRecordId() == null) {
                 throw new ServiceException("决策节点证据未生成主键");
@@ -107,8 +132,14 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
             if ("strategyExecute".equals(node.getNodeId())) {
                 strategyNodeId = node.getNodeRecordId();
             }
+            if (!"TECHNICAL".equals(node.getNodeType())) {
+                businessNodeIds.put(node.getNodeId(), node.getNodeRecordId());
+            }
         }
-        return strategyNodeId;
+        return new PersistedNodes(strategyNodeId, businessNodeIds);
+    }
+
+    private record PersistedNodes(Long strategyNodeId, Map<String, Long> businessNodeIds) {
     }
 
     private void persistRequestPayload(DecisionContext context) {
@@ -162,6 +193,17 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
         feature.setMissingReason(value == null ? "NOT_COLLECTED" : "NONE");
         feature.setQualityStatus(value == null ? "MISSING" : qualityStatus(value));
         setFeatureValue(feature, value);
+        com.folypay.risk.core.variable.ResolvedVariable resolved = context.getResolvedVariables().get(code);
+        if (resolved != null) {
+            feature.setVariableVersion(resolved.calculationVersion());
+            feature.setDataType(resolved.dataType());
+            feature.setSourceType(resolved.source().getCode());
+            feature.setSourceCode(resolved.sourceCode());
+            feature.setEventTime(localDateTime(resolved.eventTime(), decision.getDecisionTime()));
+            feature.setAvailableTime(localDateTime(resolved.availableTime(), decision.getRequestTime()));
+            feature.setMissingReason(resolved.missingReason().getCode());
+            feature.setQualityStatus(resolved.missing() ? "MISSING" : qualityStatus(value));
+        }
         return feature;
     }
 
@@ -186,17 +228,16 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
         }
     }
 
-    private void persistRuleHits(DecisionContext context, Long strategyNodeId, LocalDateTime now) {
+    private void persistRuleHits(DecisionContext context, PersistedNodes persistedNodes, LocalDateTime now) {
         RiskDecision decision = context.getDecision();
         List<RiskDecisionRuleHit> ruleHits = new ArrayList<>(context.getRuleHits());
-        if (ruleHits.isEmpty()) {
-            ruleHits.add(assessmentRule(context, strategyNodeId, now));
-        }
         for (RiskDecisionRuleHit ruleHit : ruleHits) {
             ruleHit.setDecisionId(decision.getDecisionId());
             ruleHit.setAttemptNo(decision.getAttemptNo());
             if (ruleHit.getNodeRecordId() == null) {
-                ruleHit.setNodeRecordId(strategyNodeId);
+                String nodeId = context.getRuleHitNodeIds().get(ruleHit);
+                Long nodeRecordId = nodeId == null ? null : persistedNodes.businessNodeIds().get(nodeId);
+                ruleHit.setNodeRecordId(nodeRecordId == null ? persistedNodes.strategyNodeId() : nodeRecordId);
             }
             if (ruleHit.getRuleVersion() == null) {
                 ruleHit.setRuleVersion(decision.getStrategyVersion());
@@ -208,42 +249,29 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
                 ruleHit.setHitTime(now);
             }
         }
-        requireInserted(decisionRuleHitMapper.insertBatch(ruleHits), "规则命中证据保存失败");
+        if (!ruleHits.isEmpty()) {
+            requireInserted(decisionRuleHitMapper.insertBatch(ruleHits), "规则命中证据保存失败");
+        }
     }
 
-    private RiskDecisionRuleHit assessmentRule(DecisionContext context, Long strategyNodeId, LocalDateTime now) {
-        RiskDecision decision = context.getDecision();
-        RiskAssessment assessment = context.getAssessment();
-        RiskDecisionRuleHit ruleHit = new RiskDecisionRuleHit();
-        ruleHit.setDecisionId(decision.getDecisionId());
-        ruleHit.setAttemptNo(decision.getAttemptNo());
-        ruleHit.setNodeRecordId(strategyNodeId);
-        ruleHit.setRuleCode("RISK_POLICY_ASSESSMENT");
-        ruleHit.setRuleName("基础风险策略评估");
-        ruleHit.setRuleVersion(decision.getStrategyVersion());
-        ruleHit.setRuleSetCode("RISK_POLICY");
-        ruleHit.setRuleArtifactHash(decision.getRuleArtifactHash());
-        ruleHit.setConditionExpr(jsonMapper.writeValueAsString(context.getVariables()));
-        ruleHit.setHitFlag(FinalFlag.Y.getCode());
-        ruleHit.setHitResult(switch (assessment.outcome()) {
-            case PASS, REJECT, MANUAL, SUPPLEMENT -> assessment.outcome().name();
-            case WAITING_DATA, FAIL -> "CONTINUE";
-        });
-        ruleHit.setReasonCode(assessment.reasonCodes().isEmpty() ? "" : assessment.reasonCodes().getFirst());
-        ruleHit.setEvidenceData(jsonMapper.writeValueAsString(assessment));
-        ruleHit.setHardStopFlag(FinalFlag.N.getCode());
-        ruleHit.setOverrideAllowedFlag(FinalFlag.Y.getCode());
-        ruleHit.setHitTime(now);
-        return ruleHit;
-    }
-
-    private void persistModelResults(DecisionContext context, LocalDateTime now) {
+    private void persistModelResults(DecisionContext context, PersistedNodes persistedNodes, LocalDateTime now) {
         RiskDecision decision = context.getDecision();
         List<RiskDecisionModel> models = context.getModelResults();
+        List<RiskDecisionModel> pendingInserts = new ArrayList<>();
         for (int index = 0; index < models.size(); index++) {
             RiskDecisionModel model = models.get(index);
             model.setDecisionId(decision.getDecisionId());
             model.setAttemptNo(decision.getAttemptNo());
+            if (model.getNodeRecordId() == null) {
+                String nodeId = context.getModelNodeIds().get(model);
+                Long nodeRecordId = nodeId == null ? null : persistedNodes.businessNodeIds().get(nodeId);
+                if (nodeRecordId != null) {
+                    model.setNodeRecordId(nodeRecordId);
+                    if (model.getDecisionModelId() != null) {
+                        requireInserted(decisionModelMapper.updateById(model) > 0, "模型调用节点关联保存失败");
+                    }
+                }
+            }
             if (model.getCallSeq() == null) {
                 model.setCallSeq(index + 1);
             }
@@ -259,7 +287,7 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
                 model.setEngineVersion(decision.getEngineVersion());
             }
             if (model.getModelStatus() == null) {
-                model.setModelStatus("SUCCESS");
+                throw new ServiceException("模型证据缺少真实执行状态，禁止默认保存为成功");
             }
             if (model.getStartTime() == null) {
                 model.setStartTime(now);
@@ -276,9 +304,12 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
             if (model.getSensitiveLevel() == null) {
                 model.setSensitiveLevel(sensitiveLevel(decision));
             }
+            if (model.getDecisionModelId() == null) {
+                pendingInserts.add(model);
+            }
         }
-        if (!models.isEmpty()) {
-            requireInserted(decisionModelMapper.insertBatch(models), "模型调用证据保存失败");
+        if (!pendingInserts.isEmpty()) {
+            requireInserted(decisionModelMapper.insertBatch(pendingInserts), "模型调用证据保存失败");
         }
     }
 
@@ -286,6 +317,10 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
         String eventType = FinalFlag.Y.getCode().equals(decision.getFinalFlag()) ? "DECISION_FINAL" : "DECISION_ROUTE";
         RiskOutboxEvent event = outboxFactory.create(decision, eventType);
         requireInserted(outboxEventMapper.insert(event) > 0, "决策 Outbox 保存失败");
+    }
+
+    private LocalDateTime localDateTime(java.time.Instant value, LocalDateTime fallback) {
+        return value == null ? fallback : LocalDateTime.ofInstant(value, java.time.ZoneId.systemDefault());
     }
 
     private String qualityStatus(Object value) {

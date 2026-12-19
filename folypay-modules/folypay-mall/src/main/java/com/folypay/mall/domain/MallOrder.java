@@ -158,6 +158,11 @@ public class MallOrder extends BaseEntity {
     private String billNo;
 
     /**
+     * 用信请求编号(交付重试保持不变)
+     */
+    private String loanRequestId;
+
+    /**
      * 订单状态
      */
     private String status;
@@ -166,6 +171,21 @@ public class MallOrder extends BaseEntity {
      * 完成时间
      */
     private LocalDateTime finishTime;
+
+    /**
+     * 门店交付确认时间
+     */
+    private LocalDateTime deliverTime;
+
+    /**
+     * 最终放款成功/还款开始时间
+     */
+    private LocalDateTime repayStartTime;
+
+    /**
+     * 最近用信结果或失败原因
+     */
+    private String loanResultMessage;
 
     /**
      * 取消时间
@@ -183,9 +203,39 @@ public class MallOrder extends BaseEntity {
     private String cancelReason;
 
     /**
+     * 信贷取消请求编号(取消重试保持不变)
+     */
+    private String creditCancelRequestId;
+
+    /**
+     * 信贷取消处理状态(PENDING/SUCCESS/REJECTED)
+     */
+    private String creditCancelStatus;
+
+    /**
      * 客户下单留言
      */
     private String userRemark;
+
+    /**
+     * 订单来源(CUSTOMER/STORE_PC/FOAL)
+     */
+    private String source;
+
+    /**
+     * 代客下单员工ID
+     */
+    private Long employeeId;
+
+    /**
+     * 门店稳定下单请求号
+     */
+    private String storeRequestId;
+
+    /**
+     * 订单约定车辆VIN
+     */
+    private String vehicleVin;
 
     /**
      * 删除标志(0存在 1删除)

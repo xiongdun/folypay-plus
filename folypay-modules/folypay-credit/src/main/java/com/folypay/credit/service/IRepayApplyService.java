@@ -29,7 +29,7 @@ public interface IRepayApplyService {
     void insertApply(RepayApplyBo bo);
 
     /**
-     * 扣款(模拟支付通道): 流程状态转为成功, 业务状态保持待核销
+     * 扣款(已配置支付通道): 流程状态转为成功, 业务状态保持待核销
      */
     void deduct(Long repayApplyId);
 

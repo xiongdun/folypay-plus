@@ -5,7 +5,7 @@ import com.yomahub.liteflow.core.NodeComponent;
 import com.folypay.credit.liteflow.CreditFlowContext;
 
 /**
- * OCR识别INE/CURP证件并提取信息比对(模拟)
+ * 固定进件 OCR 结果快照数量，不在 credit 伪造识别通过结论
  *
  * @author xiongdun
  * @since 2026/12/12
@@ -22,7 +22,8 @@ public class OcrComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        context.getVariables().put("ocrPassed", true);
+        Object documentCount = context.getVariables().get("documentCount");
+        context.getVariables().put("ocrSnapshotCount", documentCount instanceof Number ? documentCount : 0);
     }
 
 }

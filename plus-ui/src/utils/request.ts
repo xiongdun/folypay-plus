@@ -205,7 +205,9 @@ service.interceptors.response.use(
     if (code === 401) {
       // 商城对客请求不弹后台的重新登录提示,由商城页面自行处理登录失效
       if (res.config?.headers?.skipAuthRedirect === 'true') {
-        return Promise.reject(createHandledError(msg));
+        const error = createHandledError(msg) as Error & { isHandled?: boolean; status?: number };
+        error.status = 401;
+        return Promise.reject(error);
       }
       // prettier-ignore
       if (!isRelogin.show) {

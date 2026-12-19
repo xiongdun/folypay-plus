@@ -2,10 +2,22 @@ package com.folypay.credit.api;
 
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditCancelBo;
+import com.folypay.credit.api.domain.RemoteContractContentVo;
 import com.folypay.credit.api.domain.RemoteCreditLine;
+import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
+import com.folypay.credit.api.domain.RemoteInstallmentConsentRevokeBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
+import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
+import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 
@@ -62,11 +74,106 @@ public interface RemoteCreditService {
     RemoteCreditActionVo getRiskAction(String actionRequestId);
 
     /**
+     * 按商城订单号和取消请求号幂等取消分期授信。
+     *
+     * @param request 取消请求(商城订单号/取消请求号/原因)
+     * @return 取消回执；申请不存在时返回无需处理的成功结果
+     */
+    RemoteCreditActionVo cancelInstallmentCredit(RemoteCreditCancelBo request);
+
+    /**
      * 用信申请(商城分期交付触发)
      *
      * @param request 用信请求(授信合同号/商城订单号/用信金额/期数)
      * @return 受理结果(用信申请ID/借据编号/受理状态)
      */
     RemoteLoanApplyVo applyLoan(RemoteLoanApplyBo request);
+
+    /**
+     * 按商城订单号和用信请求号查询同一用信事实，不创建申请或触发放款。
+     *
+     * @param mallOrderNo 商城订单编号
+     * @param loanRequestId 用信请求编号
+     * @return 当前用信状态；不存在时返回 NOT_FOUND
+     */
+    RemoteLoanApplyVo getLoanApply(String mallOrderNo, String loanRequestId);
+
+    /** 按既有申请幂等补全正式资料，不创建第二份客户、申请或风险请求。 */
+    default RemoteApplyResult submitInstallmentIntake(RemoteInstallmentIntakeBo request) {
+        throw new UnsupportedOperationException("Installment intake is not implemented");
+    }
+
+    /** 按原requestId查询正式提交事实，用于响应超时恢复。 */
+    default RemoteApplyResult getInstallmentIntake(String mallOrderNo, String creditApplyNo, Long customerId,
+                                                   String requestId) {
+        throw new UnsupportedOperationException("Installment intake is not implemented");
+    }
+
+    /**
+     * 查询订单归属客户的credit旅程摘要。默认方法仅为兼容既有离线契约实现，生产提供方必须覆写。
+     */
+    default RemoteCreditJourneyVo getInstallmentJourney(String mallOrderNo, Long customerId) {
+        throw new UnsupportedOperationException("Installment journey is not implemented");
+    }
+
+    /** 以稳定请求号发起身份验证；重复请求返回当前状态，不改变供应商验证单。 */
+    default RemoteIdentityVerificationVo startIdentityVerification(RemoteIdentityVerificationBo request) {
+        throw new UnsupportedOperationException("Identity verification is not implemented");
+    }
+
+    /** 按原请求号查询并校验订单、申请和客户归属，不主动调用供应商。 */
+    default RemoteIdentityVerificationVo getIdentityVerification(String mallOrderNo, String creditApplyNo,
+                                                                 Long customerId, String verificationRequestId) {
+        throw new UnsupportedOperationException("Identity verification is not implemented");
+    }
+
+    /** 按原请求号向所选供应商查单并恢复本地结果，不重新发起验证。 */
+    default RemoteIdentityVerificationVo recoverIdentityVerification(String mallOrderNo, String creditApplyNo,
+                                                                     Long customerId, String verificationRequestId) {
+        throw new UnsupportedOperationException("Identity verification is not implemented");
+    }
+
+    /** 幂等确认指定方案版本。 */
+    default RemoteCreditActionVo confirmInstallmentPlan(RemoteInstallmentPlanConfirmBo request) {
+        throw new UnsupportedOperationException("Installment plan confirmation is not implemented");
+    }
+
+    /** 幂等签署指定合同版本，已签事实不允许普通覆盖。 */
+    default RemoteCreditActionVo signInstallmentContract(RemoteInstallmentContractSignBo request) {
+        throw new UnsupportedOperationException("Installment contract signing is not implemented");
+    }
+
+    /** 已签合同追加修订版本，原签署事实与内容引用保持不变。 */
+    default RemoteCreditActionVo requestInstallmentContractRevision(RemoteInstallmentContractRevisionBo request) {
+        throw new UnsupportedOperationException("Contract revision is not implemented");
+    }
+
+    /** 提交当前风险补件项并关联原决策重评，不使用身份验证命令。 */
+    default RemoteCreditActionVo submitInstallmentSupplement(RemoteInstallmentSupplementSubmitBo request) {
+        throw new UnsupportedOperationException("Installment supplement submission is not implemented");
+    }
+
+    /** 按原补件requestId查询本地及风险重评状态，不重复发起重评。 */
+    default RemoteCreditActionVo getInstallmentSupplement(String mallOrderNo, String creditApplyNo,
+                                                          Long customerId, String requestId) {
+        throw new UnsupportedOperationException("Installment supplement query is not implemented");
+    }
+
+    /** 撤回当前申请指定类型的最新授权，后续采集和验证立即受门禁。 */
+    default RemoteCreditActionVo revokeInstallmentConsent(RemoteInstallmentConsentRevokeBo request) {
+        throw new UnsupportedOperationException("Consent revocation is not implemented");
+    }
+
+    /** 查询实际借据及还款计划；未放款返回NOT_DISBURSED和空计划。 */
+    default RemoteRepayPlanVo getInstallmentRepaymentPlan(String mallOrderNo, Long customerId) {
+        throw new UnsupportedOperationException("Repayment projection is not implemented");
+    }
+
+    /** 按合同版本读取受控引用，或在归属校验后创建短期下载URL。 */
+    default RemoteContractContentVo getInstallmentContractContent(String mallOrderNo, Long customerId,
+                                                                  Long contractId, Integer contractVersion,
+                                                                  boolean temporaryUrlRequired) {
+        throw new UnsupportedOperationException("Contract content access is not implemented");
+    }
 
 }

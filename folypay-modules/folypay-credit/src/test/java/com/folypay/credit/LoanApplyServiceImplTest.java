@@ -15,6 +15,8 @@ import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.domain.bo.LoanApplyBo;
 import com.folypay.credit.enums.LoanBizStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
@@ -22,6 +24,7 @@ import com.folypay.credit.mapper.LoanApplyMapper;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.service.IApproveLogService;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
@@ -74,14 +77,32 @@ class LoanApplyServiceImplTest {
     private ICreditOutboxEventService outboxEventService;
     @Mock
     private com.folypay.credit.notify.MallNotifyService mallNotifyService;
+    @Mock
+    private CreditFlowChainExecutor flowChainExecutor;
+    @Mock
+    private IBizStatusLogService bizStatusLogService;
 
     private LoanApplyServiceImpl applyService;
 
     @BeforeEach
     void setup() {
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+            new org.apache.ibatis.builder.MapperBuilderAssistant(new com.baomidou.mybatisplus.core.MybatisConfiguration(), ""),
+            LoanApply.class);
         applyService = new LoanApplyServiceImpl(applyMapper, loanContractMapper, scheduleMapper, productMapper,
             lineService, repayPlanEngine, riskService, requestFactory, lineMapper, creditContractMapper,
-            approveLogService, outboxEventService, mallNotifyService);
+            approveLogService, outboxEventService, mallNotifyService, flowChainExecutor, bizStatusLogService);
+        lenient().when(applyMapper.update(isNull(), any())).thenReturn(1);
+        lenient().when(flowChainExecutor.execute(anyString(), any(CreditFlowContext.class))).thenAnswer(invocation -> {
+            CreditFlowContext context = invocation.getArgument(1);
+            if (CreditFlowChainExecutor.DISBURSE_CHAIN.equals(invocation.getArgument(0))) {
+                lineService.occupy(context.getLoanApply().getLineId(), context.getLoanApply().getLoanAmount(),
+                    "用信放款", "LOAN", context.getLoanApply().getApplyNo());
+                context.setResult(repayPlanEngine.generate(context.getLoanContract(),
+                    context.getProduct().getTaxRate(), context.getProduct().getFeeRate()));
+            }
+            return context;
+        });
     }
 
     private LoanApply buildApply(String status) {
@@ -177,6 +198,7 @@ class LoanApplyServiceImplTest {
 
         assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), apply.getBizStatus());
         assertEquals(88L, apply.getRiskDecisionId());
+        verify(flowChainExecutor).execute(eq(CreditFlowChainExecutor.LOAN_CHAIN), any(CreditFlowContext.class));
         verify(lineService, never()).occupy(any(), any(), any(), any(), any());
         verify(loanContractMapper, never()).insert(any(LoanContract.class));
     }
@@ -269,6 +291,7 @@ class LoanApplyServiceImplTest {
         applyService.disburse(1L);
 
         verify(lineService).occupy(eq(3L), eq(new BigDecimal("10000")), any(), eq("LOAN"), eq("LA001"));
+        verify(flowChainExecutor).execute(eq(CreditFlowChainExecutor.DISBURSE_CHAIN), any(CreditFlowContext.class));
         verify(loanContractMapper).insert(any(LoanContract.class));
         verify(scheduleMapper).insert(any(RepaySchedule.class));
         assertEquals(LoanBizStatusEnum.DISBURSED.getCode(), apply.getBizStatus());

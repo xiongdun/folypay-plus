@@ -27,7 +27,7 @@ public class VariablePrepareComponent extends NodeComponent {
 
     /** 执行变量准备节点。 */
     public void execute(DecisionContext context) {
-        context.setVariables(variablePreparer.prepare(context.getRequest().getContextSnapshot()));
+        context.setVariables(variablePreparer.prepare(context));
         if (operationalMetrics != null) {
             int missing = (int) context.getVariables().values().stream().filter(java.util.Objects::isNull).count();
             operationalMetrics.recordVariableValues(context.getVariables().size(), missing);

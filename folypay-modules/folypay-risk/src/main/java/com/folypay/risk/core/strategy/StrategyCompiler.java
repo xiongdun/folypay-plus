@@ -1,9 +1,10 @@
 package com.folypay.risk.core.strategy;
 
 import com.folypay.common.encrypt.utils.EncryptUtils;
-import com.folypay.common.json.utils.JsonUtils;
 import com.folypay.risk.core.rule.ConditionCanonicalizer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -31,6 +32,19 @@ public final class StrategyCompiler {
     private static final Comparator<StrategyEdge> EDGE_ORDER = Comparator
         .comparing(StrategyEdge::fromNodeId)
         .thenComparing(StrategyEdge::toNodeId);
+
+    private final JsonMapper jsonMapper;
+
+    /** 离线算法测试使用的独立 JSON 编解码器。 */
+    public StrategyCompiler() {
+        this(JsonMapper.builder().build());
+    }
+
+    /** 生产环境复用模块统一 JSON 编解码器。 */
+    @Autowired
+    public StrategyCompiler(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
+    }
 
     /**
      * 校验并编译策略定义。
@@ -203,12 +217,13 @@ public final class StrategyCompiler {
             canonicalEdges.add(item);
         }
         canonical.put("edges", canonicalEdges);
-        return JsonUtils.toJsonString(canonical);
+        return jsonMapper.writeValueAsString(canonical);
     }
 
     private Object canonicalConfiguration(Object value) {
         if (value instanceof BigDecimal decimal) {
-            return decimal.stripTrailingZeros();
+            BigDecimal normalized = decimal.stripTrailingZeros();
+            return normalized.scale() < 0 ? normalized.setScale(0) : normalized;
         }
         if (value instanceof BigInteger integer) {
             return integer;

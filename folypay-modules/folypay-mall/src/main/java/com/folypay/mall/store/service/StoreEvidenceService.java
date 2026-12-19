@@ -1,0 +1,224 @@
+package com.folypay.mall.store.service;
+
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.crypto.digest.DigestUtil;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.mall.core.MallTime;
+import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.store.domain.StoreEvidence;
+import com.folypay.mall.store.mapper.StoreEvidenceMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** 版本化交付证据、空覆盖保护、公开恢复与交付前统一检查。 */
+@Service
+@RequiredArgsConstructor
+public class StoreEvidenceService {
+    private static final Set<String> IMAGE_TYPES = Set.of("VIN", "STAMP", "FRONT", "REAR", "LEFT", "RIGHT");
+    private final StoreAccessService accessService;
+    private final StoreOrderService orderService;
+    private final StoreEvidenceMapper evidenceMapper;
+    private final StoreWorkbenchProperties properties;
+    private final StoreAuditService auditService;
+    private final JsonMapper jsonMapper;
+
+    public StoreWorkbenchModels.EvidenceResponse getEvidence(String orderNo) {
+        StoreSession session = accessService.require("store:evidence:list");
+        MallOrder order = orderService.requireOrder(orderNo, session.storeId());
+        return toResponse(order, evidenceMapper.findLatest(order.getOrderId()));
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public StoreWorkbenchModels.EvidenceResponse saveEvidence(String orderNo, StoreWorkbenchModels.EvidenceRequest request,
+                                                               boolean correction) {
+        StoreSession session = accessService.require("store:evidence:edit");
+        MallOrder order = orderService.requireOrder(orderNo, session.storeId());
+        StoreEvidence saved = save(order, request, correction);
+        auditService.record(session, order.getOrderId(), null, correction ? "EVIDENCE_CORRECT" : "EVIDENCE_SAVE",
+            saved.getVersion(), null, saved.getStatus(), null, "immutable version appended");
+        return toResponse(order, saved);
+    }
+
+    /** 上传控制器先校验会话绑定订单，再进入同一版本化保存主链。 */
+    @Transactional(rollbackFor = Exception.class)
+    public StoreWorkbenchModels.EvidenceResponse saveUploadEvidence(MallOrder order,
+                                                                     StoreWorkbenchModels.EvidenceRequest request) {
+        return toResponse(order, save(order, request, false));
+    }
+
+    public StoreWorkbenchModels.EvidenceResponse publicEvidence(MallOrder order) {
+        return toResponse(order, evidenceMapper.findLatest(order.getOrderId()));
+    }
+
+    public StoreEvidence requireVersion(Long orderId, Integer version) {
+        StoreEvidence evidence = evidenceMapper.selectOne(com.folypay.common.mybatis.core.query.QueryBuilder
+            .lambda(StoreEvidence.class).eq(true, StoreEvidence::getOrderId, orderId)
+            .eq(true, StoreEvidence::getVersion, version).build());
+        if (evidence == null) {
+            throw new ServiceException("交付证据版本不存在");
+        }
+        return evidence;
+    }
+
+    void lock(StoreEvidence evidence) {
+        evidence.setStatus("LOCKED");
+        evidence.setConfirmationTokenHash(null);
+        evidenceMapper.updateById(evidence);
+    }
+
+    public StoreWorkbenchModels.PrecheckResponse precheck(String orderNo) {
+        StoreSession session = accessService.require("store:delivery:create");
+        MallOrder order = orderService.requireOrder(orderNo, session.storeId());
+        StoreEvidence evidence = evidenceMapper.findLatest(order.getOrderId());
+        List<String> missing = new ArrayList<>();
+        List<String> blockers = new ArrayList<>();
+        if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
+            blockers.add("ORDER_NOT_CREDIT_APPROVED");
+        }
+        if (StringUtils.isBlank(order.getCreditContractNo())) {
+            blockers.add("CREDIT_CONTRACT_NOT_SIGNED");
+        }
+        if (order.getDownPayment() == null || order.getDownPayment().signum() < 0) {
+            blockers.add("DOWN_PAYMENT_NOT_CONFIRMED");
+        }
+        if (evidence == null) {
+            missing.add("EVIDENCE_DRAFT");
+        } else {
+            if (StringUtils.isBlank(evidence.getVin()) || !evidence.getVin().equalsIgnoreCase(order.getVehicleVin())) {
+                missing.add("VIN_MISMATCH");
+            }
+            Map<String, String> images = images(evidence);
+            List<String> required = new ArrayList<>(properties.getRequiredImages());
+            if (properties.isVinImageRequired()) required.add("VIN");
+            required.stream().filter(type -> StringUtils.isBlank(images.get(type))).forEach(missing::add);
+            if (StringUtils.isBlank(evidence.getEmergencyContactName())
+                || StringUtils.isBlank(evidence.getEmergencyContactPhone())) missing.add("EMERGENCY_CONTACT");
+            if (!Boolean.TRUE.equals(evidence.getAuthorizationConfirmed())) missing.add("CUSTOMER_AUTHORIZATION");
+        }
+        StoreWorkbenchModels.PrecheckResponse response = new StoreWorkbenchModels.PrecheckResponse();
+        response.setCanDeliver(missing.isEmpty() && blockers.isEmpty());
+        response.setMissingItems(missing);
+        response.setBlockers(blockers);
+        response.setEvidenceVersion(evidence == null ? 0 : evidence.getVersion());
+        if (response.isCanDeliver()) {
+            String token = IdUtil.fastSimpleUUID() + IdUtil.fastSimpleUUID();
+            evidence.setConfirmationTokenHash(DigestUtil.sha256Hex(token));
+            evidenceMapper.updateById(evidence);
+            response.setConfirmationToken(token);
+        }
+        return response;
+    }
+
+    /** 最终确认时再次执行与 precheck 相同的硬门禁，绕过页面不能直接交付。 */
+    public void assertDeliverable(MallOrder order, StoreEvidence evidence) {
+        if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())
+            || StringUtils.isBlank(order.getCreditContractNo()) || order.getDownPayment() == null
+            || order.getDownPayment().signum() < 0) {
+            throw new ServiceException("订单授信、合同或首付状态不满足交付条件");
+        }
+        Map<String, String> images = images(evidence);
+        List<String> required = new ArrayList<>(properties.getRequiredImages());
+        if (properties.isVinImageRequired()) required.add("VIN");
+        boolean imagesComplete = required.stream().allMatch(type -> StringUtils.isNotBlank(images.get(type)));
+        if (StringUtils.isBlank(evidence.getVin()) || !evidence.getVin().equalsIgnoreCase(order.getVehicleVin())
+            || !imagesComplete || StringUtils.isBlank(evidence.getEmergencyContactName())
+            || StringUtils.isBlank(evidence.getEmergencyContactPhone())
+            || !Boolean.TRUE.equals(evidence.getAuthorizationConfirmed())) {
+            throw new ServiceException("车辆、紧急联系人、授权或必需影像不完整");
+        }
+    }
+
+    private StoreEvidence save(MallOrder order, StoreWorkbenchModels.EvidenceRequest request, boolean correction) {
+        if (request == null || request.getExpectedVersion() == null || !hasChanges(request)) {
+            throw new ServiceException("证据版本不能为空，且空白草稿不能覆盖服务端内容");
+        }
+        StoreEvidence current = evidenceMapper.findLatest(order.getOrderId());
+        int currentVersion = current == null ? 0 : current.getVersion();
+        if (request.getExpectedVersion() != currentVersion) {
+            throw new ServiceException("证据已被其他页面更新，请刷新后重试");
+        }
+        boolean locked = current != null && ("LOCKED".equals(current.getStatus())
+            || "CORRECTION".equals(current.getStatus()));
+        if (locked && (!correction || StringUtils.isBlank(request.getCorrectionReason()))) {
+            throw new ServiceException("已交付证据只能通过补正原因追加版本");
+        }
+        if (!locked && correction) {
+            throw new ServiceException("当前证据无需补正");
+        }
+        StoreEvidence next = new StoreEvidence();
+        next.setEvidenceId(IdWorker.getId());
+        next.setOrderId(order.getOrderId());
+        next.setVersion(currentVersion + 1);
+        next.setPreviousVersion(currentVersion == 0 ? null : currentVersion);
+        next.setStatus(locked ? "CORRECTION" : "DRAFT");
+        next.setVin(choose(request.getVin(), current == null ? null : current.getVin()));
+        if (next.getVin() != null) next.setVin(next.getVin().toUpperCase());
+        if (StringUtils.isBlank(next.getVin()) || !next.getVin().matches("[A-HJ-NPR-Z0-9]{17}")
+            || !next.getVin().equalsIgnoreCase(order.getVehicleVin())) {
+            throw new ServiceException("VIN必须为17位且与订单车辆一致");
+        }
+        next.setEmergencyContactName(choose(request.getEmergencyContactName(),
+            current == null ? null : current.getEmergencyContactName()));
+        next.setEmergencyContactPhone(choose(request.getEmergencyContactPhone(),
+            current == null ? null : current.getEmergencyContactPhone()));
+        next.setAuthorizationConfirmed(request.getAuthorizationConfirmed() != null ? request.getAuthorizationConfirmed()
+            : current != null && Boolean.TRUE.equals(current.getAuthorizationConfirmed()));
+        Map<String, String> merged = current == null ? new LinkedHashMap<>() : new LinkedHashMap<>(images(current));
+        if (request.getImages() != null) {
+            request.getImages().forEach((type, ref) -> {
+                if (!IMAGE_TYPES.contains(type) || StringUtils.isBlank(ref)) return;
+                String prefix = "oss://store/evidence/" + order.getOrderNo() + "/";
+                if (!ref.startsWith(prefix)) throw new ServiceException("影像不属于当前订单受控存储区");
+                merged.put(type, ref);
+            });
+        }
+        next.setImagesJson(jsonMapper.writeValueAsString(merged));
+        next.setCorrectionReason(correction ? request.getCorrectionReason() : null);
+        next.setCreateTime(MallTime.now());
+        evidenceMapper.insert(next);
+        return next;
+    }
+
+    private boolean hasChanges(StoreWorkbenchModels.EvidenceRequest request) {
+        return StringUtils.isNotBlank(request.getVin()) || StringUtils.isNotBlank(request.getEmergencyContactName())
+            || StringUtils.isNotBlank(request.getEmergencyContactPhone()) || request.getAuthorizationConfirmed() != null
+            || request.getImages() != null && request.getImages().values().stream().anyMatch(StringUtils::isNotBlank);
+    }
+
+    private StoreWorkbenchModels.EvidenceResponse toResponse(MallOrder order, StoreEvidence evidence) {
+        StoreWorkbenchModels.EvidenceResponse response = new StoreWorkbenchModels.EvidenceResponse();
+        response.setOrderNo(order.getOrderNo());
+        response.setVersion(evidence == null ? 0 : evidence.getVersion());
+        response.setPreviousVersion(evidence == null ? null : evidence.getPreviousVersion());
+        response.setStatus(evidence == null ? "DRAFT" : evidence.getStatus());
+        response.setVin(evidence == null ? null : evidence.getVin());
+        response.setEmergencyContactName(evidence == null ? null : evidence.getEmergencyContactName());
+        response.setEmergencyContactPhone(evidence == null ? null : evidence.getEmergencyContactPhone());
+        response.setAuthorizationConfirmed(evidence != null && Boolean.TRUE.equals(evidence.getAuthorizationConfirmed()));
+        response.setImages(evidence == null ? Map.of() : images(evidence));
+        response.setCorrectionReason(evidence == null ? null : evidence.getCorrectionReason());
+        return response;
+    }
+
+    private Map<String, String> images(StoreEvidence evidence) {
+        if (StringUtils.isBlank(evidence.getImagesJson())) return Map.of();
+        Map<String, String> value = jsonMapper.readValue(evidence.getImagesJson(), new TypeReference<>() { });
+        return value == null ? Map.of() : value;
+    }
+
+    private String choose(String incoming, String existing) {
+        return StringUtils.isNotBlank(incoming) ? incoming.trim() : existing;
+    }
+}

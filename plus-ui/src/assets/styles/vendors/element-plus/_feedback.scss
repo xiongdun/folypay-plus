@@ -39,12 +39,14 @@
       font-size: 16px;
     }
 
-    &:hover {
-      background: var(--app-elevated-close-hover-bg);
-      transform: translateY(-1px);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--app-elevated-close-hover-bg);
+        transform: translateY(-1px);
 
-      .el-message-box__close {
-        color: var(--app-accent-strong);
+        .el-message-box__close {
+          color: var(--app-accent-strong);
+        }
       }
     }
   }
@@ -125,8 +127,10 @@
     color: var(--app-text-muted);
     transition: color 0.2s ease;
 
-    &:hover {
-      color: var(--app-accent-strong);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--app-accent-strong);
+      }
     }
   }
 }
@@ -179,8 +183,10 @@
     color: var(--app-text-muted);
     transition: color 0.2s ease;
 
-    &:hover {
-      color: var(--app-accent-strong);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--app-accent-strong);
+      }
     }
   }
 }

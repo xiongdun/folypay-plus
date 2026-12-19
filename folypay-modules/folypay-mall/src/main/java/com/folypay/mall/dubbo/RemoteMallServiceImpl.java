@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 public class RemoteMallServiceImpl implements RemoteMallService {
 
     private final MallOrderMapper orderMapper;
+    private final com.folypay.mall.service.IMallOrderService orderService;
 
     /**
      * ping
@@ -44,6 +45,10 @@ public class RemoteMallServiceImpl implements RemoteMallService {
         MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, result.getOrderNo()).one();
         if (order == null) {
             log.warn("授信结果回写未找到订单,orderNo={}", result.getOrderNo());
+            return;
+        }
+        if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            log.warn("已取消订单收到迟到授信结果,保持取消状态,orderNo={},result={}", result.getOrderNo(), result.getResult());
             return;
         }
         if (!OrderStatusEnum.PENDING_CREDIT.getCode().equals(order.getStatus())) {
@@ -69,24 +74,12 @@ public class RemoteMallServiceImpl implements RemoteMallService {
     }
 
     /**
-     * 用信(放款)结果回写: 已授信 -> 还款中(状态只前进, 幂等)
+     * 用信/放款结果统一进入订单状态机，支持处理中、拒绝、重复和迟到结果。
      */
     @Override
     public void notifyLoanResult(RemoteInstallmentLoanResultBo result) {
-        MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, result.getOrderNo()).one();
-        if (order == null) {
-            log.warn("用信结果回写未找到订单,orderNo={}", result.getOrderNo());
-            return;
-        }
-        if ("SUCCESS".equals(result.getResult())
-            && OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
-            orderMapper.lambdaUpdate()
-                .set(MallOrder::getStatus, OrderStatusEnum.REPAYING.getCode())
-                .set(MallOrder::getBillNo, result.getBillNo())
-                .eq(MallOrder::getOrderId, order.getOrderId())
-                .eq(MallOrder::getStatus, OrderStatusEnum.CREDIT_APPROVED.getCode())
-                .update();
-        }
+        orderService.applyLoanResult(result.getOrderNo(), result.getLoanRequestId(), result.getResult(),
+            result.getBillNo(), result.getMessage());
     }
 
 }

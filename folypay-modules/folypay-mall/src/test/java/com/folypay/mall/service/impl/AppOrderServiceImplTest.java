@@ -2,6 +2,7 @@ package com.folypay.mall.service.impl;
 
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
 import com.folypay.mall.domain.MallOrder;
@@ -63,6 +64,9 @@ class AppOrderServiceImplTest {
 
     @Mock
     private MallCreditService mallCreditService;
+
+    @Spy
+    private MallInstallmentProperties installmentProperties = new MallInstallmentProperties();
 
     @Mock
     private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderWrapper;
@@ -303,6 +307,7 @@ class AppOrderServiceImplTest {
 
     @Test
     void testCreate_InstallmentComputesApplyAmountAndTriggersCredit() {
+        installmentProperties.getJourney().setEnabled(true);
         mockSuccessContext(true);
         when(mallCreditService.applyInstallmentCredit(any(), any(), any())).thenReturn("CA1");
         AppOrderCreateBo bo = bo(1L, 2);
@@ -328,7 +333,20 @@ class AppOrderServiceImplTest {
     }
 
     @Test
+    void testCreate_InstallmentJourneyDisabled_RejectsNewOrderBeforeSideEffects() {
+        AppOrderCreateBo bo = bo(1L, 1);
+        bo.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+
+        ServiceException error = assertThrows(ServiceException.class, () -> appOrderService.create(bo));
+
+        assertEquals("分期新单暂未开放", error.getMessage());
+        verify(orderMapper, never()).insert(any(MallOrder.class));
+        verify(mallCreditService, never()).applyInstallmentCredit(any(), any(), any());
+    }
+
+    @Test
     void testCreate_InstallmentDownPaymentExceedsTotal_ThenReject() {
+        installmentProperties.getJourney().setEnabled(true);
         when(storeMapper.selectVoById(3L)).thenReturn(store(EnableStatusEnum.ENABLE.getCode(), "1", null));
         when(goodsMapper.selectVoById(1L)).thenReturn(goods(1L, GoodsStatusEnum.ON_SHELF.getCode(), "1160.00"));
         AppOrderCreateBo bo = bo(1L, 2);

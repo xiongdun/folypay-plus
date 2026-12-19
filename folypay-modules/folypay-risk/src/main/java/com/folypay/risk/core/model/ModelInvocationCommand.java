@@ -9,6 +9,13 @@ public record ModelInvocationCommand(
     Integer attemptNo,
     Integer callSeq,
     Long modelVersionId,
-    Map<String, ?> inputs
+    Map<String, ?> inputs,
+    Long timeoutMillis
 ) {
+
+    /** 保持管理端和既有调用方使用的无超时构造方式。 */
+    public ModelInvocationCommand(Long decisionId, Long nodeRecordId, Integer attemptNo, Integer callSeq,
+                                  Long modelVersionId, Map<String, ?> inputs) {
+        this(decisionId, nodeRecordId, attemptNo, callSeq, modelVersionId, inputs, null);
+    }
 }

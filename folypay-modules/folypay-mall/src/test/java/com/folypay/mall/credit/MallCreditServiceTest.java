@@ -59,6 +59,30 @@ class MallCreditServiceTest {
         assertEquals(101L, applyInfo.getProductId());
     }
 
+    @Test
+    void loanRequestIdIsPreservedInApplyAndQueryRequests() {
+        MallCreditService service = service(101L);
+        MallOrder order = new MallOrder();
+        order.setOrderNo("MO1");
+        order.setLoanRequestId("LRMO1");
+        order.setCreditContractNo("CC1");
+        order.setInstallmentAmount(new java.math.BigDecimal("8000"));
+        order.setInstallmentTerm(12);
+        com.folypay.credit.api.domain.RemoteLoanApplyVo response =
+            new com.folypay.credit.api.domain.RemoteLoanApplyVo();
+        response.setStatus("ACCEPTED");
+        when(remoteCreditService.applyLoan(any())).thenReturn(response);
+        when(remoteCreditService.getLoanApply("MO1", "LRMO1")).thenReturn(response);
+
+        assertEquals("ACCEPTED", service.applyInstallmentLoan(order).getStatus());
+        ArgumentCaptor<com.folypay.credit.api.domain.RemoteLoanApplyBo> captor =
+            ArgumentCaptor.forClass(com.folypay.credit.api.domain.RemoteLoanApplyBo.class);
+        verify(remoteCreditService).applyLoan(captor.capture());
+        assertEquals("LRMO1", captor.getValue().getLoanRequestId());
+        assertEquals("ACCEPTED", service.queryInstallmentLoan(order).getStatus());
+        verify(remoteCreditService).getLoanApply("MO1", "LRMO1");
+    }
+
     private MallCreditService service(Long productId) {
         MallInstallmentProperties properties = new MallInstallmentProperties();
         properties.setProductId(productId);

@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,6 +30,9 @@ public class RiskResult {
      * 请求流水号
      */
     private String requestId;
+
+    /** credit Outbox 回写事件编号，仅用于本地审计关联 */
+    private String eventId;
 
     /**
      * 处理状态，与风险业务结果分离
@@ -89,6 +93,12 @@ public class RiskResult {
      * 总耗时(毫秒)
      */
     private Long cost;
+
+    /** 当前补件动作条目、期限与审核状态，仅供只读旅程投影。 */
+    private List<String> supplementItems = new ArrayList<>();
+    private LocalDateTime supplementDeadline;
+    private LocalDateTime dueTime;
+    private String reviewStatus;
 
     /**
      * 保留原有构造方式，供显式构造结果及测试使用。

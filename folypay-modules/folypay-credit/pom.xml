@@ -133,6 +133,20 @@
             <artifactId>folypay-api-mall</artifactId>
         </dependency>
 
+        <!-- mall/credit 真实服务离线故障集成验收，仅测试作用域 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-mall</artifactId>
+            <version>${revision}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <build>

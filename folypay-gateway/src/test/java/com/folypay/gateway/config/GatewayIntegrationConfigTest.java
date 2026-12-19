@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,7 +32,7 @@ class GatewayIntegrationConfigTest {
     }
 
     @Test
-    void gatewayKeepsExistingWhitelistWithoutFutureCallbacks() throws Exception {
+    void gatewayAddsOnlyImplementedFoalEventCallback() throws Exception {
         String yaml = readProjectFile("script/config/nacos/folypay-gateway.yml");
         String whitelist = yaml.substring(0, yaml.indexOf("spring:"));
 
@@ -48,11 +49,13 @@ class GatewayIntegrationConfigTest {
         existing.forEach(path -> assertTrue(whitelist.contains("- " + path), "既有白名单被移除: " + path));
 
         String lowerCase = whitelist.toLowerCase();
-        assertFalse(lowerCase.contains("callback"), "不应提前开放回调地址");
+        assertFalse(lowerCase.contains("callback"), "不应提前开放通用回调地址");
         assertFalse(lowerCase.contains("/notify"), "不应提前开放通知地址");
-        assertFalse(lowerCase.contains("foal"), "不应提前开放 FOAL 地址");
+        assertTrue(lowerCase.contains("- /mall/integration/foal/events"), "实际 FOAL 事件处理方应开放精确路径");
+        assertEquals(1, lowerCase.lines().filter(line -> line.contains("foal")).count(), "只能开放一个 FOAL 路径");
         assertFalse(lowerCase.contains("cashier"), "不应提前开放收银台地址");
-        assertFalse(lowerCase.contains("/integration/"), "不应提前开放通用外部集成地址");
+        assertFalse(lowerCase.contains("/integration/") && !lowerCase.contains("/mall/integration/foal/events"),
+            "除已处理 FOAL 事件外不应开放通用外部集成地址");
     }
 
     private boolean isExternalizedWithEmptyDefault(String value, String environmentVariable) {

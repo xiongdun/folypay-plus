@@ -24,6 +24,7 @@ import Layout from '@/layout/index.vue';
  */
 // 公共路由
 import { shopRoutes } from '@/shop/router';
+import { storeRoutes } from '@/store/router';
 
 export const constantRoutes: RouteRecordRaw[] = [
     {
@@ -89,8 +90,9 @@ export const constantRoutes: RouteRecordRaw[] = [
             }
         ]
     },
-    // 商城对客页面:统一使用 /shop 前缀与独立的商城布局
-    ...shopRoutes
+    // 商城与门店均使用各自独立的会话和布局
+    ...shopRoutes,
+    ...storeRoutes
 ];
 
 // 动态路由，基于用户权限动态去加载

@@ -1,10 +1,13 @@
 package com.folypay.credit.service.impl;
 
+import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import tools.jackson.databind.json.JsonMapper;
 import com.folypay.credit.api.domain.apply.AddressInfo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
@@ -26,10 +29,13 @@ import com.folypay.credit.domain.CreditCustomerBuro;
 import com.folypay.credit.domain.CreditCustomerDevice;
 import com.folypay.credit.domain.CreditCustomerDocument;
 import com.folypay.credit.domain.CreditCustomerEmployment;
+import com.folypay.credit.domain.CreditInstallmentIntake;
 import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.enums.CustomerBizStatusEnum;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditApplyPayloadMapper;
 import com.folypay.credit.mapper.CreditCustomerAddressMapper;
@@ -39,7 +45,9 @@ import com.folypay.credit.mapper.CreditCustomerDeviceMapper;
 import com.folypay.credit.mapper.CreditCustomerDocumentMapper;
 import com.folypay.credit.mapper.CreditCustomerEmploymentMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
+import com.folypay.credit.mapper.CreditInstallmentIntakeMapper;
 import com.folypay.credit.service.ICreditIntakeExtraService;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ICustomerInfoService;
@@ -50,6 +58,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 授信申请进件受理 服务层实现
@@ -66,6 +75,7 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     private final CreditApplyMapper applyMapper;
     private final CreditCustomerMapper customerMapper;
     private final CreditApplyPayloadMapper payloadMapper;
+    private final CreditInstallmentIntakeMapper installmentIntakeMapper;
     private final CreditCustomerEmploymentMapper employmentMapper;
     private final CreditCustomerAddressMapper addressMapper;
     private final CreditCustomerBankMapper bankMapper;
@@ -76,6 +86,8 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     private final ICreditIntakeExtraService extraService;
     private final ICreditOutboxEventService outboxService;
     private final CreditRiskDecisionService riskDecisionService;
+    private final CreditFlowChainExecutor flowChainExecutor;
+    private final IBizStatusLogService bizStatusLogService;
 
     /**
      * 进件受理主流程
@@ -132,7 +144,21 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         payload.setReceiveTime(LocalDateTime.now());
         payloadMapper.insert(payload);
 
-        // 7. 同事务保存固定风险请求；即时触发仅发生在本地事务成功提交后
+        // 7. 实际执行授信进件快照链，再固定风险请求；不在credit重复名单、反欺诈或额度决策
+        CreditFlowContext flowContext = new CreditFlowContext();
+        flowContext.setBizType("CREDIT");
+        flowContext.setBizId(applyId);
+        flowContext.setBizNo(apply.getApplyNo());
+        flowContext.setCreditApply(apply);
+        flowContext.setCustomer(customer);
+        flowContext.getVariables().put("documentCount",
+            message.getDocuments() == null ? 0 : message.getDocuments().size());
+        flowChainExecutor.execute(CreditFlowChainExecutor.CREDIT_CHAIN, flowContext);
+        bizStatusLogService.recordTransition("CREDIT", applyId, apply.getApplyNo(),
+            null, apply.getProcessStatus(), null, apply.getBizStatus(),
+            "CREDIT_INTAKE", header.getChannel(), null, header.getSeqNo());
+
+        // 8. 同事务保存固定风险请求；即时触发仅发生在本地事务成功提交后
         CreditOutboxEvent outbox = outboxService.enqueueCreditDecision(apply, message);
         try {
             riskDecisionService.triggerAfterCommit(outbox.getOutboxId());
@@ -142,6 +168,114 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         }
 
         return RemoteApplyResult.accepted(applyId, apply.getApplyNo(), customerId, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RemoteApplyResult submitInstallmentIntake(RemoteInstallmentIntakeBo request) {
+        if (request == null || StringUtils.isBlank(request.getRequestId()) || request.getPayload() == null
+            || request.getPayload().getHeader() == null || request.getPayload().getApplyInfo() == null
+            || request.getPayload().getCustomerInfo() == null) {
+            throw new ServiceException("正式提交请求或资料报文不完整");
+        }
+        CreditApply apply = applyMapper.lambda().eq(CreditApply::getApplyNo, request.getCreditApplyNo())
+            .eq(CreditApply::getMallOrderNo, request.getMallOrderNo())
+            .eq(CreditApply::getCustomerId, request.getCustomerId()).one();
+        if (apply == null) {
+            throw new ServiceException("授信申请或客户归属不匹配");
+        }
+        String payloadJson = jsonMapper.writeValueAsString(request.getPayload());
+        String requestHash = DigestUtil.sha256Hex(String.join("|", request.getRequestId(), request.getMallOrderNo(),
+            request.getCreditApplyNo(), String.valueOf(request.getCustomerId()), payloadJson));
+        CreditInstallmentIntake duplicate = installmentIntakeMapper.lambda()
+            .eq(CreditInstallmentIntake::getRequestId, request.getRequestId()).one();
+        if (duplicate != null) {
+            if (!Objects.equals(duplicate.getRequestHash(), requestHash)
+                || !Objects.equals(duplicate.getApplyId(), apply.getApplyId())) {
+                throw new ServiceException("相同正式提交请求号的请求要素不一致");
+            }
+            return installmentResult(apply, request.getRequestId(), true);
+        }
+        if (!GrantBizStatusEnum.APPLYING.getCode().equals(apply.getBizStatus())) {
+            throw new ServiceException("申请已生效、已签约或已终结，禁止普通资料变更");
+        }
+        String payloadOrderNo = request.getPayload().getApplyInfo().getMallOrderNo();
+        if (StringUtils.isNotBlank(payloadOrderNo) && !request.getMallOrderNo().equals(payloadOrderNo)) {
+            throw new ServiceException("正式资料中的商城订单归属不一致");
+        }
+
+        CreditApply updated = buildApply(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        updated.setApplyNo(apply.getApplyNo());
+        updated.setMallOrderNo(apply.getMallOrderNo());
+        applyMapper.updateById(updated);
+        CreditCustomer current = customerMapper.lambda().eq(CreditCustomer::getApplyId, apply.getApplyId()).one();
+        if (current == null) {
+            throw new ServiceException("原申请客户档案不存在");
+        }
+        CreditCustomer customer = buildCustomerHead(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        customer.setId(current.getId());
+        customerMapper.updateById(customer);
+        clearCurrentPartitions(apply.getApplyId());
+        saveEmployments(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        saveAddresses(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        saveBanks(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        saveDocuments(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        saveDevice(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        saveBuro(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+        extraService.replaceExtras(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
+
+        CreditInstallmentIntake intake = new CreditInstallmentIntake();
+        intake.setIntakeId(IdWorker.getId());
+        intake.setRequestId(request.getRequestId());
+        intake.setApplyId(apply.getApplyId());
+        intake.setMallOrderNo(apply.getMallOrderNo());
+        intake.setCustomerId(apply.getCustomerId());
+        intake.setRequestHash(requestHash);
+        intake.setPayloadJson(payloadJson);
+        intake.setReceiveTime(LocalDateTime.now());
+        intake.setVersion(0);
+        installmentIntakeMapper.insert(intake);
+        bizStatusLogService.recordTransition("CREDIT", apply.getApplyId(), apply.getApplyNo(),
+            apply.getProcessStatus(), updated.getProcessStatus(), apply.getBizStatus(), updated.getBizStatus(),
+            "INSTALLMENT_FORMAL_SUBMIT", request.getPayload().getHeader().getChannel(), null, request.getRequestId());
+        return installmentResult(apply, request.getRequestId(), false);
+    }
+
+    @Override
+    public RemoteApplyResult getInstallmentIntake(String mallOrderNo, String creditApplyNo, Long customerId,
+                                                  String requestId) {
+        CreditApply apply = applyMapper.lambda().eq(CreditApply::getApplyNo, creditApplyNo)
+            .eq(CreditApply::getMallOrderNo, mallOrderNo).eq(CreditApply::getCustomerId, customerId).one();
+        if (apply == null) {
+            return null;
+        }
+        CreditInstallmentIntake intake = installmentIntakeMapper.lambda()
+            .eq(CreditInstallmentIntake::getRequestId, requestId)
+            .eq(CreditInstallmentIntake::getApplyId, apply.getApplyId()).one();
+        return intake == null ? null : installmentResult(apply, requestId, true);
+    }
+
+    private RemoteApplyResult installmentResult(CreditApply apply, String requestId, boolean duplicated) {
+        RemoteApplyResult result = RemoteApplyResult.accepted(apply.getApplyId(), apply.getApplyNo(),
+            apply.getCustomerId(), duplicated);
+        result.setRequestId(requestId);
+        result.setStatus(duplicated ? "DUPLICATE" : "SUBMITTED");
+        return result;
+    }
+
+    private void clearCurrentPartitions(Long applyId) {
+        employmentMapper.delete(Wrappers.lambdaQuery(CreditCustomerEmployment.class)
+            .eq(CreditCustomerEmployment::getApplyId, applyId));
+        addressMapper.delete(Wrappers.lambdaQuery(CreditCustomerAddress.class)
+            .eq(CreditCustomerAddress::getApplyId, applyId));
+        bankMapper.delete(Wrappers.lambdaQuery(CreditCustomerBank.class)
+            .eq(CreditCustomerBank::getApplyId, applyId));
+        documentMapper.delete(Wrappers.lambdaQuery(CreditCustomerDocument.class)
+            .eq(CreditCustomerDocument::getApplyId, applyId));
+        deviceMapper.delete(Wrappers.lambdaQuery(CreditCustomerDevice.class)
+            .eq(CreditCustomerDevice::getApplyId, applyId));
+        buroMapper.delete(Wrappers.lambdaQuery(CreditCustomerBuro.class)
+            .eq(CreditCustomerBuro::getApplyId, applyId));
     }
 
     private CreditApply buildApply(RemoteApplyMessage message, Long applyId, Long customerId) {

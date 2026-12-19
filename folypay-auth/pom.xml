@@ -83,6 +83,12 @@
             <artifactId>folypay-api-resource</artifactId>
         </dependency>
 
+        <!-- 门店员工由 mall 验证，auth 不接触 FOAL 密钥 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-mall</artifactId>
+        </dependency>
+
         <!-- 自定义负载均衡(多团队开发使用) -->
 <!--        <dependency>-->
 <!--            <groupId>com.folypay</groupId>-->

@@ -1,0 +1,646 @@
+package com.folypay.mall.service.impl;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.folypay.common.core.domain.PageResult;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.common.satoken.utils.LoginHelper;
+import com.folypay.credit.api.domain.RemoteContractContentVo;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
+import com.folypay.credit.api.domain.RemoteIdentityOcrFieldVo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
+import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
+import com.folypay.credit.api.domain.RemoteInstallmentConsentRevokeBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
+import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPlanVo;
+import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
+import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
+import com.folypay.credit.api.domain.RemoteRepayPlanVo;
+import com.folypay.credit.api.domain.RemoteSupplementEvidence;
+import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
+import com.folypay.mall.config.properties.MallInstallmentProperties;
+import com.folypay.mall.core.MallTime;
+import com.folypay.mall.credit.MallCreditService;
+import com.folypay.mall.domain.MallInstallmentDraft;
+import com.folypay.mall.domain.MallInstallmentSubmission;
+import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.bo.AppIdentityVerificationStartBo;
+import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
+import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
+import com.folypay.mall.domain.bo.AppInstallmentContractSignBo;
+import com.folypay.mall.domain.bo.AppInstallmentPlanConfirmBo;
+import com.folypay.mall.domain.bo.AppInstallmentSupplementSubmitBo;
+import com.folypay.mall.domain.bo.AppSupplementEvidenceBo;
+import com.folypay.mall.domain.vo.AppContractContentVo;
+import com.folypay.mall.domain.vo.AppIdentityOcrFieldVo;
+import com.folypay.mall.domain.vo.AppIdentityVerificationVo;
+import com.folypay.mall.domain.vo.AppInstallmentActionVo;
+import com.folypay.mall.domain.vo.AppInstallmentJourneyVo;
+import com.folypay.mall.domain.vo.AppInstallmentListItemVo;
+import com.folypay.mall.domain.vo.AppInstallmentPlanVo;
+import com.folypay.mall.domain.vo.AppInstallmentSupplementVo;
+import com.folypay.mall.domain.vo.AppRepayPlanVo;
+import com.folypay.mall.domain.vo.AppRepayScheduleVo;
+import com.folypay.mall.enums.InstallmentActionEnum;
+import com.folypay.mall.enums.InstallmentJourneyStepEnum;
+import com.folypay.mall.enums.InstallmentSubmissionStatusEnum;
+import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.enums.PayTypeEnum;
+import com.folypay.mall.mapper.MallInstallmentDraftMapper;
+import com.folypay.mall.mapper.MallInstallmentSubmissionMapper;
+import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.service.IAppInstallmentJourneyService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 客户分期旅程编排实现,仅组合服务端订单与credit事实。
+ *
+ * @author xiongdun
+ * @since 2026/12/19
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyService {
+
+    private static final String AVAILABLE = "AVAILABLE";
+    private static final String DEGRADED = "DEGRADED";
+    private static final String UNKNOWN = "UNKNOWN";
+
+    private final AppInstallmentOrderAccess orderAccess;
+    private final MallInstallmentSubmissionMapper submissionMapper;
+    private final MallInstallmentDraftMapper draftMapper;
+    private final MallOrderMapper orderMapper;
+    private final MallCreditService mallCreditService;
+    private final MallInstallmentProperties installmentProperties;
+
+    @Override
+    public PageResult<AppInstallmentListItemVo> queryMyPage(PageQuery pageQuery) {
+        Page<MallOrder> page = orderMapper.selectPage(pageQuery.build(), QueryBuilder.lambda(MallOrder.class)
+            .eq(MallOrder::getUserId, currentUserId())
+            .eq(MallOrder::getPayType, PayTypeEnum.INSTALLMENT.getCode())
+            .orderByDesc(MallOrder::getOrderId)
+            .build());
+        List<AppInstallmentListItemVo> records = page.getRecords().stream().map(order -> {
+            AppInstallmentListItemVo vo = new AppInstallmentListItemVo();
+            vo.setMallOrderNo(order.getOrderNo());
+            vo.setCreditApplyNo(order.getCreditApplyNo());
+            vo.setLoanRequestId(order.getLoanRequestId());
+            vo.setBillNo(order.getBillNo());
+            vo.setOrderStatus(order.getStatus());
+            vo.setTotalAmount(order.getTotalAmount());
+            vo.setDownPayment(order.getDownPayment());
+            vo.setInstallmentAmount(order.getInstallmentAmount());
+            vo.setInstallmentTerm(order.getInstallmentTerm());
+            vo.setCurrency(order.getCurrency());
+            vo.setCreateTime(order.getCreateTime());
+            return vo;
+        }).toList();
+        return PageResult.build(records, page.getTotal());
+    }
+
+    @Override
+    public AppInstallmentJourneyVo getJourney(String orderNo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        MallInstallmentSubmission submission = latestSubmission(order);
+        AppInstallmentJourneyVo vo = baseProjection(order, submission);
+        RemoteCreditJourneyVo credit;
+        try {
+            credit = mallCreditService.queryInstallmentJourney(order, customerId);
+            if (!validCreditOwnership(order, customerId, credit)) {
+                throw new ServiceException("credit旅程归属或编号冲突");
+            }
+        } catch (RuntimeException exception) {
+            log.warn("credit旅程暂不可用,orderNo={},reason={}", order.getOrderNo(),
+                exception.getClass().getSimpleName());
+            degrade(vo);
+            return vo;
+        }
+
+        vo.setCreditAvailability(AVAILABLE);
+        vo.setProcessStatus(StringUtils.blankToDefault(credit.getProcessStatus(), UNKNOWN));
+        vo.setBizStatus(StringUtils.blankToDefault(credit.getBizStatus(), UNKNOWN));
+        vo.setRiskStatus(StringUtils.blankToDefault(credit.getRiskStatus(), UNKNOWN));
+        vo.setKycStatus(StringUtils.blankToDefault(credit.getKycStatus(), UNKNOWN));
+        vo.setRequiredVerificationTypes(copy(credit.getRequiredVerificationTypes()));
+        vo.setVerifications(copy(credit.getVerifications()).stream().map(this::toIdentityVo).toList());
+        vo.setRequiredSupplements(copy(credit.getRequiredSupplements()).stream()
+            .map(item -> toSupplementVo(item, vo.getQueriedAt())).toList());
+        vo.setPlanId(credit.getPlanId());
+        vo.setPlanVersion(credit.getPlanVersion());
+        vo.setPlanStatus(credit.getPlanStatus());
+        vo.setAvailablePlans(copy(credit.getAvailablePlans()).stream().map(this::toPlanVo).toList());
+        vo.setContractId(credit.getContractId());
+        vo.setContractVersion(credit.getContractVersion());
+        vo.setContractStatus(credit.getContractStatus());
+        vo.setContentResourceRef(credit.getContentResourceRef());
+        vo.setEvidenceResourceRef(credit.getEvidenceResourceRef());
+        vo.setEvidenceSha256(credit.getEvidenceSha256());
+        vo.setSignedTime(credit.getSignedTime());
+        vo.setVersion(Math.max(vo.getVersion(), credit.getVersion() != null ? credit.getVersion().longValue() : 0L));
+        applyCurrentStep(vo, order, submission, credit);
+        return vo;
+    }
+
+    @Override
+    public AppIdentityVerificationVo startIdentity(String orderNo, AppIdentityVerificationStartBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        validateEvidence(bo);
+        RemoteIdentityVerificationBo request = new RemoteIdentityVerificationBo();
+        request.setVerificationRequestId(bo.getVerificationRequestId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerId(customerId);
+        request.setVerificationType(bo.getVerificationType());
+        request.setEvidenceResourceRef(bo.getEvidenceResourceRef());
+        request.setEvidenceSha256(bo.getEvidenceSha256());
+        request.setDocumentHash(bo.getDocumentHash());
+        RemoteIdentityVerificationVo result = mallCreditService.startIdentityVerification(request);
+        return verifiedIdentityResult(order, customerId, result);
+    }
+
+    @Override
+    public AppIdentityVerificationVo getIdentity(String orderNo, String verificationRequestId) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteIdentityVerificationVo result = mallCreditService.getIdentityVerification(
+            order.getOrderNo(), requireCreditApplyNo(order), customerId, verificationRequestId);
+        return verifiedIdentityResult(order, customerId, result);
+    }
+
+    @Override
+    public AppIdentityVerificationVo recoverIdentity(String orderNo, String verificationRequestId) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteIdentityVerificationVo result = mallCreditService.recoverIdentityVerification(
+            order.getOrderNo(), requireCreditApplyNo(order), customerId, verificationRequestId);
+        return verifiedIdentityResult(order, customerId, result);
+    }
+
+    @Override
+    public AppInstallmentActionVo submitSupplement(String orderNo, AppInstallmentSupplementSubmitBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        boolean hasContent = bo.getContent() != null && !bo.getContent().isEmpty();
+        boolean hasEvidence = bo.getEvidenceRefs() != null && !bo.getEvidenceRefs().isEmpty();
+        if (!hasContent && !hasEvidence) {
+            throw new ServiceException("content/evidenceRefs: 补充字段和材料引用不能同时为空");
+        }
+        RemoteInstallmentSupplementSubmitBo request = new RemoteInstallmentSupplementSubmitBo();
+        request.setRequestId(bo.getRequestId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerId(customerId);
+        request.setItemCode(bo.getItemCode());
+        request.setContent(bo.getContent());
+        request.setEvidenceRefs(copy(bo.getEvidenceRefs()).stream().map(this::toSupplementEvidence).toList());
+        return actionResult(bo.getRequestId(), mallCreditService.submitInstallmentSupplement(request));
+    }
+
+    @Override
+    public AppInstallmentActionVo getSupplement(String orderNo, String requestId) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        return actionResult(requestId, mallCreditService.getInstallmentSupplement(
+            order.getOrderNo(), requireCreditApplyNo(order), customerId, requestId));
+    }
+
+    private RemoteSupplementEvidence toSupplementEvidence(AppSupplementEvidenceBo source) {
+        RemoteSupplementEvidence target = new RemoteSupplementEvidence();
+        target.setEvidenceResourceRef(source.getEvidenceResourceRef());
+        target.setEvidenceSha256(source.getEvidenceSha256());
+        return target;
+    }
+
+    @Override
+    public AppInstallmentActionVo confirmPlan(String orderNo, AppInstallmentPlanConfirmBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteInstallmentPlanConfirmBo request = new RemoteInstallmentPlanConfirmBo();
+        request.setConfirmationRequestId(bo.getConfirmationRequestId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerId(customerId);
+        request.setPlanId(bo.getPlanId());
+        request.setPlanVersion(bo.getPlanVersion());
+        RemoteCreditActionVo result = mallCreditService.confirmInstallmentPlan(request);
+        return actionResult(bo.getConfirmationRequestId(), result);
+    }
+
+    @Override
+    public AppInstallmentActionVo signContract(String orderNo, AppInstallmentContractSignBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteInstallmentContractSignBo request = new RemoteInstallmentContractSignBo();
+        request.setSignRequestId(bo.getSignRequestId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerId(customerId);
+        request.setContractId(bo.getContractId());
+        request.setContractVersion(bo.getContractVersion());
+        request.setEvidenceResourceRef(bo.getEvidenceResourceRef());
+        request.setEvidenceSha256(bo.getEvidenceSha256());
+        RemoteCreditActionVo result = mallCreditService.signInstallmentContract(request);
+        return actionResult(bo.getSignRequestId(), result);
+    }
+
+    @Override
+    public AppInstallmentActionVo reviseContract(String orderNo, AppInstallmentContractReviseBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        if (StringUtils.isBlank(bo.getEvidenceResourceRef()) != StringUtils.isBlank(bo.getEvidenceSha256())) {
+            throw new ServiceException("evidence: 修订证据引用与SHA-256必须成对提供");
+        }
+        RemoteInstallmentContractRevisionBo request = new RemoteInstallmentContractRevisionBo();
+        request.setRevisionRequestId(bo.getRevisionRequestId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerId(customerId);
+        request.setContractId(bo.getContractId());
+        request.setContractVersion(bo.getContractVersion());
+        request.setReason(bo.getReason());
+        request.setEvidenceResourceRef(bo.getEvidenceResourceRef());
+        request.setEvidenceSha256(bo.getEvidenceSha256());
+        return actionResult(bo.getRevisionRequestId(),
+            mallCreditService.requestInstallmentContractRevision(request));
+    }
+
+    @Override
+    public AppInstallmentActionVo revokeConsent(String orderNo, AppInstallmentConsentRevokeBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteInstallmentConsentRevokeBo request = new RemoteInstallmentConsentRevokeBo();
+        request.setRequestId(bo.getRequestId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerId(customerId);
+        request.setConsentType(bo.getConsentType());
+        return actionResult(bo.getRequestId(), mallCreditService.revokeInstallmentConsent(request));
+    }
+
+    @Override
+    public AppRepayPlanVo getRepaymentPlan(String orderNo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteRepayPlanVo remote = mallCreditService.getInstallmentRepaymentPlan(orderNo, customerId);
+        if (remote == null || StringUtils.isNotBlank(order.getBillNo())
+            && StringUtils.isNotBlank(remote.getBillNo()) && !order.getBillNo().equals(remote.getBillNo())) {
+            throw new ServiceException("还款计划不存在或借据归属冲突");
+        }
+        AppRepayPlanVo vo = new AppRepayPlanVo();
+        vo.setMallOrderNo(order.getOrderNo());
+        vo.setBillNo(remote.getBillNo());
+        vo.setCurrency(remote.getCurrency());
+        vo.setQueriedAt(MallTime.now());
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            && "NOT_DISBURSED".equals(remote.getLoanStatus())) {
+            throw new ServiceException("订单与借据状态冲突");
+        }
+        boolean notDisbursed = OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())
+            || "NOT_DISBURSED".equals(remote.getLoanStatus()) || "DISBURSING".equals(remote.getLoanStatus());
+        if (notDisbursed) {
+            vo.setLoanStatus("NOT_DISBURSED");
+            vo.setSchedules(List.of());
+            return vo;
+        }
+        if (StringUtils.isNotBlank(remote.getBillNo()) || !copy(remote.getSchedules()).isEmpty()) {
+            vo.setBillNo(remote.getBillNo());
+        }
+        vo.setLoanStatus(StringUtils.blankToDefault(remote.getLoanStatus(), UNKNOWN));
+        vo.setSchedules(copy(remote.getSchedules()).stream().map(this::toScheduleVo).toList());
+        return vo;
+    }
+
+    @Override
+    public AppContractContentVo getContractContent(String orderNo, Long contractId, Integer contractVersion,
+                                                    boolean temporaryUrlRequired) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteContractContentVo remote = mallCreditService.getInstallmentContractContent(
+            order.getOrderNo(), customerId, contractId, contractVersion, temporaryUrlRequired);
+        if (remote == null || !contractId.equals(remote.getContractId())
+            || !contractVersion.equals(remote.getContractVersion())) {
+            throw new ServiceException("合同不存在或版本不匹配");
+        }
+        if (StringUtils.isNotBlank(remote.getContentResourceRef())
+            && !remote.getContentResourceRef().matches("^oss://[^\\s]+$")) {
+            throw new ServiceException("合同资源引用不是受控oss://对象键");
+        }
+        if (StringUtils.isNotBlank(remote.getDownloadUrl())) {
+            validateTemporaryUrl(remote.getDownloadUrl(), remote.getExpireTime());
+        }
+        if (StringUtils.isBlank(remote.getContentResourceRef()) && StringUtils.isBlank(remote.getDownloadUrl())) {
+            throw new ServiceException("合同内容不存在");
+        }
+        AppContractContentVo vo = new AppContractContentVo();
+        vo.setContractId(remote.getContractId());
+        vo.setContractVersion(remote.getContractVersion());
+        vo.setContentResourceRef(remote.getContentResourceRef());
+        vo.setDownloadUrl(remote.getDownloadUrl());
+        vo.setExpireTime(remote.getExpireTime());
+        return vo;
+    }
+
+    private void validateTemporaryUrl(String url, java.time.LocalDateTime expireTime) {
+        try {
+            URI uri = URI.create(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || StringUtils.isBlank(uri.getHost())
+                || expireTime == null || !expireTime.isAfter(MallTime.now())) {
+                throw new ServiceException("合同下载地址必须为未过期的短期HTTPS地址");
+            }
+        } catch (IllegalArgumentException exception) {
+            throw new ServiceException("合同下载地址不合法");
+        }
+    }
+
+    private AppInstallmentJourneyVo baseProjection(MallOrder order, MallInstallmentSubmission submission) {
+        AppInstallmentJourneyVo vo = new AppInstallmentJourneyVo();
+        vo.setMallOrderNo(order.getOrderNo());
+        vo.setCreditApplyNo(order.getCreditApplyNo());
+        vo.setLoanRequestId(order.getLoanRequestId());
+        vo.setBillNo(order.getBillNo());
+        vo.setOrderStatus(order.getStatus());
+        vo.setProcessStatus(UNKNOWN);
+        vo.setBizStatus(UNKNOWN);
+        vo.setRiskStatus(UNKNOWN);
+        vo.setKycStatus(UNKNOWN);
+        vo.setCurrentStep(InstallmentJourneyStepEnum.UNKNOWN.name());
+        vo.setCreditAvailability(DEGRADED);
+        vo.setQueriedAt(MallTime.now());
+        vo.setVersion(submission != null && submission.getVersion() != null ? submission.getVersion().longValue() : 0L);
+        if (submission != null) {
+            vo.setSubmissionRequestId(submission.getRequestId());
+            vo.setSubmissionStatus(submission.getStatus());
+        }
+        return vo;
+    }
+
+    private void applyCurrentStep(AppInstallmentJourneyVo vo, MallOrder order,
+                                  MallInstallmentSubmission submission, RemoteCreditJourneyVo credit) {
+        String localStep = localTerminalStep(order.getStatus());
+        if (localStep != null) {
+            vo.setCurrentStep(localStep);
+            vo.setAllowedActions(localActions(localStep));
+            return;
+        }
+        if (submission == null || InstallmentSubmissionStatusEnum.REJECTED.name().equals(submission.getStatus())) {
+            vo.setCurrentStep(InstallmentJourneyStepEnum.DRAFT.name());
+            if (installmentProperties.getJourney().isEnabled()) {
+                vo.setAllowedActions(List.of(InstallmentActionEnum.SAVE_DRAFT.name(),
+                    InstallmentActionEnum.SUBMIT_PROFILE.name()));
+            } else if (submission != null || hasDraftHistory(order)) {
+                vo.setAllowedActions(List.of(InstallmentActionEnum.SAVE_DRAFT.name()));
+            } else {
+                vo.setAllowedActions(List.of());
+            }
+            return;
+        }
+        if (InstallmentSubmissionStatusEnum.PENDING.name().equals(submission.getStatus())
+            || InstallmentSubmissionStatusEnum.UNKNOWN.name().equals(submission.getStatus())) {
+            vo.setCurrentStep(InstallmentJourneyStepEnum.SUBMITTING.name());
+            vo.setAllowedActions(List.of(InstallmentActionEnum.SUBMIT_PROFILE.name(),
+                InstallmentActionEnum.RETRY_QUERY.name()));
+            return;
+        }
+
+        String remoteStep = StringUtils.blankToDefault(credit.getCurrentStep(), UNKNOWN);
+        if ("COMPLETED".equals(remoteStep)) {
+            remoteStep = InstallmentJourneyStepEnum.DELIVERY.name();
+            List<String> actions = new ArrayList<>();
+            actions.add(InstallmentActionEnum.VIEW_ORDER.name());
+            if (credit.getContractId() != null && credit.getContractVersion() != null
+                && (credit.getSignedTime() != null || StringUtils.isNotBlank(credit.getEvidenceResourceRef())
+                    || "SIGNED".equals(credit.getContractStatus())
+                    || "COMPLETED".equals(credit.getContractStatus()))) {
+                actions.add(InstallmentActionEnum.REVISE_CONTRACT.name());
+            }
+            vo.setAllowedActions(actions);
+        } else {
+            vo.setAllowedActions(copy(credit.getAllowedActions()));
+        }
+        vo.setCurrentStep(remoteStep);
+    }
+
+    private String localTerminalStep(String orderStatus) {
+        if (OrderStatusEnum.CANCELLED.getCode().equals(orderStatus)) {
+            return InstallmentJourneyStepEnum.CANCELLED.name();
+        }
+        if (OrderStatusEnum.COMPLETED.getCode().equals(orderStatus)) {
+            return InstallmentJourneyStepEnum.COMPLETED.name();
+        }
+        if (OrderStatusEnum.REPAYING.getCode().equals(orderStatus)) {
+            return InstallmentJourneyStepEnum.REPAYMENT.name();
+        }
+        if (OrderStatusEnum.DISBURSING.getCode().equals(orderStatus)) {
+            return InstallmentJourneyStepEnum.DISBURSEMENT.name();
+        }
+        if (OrderStatusEnum.CREDIT_REJECTED.getCode().equals(orderStatus)
+            || OrderStatusEnum.LOAN_REJECTED.getCode().equals(orderStatus)) {
+            return InstallmentJourneyStepEnum.REJECTED.name();
+        }
+        return null;
+    }
+
+    private List<String> localActions(String step) {
+        if (InstallmentJourneyStepEnum.DISBURSEMENT.name().equals(step)) {
+            return List.of(InstallmentActionEnum.QUERY_LOAN.name());
+        }
+        if (InstallmentJourneyStepEnum.REPAYMENT.name().equals(step)
+            || InstallmentJourneyStepEnum.COMPLETED.name().equals(step)) {
+            return List.of(InstallmentActionEnum.VIEW_REPAYMENT.name());
+        }
+        if (InstallmentJourneyStepEnum.DELIVERY.name().equals(step)) {
+            return List.of(InstallmentActionEnum.VIEW_ORDER.name());
+        }
+        return List.of();
+    }
+
+    private void degrade(AppInstallmentJourneyVo vo) {
+        vo.setCreditAvailability(DEGRADED);
+        vo.setCurrentStep(InstallmentJourneyStepEnum.UNKNOWN.name());
+        vo.setAllowedActions(List.of(InstallmentActionEnum.RETRY_QUERY.name()));
+        vo.setRequiredSupplements(List.of());
+    }
+
+    private boolean validCreditOwnership(MallOrder order, Long customerId, RemoteCreditJourneyVo credit) {
+        return credit != null && order.getOrderNo().equals(credit.getMallOrderNo())
+            && StringUtils.equals(order.getCreditApplyNo(), credit.getCreditApplyNo())
+            && (credit.getCustomerId() == null || customerId.equals(credit.getCustomerId()));
+    }
+
+    private boolean hasDraftHistory(MallOrder order) {
+        return draftMapper.exists(QueryBuilder.lambda(MallInstallmentDraft.class)
+            .eq(MallInstallmentDraft::getOrderId, order.getOrderId())
+            .eq(MallInstallmentDraft::getUserId, order.getUserId())
+            .build());
+    }
+
+    private MallInstallmentSubmission latestSubmission(MallOrder order) {
+        List<MallInstallmentSubmission> submissions = submissionMapper.selectList(
+            QueryBuilder.lambda(MallInstallmentSubmission.class)
+                .eq(MallInstallmentSubmission::getOrderId, order.getOrderId())
+                .eq(MallInstallmentSubmission::getUserId, order.getUserId())
+                .orderByDesc(MallInstallmentSubmission::getSubmissionId)
+                .build());
+        return submissions.isEmpty() ? null : submissions.getFirst();
+    }
+
+    private AppIdentityVerificationVo verifiedIdentityResult(MallOrder order, Long customerId,
+                                                              RemoteIdentityVerificationVo result) {
+        if (result == null || !order.getOrderNo().equals(result.getMallOrderNo())
+            || !StringUtils.equals(order.getCreditApplyNo(), result.getCreditApplyNo())
+            || (result.getCustomerId() != null && !customerId.equals(result.getCustomerId()))) {
+            throw new ServiceException("身份验证结果不存在或归属冲突");
+        }
+        return toIdentityVo(result);
+    }
+
+    private AppInstallmentSupplementVo toSupplementVo(RemoteInstallmentSupplementVo source,
+                                                       java.time.LocalDateTime queriedAt) {
+        AppInstallmentSupplementVo target = new AppInstallmentSupplementVo();
+        target.setItemCode(source.getItemCode());
+        target.setDueTime(source.getDueTime());
+        target.setStatus(source.getStatus());
+        target.setExpired(source.getDueTime() != null && !source.getDueTime().isAfter(queriedAt));
+        return target;
+    }
+
+    private AppInstallmentPlanVo toPlanVo(RemoteInstallmentPlanVo source) {
+        AppInstallmentPlanVo target = new AppInstallmentPlanVo();
+        target.setPlanId(source.getPlanId());
+        target.setPlanVersion(source.getPlanVersion());
+        target.setStatus(source.getStatus());
+        target.setAmount(source.getAmount());
+        target.setTerm(source.getTerm());
+        target.setInterestRate(source.getInterestRate());
+        target.setFeeAmount(source.getFeeAmount());
+        target.setTaxAmount(source.getTaxAmount());
+        target.setTotalAmount(source.getTotalAmount());
+        target.setCurrency(source.getCurrency());
+        target.setExpireTime(source.getExpireTime());
+        target.setRepaymentPreview(copy(source.getRepaymentPreview()).stream().map(this::toScheduleVo).toList());
+        return target;
+    }
+
+    private AppRepayScheduleVo toScheduleVo(RemoteRepayScheduleVo source) {
+        AppRepayScheduleVo target = new AppRepayScheduleVo();
+        target.setPeriod(source.getPeriod());
+        target.setDueDate(source.getDueDate());
+        target.setPrincipal(source.getPrincipal());
+        target.setInterest(source.getInterest());
+        target.setFee(source.getFee());
+        target.setTax(source.getTax());
+        target.setOverdueFee(source.getOverdueFee());
+        target.setPaidPrincipal(source.getPaidPrincipal());
+        target.setPaidInterest(source.getPaidInterest());
+        target.setPaidFee(source.getPaidFee());
+        target.setPaidTax(source.getPaidTax());
+        target.setRemainAmount(source.getRemainAmount());
+        target.setBizStatus(source.getBizStatus());
+        target.setSettleDate(source.getSettleDate());
+        return target;
+    }
+
+    private AppIdentityVerificationVo toIdentityVo(RemoteIdentityVerificationVo source) {
+        AppIdentityVerificationVo target = new AppIdentityVerificationVo();
+        target.setVerificationRequestId(source.getVerificationRequestId());
+        target.setMallOrderNo(source.getMallOrderNo());
+        target.setCreditApplyNo(source.getCreditApplyNo());
+        target.setVerificationType(source.getVerificationType());
+        target.setStatus(source.getStatus());
+        target.setProvider(source.getProvider());
+        target.setScore(source.getScore());
+        target.setThreshold(source.getThreshold());
+        target.setThresholdVersion(source.getThresholdVersion());
+        target.setProviderVersion(source.getProviderVersion());
+        target.setManualReviewStatus(source.getManualReviewStatus());
+        target.setValidFlag(source.getValidFlag());
+        target.setDuplicated(source.getDuplicated());
+        target.setKycStatus(source.getKycStatus());
+        target.setFailureCode(source.getFailureCode());
+        target.setOcrFields(copy(source.getOcrFields()).stream().map(this::toOcrFieldVo).toList());
+        target.setExpireTime(source.getExpireTime());
+        target.setCompletedTime(source.getCompletedTime());
+        target.setVersion(source.getVersion());
+        return target;
+    }
+
+    private AppIdentityOcrFieldVo toOcrFieldVo(RemoteIdentityOcrFieldVo source) {
+        AppIdentityOcrFieldVo target = new AppIdentityOcrFieldVo();
+        target.setFieldName(source.getFieldName());
+        target.setFieldValue(source.getFieldValue());
+        target.setConfidence(source.getConfidence());
+        return target;
+    }
+
+    private AppInstallmentActionVo actionResult(String requestId, RemoteCreditActionVo result) {
+        if (result == null || StringUtils.isNotBlank(result.getActionRequestId())
+            && !requestId.equals(result.getActionRequestId())) {
+            throw new ServiceException("credit操作回执为空或请求号不匹配,请按原请求号恢复");
+        }
+        AppInstallmentActionVo vo = new AppInstallmentActionVo();
+        vo.setActionRequestId(result.getActionRequestId());
+        vo.setReceiptNo(result.getReceiptNo());
+        vo.setStatus(result.getStatus());
+        vo.setActionType(result.getActionType());
+        vo.setReason(result.getReason());
+        vo.setRequestHash(result.getRequestHash());
+        vo.setFinishedTime(result.getFinishedTime());
+        vo.setContractId(result.getContractId());
+        vo.setPreviousContractVersion(result.getPreviousContractVersion());
+        vo.setContractVersion(result.getContractVersion());
+        vo.setContentResourceRef(result.getContentResourceRef());
+        vo.setRiskDecisionId(result.getRiskDecisionId());
+        vo.setReassessmentDecisionId(result.getReassessmentDecisionId());
+        vo.setReassessmentRequestId(result.getReassessmentRequestId());
+        vo.setItemCode(result.getItemCode());
+        vo.setRiskResult(result.getRiskResult());
+        vo.setReviewStatus(result.getReviewStatus());
+        return vo;
+    }
+
+    private void validateEvidence(AppIdentityVerificationStartBo bo) {
+        if ("OCR".equals(bo.getVerificationType())) {
+            if (StringUtils.isBlank(bo.getEvidenceResourceRef()) || StringUtils.isBlank(bo.getEvidenceSha256())
+                || StringUtils.isBlank(bo.getDocumentHash())) {
+                throw new ServiceException("documents: OCR必须提供受控影像引用、证据摘要和证件指纹");
+            }
+        }
+        if (StringUtils.isNotBlank(bo.getEvidenceResourceRef())
+            && !bo.getEvidenceResourceRef().matches("^oss://[^\\s]+$")) {
+            throw new ServiceException("evidenceResourceRef: 仅支持oss://受控对象引用");
+        }
+        if (StringUtils.isNotBlank(bo.getEvidenceResourceRef()) && StringUtils.isBlank(bo.getEvidenceSha256())) {
+            throw new ServiceException("evidenceSha256: 使用影像引用时必须提供证据摘要");
+        }
+    }
+
+    private String requireCreditApplyNo(MallOrder order) {
+        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+            throw new ServiceException("订单缺少原授信申请编号,无法继续分期旅程");
+        }
+        return order.getCreditApplyNo();
+    }
+
+    private <T> List<T> copy(List<T> source) {
+        return source == null ? new ArrayList<>() : new ArrayList<>(source);
+    }
+
+    /** 当前登录客户ID,不接受请求报文传入的客户身份。 */
+    Long currentUserId() {
+        return LoginHelper.getUserId();
+    }
+}

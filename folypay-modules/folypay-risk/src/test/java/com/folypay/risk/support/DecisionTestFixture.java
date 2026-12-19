@@ -8,6 +8,7 @@ import com.folypay.risk.core.decision.DecisionRequestFingerprint;
 import com.folypay.risk.core.decision.DecisionRequestValidator;
 import com.folypay.risk.core.decision.DecisionResponseMapper;
 import com.folypay.risk.core.decision.DecisionStateMapper;
+import com.folypay.risk.core.decision.DecisionStrategyExecutor;
 import com.folypay.risk.core.decision.DecisionVariablePreparer;
 import com.folypay.risk.core.decision.DecisionVersionResolver;
 import com.folypay.risk.core.decision.RiskAssessmentCalculator;
@@ -37,9 +38,9 @@ public class DecisionTestFixture {
     public final DecisionResponseMapper responseMapper = new DecisionResponseMapper(jsonMapper);
     public final DecisionInitComponent init = new DecisionInitComponent();
     public final RequestValidateComponent validate = new RequestValidateComponent(validator);
-    public final VersionResolveComponent version = new VersionResolveComponent(new DecisionVersionResolver());
-    public final VariablePrepareComponent variables = new VariablePrepareComponent(new DecisionVariablePreparer());
-    public final StrategyExecuteComponent strategy = new StrategyExecuteComponent(new RiskAssessmentCalculator());
+    public final VersionResolveComponent version = new VersionResolveComponent(testVersionResolver());
+    public final VariablePrepareComponent variables = new VariablePrepareComponent(testVariablePreparer());
+    public final StrategyExecuteComponent strategy = new StrategyExecuteComponent(testStrategyExecutor());
     public final DecisionArbitrateComponent arbitrate = new DecisionArbitrateComponent(
         new DecisionArbitrator(new DecisionStateMapper(), jsonMapper));
     public final EvidencePersistComponent evidence;
@@ -65,6 +66,56 @@ public class DecisionTestFixture {
 
     public DecisionApplicationService applicationService(DecisionChainExecutor chainExecutor) {
         return new DecisionApplicationService(decisionService, chainExecutor, validator, fingerprint, responseMapper);
+    }
+
+    /** 显式离线测试版本解析器，不参与生产 Bean 装配。 */
+    public static DecisionVersionResolver testVersionResolver() {
+        return new DecisionVersionResolver(null, null, null) {
+            @Override
+            public com.folypay.risk.core.decision.DecisionVersion resolve(
+                com.folypay.risk.core.decision.DecisionContext context) {
+                context.getDecision().setVariableSetId(1L);
+                context.getDecision().setExecutionMode("TEST");
+                return new com.folypay.risk.core.decision.DecisionVersion("STRATEGY-V1", 1L,
+                    "VARIABLES-V1", "OFFLINE-BASE-1", "ENGINE-1", "RULE-BASE-1");
+            }
+        };
+    }
+
+    /** 显式离线测试变量准备器，仅用于验证稳定技术链，不代表在线资产执行。 */
+    public static DecisionVariablePreparer testVariablePreparer() {
+        return new DecisionVariablePreparer(null, null, null, null, null, null, null, null) {
+            @Override
+            public java.util.Map<String, Object> prepare(com.folypay.risk.core.decision.DecisionContext context) {
+                return new java.util.LinkedHashMap<>(context.getRequest().getContextSnapshot());
+            }
+        };
+    }
+
+    /** 显式固定评分测试执行器，决策记录始终标记 TEST。 */
+    public static DecisionStrategyExecutor testStrategyExecutor() {
+        RiskAssessmentCalculator calculator = new RiskAssessmentCalculator();
+        JsonMapper mapper = JsonMapper.builder().build();
+        return context -> {
+            context.getDecision().setExecutionMode("TEST");
+            com.folypay.risk.core.decision.RiskAssessment assessment = calculator.calculate(context.getVariables());
+            context.setAssessment(assessment);
+            com.folypay.risk.domain.RiskDecisionRuleHit hit = new com.folypay.risk.domain.RiskDecisionRuleHit();
+            hit.setRuleCode("TEST_POLICY_ASSESSMENT");
+            hit.setRuleName("显式测试策略真实计算结果");
+            hit.setRuleSetCode("TEST_POLICY");
+            hit.setConditionExpr("{\"executor\":\"FIXED_TEST\",\"actualEvaluation\":true}");
+            hit.setHitFlag("Y");
+            hit.setHitResult(switch (assessment.outcome()) {
+                case PASS, REJECT, MANUAL, SUPPLEMENT -> assessment.outcome().name();
+                case WAITING_DATA, FAIL -> "CONTINUE";
+            });
+            hit.setReasonCode(assessment.reasonCodes().isEmpty() ? "" : assessment.reasonCodes().getFirst());
+            hit.setEvidenceData(mapper.writeValueAsString(assessment));
+            hit.setHardStopFlag("N");
+            hit.setOverrideAllowedFlag("Y");
+            context.addRuleHit("TEST_POLICY", hit);
+        };
     }
 
     public static RemoteRiskDecisionBo request(String requestId) {

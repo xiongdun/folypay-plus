@@ -128,6 +128,7 @@ public class CreditRiskDecisionService {
             try {
                 RiskResult result = riskService.getDecision("CREDIT", apply.getApplyNo());
                 if (result != null) {
+                    result.setEventId("RECONCILE:" + apply.getApplyNo());
                     creditApplyService.applyRiskResult(apply.getApplyId(), result);
                     recovered++;
                 }
@@ -144,6 +145,7 @@ public class CreditRiskDecisionService {
             try {
                 RiskResult result = riskService.getDecision("LOAN", apply.getApplyNo());
                 if (result != null) {
+                    result.setEventId("RECONCILE:" + apply.getApplyNo());
                     loanApplyService.applyRiskResult(apply.getLoanApplyId(), result);
                     recovered++;
                 }
@@ -155,6 +157,7 @@ public class CreditRiskDecisionService {
     }
 
     private void routeResult(CreditOutboxEvent event, RiskResult result) {
+        result.setEventId(event.getEventId());
         Long bizId = Long.valueOf(event.getAggregateId());
         if ("CREDIT".equals(event.getSceneCode())) {
             creditApplyService.applyRiskResult(bizId, result);
