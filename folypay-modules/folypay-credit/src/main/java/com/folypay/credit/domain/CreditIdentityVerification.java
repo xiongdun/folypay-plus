@@ -49,6 +49,9 @@ public class CreditIdentityVerification extends BaseEntity {
     /** 完整供应商响应的加密对象引用及哈希，不保存响应正文。 */
     private String rawResponseRef;
     private String rawResponseSha256;
+    /** 供应商活体最佳帧的加密受控引用和哈希，只用于相同证件版本的人脸比对。 */
+    private String captureResourceRef;
+    private String captureSha256;
     private BigDecimal score;
     private BigDecimal threshold;
     private String thresholdVersion;

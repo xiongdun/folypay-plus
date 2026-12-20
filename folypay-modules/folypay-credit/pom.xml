@@ -133,6 +133,12 @@
             <artifactId>folypay-api-mall</artifactId>
         </dependency>
 
+        <!-- 身份供应商调用所需的受控证据读取/保存契约 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-resource</artifactId>
+        </dependency>
+
         <!-- mall/credit 真实服务离线故障集成验收，仅测试作用域 -->
         <dependency>
             <groupId>com.folypay</groupId>

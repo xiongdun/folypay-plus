@@ -17,6 +17,13 @@ public class IdentityProviderResult {
     private List<RemoteIdentityOcrFieldVo> ocrFields = new ArrayList<>();
     private String rawResponseRef;
     private String rawResponseSha256;
+    /** 本次响应临时使用的一次性托管验证地址，禁止持久化或记录。 */
+    private String actionUrl;
+    /** 供应商活体最佳帧的加密受控引用，供同证件版本的人脸比对使用。 */
+    private String captureResourceRef;
+    private String captureSha256;
+    /** 供应商已按批准的供应商规则给出最终结论，无需再套用本地数值阈值。 */
+    private boolean providerDecided;
     private String failureCode;
     private LocalDateTime expireTime;
 }

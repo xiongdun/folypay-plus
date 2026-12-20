@@ -26,6 +26,8 @@ CREATE TABLE credit_identity_verification (
     evidence_sha256 char(64) NOT NULL COMMENT '影像SHA-256',
     raw_response_ref varchar(512) DEFAULT NULL COMMENT '加密原始响应common-oss引用',
     raw_response_sha256 char(64) DEFAULT NULL COMMENT '原始响应SHA-256',
+    capture_resource_ref varchar(512) DEFAULT NULL COMMENT 'Kynect/ChromaLive最佳帧加密受控引用，禁止URL和正文',
+    capture_sha256 char(64) DEFAULT NULL COMMENT '最佳帧SHA-256',
     score decimal(10,6) DEFAULT NULL COMMENT '供应商分数',
     threshold decimal(10,6) DEFAULT NULL COMMENT 'credit批准阈值',
     threshold_version varchar(64) DEFAULT NULL COMMENT '阈值规则版本',
@@ -136,3 +138,33 @@ CREATE TABLE credit_installment_intake (
     KEY idx_credit_installment_intake_apply (apply_id, receive_time),
     KEY idx_credit_installment_intake_order (mall_order_no, customer_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='既有分期申请正式资料提交快照，不新建申请或风险请求';
+
+CREATE TABLE credit_identity_callback_event (
+    event_pk bigint NOT NULL COMMENT '身份回调事件ID',
+    provider varchar(32) NOT NULL COMMENT '供应商标识',
+    event_kind varchar(32) NOT NULL COMMENT 'REDIRECT_CODE/PROVIDER_NOTIFICATION',
+    event_key_hash char(64) NOT NULL COMMENT '规范化事件键（一次性code或供应商事件号）的SHA-256，不保存原值',
+    event_type varchar(64) DEFAULT NULL COMMENT '脱敏后的供应商事件类型',
+    verification_request_id varchar(128) DEFAULT NULL COMMENT '映射到的验证请求号，归属不明时为空',
+    provider_request_id varchar(128) DEFAULT NULL COMMENT '供应商请求号',
+    apply_id bigint DEFAULT NULL COMMENT '映射到的授信申请ID，归属不明时为空',
+    mall_order_no varchar(64) DEFAULT NULL COMMENT '映射到的商城订单编号，归属不明时为空',
+    customer_id bigint DEFAULT NULL COMMENT '映射到的客户ID，归属不明时为空',
+    status varchar(24) NOT NULL COMMENT 'RECEIVED/PROCESSING/PROCESSED/EXCEPTION',
+    payload_data mediumtext DEFAULT NULL COMMENT '原始回跳/通知密文，仅由credit加密字段处理器写入',
+    payload_hash char(64) NOT NULL COMMENT '原始回跳/通知SHA-256，用于完整性和重放核对',
+    received_time datetime(6) NOT NULL COMMENT '首次持久化接收时间',
+    processed_time datetime(6) DEFAULT NULL COMMENT '进入最终处理状态的时间',
+    error_code varchar(64) DEFAULT NULL COMMENT '脱敏异常代码',
+    version int NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+    create_dept bigint DEFAULT NULL COMMENT '创建部门',
+    create_by bigint DEFAULT NULL COMMENT '创建者',
+    create_time datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+    update_by bigint DEFAULT NULL COMMENT '更新者',
+    update_time datetime(6) DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '更新时间',
+    PRIMARY KEY (event_pk),
+    UNIQUE KEY uk_credit_identity_callback_event (provider, event_key_hash),
+    KEY idx_credit_identity_callback_request (verification_request_id, received_time),
+    KEY idx_credit_identity_callback_provider_request (provider, provider_request_id),
+    KEY idx_credit_identity_callback_recovery (status, received_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='身份验证回跳与通知去重、归属和处理状态；归属不明不推进业务';

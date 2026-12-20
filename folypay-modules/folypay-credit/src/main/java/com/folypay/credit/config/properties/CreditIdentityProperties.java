@@ -26,6 +26,7 @@ public class CreditIdentityProperties {
     private Duration evidenceUrlTtl = Duration.ofMinutes(5);
     private Duration evidenceRetention = Duration.ofDays(30);
     private Mock mock = new Mock();
+    private Kynect kynect = new Kynect();
 
     /** 仅由非生产显式Mock读取。 */
     @Data
@@ -33,5 +34,23 @@ public class CreditIdentityProperties {
         /** 默认处理中，避免未配置结果时模拟通过。 */
         private String result = "PROCESSING";
         private BigDecimal score = new BigDecimal("0.80");
+    }
+
+    /** Kynect / ChromaLive 显式配置；凭据只允许由环境变量注入。 */
+    @Data
+    public static class Kynect {
+        private String baseUrl;
+        private String accountId;
+        private String appKey;
+        private String chromaAccountId;
+        private String chromaAppKey;
+        private String returnUrl;
+        private String lang = "es";
+        private int orientationMode;
+        private boolean signIncludeAllParams = true;
+        private Duration connectTimeout = Duration.ofSeconds(5);
+        private Duration requestTimeout = Duration.ofSeconds(20);
+        private Duration tokenTtl = Duration.ofMinutes(55);
+        private Long tokenRefreshSkewSeconds = 120L;
     }
 }

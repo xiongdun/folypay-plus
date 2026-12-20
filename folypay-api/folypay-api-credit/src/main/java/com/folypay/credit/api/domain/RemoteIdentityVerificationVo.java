@@ -36,6 +36,8 @@ public class RemoteIdentityVerificationVo implements Serializable {
     private String kycStatus;
     /** 脱敏技术或业务失败代码，不包含供应商报文正文。 */
     private String failureCode;
+    /** 仅首次发起托管活体时返回的一次性跳转地址，不写入数据库。 */
+    private String actionUrl;
     private List<RemoteIdentityOcrFieldVo> ocrFields = new ArrayList<>();
     private LocalDateTime expireTime;
     private LocalDateTime completedTime;

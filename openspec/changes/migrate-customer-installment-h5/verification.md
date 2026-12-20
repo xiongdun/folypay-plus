@@ -46,8 +46,14 @@
 
 ## 保持未完成的任务
 
-- 1.3：脚本和回滚已编写，目标 MySQL/PostgreSQL 的唯一约束、版本、敏感字段和索引尚未在真实目标库验证。
+- 1.3：草稿、提交、验证请求和验证结果的脚本及回滚已编写；2026-12-20 续作核对发现回调事件表缺失，已补充 `credit_identity_callback_event` 的 MySQL/PostgreSQL 增量及回滚语句。目标 MySQL/PostgreSQL 的唯一约束、版本、敏感字段和索引仍未在真实目标库验证，因此本任务保持未完成。
 - 3.4：未选择 Kynect/ChromaLive 或 YLJZ 首个真实供应商，未实现或联通真实适配器。
 - 4.1、4.2：未选择真实供应商，不创建空回调或假验签端点；实际回跳、一次性 code、通知重放和最小白名单待真实协议落地。
 - 7.4：严格校验已通过，但完整规格证据核对仍有上述缺口。
 - 8.1–8.4：真实环境、真机、联合支付和灰度统一延期到 `verify-migrated-business-environments`，当前均未执行。
+
+## 2026-12-20 回调事件表续作
+
+- 在 `script/sql/ry-credit-identity-verification.sql`、`script/sql/postgres/postgres_ry_credit_identity_verification.sql` 增加 `credit_identity_callback_event`，并在对应回滚脚本中增加删除语句。
+- 表以 `provider + event_key_hash` 唯一约束阻止同一供应商的一次性 code 或事件重复入库，保存事件种类、验证/订单归属、接收和处理状态、加密报文及校验哈希、乐观锁版本和恢复索引。
+- 已静态核对两种数据库脚本的列定义顺序一致，回滚均包含新表；没有可用的 MySQL/PostgreSQL 目标实例，尚未执行目标库验证。真实回跳/通知的验签、消费、补偿和白名单实现仍由 3.4/4.1/4.2 阻塞。

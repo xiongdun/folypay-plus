@@ -571,6 +571,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         target.setDuplicated(source.getDuplicated());
         target.setKycStatus(source.getKycStatus());
         target.setFailureCode(source.getFailureCode());
+        target.setActionUrl(source.getActionUrl());
         target.setOcrFields(copy(source.getOcrFields()).stream().map(this::toOcrFieldVo).toList());
         target.setExpireTime(source.getExpireTime());
         target.setCompletedTime(source.getCompletedTime());

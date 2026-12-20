@@ -24,6 +24,8 @@ CREATE TABLE credit_identity_verification (
     evidence_sha256 CHAR(64) NOT NULL,
     raw_response_ref VARCHAR(512),
     raw_response_sha256 CHAR(64),
+    capture_resource_ref VARCHAR(512),
+    capture_sha256 CHAR(64),
     score NUMERIC(10,6),
     threshold NUMERIC(10,6),
     threshold_version VARCHAR(64),
@@ -52,6 +54,7 @@ COMMENT ON COLUMN credit_identity_verification.status IS 'PROCESSING/PENDING_REV
 COMMENT ON COLUMN credit_identity_verification.active_key IS '有效唯一键applyId:type，作废后NULL，历史不覆盖';
 COMMENT ON COLUMN credit_identity_verification.evidence_resource_ref IS '加密影像common-oss受控引用，禁止URL和正文';
 COMMENT ON COLUMN credit_identity_verification.raw_response_ref IS '加密原始响应common-oss引用，禁止报文正文';
+COMMENT ON COLUMN credit_identity_verification.capture_resource_ref IS 'Kynect/ChromaLive最佳帧加密受控引用，禁止URL和正文';
 COMMENT ON COLUMN credit_identity_verification.ocr_fields_json IS '加密的OCR字段、字段值及逐字段置信度JSON';
 COMMENT ON COLUMN credit_identity_verification.version IS '乐观锁版本';
 CREATE INDEX idx_credit_identity_apply ON credit_identity_verification (apply_id, verification_type, valid_flag);
@@ -152,3 +155,41 @@ COMMENT ON COLUMN credit_installment_intake.payload_json IS '加密的正式资�
 COMMENT ON COLUMN credit_installment_intake.version IS '乐观锁版本';
 CREATE INDEX idx_credit_installment_intake_apply ON credit_installment_intake (apply_id, receive_time);
 CREATE INDEX idx_credit_installment_intake_order ON credit_installment_intake (mall_order_no, customer_id);
+
+CREATE TABLE credit_identity_callback_event (
+    event_pk BIGINT NOT NULL,
+    provider VARCHAR(32) NOT NULL,
+    event_kind VARCHAR(32) NOT NULL,
+    event_key_hash CHAR(64) NOT NULL,
+    event_type VARCHAR(64),
+    verification_request_id VARCHAR(128),
+    provider_request_id VARCHAR(128),
+    apply_id BIGINT,
+    mall_order_no VARCHAR(64),
+    customer_id BIGINT,
+    status VARCHAR(24) NOT NULL,
+    payload_data TEXT,
+    payload_hash CHAR(64) NOT NULL,
+    received_time TIMESTAMP(6) NOT NULL,
+    processed_time TIMESTAMP(6),
+    error_code VARCHAR(64),
+    version INTEGER NOT NULL DEFAULT 0,
+    create_dept BIGINT,
+    create_by BIGINT,
+    create_time TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_by BIGINT,
+    update_time TIMESTAMP(6),
+    CONSTRAINT pk_credit_identity_callback_event PRIMARY KEY (event_pk),
+    CONSTRAINT uk_credit_identity_callback_event UNIQUE (provider, event_key_hash)
+);
+COMMENT ON TABLE credit_identity_callback_event IS '身份验证回跳与通知去重、归属和处理状态；归属不明不推进业务';
+COMMENT ON COLUMN credit_identity_callback_event.event_kind IS 'REDIRECT_CODE/PROVIDER_NOTIFICATION';
+COMMENT ON COLUMN credit_identity_callback_event.event_key_hash IS '规范化事件键（一次性code或供应商事件号）的SHA-256，不保存原值';
+COMMENT ON COLUMN credit_identity_callback_event.status IS 'RECEIVED/PROCESSING/PROCESSED/EXCEPTION';
+COMMENT ON COLUMN credit_identity_callback_event.payload_data IS '原始回跳/通知密文，仅由credit加密字段处理器写入';
+COMMENT ON COLUMN credit_identity_callback_event.payload_hash IS '原始回跳/通知SHA-256，用于完整性和重放核对';
+COMMENT ON COLUMN credit_identity_callback_event.error_code IS '脱敏异常代码';
+COMMENT ON COLUMN credit_identity_callback_event.version IS '乐观锁版本';
+CREATE INDEX idx_credit_identity_callback_request ON credit_identity_callback_event (verification_request_id, received_time);
+CREATE INDEX idx_credit_identity_callback_provider_request ON credit_identity_callback_event (provider, provider_request_id);
+CREATE INDEX idx_credit_identity_callback_recovery ON credit_identity_callback_event (status, received_time);

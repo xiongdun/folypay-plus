@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
@@ -88,6 +89,52 @@ public class AppInstallmentFileService {
         result.setDocumentHash(actualDocumentHash);
         result.setEvidenceType(evidenceType);
         result.setSize(file.getSize());
+        return result;
+    }
+
+    /** 只读取归属匹配且位于identity目录的加密证据，明文仅在本次调用内存中存在。 */
+    public byte[] readIdentityEvidence(String resourceRef, Long customerId, String mallOrderNo) {
+        if (customerId == null || StringUtils.isBlank(mallOrderNo) || StringUtils.isBlank(resourceRef)) {
+            throw new ServiceException("身份证据归属信息不完整");
+        }
+        String expectedPrefix = "oss://credit/identity/" + customerId + "/" + mallOrderNo + "/";
+        if (!resourceRef.startsWith(expectedPrefix) || resourceRef.contains("..")
+            || !resourceRef.matches("oss://credit/identity/[A-Za-z0-9/_\\-.]+")) {
+            throw new ServiceException("身份证据引用不属于当前客户和订单");
+        }
+        if (StringUtils.isBlank(encryptionKey)) {
+            throw new ServiceException("未配置客户影像加密密钥");
+        }
+        try {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            OssFactory.instance().download(resourceRef.substring("oss://".length()), output);
+            String encrypted = output.toString(StandardCharsets.UTF_8);
+            String base64 = EncryptUtils.decryptByAes(encrypted, encryptionKey);
+            return Base64.getDecoder().decode(base64);
+        } catch (RuntimeException exception) {
+            throw new ServiceException("身份证据读取或解密失败");
+        }
+    }
+
+    /** 加密保存供应商响应或活体帧，仅允许信用身份证据类型。 */
+    public RemoteInstallmentFile storeIdentityEvidence(Long customerId, String mallOrderNo, byte[] content,
+                                                       String evidenceType) {
+        if (customerId == null || StringUtils.isBlank(mallOrderNo) || content == null || content.length == 0
+            || content.length > MAX_SIZE || !Set.of("IDENTITY_PROVIDER_RESPONSE", "LIVENESS_CAPTURE")
+            .contains(evidenceType)) {
+            throw new ServiceException("身份供应商证据保存参数不合法");
+        }
+        if (StringUtils.isBlank(encryptionKey)) {
+            throw new ServiceException("未配置客户影像加密密钥");
+        }
+        String key = "credit/identity/" + customerId + "/" + mallOrderNo + "/"
+            + IdUtil.fastSimpleUUID() + ".enc";
+        store(key, encrypt(content));
+        RemoteInstallmentFile result = new RemoteInstallmentFile();
+        result.setEvidenceResourceRef("oss://" + key);
+        result.setEvidenceSha256(DigestUtil.sha256Hex(content));
+        result.setEvidenceType(evidenceType);
+        result.setSize((long) content.length);
         return result;
     }
 

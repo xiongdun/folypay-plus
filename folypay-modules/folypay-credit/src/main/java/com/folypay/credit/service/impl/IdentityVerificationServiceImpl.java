@@ -92,7 +92,11 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         IdentityProviderResult observed = providerResult;
         CreditIdentityVerification saved = transaction().execute(status ->
             applyProviderResult(request.getVerificationRequestId(), observed, "PROVIDER_START"));
-        return toVo(saved, false);
+        RemoteIdentityVerificationVo vo = toVo(saved, false);
+        if ("PROCESSING".equals(saved.getStatus())) {
+            vo.setActionUrl(observed.getActionUrl());
+        }
+        return vo;
     }
 
     @Override
@@ -275,8 +279,19 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
             verification.setStatus("TECHNICAL_FAILURE");
             result.setFailureCode("PROVIDER_REQUEST_ID_MISSING");
         }
+        if (StringUtils.isNotBlank(result.getCaptureResourceRef())
+            && (!isControlledRawRef(result.getCaptureResourceRef()) || !isSha256(result.getCaptureSha256()))) {
+            verification.setStatus("TECHNICAL_FAILURE");
+            result.setFailureCode("PROVIDER_CAPTURE_UNCONTROLLED");
+            result.setCaptureResourceRef(null);
+            result.setCaptureSha256(null);
+        }
         verification.setRawResponseRef(result.getRawResponseRef());
         verification.setRawResponseSha256(result.getRawResponseSha256());
+        if ("LIVENESS".equals(verification.getVerificationType())) {
+            verification.setCaptureResourceRef(result.getCaptureResourceRef());
+            verification.setCaptureSha256(result.getCaptureSha256());
+        }
         verification.setScore(result.getScore());
         verification.setProviderVersion(verification.getProviderVersion() == null
             ? resolveProvider(verification.getProvider()).providerVersion() : verification.getProviderVersion());
@@ -309,7 +324,8 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         BigDecimal threshold = threshold(type);
         verification.setThreshold(threshold);
         verification.setThresholdVersion(properties.getThresholdVersion());
-        if ("PASS".equals(providerStatus) && ("FACE_MATCH".equals(type) || "LIVENESS".equals(type))) {
+        if ("PASS".equals(providerStatus) && ("FACE_MATCH".equals(type) || "LIVENESS".equals(type))
+            && !result.isProviderDecided()) {
             if (threshold == null || StringUtils.isBlank(properties.getThresholdVersion()) || result.getScore() == null) {
                 providerStatus = "TECHNICAL_FAILURE";
                 result.setFailureCode("THRESHOLD_EVIDENCE_MISSING");
@@ -335,9 +351,9 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
             return false;
         }
         return fields.stream().filter(Objects::nonNull).anyMatch(field -> StringUtils.isNotBlank(field.getFieldName())
-            && StringUtils.isNotBlank(field.getFieldValue()) && field.getConfidence() != null
-            && field.getConfidence().compareTo(BigDecimal.ZERO) >= 0
-            && field.getConfidence().compareTo(BigDecimal.ONE) <= 0);
+            && StringUtils.isNotBlank(field.getFieldValue())
+            && (field.getConfidence() == null || field.getConfidence().compareTo(BigDecimal.ZERO) >= 0
+                && field.getConfidence().compareTo(BigDecimal.ONE) <= 0));
     }
 
     private BigDecimal threshold(String type) {
