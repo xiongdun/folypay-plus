@@ -92,4 +92,18 @@ public class CollectionRecordVo implements Serializable {
      */
     private LocalDateTime createTime;
 
+    private Long riskAlertId;
+
+    private String riskActionRequestId;
+
+    /**
+     * 真实来源：MANUAL_REGISTERED=人工登记；RISK_ACTION=风险处置触发；不伪造供应商回执。
+     */
+    private String recordSource;
+
+    /**
+     * 渠道结果：MANUAL_REGISTERED/NOT_APPLICABLE；当前未接入发送渠道时不展示发送成功。
+     */
+    private String deliveryStatus;
+
 }

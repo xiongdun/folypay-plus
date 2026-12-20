@@ -124,6 +124,90 @@ export const dynamicRoutes: RouteRecordRaw[] = [
                 meta: { title: '支付运营与对账', icon: 'money', noCache: true, activeMenu: '/credit/payment' }
             }
         ]
+    },
+    {
+        path: '/credit/customer',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:customer:query'],
+        children: [
+            {
+                path: ':snapshotId',
+                component: () => import('@/views/credit/customer/detail.vue'),
+                name: 'CreditCustomerDetail',
+                meta: { title: '客户全景详情', icon: 'peoples', noCache: true, activeMenu: '/credit/customer' }
+            }
+        ]
+    },
+    {
+        path: '/credit/intake',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:intake:query'],
+        children: [
+            {
+                path: ':applyId',
+                component: () => import('@/views/credit/intake/detail.vue'),
+                name: 'CreditIntakeDetail',
+                meta: { title: '进件详情', icon: 'documentation', noCache: true, activeMenu: '/credit/intake' }
+            }
+        ]
+    },
+    {
+        path: '/credit/grant',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:grant:apply:query'],
+        children: [
+            {
+                path: ':applyId',
+                component: () => import('@/views/credit/grant/detail.vue'),
+                name: 'CreditGrantDetail',
+                meta: { title: '授信详情', icon: 'table', noCache: true, activeMenu: '/credit/grant' }
+            }
+        ]
+    },
+    {
+        path: '/credit/line',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:grant:line:query'],
+        children: [
+            {
+                path: ':lineId',
+                component: () => import('@/views/credit/line/detail.vue'),
+                name: 'CreditLineDetail',
+                meta: { title: '额度详情', icon: 'chart', noCache: true, activeMenu: '/credit/line' }
+            }
+        ]
+    },
+    {
+        path: '/credit/loan',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:loan:apply:query'],
+        children: [
+            {
+                path: ':loanApplyId',
+                component: () => import('@/views/credit/loan/detail.vue'),
+                name: 'CreditLoanDetail',
+                meta: { title: '用信/借据详情', icon: 'form', noCache: true, activeMenu: '/credit/loan' }
+            }
+        ]
+    },
+    {
+        path: '/credit/collection',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:collection:query'],
+        children: [
+            {
+                path: ':loanContractId',
+                component: () => import('@/views/credit/collection/detail.vue'),
+                name: 'CreditCollectionDetail',
+                meta: { title: '催收详情', icon: 'message', noCache: true, activeMenu: '/credit/collection' }
+            }
+        ]
     }
 ];
 

@@ -132,6 +132,11 @@ public class LoanApplyVo implements Serializable {
     private String partnerReqNo;
 
     /**
+     * 商城用信请求号/合作方请求号。
+     */
+    private String loanRequestId;
+
+    /**
      * 流程状态
      */
     private String processStatus;
@@ -150,5 +155,10 @@ public class LoanApplyVo implements Serializable {
      * 创建时间
      */
     private LocalDateTime createTime;
+
+    /**
+     * 更新时间，映射为管理端读取版本。
+     */
+    private LocalDateTime updateTime;
 
 }

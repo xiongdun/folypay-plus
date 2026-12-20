@@ -114,6 +114,11 @@ public class RepayScheduleVo implements Serializable {
     private String bizStatus;
 
     /**
+     * 管理端按当前时间与应还日计算的逾期天数；未逾期为 0。
+     */
+    private Long overdueDays;
+
+    /**
      * 备注
      */
     private String remark;

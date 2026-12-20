@@ -56,23 +56,25 @@ public class CreditCustomerVo implements Serializable {
     /**
      * 姓名
      */
-    @Sensitive(strategy = SensitiveStrategy.CHINESE_NAME, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.CHINESE_NAME, perms = "credit:customer:sensitive")
     private String customerName;
 
     /**
      * CURP人口登记唯一码
      */
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String curp;
 
     /**
      * RFC税号
      */
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String rfc;
 
     /**
      * INE选举身份证号
      */
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String ine;
 
     /**
@@ -88,13 +90,13 @@ public class CreditCustomerVo implements Serializable {
     /**
      * 手机号(含+52)
      */
-    @Sensitive(strategy = SensitiveStrategy.PHONE, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.PHONE, perms = "credit:customer:sensitive")
     private String mobile;
 
     /**
      * 邮箱
      */
-    @Sensitive(strategy = SensitiveStrategy.EMAIL, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.EMAIL, perms = "credit:customer:sensitive")
     private String email;
 
     /**
@@ -120,13 +122,13 @@ public class CreditCustomerVo implements Serializable {
     /**
      * 街道门牌
      */
-    @Sensitive(strategy = SensitiveStrategy.ADDRESS, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ADDRESS, perms = "credit:customer:sensitive")
     private String street;
 
     /**
      * CLABE银行标准账号
      */
-    @Sensitive(strategy = SensitiveStrategy.BANK_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.BANK_CARD, perms = "credit:customer:sensitive")
     private String clabe;
 
     /**

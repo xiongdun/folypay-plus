@@ -1,3 +1,5 @@
+import { ref } from 'vue';
+
 export function useLoading(initialValue = false) {
   const loading = ref(initialValue);
 

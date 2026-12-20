@@ -159,6 +159,11 @@ public class CreditProductBo implements Serializable {
     private String remark;
 
     /**
+     * 编辑/生命周期命令读取的产品版本（updateTime）；旧调用可空。
+     */
+    private String expectedVersion;
+
+    /**
      * 请求参数
      */
     private Map<String, Object> params = new HashMap<>();

@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
 @ConditionalOnProperty(prefix = "risk.client", name = "mode", havingValue = "dubbo", matchIfMissing = true)
 public class DubboRiskServiceImpl implements RiskService {
 
-    @DubboReference
+    @DubboReference(timeout = 5000, retries = 0)
     private RemoteRiskService remoteRiskService;
 
     @Override

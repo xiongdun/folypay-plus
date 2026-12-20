@@ -180,6 +180,16 @@ public class CreditProductVo implements Serializable {
     private String remark;
 
     /**
+     * 客户端读取版本（更新时间），用于编辑和生命周期命令的乐观校验。
+     */
+    private String rowVersion;
+
+    /**
+     * 更新时间，用于映射 rowVersion。
+     */
+    private LocalDateTime updateTime;
+
+    /**
      * 创建时间
      */
     @ExcelProperty(value = "创建时间")

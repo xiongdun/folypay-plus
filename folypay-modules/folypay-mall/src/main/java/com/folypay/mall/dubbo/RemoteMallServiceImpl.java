@@ -4,6 +4,7 @@ import com.folypay.mall.api.RemoteMallService;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.enums.OrderStatusEnum;
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -107,6 +109,23 @@ public class RemoteMallServiceImpl implements RemoteMallService {
     @Override
     public void notifyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result) {
         orderService.applyDownPaymentResult(result);
+    }
+
+    /**
+     * 信贷管理端只读订单摘要；该方法不修改订单状态。
+     */
+    @Override
+    public RemoteInstallmentOrderSummaryVo getInstallmentOrderSummary(String orderNo) {
+        if (StringUtils.isBlank(orderNo)) {
+            return null;
+        }
+        MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
+        if (order == null) {
+            return null;
+        }
+        RemoteInstallmentOrderSummaryVo vo = new RemoteInstallmentOrderSummaryVo();
+        BeanUtils.copyProperties(order, vo);
+        return vo;
     }
 
 }

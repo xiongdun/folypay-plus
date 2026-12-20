@@ -119,4 +119,9 @@ public class RepayApplyVo implements Serializable {
      */
     private LocalDateTime createTime;
 
+    /**
+     * 更新时间，映射为管理端读取版本。
+     */
+    private LocalDateTime updateTime;
+
 }

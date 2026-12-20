@@ -30,7 +30,7 @@ public class MallNotifyDeliveryService {
     private final ICreditOutboxEventService outboxService;
     private final JsonMapper jsonMapper;
 
-    @DubboReference(check = false)
+    @DubboReference(check = false, timeout = 3000, retries = 0)
     private RemoteMallService remoteMallService;
 
     /**

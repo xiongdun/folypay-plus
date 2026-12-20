@@ -114,15 +114,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
 
     @Override
     public void updateApply(CreditApplyBo bo) {
-        CreditApply before = requiredApply(bo.getApplyId());
-        CreditApply apply = MapstructUtils.convert(bo, CreditApply.class);
-        applyMapper.updateById(apply);
-        if (!Objects.equals(before.getProcessStatus(), apply.getProcessStatus())
-            || !Objects.equals(before.getBizStatus(), apply.getBizStatus())) {
-            bizStatusLogService.recordTransition("CREDIT", apply.getApplyId(), apply.getApplyNo(),
-                before.getProcessStatus(), apply.getProcessStatus(), before.getBizStatus(), apply.getBizStatus(),
-                "CREDIT_UPDATE", bo.getApprover(), before.getRiskDecisionId(), null);
-        }
+        throw new ServiceException("管理端已禁用通用授信编辑，请使用授信审批/人工推翻复核专用命令");
     }
 
     @Override

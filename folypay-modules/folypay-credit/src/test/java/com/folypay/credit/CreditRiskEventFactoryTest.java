@@ -3,10 +3,12 @@ package com.folypay.credit;
 import com.folypay.credit.core.CreditRiskEventFactory;
 import com.folypay.credit.core.WriteOffResult;
 import com.folypay.credit.domain.CollectionRecord;
+import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepayApply;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.risk.api.domain.RemoteRiskEventBo;
+import com.folypay.credit.service.impl.RepaymentPostingService;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,7 +66,9 @@ class CreditRiskEventFactoryTest {
 
     @Test
     void postloanWritesAreTransactionalAndOnlyWriteOffEmitsAfterVerification() throws NoSuchMethodException {
-        assertNotNull(com.folypay.credit.service.impl.LoanApplyServiceImpl.class
+        // disburse/deduct 只创建或恢复统一支付交易，外部渠道调用和本地账务不持有外层事务；
+        // 真正的本地资金/核销写入由支付后处理与核销服务各自持有事务边界。
+        assertNull(com.folypay.credit.service.impl.LoanApplyServiceImpl.class
             .getMethod("disburse", Long.class).getAnnotation(Transactional.class));
         assertNotNull(com.folypay.credit.service.impl.RepayApplyServiceImpl.class
             .getMethod("verify", Long.class).getAnnotation(Transactional.class));
@@ -73,7 +77,11 @@ class CreditRiskEventFactoryTest {
         assertNotNull(com.folypay.credit.service.impl.CollectionRecordServiceImpl.class
             .getMethod("insertRecord", com.folypay.credit.domain.bo.CollectionRecordBo.class)
             .getAnnotation(Transactional.class));
-        assertNotNull(com.folypay.credit.service.impl.RepayApplyServiceImpl.class
+        assertNull(com.folypay.credit.service.impl.RepayApplyServiceImpl.class
             .getMethod("deduct", Long.class).getAnnotation(Transactional.class));
+        assertNotNull(RepaymentPostingService.class
+            .getMethod("verify", Long.class, CreditPaymentOrder.class).getAnnotation(Transactional.class));
+        assertNotNull(RepaymentPostingService.class
+            .getMethod("markDeducted", CreditPaymentOrder.class).getAnnotation(Transactional.class));
     }
 }

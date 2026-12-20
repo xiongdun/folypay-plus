@@ -131,15 +131,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
 
     @Override
     public void updateApply(LoanApplyBo bo) {
-        LoanApply before = requiredApply(bo.getLoanApplyId());
-        LoanApply apply = MapstructUtils.convert(bo, LoanApply.class);
-        applyMapper.updateById(apply);
-        if (!Objects.equals(before.getProcessStatus(), apply.getProcessStatus())
-            || !Objects.equals(before.getBizStatus(), apply.getBizStatus())) {
-            bizStatusLogService.recordTransition("LOAN", apply.getLoanApplyId(), apply.getApplyNo(),
-                before.getProcessStatus(), apply.getProcessStatus(), before.getBizStatus(), apply.getBizStatus(),
-                "LOAN_UPDATE", bo.getApprover(), before.getRiskDecisionId(), null);
-        }
+        throw new ServiceException("管理端已禁用通用用信编辑，请使用用信审批/放款专用命令");
     }
 
     @Override
