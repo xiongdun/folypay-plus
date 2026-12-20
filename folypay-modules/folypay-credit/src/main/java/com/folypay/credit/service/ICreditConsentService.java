@@ -32,6 +32,9 @@ public interface ICreditConsentService {
      */
     void revokeConsent(Long consentId);
 
+    /** 正式资料变更前逻辑删除旧授权分区，原记录仍保留审计删除标记。 */
+    void deleteByApplyId(Long applyId);
+
     /**
      * 校验并返回有效的授权记录: 须属于指定申请、类型一致、未撤回, 且同意方式满足该授权类型的最低要求
      *

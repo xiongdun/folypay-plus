@@ -2,6 +2,8 @@ package com.folypay.credit.liteflow.postloan;
 
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.credit.enums.RepayScheduleStatusEnum;
 import com.folypay.credit.liteflow.CreditFlowContext;
 
 /**
@@ -22,7 +24,12 @@ public class OverdueComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        context.getVariables().put("overdueMarked", true);
+        if (context.getRepaySchedule() == null || !RepayScheduleStatusEnum.OVERDUE.getCode()
+            .equals(context.getRepaySchedule().getBizStatus())) {
+            throw new ServiceException("逾期节点尚未形成有效逾期状态");
+        }
+        context.getVariables().put("overdueDays", context.getVariables().get("days"));
+        context.getVariables().put("overdueFee", context.getRepaySchedule().getOverdueFee());
     }
 
 }

@@ -95,7 +95,8 @@ public final class CompiledStrategy {
         return artifactHash;
     }
 
-    StrategyNode node(String nodeId) {
+    /** 按标识读取不可变节点定义。 */
+    public StrategyNode node(String nodeId) {
         return nodesById.get(nodeId);
     }
 

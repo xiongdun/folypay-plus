@@ -1,6 +1,6 @@
 # Tomcat
 server:
-  port: 9208
+  port: 9240
 
 # Risk Client
 risk:

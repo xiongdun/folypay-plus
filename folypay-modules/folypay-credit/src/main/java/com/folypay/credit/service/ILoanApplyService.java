@@ -2,6 +2,8 @@ package com.folypay.credit.service;
 
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.credit.api.domain.RemoteLoanApplyBo;
+import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.domain.bo.LoanApplyBo;
 import com.folypay.credit.domain.vo.LoanApplyVo;
@@ -52,11 +54,28 @@ public interface ILoanApplyService {
     void disburse(Long loanApplyId);
 
     /**
-     * 幂等回写用信风险状态，不在审批回写阶段放款或占用额度。
+     * 幂等回写用信风险状态；商城申请最终通过后继续幂等放款。
      *
      * @param loanApplyId 用信申请ID
      * @param result 风险当前状态或最终结果
      */
     void applyRiskResult(Long loanApplyId, RiskResult result);
+
+    /**
+     * 商城分期用信受理: 按商城订单号与用信请求号幂等创建申请，最终通过后完成放款。
+     *
+     * @param request 用信请求(授信合同号/商城订单号/用信请求号/用信金额/期数)
+     * @return 当前用信状态及最终借据编号
+     */
+    RemoteLoanApplyVo applyLoan(RemoteLoanApplyBo request);
+
+    /**
+     * 按商城订单号和用信请求号只读查询用信事实。
+     *
+     * @param mallOrderNo 商城订单编号
+     * @param loanRequestId 用信请求编号
+     * @return 当前用信状态；不存在时返回 NOT_FOUND
+     */
+    RemoteLoanApplyVo getLoanApply(String mallOrderNo, String loanRequestId);
 
 }

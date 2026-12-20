@@ -246,8 +246,13 @@ public class CreditBehaviorServiceImpl implements ICreditBehaviorService {
      * 整份数据加密: 先Base64编码再AES加密, 可按相反顺序解密还原
      */
     private byte[] encrypt(byte[] data, String fileKey) {
-        String base64 = Base64.getEncoder().encodeToString(data);
-        return EncryptUtils.encryptByAesHex(base64, fileKey).getBytes(StandardCharsets.UTF_8);
+        try {
+            String base64 = Base64.getEncoder().encodeToString(data);
+            return EncryptUtils.encryptByAesHex(base64, fileKey).getBytes(StandardCharsets.UTF_8);
+        } catch (RuntimeException exception) {
+            // 不向调用方透传密钥、密钥片段或底层加密参数错误
+            throw new ServiceException("行为数据加密配置或处理失败");
+        }
     }
 
     /**

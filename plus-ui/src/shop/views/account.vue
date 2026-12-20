@@ -16,6 +16,7 @@
             class="account__store"
             filterable
             clearable
+            popper-class="shop-select-popper"
             :placeholder="t('shop.account.notSet')"
             :loading="saving"
             @change="handleSaveStore"
@@ -28,6 +29,13 @@
         <section class="account__block shop-card account__link shop-tap" @click="goOrders">
           <el-icon><Tickets /></el-icon>
           <span>{{ t('shop.account.myOrders') }}</span>
+          <el-icon class="account__arrow"><ArrowRight /></el-icon>
+        </section>
+
+        <!-- 我的分期:仅展示当前客户的服务端旅程 -->
+        <section class="account__block shop-card account__link shop-tap" @click="goInstallments">
+          <el-icon><CreditCard /></el-icon>
+          <span>{{ t('shop.installment.listTitle') }}</span>
           <el-icon class="account__arrow"><ArrowRight /></el-icon>
         </section>
 
@@ -45,7 +53,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { ArrowRight, Tickets } from '@element-plus/icons-vue';
+import { ArrowRight, CreditCard, Tickets } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus/es';
 import ShopLanguageSwitch from '@/shop/components/ShopLanguageSwitch.vue';
 import { getStores, saveMyPreference, shopLogout } from '@/shop/api';
@@ -75,6 +83,7 @@ const isLoggedIn = computed(() => !!getToken());
 
 const goLogin = () => router.push(SHOP_LOGIN_PATH);
 const goOrders = () => router.push({ path: `${SHOP_BASE_PATH}/orders` });
+const goInstallments = () => router.push({ name: 'ShopInstallments' });
 
 const handleSaveStore = async (value: string | number | undefined) => {
   saving.value = true;

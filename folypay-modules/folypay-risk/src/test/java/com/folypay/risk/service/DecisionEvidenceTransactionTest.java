@@ -16,9 +16,6 @@ import com.folypay.risk.core.decision.DecisionRequestFingerprint;
 import com.folypay.risk.core.decision.DecisionRequestValidator;
 import com.folypay.risk.core.decision.DecisionResponseMapper;
 import com.folypay.risk.core.decision.DecisionStateMapper;
-import com.folypay.risk.core.decision.DecisionVariablePreparer;
-import com.folypay.risk.core.decision.DecisionVersionResolver;
-import com.folypay.risk.core.decision.RiskAssessmentCalculator;
 import com.folypay.risk.core.decision.RiskDecisionEvidencePersistence;
 import com.folypay.risk.core.decision.RiskDecisionOutboxFactory;
 import com.folypay.risk.core.evidence.DecisionArchiveRepository;
@@ -695,9 +692,9 @@ class DecisionEvidenceTransactionTest {
                                              EvidencePersistComponent evidencePersist, JsonMapper jsonMapper) {
         new DecisionInitComponent().execute(context);
         new RequestValidateComponent(new DecisionRequestValidator()).execute(context);
-        new VersionResolveComponent(new DecisionVersionResolver()).execute(context);
-        new VariablePrepareComponent(new DecisionVariablePreparer()).execute(context);
-        new StrategyExecuteComponent(new RiskAssessmentCalculator()).execute(context);
+        new VersionResolveComponent(DecisionTestFixture.testVersionResolver()).execute(context);
+        new VariablePrepareComponent(DecisionTestFixture.testVariablePreparer()).execute(context);
+        new StrategyExecuteComponent(DecisionTestFixture.testStrategyExecutor()).execute(context);
         new DecisionArbitrateComponent(new DecisionArbitrator(new DecisionStateMapper(), jsonMapper)).execute(context);
         if (Boolean.TRUE.equals(context.getRequest().getExtensions().get("withModel"))) {
             RiskDecisionModel model = modelResult();
@@ -721,6 +718,7 @@ class DecisionEvidenceTransactionTest {
         model.setOutputData("{\"score\":100}");
         model.setScore(new BigDecimal("100"));
         model.setRiskLevel("LOW");
+        model.setModelStatus("SUCCESS");
         model.setReasonCode("MODEL_SUCCESS");
         return model;
     }

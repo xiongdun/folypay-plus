@@ -69,7 +69,7 @@ public class RepayApplyController extends BaseController {
     }
 
     /**
-     * 扣款(模拟支付通道)
+     * 扣款(已配置支付通道)
      *
      * @author xiongdun
      * @since 2026/12/12

@@ -1,0 +1,46 @@
+package com.folypay.credit.notify;
+
+import com.folypay.credit.domain.LoanApply;
+import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+/** 商城用信 Outbox 分阶段事件键测试。 */
+@ExtendWith(MockitoExtension.class)
+class MallNotifyServiceTest {
+
+    @Mock
+    private ICreditOutboxEventService outboxService;
+
+    @Test
+    void rejectedAndSuccessResultsUseDifferentEventKeys() {
+        MallNotifyService service = new MallNotifyService(outboxService);
+        LoanApply apply = new LoanApply();
+        apply.setApplyNo("LA1");
+        apply.setPartnerReqNo("MO1");
+        apply.setLoanRequestId("LRMO1");
+
+        service.notifyLoanResult(apply, null, "REJECTED", "风险拒绝");
+        service.notifyLoanResult(apply, "LN1", "SUCCESS", "放款成功");
+
+        ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object> payloads = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService, times(2)).enqueueMallNotify(
+            eq(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT), eq("MO1"), keys.capture(), payloads.capture());
+        assertEquals(List.of("LRMO1:REJECTED", "LRMO1:SUCCESS"), keys.getAllValues());
+        assertEquals("LRMO1", ((RemoteInstallmentLoanResultBo) payloads.getAllValues().get(0)).getLoanRequestId());
+        assertEquals("LA1", ((RemoteInstallmentLoanResultBo) payloads.getAllValues().get(0)).getApplyNo());
+    }
+}

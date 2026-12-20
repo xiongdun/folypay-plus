@@ -63,6 +63,14 @@
             <dict-tag :options="mall_pay_type" :value="scope.row.payType" />
           </template>
         </el-table-column>
+        <el-table-column label="分期信息" min-width="170" align="center">
+          <template #default="scope">
+            <span v-if="scope.row.payType === 'INSTALLMENT'">
+              首付 {{ scope.row.downPayment }} / 分期 {{ scope.row.installmentAmount }} / {{ scope.row.installmentTerm }} 期
+            </span>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="发票" width="70" align="center">
           <template #default="scope">{{ scope.row.invoiceRequired === '1' ? '是' : '否' }}</template>
         </el-table-column>
@@ -76,7 +84,7 @@
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="200">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="310" fixed="right">
           <template #default="scope">
             <el-button link type="primary" icon="View" @click="handleView(scope.row as OrderVO)" v-hasPermi="['mall:order:query']">详情</el-button>
             <el-button
@@ -84,14 +92,38 @@
               link
               type="success"
               icon="Check"
+              :loading="actionOrderId === scope.row.orderId && actionName === 'complete'"
+              :disabled="actionOrderId !== null"
               @click="handleComplete(scope.row as OrderVO)"
               v-hasPermi="['mall:order:complete']"
             >完成</el-button>
             <el-button
-              v-if="scope.row.status === 'UNPAID'"
+              v-if="scope.row.status === 'CREDIT_APPROVED'"
+              link
+              type="success"
+              icon="Box"
+              :loading="actionOrderId === scope.row.orderId && actionName === 'deliver'"
+              :disabled="actionOrderId !== null"
+              @click="handleDeliver(scope.row as OrderVO)"
+              v-hasPermi="['mall:order:complete']"
+            >交付</el-button>
+            <el-button
+              v-if="scope.row.status === 'DISBURSING'"
+              link
+              type="warning"
+              icon="Refresh"
+              :loading="actionOrderId === scope.row.orderId && actionName === 'reconcile'"
+              :disabled="actionOrderId !== null"
+              @click="handleReconcile(scope.row as OrderVO)"
+              v-hasPermi="['mall:order:complete']"
+            >对账</el-button>
+            <el-button
+              v-if="canCancel(scope.row as OrderVO)"
               link
               type="danger"
               icon="Close"
+              :loading="actionOrderId === scope.row.orderId && actionName === 'cancel'"
+              :disabled="actionOrderId !== null"
               @click="handleCancel(scope.row as OrderVO)"
               v-hasPermi="['mall:order:cancel']"
             >取消</el-button>
@@ -115,6 +147,20 @@
         <el-descriptions-item label="支付方式">
           <dict-tag :options="mall_pay_type" :value="detail.payType" />
         </el-descriptions-item>
+        <template v-if="detail.payType === 'INSTALLMENT'">
+          <el-descriptions-item label="首付金额">{{ detail.downPayment }} {{ detail.currency }}</el-descriptions-item>
+          <el-descriptions-item label="分期金额">{{ detail.installmentAmount }} {{ detail.currency }}</el-descriptions-item>
+          <el-descriptions-item label="分期期数">{{ detail.installmentTerm }}</el-descriptions-item>
+          <el-descriptions-item label="授信申请号">{{ detail.creditApplyNo || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="授信合同号">{{ detail.creditContractNo || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="用信请求号">{{ detail.loanRequestId || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="借据编号">{{ detail.billNo || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="用信结果说明">{{ detail.loanResultMessage || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="交付时间">{{ detail.deliverTime ? parseTime(detail.deliverTime) : '-' }}</el-descriptions-item>
+          <el-descriptions-item label="还款开始时间">{{ detail.repayStartTime ? parseTime(detail.repayStartTime) : '-' }}</el-descriptions-item>
+          <el-descriptions-item label="信贷关闭请求">{{ detail.creditCancelRequestId || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="信贷关闭状态">{{ detail.creditCancelStatus || '-' }}</el-descriptions-item>
+        </template>
         <el-descriptions-item label="自提门店">{{ detail.storeNameZh || detail.storeNameEs }}</el-descriptions-item>
         <el-descriptions-item label="下单时间">{{ parseTime(detail.createTime) }}</el-descriptions-item>
         <el-descriptions-item label="联系人">{{ detail.contactName }}</el-descriptions-item>
@@ -148,7 +194,7 @@
 </template>
 
 <script setup name="MallOrder" lang="ts">
-import { cancelOrder, completeOrder, getOrder, listOrder } from '@/api/mall/order';
+import { cancelOrder, completeOrder, deliverOrder, getOrder, listOrder, reconcileOrder } from '@/api/mall/order';
 import { OrderItemVO, OrderQuery, OrderVO } from '@/api/mall/order/types';
 import { listStore } from '@/api/mall/store';
 import { StoreVO } from '@/api/mall/store/types';
@@ -168,6 +214,12 @@ const detail = ref<OrderVO>();
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();
 const total = ref(0);
+const actionOrderId = ref<string | number | null>(null);
+const actionName = ref('');
+
+const canCancel = (row: OrderVO) => {
+  return ['UNPAID', 'PENDING_CREDIT', 'CREDIT_REJECTED', 'CREDIT_APPROVED'].includes(row.status);
+};
 
 const queryFormRef = ref<ElFormInstance>();
 
@@ -223,18 +275,65 @@ const handleView = async (row: OrderVO) => {
 
 /** 订单完成:客户已到店付款取货 */
 const handleComplete = async (row: OrderVO) => {
-  await modal.confirm('确认客户已在门店付款并取货,将订单"' + row.orderNo + '"标记为已完成？');
-  await completeOrder(row.orderId);
-  modal.msgSuccess('订单已完成');
-  await getList();
+  if (actionOrderId.value !== null) return;
+  actionOrderId.value = row.orderId;
+  actionName.value = 'complete';
+  try {
+    await modal.confirm('确认客户已在门店付款并取货,将订单"' + row.orderNo + '"标记为已完成？');
+    await completeOrder(row.orderId);
+    modal.msgSuccess('订单已完成');
+    await getList();
+  } finally {
+    actionOrderId.value = null;
+    actionName.value = '';
+  }
+};
+
+/** 分期订单交付:同一请求号可重复恢复 */
+const handleDeliver = async (row: OrderVO) => {
+  if (actionOrderId.value !== null) return;
+  actionOrderId.value = row.orderId;
+  actionName.value = 'deliver';
+  try {
+    await modal.confirm('确认订单"' + row.orderNo + '"已完成商品交付？交付后将触发或恢复用信放款。');
+    await deliverOrder(row.orderId);
+    modal.msgSuccess('交付已受理,请留意放款状态');
+    await getList();
+  } finally {
+    actionOrderId.value = null;
+    actionName.value = '';
+  }
+};
+
+/** 主动对账放款处理中的订单 */
+const handleReconcile = async (row: OrderVO) => {
+  if (actionOrderId.value !== null) return;
+  actionOrderId.value = row.orderId;
+  actionName.value = 'reconcile';
+  try {
+    await reconcileOrder(row.orderId);
+    modal.msgSuccess('对账处理完成');
+    await getList();
+  } finally {
+    actionOrderId.value = null;
+    actionName.value = '';
+  }
 };
 
 /** 订单取消 */
 const handleCancel = async (row: OrderVO) => {
-  await modal.confirm('确认取消订单"' + row.orderNo + '"？取消后占用的库存将加回。');
-  await cancelOrder(row.orderId);
-  modal.msgSuccess('订单已取消');
-  await getList();
+  if (actionOrderId.value !== null) return;
+  actionOrderId.value = row.orderId;
+  actionName.value = 'cancel';
+  try {
+    await modal.confirm('确认取消订单"' + row.orderNo + '"？取消后占用的库存将加回。');
+    await cancelOrder(row.orderId);
+    modal.msgSuccess('订单已取消');
+    await getList();
+  } finally {
+    actionOrderId.value = null;
+    actionName.value = '';
+  }
 };
 
 onMounted(() => {

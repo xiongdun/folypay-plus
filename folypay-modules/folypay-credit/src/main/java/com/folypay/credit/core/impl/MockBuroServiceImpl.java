@@ -1,6 +1,7 @@
 package com.folypay.credit.core.impl;
 
 import com.folypay.credit.core.BuroService;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /**
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
  * @since 2026/12/12
  */
 @Service
+@Profile("!prod & !production")
 public class MockBuroServiceImpl implements BuroService {
 
     /**

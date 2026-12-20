@@ -21,6 +21,9 @@ public interface ICreditIntakeExtraService {
      */
     void saveExtras(RemoteApplyMessage message, Long applyId, Long customerId);
 
+    /** 在同一事务内逻辑删除并重建原申请的扩展资料分区。 */
+    void replaceExtras(RemoteApplyMessage message, Long applyId, Long customerId);
+
     /**
      * 计算某申请的负债收入比: 月度负债月供合计 / 收入合计
      *

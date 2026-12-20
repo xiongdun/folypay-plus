@@ -21,6 +21,8 @@ import com.folypay.credit.domain.bo.LoanApplyBo;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.LoanBizStatusEnum;
 import com.folypay.credit.enums.LoanContractStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineLogMapper;
@@ -36,6 +38,7 @@ import com.folypay.credit.service.impl.CreditLineServiceImpl;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
 import com.folypay.credit.service.impl.RepayApplyServiceImpl;
 import com.folypay.credit.service.IApproveLogService;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +94,12 @@ class CreditLifecycleTest {
     private RiskDecisionRequestFactory riskRequestFactory;
     @Mock
     private ICreditOutboxEventService outboxEventService;
+    @Mock
+    private com.folypay.credit.notify.MallNotifyService mallNotifyService;
+    @Mock
+    private CreditFlowChainExecutor flowChainExecutor;
+    @Mock
+    private IBizStatusLogService bizStatusLogService;
 
     private CreditApplyServiceImpl creditApplyService;
     private CreditLineServiceImpl creditLineService;
@@ -99,14 +108,47 @@ class CreditLifecycleTest {
 
     @BeforeEach
     void setup() {
-        creditLineService = new CreditLineServiceImpl(lineMapper, lineLogMapper);
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+            new org.apache.ibatis.builder.MapperBuilderAssistant(new com.baomidou.mybatisplus.core.MybatisConfiguration(), ""),
+            LoanApply.class);
+        creditLineService = new CreditLineServiceImpl(lineMapper, lineLogMapper, bizStatusLogService);
         creditApplyService = new CreditApplyServiceImpl(applyMapper, contractMapper, lineMapper, productMapper,
-            approveLogService, new RiskSuggestionValidator());
+            approveLogService, new RiskSuggestionValidator(), mallNotifyService,
+            org.mockito.Mockito.mock(com.folypay.credit.service.ILoanContractService.class),
+            flowChainExecutor, bizStatusLogService);
         loanApplyService = new LoanApplyServiceImpl(loanApplyMapper, loanContractMapper, scheduleMapper,
             productMapper, creditLineService, new RepayPlanEngine(), riskService, riskRequestFactory,
-            lineMapper, contractMapper, approveLogService, outboxEventService);
+            lineMapper, contractMapper, approveLogService, outboxEventService, mallNotifyService,
+            flowChainExecutor, bizStatusLogService);
         repayApplyService = new RepayApplyServiceImpl(repayApplyMapper, scheduleMapper, recordMapper,
-            loanContractMapper, creditLineService, new WriteOffEngine(), outboxEventService);
+            loanContractMapper, creditLineService, new WriteOffEngine(), outboxEventService,
+            flowChainExecutor, bizStatusLogService);
+        org.mockito.Mockito.lenient().when(loanApplyMapper.update(
+            org.mockito.ArgumentMatchers.isNull(), any())).thenReturn(1);
+        org.mockito.Mockito.lenient().when(flowChainExecutor.execute(
+            org.mockito.ArgumentMatchers.anyString(), any(CreditFlowContext.class))).thenAnswer(invocation -> {
+            String chain = invocation.getArgument(0);
+            CreditFlowContext context = invocation.getArgument(1);
+            if (CreditFlowChainExecutor.DISBURSE_CHAIN.equals(chain)) {
+                creditLineService.occupy(context.getLoanApply().getLineId(), context.getLoanApply().getLoanAmount(),
+                    "用信放款", "LOAN", context.getLoanApply().getApplyNo());
+                context.setResult(new RepayPlanEngine().generate(context.getLoanContract(),
+                    context.getProduct().getTaxRate(), context.getProduct().getFeeRate()));
+            } else if (CreditFlowChainExecutor.REPAY_CHAIN.equals(chain)) {
+                WriteOffResult result = new WriteOffEngine().writeOff(context.getRepaySchedules(),
+                    context.getRepayApply().getRepayAmount());
+                context.setResult(result);
+                if (result.getPrincipal().compareTo(BigDecimal.ZERO) > 0) {
+                    creditLineService.release(context.getLoanContract().getLineId(), result.getPrincipal(),
+                        "还款释放", "REPAY", context.getRepayApply().getApplyNo());
+                }
+                context.getVariables().put("settled", context.getRepaySchedules().stream()
+                    .allMatch(schedule -> "PAID".equals(schedule.getBizStatus())));
+            } else if (CreditFlowChainExecutor.REPAY_DEDUCT_CHAIN.equals(chain)) {
+                context.getRepayApply().setPaymentTransNo("PAY-TEST");
+            }
+            return context;
+        });
     }
 
     @Test
@@ -227,7 +269,6 @@ class CreditLifecycleTest {
         contract.setLoanContractId(5L);
         contract.setLineId(3L);
         when(loanContractMapper.selectById(5L)).thenReturn(contract);
-        when(scheduleMapper.selectCount(any())).thenReturn(0L);
         repayApplyService.verify(4L);
         assertEquals("VERIFIED", repayApply.getBizStatus());
         assertEquals(LoanContractStatusEnum.SETTLED.getCode(), contract.getBizStatus());

@@ -2,6 +2,7 @@ package com.folypay.credit.core.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.folypay.credit.core.PaymentService;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -14,6 +15,7 @@ import java.math.BigDecimal;
  * @since 2026/12/12
  */
 @Service
+@Profile("!prod & !production")
 public class MockPaymentServiceImpl implements PaymentService {
 
     /**

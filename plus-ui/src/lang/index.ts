@@ -6,6 +6,8 @@ import zh_CN from '@/lang/zh_CN';
 import es_MX from '@/lang/es_MX';
 import shopZh from '@/shop/i18n/zh';
 import shopEn from '@/shop/i18n/en';
+import storeZh from '@/store/i18n/zh';
+import storeEn from '@/store/i18n/en';
 
 /**
  * 获取当前语言
@@ -28,8 +30,8 @@ const i18n = createI18n({
   fallbackLocale: LanguageEnum.en_US,
   messages: {
     // 商城文案以独立命名空间挂到各语言下,不改动后台原有的语言文件
-    zh_CN: { ...zh_CN, shop: shopZh },
-    en_US: { ...en_US, shop: shopEn },
+    zh_CN: { ...zh_CN, shop: shopZh, storeWorkbench: storeZh },
+    en_US: { ...en_US, shop: shopEn, storeWorkbench: storeEn },
     es_MX: es_MX
   }
 });

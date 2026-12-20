@@ -5,7 +5,7 @@ import com.yomahub.liteflow.core.NodeComponent;
 import com.folypay.credit.liteflow.CreditFlowContext;
 
 /**
- * 征信查询(Buro de Credito, 模拟返回评分)
+ * 固定本次进件已提供的征信评分快照，不提供默认评分
  *
  * @author xiongdun
  * @since 2026/12/12
@@ -22,7 +22,9 @@ public class BuroComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        context.getVariables().put("buroScore", 650);
+        if (context.getCreditApply() != null) {
+            context.getVariables().put("buroScore", context.getCreditApply().getBuroScore());
+        }
     }
 
 }

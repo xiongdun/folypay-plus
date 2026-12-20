@@ -1,7 +1,6 @@
 package com.folypay.risk.core.decision;
 
 import com.folypay.common.core.exception.ServiceException;
-import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -10,9 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 可重复的风险评分、等级、原因码、额度和定价纯计算。
+ * 显式离线测试使用的固定评分、等级、原因码、额度和定价纯计算，不得注册为生产策略执行器。
  */
-@Component
 public class RiskAssessmentCalculator {
 
     private static final BigDecimal MAX_SCORE = new BigDecimal("1000");

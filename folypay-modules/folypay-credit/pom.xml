@@ -127,6 +127,32 @@
             <artifactId>folypay-api-risk</artifactId>
         </dependency>
 
+        <!-- FolyPay Api Mall (分期授信/用信结果回写商城) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-mall</artifactId>
+        </dependency>
+
+        <!-- 身份供应商调用所需的受控证据读取/保存契约 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-resource</artifactId>
+        </dependency>
+
+        <!-- mall/credit 真实服务离线故障集成验收，仅测试作用域 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-mall</artifactId>
+            <version>${revision}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <build>

@@ -272,3 +272,7 @@ seata:
       namespace: ef5c3a33-ec64-43f9-b148-8d23d1e5f727
   # 关闭自动代理
   enable-auto-data-source-proxy: false
+
+# 外部集成公共配置；只保存公网基址，不包含具体回调路径或供应商凭证
+integration:
+  public-gateway-base-url: ${INTEGRATION_PUBLIC_GATEWAY_BASE_URL:}

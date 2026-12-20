@@ -187,6 +187,10 @@ class DubboRiskServiceImplTest {
         response.setProcessStatus("SUCCESS");
         response.setRiskResult("REJECT");
         response.setFinalFlag(true);
+        response.setSupplementItems(List.of("INCOME", "IDENTITY"));
+        response.setSupplementDeadline(LocalDateTime.of(2026, 12, 20, 12, 0));
+        response.setDueTime(LocalDateTime.of(2026, 12, 20, 10, 0));
+        response.setReviewStatus("WAITING_SUPPLEMENT");
         when(remoteRiskService.getDecision("CREDIT", "CA11")).thenReturn(response);
 
         RiskResult result = riskService.getDecision("CREDIT", "CA11");
@@ -195,6 +199,10 @@ class DubboRiskServiceImplTest {
         assertEquals(77L, result.getDecisionId());
         assertEquals("REJECT", result.getRiskResult());
         assertTrue(result.getFinalFlag());
+        assertEquals(List.of("INCOME", "IDENTITY"), result.getSupplementItems());
+        assertEquals(LocalDateTime.of(2026, 12, 20, 12, 0), result.getSupplementDeadline());
+        assertEquals(LocalDateTime.of(2026, 12, 20, 10, 0), result.getDueTime());
+        assertEquals("WAITING_SUPPLEMENT", result.getReviewStatus());
     }
 
     @Test

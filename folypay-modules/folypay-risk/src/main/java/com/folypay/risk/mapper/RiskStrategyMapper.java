@@ -18,6 +18,14 @@ public interface RiskStrategyMapper extends BaseMapperPlus<RiskStrategy, RiskStr
             .build());
     }
 
+    /** 按场景查询唯一启用的在线策略主档 */
+    default RiskStrategy selectEnabledByScene(String sceneCode) {
+        return selectOne(QueryBuilder.lambda(RiskStrategy.class)
+            .eq(RiskStrategy::getSceneCode, sceneCode)
+            .eq(RiskStrategy::getStrategyStatus, "ENABLED")
+            .build());
+    }
+
     /** 以当前发布指针为乐观条件切换冠军，避免并发发布相互覆盖 */
     default boolean compareAndSwitchChampion(Long strategyId, Long expectedReleaseId,
                                              Long newReleaseId, String versionNo) {

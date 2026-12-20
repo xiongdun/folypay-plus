@@ -1,0 +1,8 @@
+package com.folypay.mall.store.mapper;
+
+import com.folypay.common.mybatis.core.mapper.BaseMapperPlus;
+import com.folypay.mall.store.domain.StoreEmployeeStore;
+
+/** 员工门店授权数据层。 */
+public interface StoreEmployeeStoreMapper extends BaseMapperPlus<StoreEmployeeStore, StoreEmployeeStore> {
+}

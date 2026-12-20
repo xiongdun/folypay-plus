@@ -56,6 +56,30 @@ public class BizStatusLogVo implements Serializable {
      */
     private String toStatus;
 
+    /** 变更前过程状态 */
+    private String fromProcessStatus;
+
+    /** 变更后过程状态 */
+    private String toProcessStatus;
+
+    /** 变更前业务状态 */
+    private String fromBizStatus;
+
+    /** 变更后业务状态 */
+    private String toBizStatus;
+
+    /** 业务动作 */
+    private String action;
+
+    /** 关联风险决策号 */
+    private Long riskDecisionId;
+
+    /** 关联事件或回写编号 */
+    private String eventId;
+
+    /** 业务事实发生时间 */
+    private LocalDateTime occurredTime;
+
     /**
      * 变更原因
      */

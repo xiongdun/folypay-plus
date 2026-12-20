@@ -20,7 +20,9 @@
       <div class="shop-header__search">
         <el-input v-model="keyword" :placeholder="t('shop.common.searchPlaceholder')" clearable @keyup.enter="handleSearch">
           <template #suffix>
-            <el-icon class="shop-header__search-icon" @click="handleSearch"><Search /></el-icon>
+            <button type="button" class="shop-header__search-btn shop-tap" :aria-label="t('shop.common.searchPlaceholder')" @click="handleSearch">
+              <el-icon><Search /></el-icon>
+            </button>
           </template>
         </el-input>
       </div>
@@ -131,7 +133,14 @@ watch(
     }
   }
 
-  &__search-icon {
+  &__search-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--shop-touch-min-height);
+    padding: 0;
+    border: 0;
+    background: transparent;
     cursor: pointer;
     color: var(--shop-color-text-sub);
   }

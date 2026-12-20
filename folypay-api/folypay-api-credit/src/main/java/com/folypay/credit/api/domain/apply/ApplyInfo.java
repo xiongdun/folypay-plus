@@ -46,4 +46,29 @@ public class ApplyInfo implements Serializable {
      */
     private String purpose;
 
+    /**
+     * 首付金额(分期场景, 申请额度 = 商品价格 - 首付)
+     */
+    private BigDecimal downPayment;
+
+    /**
+     * 商品价格(分期场景, 含增值税)
+     */
+    private BigDecimal goodsPrice;
+
+    /**
+     * 关联商品ID(分期场景)
+     */
+    private Long goodsId;
+
+    /**
+     * 关联商品名称快照(分期场景)
+     */
+    private String goodsName;
+
+    /**
+     * 商城订单编号(分期场景, 作为幂等依据)
+     */
+    private String mallOrderNo;
+
 }

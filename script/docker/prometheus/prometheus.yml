@@ -47,7 +47,7 @@ scrape_configs:
       username: ruoyi
       password: 123456
     http_sd_configs:
-      - url: 'http://127.0.0.1:9100/actuator/prometheus/sd'
+      - url: 'http://127.0.0.1:9280/actuator/prometheus/sd'
         # monitor 监控的账号密码
         basic_auth:
           username: ruoyi

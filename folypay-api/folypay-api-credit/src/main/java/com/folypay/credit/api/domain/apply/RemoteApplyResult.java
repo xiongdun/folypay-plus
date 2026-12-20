@@ -32,6 +32,9 @@ public class RemoteApplyResult implements Serializable {
      */
     private Long customerId;
 
+    /** 分期正式提交稳定请求号；首次创建进件时为空。 */
+    private String requestId;
+
     /**
      * 受理状态(ACCEPTED已受理 DUPLICATE重复进件)
      */

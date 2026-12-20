@@ -1,0 +1,210 @@
+export type StoreId = string | number;
+
+export interface StoreEmployee {
+  employeeId: StoreId;
+  employeeName: string;
+}
+
+export interface StoreOption {
+  storeId: StoreId;
+  storeName: string;
+  status?: 'ENABLED' | 'DISABLED';
+}
+
+export interface StoreLoginResult {
+  loginContext: string;
+  expiresIn: number;
+  employeeId: StoreId;
+  employeeName: string;
+  stores: StoreOption[];
+  selectionRequired: boolean;
+}
+
+export interface StoreLoginContext {
+  loginContext: string;
+  expiresIn: number;
+  employee: StoreEmployee;
+  stores: StoreOption[];
+  issuedAt: number;
+}
+
+export interface StoreSession {
+  accessToken: string;
+  expireIn: number;
+  employeeId: StoreId;
+  storeId: StoreId;
+  clientType: 'STORE_PC';
+}
+
+export interface StoreLoginCommand {
+  username: string;
+  password: string;
+}
+
+export interface StoreSelectCommand {
+  loginContext: string;
+  storeId: StoreId;
+  clientId: string;
+}
+
+export interface StoreOrderCommand {
+  requestId: string;
+  goodsId: StoreId;
+  quantity: number;
+  customerName: string;
+  customerPhone: string;
+  documentType: string;
+  documentNumber: string;
+  downPayment: number;
+  installmentTerm: number;
+  vin: string;
+}
+
+/** 与 StoreWorkbenchModels.OrderSummary 一致；列表和建单均返回该摘要。 */
+export interface StoreOrderSummary {
+  orderId: StoreId;
+  orderNo: string;
+  status: string;
+  customerName: string;
+  customerPhone: string;
+  storeId: StoreId;
+  employeeId: StoreId;
+  source: string;
+  vin: string;
+  loanRequestId?: string;
+  billNo?: string;
+  createTime: string;
+}
+
+export type StoreProgressStep = 'CREATED' | 'READY' | 'DELIVERY' | 'DISBURSEMENT' | 'REPAYMENT' | 'CANCELLED' | 'REJECTED' | 'UNKNOWN';
+
+export interface StoreTimelineItem {
+  eventId: string;
+  step: StoreProgressStep;
+  status: string;
+  occurredAt: string;
+  version: number;
+  reached: boolean;
+  description?: string;
+}
+
+export interface StoreTimelineEntry {
+  code: string;
+  label: string;
+  rank: number;
+  reached: boolean;
+  occurredAt?: string;
+}
+
+export interface StoreTimelineResponse {
+  orderNo: string;
+  currentStatus: string;
+  currentRank: number;
+  entries: StoreTimelineEntry[];
+}
+
+export type EvidenceImageCode = 'VIN' | 'STAMP' | 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
+
+/** 与 RemoteStoreEvidenceFile 一致，不包含永久 URL。 */
+export interface StoreEvidenceFile {
+  resourceRef: string;
+  sha256: string;
+  evidenceType: EvidenceImageCode;
+  size: number;
+}
+
+export interface EvidenceDraft {
+  orderNo: string;
+  vin: string;
+  images: Partial<Record<EvidenceImageCode, string>>;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  authorizationConfirmed: boolean;
+  version: number;
+  previousVersion?: number;
+  status?: 'DRAFT' | 'LOCKED' | 'CORRECTION';
+  correctionReason?: string;
+}
+
+export interface DeliveryCheck {
+  canDeliver: boolean;
+  missingItems: string[];
+  blockers: string[];
+  confirmationToken?: string;
+  evidenceVersion?: number;
+}
+
+export type DeliveryStatus = 'PENDING' | 'ACCEPTED' | 'CONFIRMED' | 'PROCESSING' | 'SUCCESS' | 'FAILED' | 'UNKNOWN';
+
+export interface StoreDelivery {
+  orderNo: string;
+  deliveryRequestId: string;
+  status: DeliveryStatus;
+  evidenceVersion?: number;
+  loanRequestId?: string;
+  billNo?: string;
+  recoveryReason?: string;
+}
+
+/** 页面投影；原始字段来自 OrderSummary，进度只来自 TimelineResponse。 */
+export interface StoreOrder extends StoreOrderSummary {
+  currentStep: StoreProgressStep;
+  version: number;
+  timeline: StoreTimelineItem[];
+  evidence?: EvidenceDraft;
+  deliveryCheck?: DeliveryCheck;
+  delivery?: StoreDelivery;
+}
+
+export interface StoreOrderQuery {
+  status?: string;
+  orderNo?: string;
+  pickupOnly?: boolean;
+  customer?: string;
+  beginTime?: string;
+  endTime?: string;
+}
+
+export interface StoreOverview {
+  totalOrders: number;
+  pendingCredit: number;
+  readyToDeliver: number;
+  disbursing: number;
+  repaying: number;
+}
+
+export type UploadTicketStatus = 'NONE' | 'NEW' | 'ACTIVE' | 'USED' | 'EXPIRED' | 'REVOKED';
+
+export interface UploadTicket {
+  orderNo: string;
+  ticket: string;
+  status: UploadTicketStatus;
+  generation: number;
+  expiresAt: string;
+  usedAt?: string;
+  revokedAt?: string;
+}
+
+export interface UploadSession {
+  uploadSession: string;
+  orderNo: string;
+  expiresAt: string;
+  evidence: EvidenceDraft;
+}
+
+export interface EvidenceSaveCommand {
+  orderNo: string;
+  expectedVersion: number;
+  vin: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  authorizationConfirmed: boolean;
+  images: Partial<Record<EvidenceImageCode, string>>;
+  correctionReason?: string;
+}
+
+export interface DeliveryCommand {
+  deliveryRequestId: string;
+  evidenceVersion: number;
+  confirmationToken: string;
+}

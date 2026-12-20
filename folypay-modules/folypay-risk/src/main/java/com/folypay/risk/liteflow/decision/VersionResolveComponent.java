@@ -22,7 +22,7 @@ public class VersionResolveComponent extends NodeComponent {
 
     /** 执行版本固定节点。 */
     public void execute(DecisionContext context) {
-        context.setVersion(versionResolver.resolve(context.getRequest().getContextSnapshot()));
+        context.setVersion(versionResolver.resolve(context));
         context.recordStep("versionResolve");
     }
 }

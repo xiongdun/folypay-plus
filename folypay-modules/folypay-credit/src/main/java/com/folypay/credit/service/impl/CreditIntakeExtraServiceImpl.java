@@ -1,5 +1,6 @@
 package com.folypay.credit.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.ContactInfo;
@@ -72,6 +73,19 @@ public class CreditIntakeExtraServiceImpl implements ICreditIntakeExtraService {
         saveContacts(message.getContacts(), applyId, customerId, basic);
         saveGuarantors(message.getGuarantors(), applyId, customerId, basic);
         saveFinances(message.getFinances(), applyId, customerId, basic);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void replaceExtras(RemoteApplyMessage message, Long applyId, Long customerId) {
+        consentService.deleteByApplyId(applyId);
+        contactMapper.delete(Wrappers.lambdaQuery(CreditCustomerContact.class)
+            .eq(CreditCustomerContact::getApplyId, applyId));
+        guarantorMapper.delete(Wrappers.lambdaQuery(CreditCustomerGuarantor.class)
+            .eq(CreditCustomerGuarantor::getApplyId, applyId));
+        financeMapper.delete(Wrappers.lambdaQuery(CreditCustomerFinance.class)
+            .eq(CreditCustomerFinance::getApplyId, applyId));
+        saveExtras(message, applyId, customerId);
     }
 
     /**

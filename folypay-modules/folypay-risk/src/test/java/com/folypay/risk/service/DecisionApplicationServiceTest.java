@@ -201,6 +201,32 @@ class DecisionApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("结果查询装配补件只读投影且不增加决策写入")
+    void shouldAttachReadOnlySupplementProjectionOnGetDecision() {
+        InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        DecisionApplicationService application = fixture.applicationService(fixture.realChain);
+        RiskSupplementProjectionService projection = org.mockito.Mockito.mock(RiskSupplementProjectionService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "supplementProjectionService", projection);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            RemoteRiskDecisionVo response = invocation.getArgument(0);
+            response.setSupplementItems(List.of("INCOME"));
+            response.setDueTime(java.time.LocalDateTime.of(2026, 12, 20, 12, 0));
+            response.setReviewStatus("WAITING_SUPPLEMENT");
+            return null;
+        }).when(projection).fill(org.mockito.ArgumentMatchers.any());
+        application.evaluate(DecisionTestFixture.request("REQ-SUPPLEMENT-PROJECTION"));
+
+        RemoteRiskDecisionVo response = application.getDecision("CREDIT", "REQ-SUPPLEMENT-PROJECTION");
+
+        assertEquals(List.of("INCOME"), response.getSupplementItems());
+        assertEquals("WAITING_SUPPLEMENT", response.getReviewStatus());
+        org.mockito.Mockito.verify(projection).fill(org.mockito.ArgumentMatchers.any());
+        assertEquals(1, store.decisionCount());
+        assertEquals(1, store.finalWrites());
+    }
+
+    @Test
     @DisplayName("活跃处理中请求直接返回进度，超时处理中主体允许原键恢复")
     void shouldReturnActiveProgressAndRecoverStaleProcessing() {
         InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();

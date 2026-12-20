@@ -23,10 +23,13 @@ import com.folypay.credit.domain.vo.RepayApplyVo;
 import com.folypay.credit.enums.LoanContractStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
 import com.folypay.credit.enums.RepayScheduleStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IRepayApplyService;
@@ -36,8 +39,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 还款申请 服务层实现
@@ -56,6 +61,8 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
     private final ICreditLineService lineService;
     private final WriteOffEngine writeOffEngine;
     private final ICreditOutboxEventService outboxEventService;
+    private final CreditFlowChainExecutor flowChainExecutor;
+    private final IBizStatusLogService bizStatusLogService;
 
     /**
      * select page apply list
@@ -108,6 +115,9 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
         apply.setBizStatus("TO_VERIFY");
         applyMapper.insert(apply);
+        bizStatusLogService.recordTransition("REPAY", apply.getRepayApplyId(), apply.getApplyNo(),
+            null, apply.getProcessStatus(), null, apply.getBizStatus(),
+            "REPAY_INTAKE", "system", null, apply.getPartnerReqNo());
     }
 
     /**
@@ -117,15 +127,24 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
      * @since 2026/12/12
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deduct(Long repayApplyId) {
         RepayApply apply = applyMapper.selectById(repayApplyId);
         if (apply == null) {
             throw new ServiceException("还款申请不存在");
         }
-        // 模拟支付通道扣款成功: 流程成功, 业务仍为待核销(扣款成功不等于已入账)
+        CreditFlowContext flowContext = new CreditFlowContext();
+        flowContext.setBizType("REPAY_DEDUCT");
+        flowContext.setBizId(apply.getRepayApplyId());
+        flowContext.setBizNo(apply.getApplyNo());
+        flowContext.setRepayApply(apply);
+        flowChainExecutor.execute(CreditFlowChainExecutor.REPAY_DEDUCT_CHAIN, flowContext);
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
+        // 支付通道返回成功后仅推进扣款流程，业务仍待核销
         apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
         apply.setBizStatus("TO_VERIFY");
-        applyMapper.updateById(apply);
+        updateApply(apply, fromProcess, fromBiz, "REPAY_DEDUCT_SUCCESS");
     }
 
     /**
@@ -153,9 +172,30 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
             .in(RepaySchedule::getBizStatus, Arrays.asList("NOT_DUE", "DUE", "PARTIAL", "OVERDUE"))
             .orderByAsc(RepaySchedule::getPeriod)
             .build());
-        // 2. 核销(顺序冲抵 + 更新计划)
-        WriteOffResult result = writeOffEngine.writeOff(schedules, apply.getRepayAmount());
-        schedules.forEach(scheduleMapper::updateById);
+        // 2. 实际执行核销、额度释放和结清判定链，节点异常不会按成功继续
+        LoanContract contract = loanContractMapper.selectById(apply.getLoanContractId());
+        Map<RepaySchedule, String> beforeScheduleStatuses = new IdentityHashMap<>();
+        schedules.forEach(schedule -> beforeScheduleStatuses.put(schedule, schedule.getBizStatus()));
+        CreditFlowContext flowContext = new CreditFlowContext();
+        flowContext.setBizType("REPAY");
+        flowContext.setBizId(apply.getRepayApplyId());
+        flowContext.setBizNo(apply.getApplyNo());
+        flowContext.setRepayApply(apply);
+        flowContext.setRepaySchedules(schedules);
+        flowContext.setLoanContract(contract);
+        flowChainExecutor.execute(CreditFlowChainExecutor.REPAY_CHAIN, flowContext);
+        if (!(flowContext.getResult() instanceof WriteOffResult result)) {
+            throw new ServiceException("还款链未生成有效核销结果");
+        }
+        schedules.forEach(schedule -> {
+            scheduleMapper.updateById(schedule);
+            String before = beforeScheduleStatuses.get(schedule);
+            if (!Objects.equals(before, schedule.getBizStatus())) {
+                bizStatusLogService.recordTransition("REPAY_SCHEDULE", schedule.getScheduleId(),
+                    apply.getApplyNo() + "-" + schedule.getPeriod(), null, null, before, schedule.getBizStatus(),
+                    "REPAY_WRITE_OFF", "system", null, apply.getPaymentTransNo());
+            }
+        });
         // 3. 生成还款流水(核销明细)
         RepayRecord record = new RepayRecord();
         record.setRepayApplyId(apply.getRepayApplyId());
@@ -170,34 +210,41 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         record.setTaxAmount(result.getTax());
         record.setOverdueAmount(result.getOverdue());
         record.setPayChannel(apply.getPayChannel());
-        record.setTransNo("SIM" + IdWorker.getId());
+        record.setTransNo(apply.getPaymentTransNo());
         record.setRepayTime(LocalDateTime.now());
         record.setBizStatus("SUCCESS");
         recordMapper.insert(record);
-        // 4. 循环额度恢复(按核销本金)
-        LoanContract contract = loanContractMapper.selectById(apply.getLoanContractId());
-        if (contract != null && result.getPrincipal().compareTo(BigDecimal.ZERO) > 0) {
-            lineService.release(contract.getLineId(), result.getPrincipal(), "还款释放", "REPAY", apply.getApplyNo());
-        }
+        bizStatusLogService.recordTransition("REPAY_RECORD", record.getRecordId(), apply.getApplyNo(),
+            null, null, null, record.getBizStatus(), "REPAY_WRITE_OFF", "system", null, apply.getPaymentTransNo());
+        // 4. 额度释放已在repay_chain按核销本金执行
         // 5. 全部期次还清则借据结清
-        Long unpaidCount = scheduleMapper.selectCount(QueryBuilder.lambda(RepaySchedule.class)
-            .eq(RepaySchedule::getLoanContractId, apply.getLoanContractId())
-            .ne(RepaySchedule::getBizStatus, RepayScheduleStatusEnum.PAID.getCode())
-            .build());
-        if (unpaidCount != null && unpaidCount == 0 && contract != null) {
+        if (Boolean.TRUE.equals(flowContext.getVariables().get("settled")) && contract != null) {
+            String contractFrom = contract.getBizStatus();
             contract.setBizStatus(LoanContractStatusEnum.SETTLED.getCode());
             contract.setSettleTime(LocalDateTime.now());
             loanContractMapper.updateById(contract);
+            bizStatusLogService.recordTransition("LOAN_CONTRACT", contract.getLoanContractId(), contract.getBillNo(),
+                contract.getProcessStatus(), contract.getProcessStatus(), contractFrom, contract.getBizStatus(),
+                "LOAN_SETTLED", "system", null, apply.getPaymentTransNo());
         }
         // 6. 更新还款申请为已核销
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
         apply.setBizStatus("VERIFIED");
         apply.setVerifyTime(LocalDateTime.now());
-        applyMapper.updateById(apply);
+        updateApply(apply, fromProcess, fromBiz, "REPAY_VERIFY_SUCCESS");
         // 7. 核销及结清事件与账务在同一本地事务写入，事务回滚时不会产生虚假行为
         outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.repaymentVerified(apply, contract, schedules, result));
         if (contract != null && LoanContractStatusEnum.SETTLED.getCode().equals(contract.getBizStatus())) {
             outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.settled(contract));
         }
+    }
+
+    private void updateApply(RepayApply apply, String fromProcess, String fromBiz, String action) {
+        applyMapper.updateById(apply);
+        bizStatusLogService.recordTransition("REPAY", apply.getRepayApplyId(), apply.getApplyNo(),
+            fromProcess, apply.getProcessStatus(), fromBiz, apply.getBizStatus(),
+            action, "system", null, apply.getPaymentTransNo());
     }
 
 }

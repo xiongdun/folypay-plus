@@ -50,4 +50,24 @@ class RiskClientModeConfigurationTest {
             assertThat(context).doesNotHaveBean(RiskService.class));
     }
 
+    @Test
+    void testMockModeIsAllowedForDevAndTestProfiles() {
+        for (String profile : new String[]{"dev", "test"}) {
+            contextRunner.withInitializer(context -> context.getEnvironment().setActiveProfiles(profile))
+                .withPropertyValues("risk.client.mode=mock").run(context -> {
+                    assertThat(context).hasSingleBean(MockRiskServiceImpl.class);
+                    assertThat(context).doesNotHaveBean(DubboRiskServiceImpl.class);
+                });
+        }
+    }
+
+    @Test
+    void testProductionProfilesRejectMock() {
+        for (String profile : new String[]{"prod", "production"}) {
+            contextRunner.withInitializer(context -> context.getEnvironment().setActiveProfiles(profile))
+                .withPropertyValues("risk.client.mode=mock").run(context ->
+                    assertThat(context).doesNotHaveBean(RiskService.class));
+        }
+    }
+
 }

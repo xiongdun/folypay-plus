@@ -1,0 +1,135 @@
+package com.folypay.resource.service;
+
+import cn.hutool.crypto.digest.DigestUtil;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.credit.api.RemoteCreditService;
+import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
+import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
+import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
+import com.folypay.resource.api.domain.RemoteInstallmentFile;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
+
+/** 客户影像归属、格式、加密和无永久URL回归。 */
+class AppInstallmentFileServiceTest {
+
+    private RemoteCreditService remoteCreditService;
+    private RemoteCreditJourneyVo journey;
+    private CapturingFileService service;
+
+    @BeforeEach
+    void setUp() {
+        remoteCreditService = Mockito.mock(RemoteCreditService.class);
+        service = new CapturingFileService();
+        ReflectionTestUtils.setField(service, "remoteCreditService", remoteCreditService);
+        ReflectionTestUtils.setField(service, "encryptionKey", "0123456789abcdef");
+        journey = new RemoteCreditJourneyVo();
+        journey.setMallOrderNo("MO1");
+        journey.setCustomerId(100L);
+        when(remoteCreditService.getInstallmentJourney("MO1", 100L)).thenReturn(journey);
+    }
+
+    @Test
+    void validImageIsEncryptedAndReturnsOnlyControlledReferenceAndHashes() {
+        byte[] png = png();
+        MockMultipartFile file = new MockMultipartFile("file", "ine.png", "image/png", png);
+        RemoteInstallmentFile result = service.upload(file, "MO1", 100L, "DOCUMENT_FRONT", null);
+
+        assertTrue(result.getEvidenceResourceRef().startsWith("oss://credit/identity/100/MO1/"));
+        assertFalse(result.getEvidenceResourceRef().startsWith("http"));
+        assertEquals(DigestUtil.sha256Hex(png), result.getEvidenceSha256());
+        assertTrue(result.getDocumentHash().matches("[0-9a-f]{64}"));
+        assertEquals(png.length, result.getSize());
+        assertNotEquals(DigestUtil.sha256Hex(png), DigestUtil.sha256Hex(service.stored));
+        assertFalse(Arrays.equals(png, service.stored));
+        assertFalse(result.toString().contains("http"));
+    }
+
+    @Test
+    void supplementEvidenceUsesDedicatedControlledPrefix() {
+        RemoteCreditJourneyVo journey = new RemoteCreditJourneyVo();
+        journey.setMallOrderNo("MO1");
+        journey.setCustomerId(100L);
+        RemoteInstallmentSupplementVo supplement = new RemoteInstallmentSupplementVo();
+        supplement.setItemCode("INCOME");
+        journey.setRequiredSupplements(java.util.List.of(supplement));
+        when(remoteCreditService.getInstallmentJourney("MO1", 100L)).thenReturn(journey);
+        RemoteInstallmentFile result = service.upload(new MockMultipartFile("file", "income.png", "image/png", png()),
+            "MO1", 100L, "INCOME_DOCUMENT", null);
+        assertTrue(result.getEvidenceResourceRef().startsWith("oss://credit/supplement/100/MO1/"));
+        assertEquals("INCOME_DOCUMENT", result.getEvidenceType());
+    }
+
+    @Test
+    void crossCustomerOwnershipAndFakeImageAreRejectedBeforeStorage() {
+        assertThrows(ServiceException.class,
+            () -> service.upload(new MockMultipartFile("file", png()), "MO1", 200L, "DOCUMENT_FRONT", null));
+        assertThrows(ServiceException.class, () -> service.upload(new MockMultipartFile("file", "x.png", "image/png",
+            "not-an-image".getBytes(StandardCharsets.UTF_8)), "MO1", 100L, "DOCUMENT_FRONT", null));
+        assertEquals(0, service.storeCalls);
+    }
+
+    @Test
+    void supplementTypesUseExplicitControlledAreaAndRequireActiveSupplement() {
+        assertThrows(ServiceException.class,
+            () -> service.upload(new MockMultipartFile("file", png()), "MO1", 100L, "INCOME_DOCUMENT", null));
+        RemoteInstallmentSupplementVo supplement = new RemoteInstallmentSupplementVo();
+        supplement.setItemCode("INCOME");
+        journey.setRequiredSupplements(List.of(supplement));
+        List<String> types = List.of("INCOME_DOCUMENT", "IDENTITY_DOCUMENT", "ADDRESS_DOCUMENT",
+            "EMPLOYMENT_DOCUMENT", "OTHER_SUPPLEMENT");
+
+        for (String type : types) {
+            RemoteInstallmentFile result = service.upload(new MockMultipartFile("file", png()), "MO1", 100L,
+                type, null);
+            assertTrue(result.getEvidenceResourceRef().startsWith("oss://credit/supplement/100/MO1/"));
+            assertEquals(type, result.getEvidenceType());
+        }
+        assertEquals(types.size(), service.storeCalls);
+        assertFalse(service.storedKey.contains("INCOME_DOCUMENT"));
+    }
+
+    @Test
+    void missingEncryptionKeyCannotStorePlaintext() {
+        ReflectionTestUtils.setField(service, "encryptionKey", "");
+        assertThrows(ServiceException.class,
+            () -> service.upload(new MockMultipartFile("file", png()), "MO1", 100L, "DOCUMENT_FRONT", null));
+        assertEquals(0, service.storeCalls);
+    }
+
+    private static byte[] png() {
+        byte[] signature = new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
+        byte[] content = "offline-image-content".getBytes(StandardCharsets.UTF_8);
+        byte[] result = Arrays.copyOf(signature, signature.length + content.length);
+        System.arraycopy(content, 0, result, signature.length, content.length);
+        return result;
+    }
+
+    static class CapturingFileService extends AppInstallmentFileService {
+        private byte[] stored;
+        private String storedKey;
+        private int storeCalls;
+
+        @Override
+        protected void store(String key, byte[] encrypted) {
+            this.storeCalls++;
+            this.storedKey = key;
+            this.stored = encrypted;
+        }
+    }
+}

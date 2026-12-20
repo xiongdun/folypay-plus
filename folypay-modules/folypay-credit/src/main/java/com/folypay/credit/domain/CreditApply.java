@@ -63,6 +63,26 @@ public class CreditApply extends BaseEntity {
     private String purpose;
 
     /**
+     * 首付金额(分期场景)
+     */
+    private BigDecimal downPayment;
+
+    /**
+     * 关联商品ID(分期场景)
+     */
+    private Long goodsId;
+
+    /**
+     * 关联商品名称快照(分期场景)
+     */
+    private String goodsName;
+
+    /**
+     * 商城订单编号(分期场景)
+     */
+    private String mallOrderNo;
+
+    /**
      * 进件渠道
      */
     private String applyChannel;
@@ -166,6 +186,21 @@ public class CreditApply extends BaseEntity {
      * 合作方请求流水号
      */
     private String partnerReqNo;
+
+    /**
+     * 取消请求编号(商城订单取消重试保持不变)
+     */
+    private String cancelRequestId;
+
+    /**
+     * 授信取消时间
+     */
+    private LocalDateTime cancelTime;
+
+    /**
+     * 授信取消原因
+     */
+    private String cancelReason;
 
     /**
      * 流程状态

@@ -10,9 +10,13 @@ import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.core.CreditRiskEventFactory;
 import com.folypay.credit.domain.CollectionRecord;
+import com.folypay.credit.domain.CreditOutboxEvent;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
 import com.folypay.credit.domain.vo.CollectionRecordVo;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CollectionRecordMapper;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICollectionRecordService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import org.springframework.stereotype.Service;
@@ -33,6 +37,8 @@ public class CollectionRecordServiceImpl extends ServiceImpl<CollectionRecordMap
 
     private final CollectionRecordMapper collectionRecordMapper;
     private final ICreditOutboxEventService outboxEventService;
+    private final CreditFlowChainExecutor flowChainExecutor;
+    private final IBizStatusLogService bizStatusLogService;
 
     /**
      * select page list
@@ -58,7 +64,16 @@ public class CollectionRecordServiceImpl extends ServiceImpl<CollectionRecordMap
     public Long insertRecord(CollectionRecordBo bo) {
         CollectionRecord record = MapstructUtils.convert(bo, CollectionRecord.class);
         collectionRecordMapper.insert(record);
-        outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.collectionResult(record));
+        CreditOutboxEvent outbox = outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.collectionResult(record));
+        CreditFlowContext flowContext = new CreditFlowContext();
+        flowContext.setBizType("POSTLOAN");
+        flowContext.setBizId(record.getRecordId());
+        flowContext.setBizNo(String.valueOf(record.getRecordId()));
+        flowContext.setResult(record.getRecordId());
+        flowChainExecutor.execute(CreditFlowChainExecutor.POSTLOAN_COLLECTION_CHAIN, flowContext);
+        bizStatusLogService.recordTransition("POSTLOAN", record.getRecordId(), String.valueOf(record.getRecordId()),
+            null, null, null, record.getCollectionResult(), "COLLECTION_RECORD", record.getCollector(), null,
+            outbox != null ? outbox.getEventId() : record.getRiskActionRequestId());
         return record.getRecordId();
     }
 

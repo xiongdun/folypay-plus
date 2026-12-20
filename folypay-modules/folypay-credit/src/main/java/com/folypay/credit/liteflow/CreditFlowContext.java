@@ -7,8 +7,11 @@ import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
+import com.folypay.credit.domain.RepayApply;
+import com.folypay.credit.domain.RepaySchedule;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -49,6 +52,15 @@ public class CreditFlowContext {
      * 用信合同(借据)
      */
     private LoanContract loanContract;
+
+    /** 还款申请 */
+    private RepayApply repayApply;
+
+    /** 当前逾期或核销期次 */
+    private RepaySchedule repaySchedule;
+
+    /** 本次核销期次，按期次升序 */
+    private List<RepaySchedule> repaySchedules;
 
     /**
      * 产品

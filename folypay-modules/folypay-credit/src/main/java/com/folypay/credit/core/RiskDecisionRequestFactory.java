@@ -67,12 +67,15 @@ public class RiskDecisionRequestFactory {
             throw new ServiceException("用信风险上下文不完整,必须存在授信合同、额度和产品");
         }
         CreditApply sourceApply = applyMapper.selectById(contract.getApplyId());
-        if (sourceApply == null || sourceApply.getBuroScore() == null) {
-            throw new ServiceException("用信风险上下文不完整,缺少原授信征信评分");
+        if (sourceApply == null || sourceApply.getBuroScore() == null && sourceApply.getRiskScore() == null) {
+            throw new ServiceException("用信风险上下文不完整,缺少原授信征信或风险评分");
         }
         RemoteRiskDecisionBo request = loanRequest(apply);
         Map<String, Object> snapshot = request.getContextSnapshot();
-        snapshot.put("baseScore", sourceApply.getBuroScore());
+        snapshot.put("baseScore", sourceApply.getBuroScore() != null
+            ? sourceApply.getBuroScore() : sourceApply.getRiskScore());
+        snapshot.put("buroScore", sourceApply.getBuroScore());
+        snapshot.put("creditRiskScore", sourceApply.getRiskScore());
         snapshot.put("baseRate", apply.getInterestRate() != null ? apply.getInterestRate() : product.getInterestRate());
         snapshot.put("riskPremium", BigDecimal.ZERO);
         snapshot.put("riskAmountLimit", line.getAvailableAmount());

@@ -39,6 +39,10 @@ public class DecisionApplicationService {
     @Autowired(required = false)
     private RiskOperationalMetrics operationalMetrics;
 
+    /** 离线测试未配置复审持久化时保持原决策摘要;生产容器必须提供补件只读投影。 */
+    @Autowired(required = false)
+    private RiskSupplementProjectionService supplementProjectionService;
+
     /**
      * 执行或恢复同一业务键的决策。
      *
@@ -106,6 +110,12 @@ public class DecisionApplicationService {
             }
             return responseMapper.toRemote(decisionService.queryEntityById(decision.getDecisionId()));
         } catch (ServiceException exception) {
+            if (isTimeout(exception) || isModelInvocationFailure(exception)) {
+                decisionService.failAttempt(decision.getDecisionId(), decision.getAttemptNo(),
+                    isTimeout(exception) ? "DECISION_TIMEOUT" : "DECISION_EXECUTION_ERROR",
+                    exception.getMessage(), context.elapsedMillis());
+                return responseMapper.toRemote(decisionService.queryEntityById(decision.getDecisionId()));
+            }
             boolean evidenceFailure = context.getExecutedSteps().contains("evidencePersist");
             decisionService.failAttempt(decision.getDecisionId(), decision.getAttemptNo(),
                 evidenceFailure ? "DECISION_EVIDENCE_ERROR" : "INVALID_DECISION_REQUEST",
@@ -132,7 +142,11 @@ public class DecisionApplicationService {
      */
     public RemoteRiskDecisionVo getDecision(String sceneCode, String requestId) {
         requestValidator.validateBusinessKey(sceneCode, requestId);
-        return responseMapper.toRemote(decisionService.queryByRequest(sceneCode, requestId));
+        RemoteRiskDecisionVo response = responseMapper.toRemote(decisionService.queryByRequest(sceneCode, requestId));
+        if (supplementProjectionService != null) {
+            supplementProjectionService.fill(response);
+        }
+        return response;
     }
 
     /** 查询内部决策实体，仅供 risk 内部复审编排使用。 */
@@ -187,6 +201,17 @@ public class DecisionApplicationService {
         while (current != null) {
             if (current instanceof TimeoutException
                 || current.getClass().getSimpleName().toLowerCase().contains("timeout")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private boolean isModelInvocationFailure(RuntimeException exception) {
+        Throwable current = exception;
+        while (current != null) {
+            if (current instanceof com.folypay.risk.core.model.ModelInvocationException) {
                 return true;
             }
             current = current.getCause();

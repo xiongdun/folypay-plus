@@ -34,7 +34,7 @@ liteflow:
 snail-job:
   enabled: true
   group: "folypay_group"
-  token: "SJ_cKqBTPzCsWA3VyuCfFoccmuIEGXjr5KT"
+  token: ${CREDIT_SNAIL_JOB_TOKEN:}
   server:
     server-name: folypay-snailjob-server
     host: 127.0.0.1
@@ -47,3 +47,40 @@ credit:
   risk:
     outbox-batch-size: 100
     reconcile-batch-size: 100
+  identity:
+    # 真实供应商未选择，不提供生产实现；非生产仅可显式设置mock，prod/production不会加载Mock
+    provider: ${CREDIT_IDENTITY_PROVIDER:}
+    required-verification-types: ${CREDIT_IDENTITY_REQUIRED_TYPES:OCR,LIVENESS,FACE_MATCH}
+    required-consent-type: ${CREDIT_IDENTITY_REQUIRED_CONSENT_TYPE:IDENTITY_VERIFICATION}
+    # 阈值必须显式配置，分数大于等于阈值才通过；阈值与版本随每次结果留痕
+    face-threshold: ${CREDIT_IDENTITY_FACE_THRESHOLD:}
+    liveness-threshold: ${CREDIT_IDENTITY_LIVENESS_THRESHOLD:}
+    threshold-version: ${CREDIT_IDENTITY_THRESHOLD_VERSION:}
+    # 影像/原始响应须由resource/common-oss加密保存；数据库只存受控引用、哈希和保留期限
+    evidence-url-ttl: ${CREDIT_IDENTITY_EVIDENCE_URL_TTL:300s}
+    evidence-retention: ${CREDIT_IDENTITY_EVIDENCE_RETENTION:720h}
+    mock:
+      # 默认处理中，不能因未配置模拟结果而自动认证成功
+      result: ${CREDIT_IDENTITY_MOCK_RESULT:PROCESSING}
+      score: ${CREDIT_IDENTITY_MOCK_SCORE:0.80}
+  behavior:
+    # 默认关闭采集；开启前必须同时具备有效授权和环境注入的加密、哈希密钥
+    collect-switches:
+      CONTACT_BOOK: ${CREDIT_BEHAVIOR_CONTACT_BOOK_ENABLED:false}
+      INSTALLED_APPS: ${CREDIT_BEHAVIOR_INSTALLED_APPS_ENABLED:false}
+      LOCATION_HISTORY: ${CREDIT_BEHAVIOR_LOCATION_HISTORY_ENABLED:false}
+      CALL_LOG: ${CREDIT_BEHAVIOR_CALL_LOG_ENABLED:false}
+    consent-types:
+      CONTACT_BOOK: CONTACT_BOOK
+      INSTALLED_APPS: INSTALLED_APPS
+      LOCATION_HISTORY: LOCATION_HISTORY
+      CALL_LOG: CALL_LOG
+    consent-methods:
+      CONTACT_BOOK: EXPRESS_WRITTEN
+      INSTALLED_APPS: EXPRESS_WRITTEN
+      LOCATION_HISTORY: EXPRESS_WRITTEN
+      CALL_LOG: EXPRESS_WRITTEN
+      SENSITIVE_DATA: EXPRESS_WRITTEN
+    file-encrypt-key: ${CREDIT_BEHAVIOR_FILE_ENCRYPT_KEY:}
+    hash-key: ${CREDIT_BEHAVIOR_HASH_KEY:}
+    hash-key-version: ${CREDIT_BEHAVIOR_HASH_KEY_VERSION:v1}

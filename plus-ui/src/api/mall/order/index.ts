@@ -35,6 +35,26 @@ export const completeOrder = (orderId: string | number) => {
 };
 
 /**
+ * 分期订单交付(触发或恢复同一用信请求)
+ */
+export const deliverOrder = (orderId: string | number) => {
+  return request({
+    url: '/mall/order/deliver/' + orderId,
+    method: 'post'
+  });
+};
+
+/**
+ * 主动对账放款处理中的分期订单
+ */
+export const reconcileOrder = (orderId: string | number) => {
+  return request({
+    url: '/mall/order/reconcile/' + orderId,
+    method: 'post'
+  });
+};
+
+/**
  * 订单取消
  */
 export const cancelOrder = (orderId: string | number, reason?: string) => {

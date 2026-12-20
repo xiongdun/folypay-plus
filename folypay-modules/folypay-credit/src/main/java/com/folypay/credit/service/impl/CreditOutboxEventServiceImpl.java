@@ -36,6 +36,12 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     implements ICreditOutboxEventService {
 
     public static final String EVENT_TYPE = "RISK_DECISION_REQUEST";
+    /** 商城分期授信结果回写事件 */
+    public static final String MALL_CREDIT_RESULT = "MALL_CREDIT_RESULT";
+    /** 商城分期用信结果回写事件 */
+    public static final String MALL_LOAN_RESULT = "MALL_LOAN_RESULT";
+    /** 商城回写事件统一场景编码 */
+    public static final String MALL_SCENE = "MALL_NOTIFY";
 
     private final CreditOutboxEventMapper outboxEventMapper;
     private final RiskDecisionRequestFactory requestFactory;
@@ -95,6 +101,32 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     }
 
     @Override
+    public CreditOutboxEvent enqueueMallNotify(String eventType, String orderNo, String eventKey, Object payload) {
+        String json = jsonMapper.writer()
+            .with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+            .writeValueAsString(payload);
+        LocalDateTime now = LocalDateTime.now();
+        CreditOutboxEvent event = new CreditOutboxEvent();
+        event.setEventId("MALL:" + orderNo + ":" + eventType + ":" + eventKey);
+        event.setEventType(eventType);
+        event.setAggregateType("MALL");
+        event.setAggregateId(orderNo);
+        event.setSceneCode(MALL_SCENE);
+        event.setRequestId(orderNo + ":" + eventKey);
+        event.setContextVersion("1");
+        event.setPayloadData(json);
+        event.setPayloadHash(EncryptUtils.encryptBySha256(json));
+        event.setPublishStatus("PENDING");
+        event.setRetryCount(0);
+        event.setMaxRetryCount(20);
+        event.setAvailableTime(now);
+        event.setNextRetryTime(now);
+        event.setVersion(0);
+        outboxEventMapper.insert(event);
+        return event;
+    }
+
+    @Override
     public CreditOutboxEvent queryById(Long outboxId) {
         return outboxEventMapper.selectById(outboxId);
     }
@@ -117,7 +149,20 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
         int limit = Math.max(1, Math.min(batchSize, 500));
         LocalDateTime now = LocalDateTime.now();
         return outboxEventMapper.selectList(Wrappers.<CreditOutboxEvent>lambdaQuery()
-            .ne(CreditOutboxEvent::getEventType, EVENT_TYPE)
+            .notIn(CreditOutboxEvent::getEventType, EVENT_TYPE, MALL_CREDIT_RESULT, MALL_LOAN_RESULT)
+            .in(CreditOutboxEvent::getPublishStatus, "PENDING", "PROCESSING", "RETRY")
+            .and(wrapper -> wrapper.isNull(CreditOutboxEvent::getNextRetryTime)
+                .or().le(CreditOutboxEvent::getNextRetryTime, now))
+            .orderByAsc(CreditOutboxEvent::getOutboxId)
+            .last("limit " + limit));
+    }
+
+    @Override
+    public List<CreditOutboxEvent> listPendingMall(int batchSize) {
+        int limit = Math.max(1, Math.min(batchSize, 500));
+        LocalDateTime now = LocalDateTime.now();
+        return outboxEventMapper.selectList(Wrappers.<CreditOutboxEvent>lambdaQuery()
+            .in(CreditOutboxEvent::getEventType, MALL_CREDIT_RESULT, MALL_LOAN_RESULT)
             .in(CreditOutboxEvent::getPublishStatus, "PENDING", "PROCESSING", "RETRY")
             .and(wrapper -> wrapper.isNull(CreditOutboxEvent::getNextRetryTime)
                 .or().le(CreditOutboxEvent::getNextRetryTime, now))

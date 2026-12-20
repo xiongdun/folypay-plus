@@ -24,4 +24,16 @@ public class RemoteCreditActionVo implements Serializable {
     private Long collectionRecordId;
     private String requestHash;
     private LocalDateTime finishedTime;
+    /** 合同修订回执可选字段。 */
+    private Long contractId;
+    private Integer previousContractVersion;
+    private Integer contractVersion;
+    private String contentResourceRef;
+    /** 补件提交回执可选字段。 */
+    private Long riskDecisionId;
+    private Long reassessmentDecisionId;
+    private String reassessmentRequestId;
+    private String itemCode;
+    private String riskResult;
+    private String reviewStatus;
 }

@@ -29,6 +29,9 @@ public interface ICreditOutboxEventService {
     /** 将贷后风险事件写入调用方的本地事务。 */
     CreditOutboxEvent enqueuePostloanEvent(RemoteRiskEventBo event);
 
+    /** 将分期授信/用信结果回写商城事件写入调用方的本地事务。 */
+    CreditOutboxEvent enqueueMallNotify(String eventType, String orderNo, String eventKey, Object payload);
+
     /** 按主键查询 Outbox。 */
     CreditOutboxEvent queryById(Long outboxId);
 
@@ -37,6 +40,9 @@ public interface ICreditOutboxEventService {
 
     /** 查询一个有限批次的待投递贷后事件。 */
     List<CreditOutboxEvent> listPendingPostloan(int batchSize);
+
+    /** 查询一个有限批次的待投递商城回写事件。 */
+    List<CreditOutboxEvent> listPendingMall(int batchSize);
 
     /** 独立事务标记开始投递，避免远程等待占用进件事务。 */
     void markProcessing(Long outboxId);

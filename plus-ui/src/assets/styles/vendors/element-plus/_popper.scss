@@ -39,12 +39,18 @@
 }
 
 .el-select-dropdown__item.hover,
-.el-select-dropdown__item:hover,
-.el-autocomplete-suggestion li:hover,
-.el-cascader-node:not(.is-disabled):hover,
 .el-cascader-node.in-active-path {
   background: var(--app-accent-soft);
   color: var(--app-accent-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .el-select-dropdown__item:hover,
+  .el-autocomplete-suggestion li:hover,
+  .el-cascader-node:not(.is-disabled):hover {
+    background: var(--app-accent-soft);
+    color: var(--app-accent-strong);
+  }
 }
 
 .el-select-dropdown__item.is-selected,

@@ -1,0 +1,56 @@
+package com.folypay.mall.domain.vo;
+
+import lombok.Data;
+
+import java.io.Serial;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 服务端驱动的客户分期旅程投影
+ *
+ * @author xiongdun
+ * @since 2026/12/19
+ */
+@Data
+public class AppInstallmentJourneyVo implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private String mallOrderNo;
+    private String creditApplyNo;
+    private String loanRequestId;
+    private String billNo;
+    private String orderStatus;
+    private String processStatus;
+    private String bizStatus;
+    private String riskStatus;
+    private String kycStatus;
+    /** AVAILABLE/DEGRADED;DEGRADED时currentStep为UNKNOWN */
+    private String creditAvailability;
+    private String currentStep;
+    private List<String> allowedActions = new ArrayList<>();
+    private List<String> requiredVerificationTypes = new ArrayList<>();
+    private List<AppInstallmentSupplementVo> requiredSupplements = new ArrayList<>();
+    private List<AppIdentityVerificationVo> verifications = new ArrayList<>();
+    private String planId;
+    private Integer planVersion;
+    private String planStatus;
+    private List<AppInstallmentPlanVo> availablePlans = new ArrayList<>();
+    private Long contractId;
+    private Integer contractVersion;
+    private String contractStatus;
+    /** 合同受控oss://引用,不是永久下载地址。 */
+    private String contentResourceRef;
+    /** 签约证据受控引用及其SHA-256来源均来自credit签署事实。 */
+    private String evidenceResourceRef;
+    private String evidenceSha256;
+    private LocalDateTime signedTime;
+    private String submissionRequestId;
+    private String submissionStatus;
+    private Long version;
+    private LocalDateTime queriedAt;
+}

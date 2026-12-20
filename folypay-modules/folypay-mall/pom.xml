@@ -49,6 +49,11 @@
 
         <dependency>
             <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-job</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.folypay</groupId>
             <artifactId>folypay-common-security</artifactId>
         </dependency>
 
@@ -85,10 +90,29 @@
             <artifactId>folypay-common-mybatis</artifactId>
         </dependency>
 
+        <!-- 客户草稿与原始进件报文字段加密 -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-common-encrypt</artifactId>
+        </dependency>
+
         <!-- FolyPay Api Mall -->
         <dependency>
             <groupId>com.folypay</groupId>
             <artifactId>folypay-api-mall</artifactId>
+        </dependency>
+
+        <!-- FolyPay Api Credit (分期下单授信/交付用信) -->
+        <dependency>
+            <groupId>com.folypay</groupId>
+            <artifactId>folypay-api-credit</artifactId>
+        </dependency>
+
+        <!-- 草稿唯一约束、乐观锁和订单隔离的离线集成测试 -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
         </dependency>
 
     </dependencies>

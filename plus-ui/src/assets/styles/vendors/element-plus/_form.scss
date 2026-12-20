@@ -51,8 +51,10 @@
     border-color 0.2s ease;
 }
 
-.el-button:not(.is-text):not(.is-link):hover {
-  box-shadow: var(--app-shadow-sm);
+@media (hover: hover) and (pointer: fine) {
+  .el-button:not(.is-text):not(.is-link):hover {
+    box-shadow: var(--app-shadow-sm);
+  }
 }
 
 .el-tag {

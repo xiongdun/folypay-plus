@@ -1,0 +1,175 @@
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+import { exchangeUploadTicket, getUploadEvidence, getUploadEvidenceFileUrl, saveUploadEvidence, uploadStoreEvidenceFile } from '@/store/api';
+import type { EvidenceDraft, EvidenceImageCode, StoreEvidenceFile } from '@/store/api/types';
+import { STORE_UPLOAD_SESSION_KEY } from '@/store/constants';
+import { emptyEvidenceDraft, hasEvidenceContent, normalizeEvidenceDraft, restoreEvidenceDraft, toEvidenceSaveCommand } from '@/store/utils/evidence';
+
+interface StoredUploadSession {
+  uploadSession: string;
+  orderNo: string;
+  expiresAt: string;
+  /** 已兑换 ticket 仅用于识别刷新与重新扫码，不能再次兑换。 */
+  sourceTicket?: string;
+}
+
+function readUploadSession(): StoredUploadSession | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const value = JSON.parse(sessionStorage.getItem(STORE_UPLOAD_SESSION_KEY) || 'null') as StoredUploadSession | null;
+    if (!value?.uploadSession || !value.orderNo || Date.parse(value.expiresAt) <= Date.now()) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function errorStatus(error: unknown): number | undefined {
+  const value = error as { status?: number; response?: { status?: number } };
+  return value?.status ?? value?.response?.status;
+}
+
+export const useStoreUpload = defineStore('store-public-upload', () => {
+  const stored = readUploadSession();
+  const uploadSession = ref(stored?.uploadSession || '');
+  const orderNo = ref(stored?.orderNo || '');
+  const expiresAt = ref(stored?.expiresAt || '');
+  const sourceTicket = ref(stored?.sourceTicket || '');
+  const draft = ref<EvidenceDraft>(emptyEvidenceDraft(stored?.orderNo || ''));
+  const imageUrls = ref<Partial<Record<EvidenceImageCode, string>>>({});
+  const busy = ref(false);
+  const errorCode = ref('');
+  const ready = computed(() => Boolean(uploadSession.value && orderNo.value && Date.parse(expiresAt.value) > Date.now()));
+
+  function clear(): void {
+    uploadSession.value = '';
+    orderNo.value = '';
+    expiresAt.value = '';
+    sourceTicket.value = '';
+    draft.value = emptyEvidenceDraft();
+    imageUrls.value = {};
+    errorCode.value = '';
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(STORE_UPLOAD_SESSION_KEY);
+  }
+
+  function fail(code: string): false {
+    if (['EXPIRED', 'UNAUTHORIZED', 'FORBIDDEN', 'TICKET_USED', 'TICKET_REVOKED', 'TICKET_EXPIRED'].includes(code)) clear();
+    errorCode.value = code;
+    return false;
+  }
+
+  function expire(): void {
+    clear();
+    errorCode.value = 'EXPIRED';
+  }
+
+  async function refreshImageUrls(): Promise<void> {
+    const entries = Object.entries(draft.value.images).filter((entry): entry is [EvidenceImageCode, string] => Boolean(entry[1]));
+    const results = await Promise.all(entries.map(async ([code, resourceRef]) => {
+      try {
+        return [code, (await getUploadEvidenceFileUrl(uploadSession.value, orderNo.value, resourceRef)).data] as const;
+      } catch {
+        return [code, ''] as const;
+      }
+    }));
+    imageUrls.value = Object.fromEntries(results.filter(([, url]) => Boolean(url)));
+  }
+
+  async function exchange(ticket: string): Promise<boolean> {
+    if (!ticket.trim() || busy.value) return false;
+    busy.value = true;
+    errorCode.value = '';
+    try {
+      const response = await exchangeUploadTicket(ticket.trim());
+      const session = response.data;
+      if (!session.uploadSession || !session.orderNo || session.evidence?.orderNo !== session.orderNo || Date.parse(session.expiresAt) <= Date.now()) return fail('INVALID_SESSION');
+      uploadSession.value = session.uploadSession;
+      orderNo.value = session.orderNo;
+      expiresAt.value = session.expiresAt;
+      sourceTicket.value = ticket.trim();
+      const serverDraft = normalizeEvidenceDraft(session.evidence);
+      draft.value = restoreEvidenceDraft(serverDraft, draft.value) || serverDraft;
+      if (typeof sessionStorage !== 'undefined') {
+        const value: StoredUploadSession = { uploadSession: uploadSession.value, orderNo: orderNo.value, expiresAt: expiresAt.value, sourceTicket: sourceTicket.value };
+        sessionStorage.setItem(STORE_UPLOAD_SESSION_KEY, JSON.stringify(value));
+      }
+      await refreshImageUrls();
+      return true;
+    } catch {
+      clear();
+      return fail('TICKET_REJECTED');
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function restore(): Promise<boolean> {
+    if (!ready.value || busy.value) return false;
+    busy.value = true;
+    errorCode.value = '';
+    try {
+      const response = await getUploadEvidence(uploadSession.value, orderNo.value);
+      if (response.data.orderNo !== orderNo.value) return fail('FORBIDDEN');
+      const local = draft.value;
+      const serverDraft = normalizeEvidenceDraft(response.data);
+      draft.value = restoreEvidenceDraft(serverDraft, local) || serverDraft;
+      await refreshImageUrls();
+      return true;
+    } catch (error) {
+      const status = errorStatus(error);
+      return fail(status === 401 ? 'EXPIRED' : status === 403 ? 'FORBIDDEN' : 'RESTORE_FAILED');
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function save(): Promise<boolean> {
+    if (!ready.value || busy.value || draft.value.orderNo !== orderNo.value) return false;
+    if (!hasEvidenceContent(draft.value)) {
+      errorCode.value = 'EMPTY_DRAFT';
+      return false;
+    }
+    busy.value = true;
+    errorCode.value = '';
+    try {
+      const response = await saveUploadEvidence(uploadSession.value, toEvidenceSaveCommand(draft.value));
+      if (response.data.orderNo !== orderNo.value) return fail('FORBIDDEN');
+      const serverDraft = normalizeEvidenceDraft(response.data);
+      draft.value = restoreEvidenceDraft(serverDraft, draft.value) || serverDraft;
+      return true;
+    } catch (error) {
+      const status = errorStatus(error);
+      return fail(status === 401 ? 'EXPIRED' : status === 403 ? 'FORBIDDEN' : 'SAVE_FAILED');
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function uploadImage(file: File, code: EvidenceImageCode): Promise<StoreEvidenceFile | null> {
+    if (!ready.value || busy.value) return null;
+    busy.value = true;
+    errorCode.value = '';
+    try {
+      const response = await uploadStoreEvidenceFile(uploadSession.value, file, code, orderNo.value);
+      const image = response.data;
+      if (!image.resourceRef || image.evidenceType !== code || !image.resourceRef.startsWith(`oss://store/evidence/${orderNo.value}/`)) {
+        errorCode.value = 'UPLOAD_FAILED';
+        return null;
+      }
+      draft.value.images = { ...draft.value.images, [code]: image.resourceRef };
+      return image;
+    } catch (error) {
+      const status = errorStatus(error);
+      if (status === 401 || status === 403) {
+        fail(status === 401 ? 'EXPIRED' : 'FORBIDDEN');
+        return null;
+      }
+      errorCode.value = 'UPLOAD_FAILED';
+      return null;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  return { uploadSession, orderNo, expiresAt, sourceTicket, draft, imageUrls, busy, ready, errorCode, exchange, restore, save, uploadImage, clear, expire };
+});

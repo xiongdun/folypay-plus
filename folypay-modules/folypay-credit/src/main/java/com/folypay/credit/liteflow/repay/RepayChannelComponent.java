@@ -22,7 +22,9 @@ public class RepayChannelComponent extends NodeComponent {
     @Override
     public void process() {
         CreditFlowContext context = getContextBean(CreditFlowContext.class);
-        context.getVariables().put("channelHandled", true);
+        if (context.getRepayApply() != null) {
+            context.getVariables().put("payChannel", context.getRepayApply().getPayChannel());
+        }
     }
 
 }

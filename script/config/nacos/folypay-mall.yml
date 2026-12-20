@@ -15,3 +15,81 @@ spring:
           url: ${datasource.mall.url}
           username: ${datasource.mall.username}
           password: ${datasource.mall.password}
+
+# 客户草稿与原始进件报文使用AES字段加密；密钥仅由部署环境注入，缺失时服务拒绝启动
+mybatis-encryptor:
+  enable: ${MALL_MYBATIS_ENCRYPTOR_ENABLE:true}
+  algorithm: AES
+  encode: BASE64
+  password: ${MALL_MYBATIS_ENCRYPT_PASSWORD:}
+
+# 商城分期配置；实际产品ID由部署环境注入，进件前校验为正数
+mall:
+  installment:
+    product-id: ${MALL_INSTALLMENT_PRODUCT_ID:}
+    # 仅开放新分期旅程和首次正式提交；默认关闭，在途查询与恢复不受回滚开关影响
+    journey:
+      enabled: ${MALL_INSTALLMENT_JOURNEY_ENABLED:false}
+    reconcile-batch-size: ${MALL_LOAN_RECONCILE_BATCH_SIZE:100}
+  store:
+    # INTERNAL 与 FOAL 员工适配共用 auth 门店会话，auth 不获取渠道密钥
+    employee-channel: ${MALL_STORE_EMPLOYEE_CHANNEL:INTERNAL}
+    ticket-ttl: ${MALL_STORE_TICKET_TTL:10m}
+    upload-session-ttl: ${MALL_STORE_UPLOAD_SESSION_TTL:30m}
+    reconcile-batch-size: ${MALL_STORE_RECONCILE_BATCH_SIZE:100}
+  # FOAL 配置必须按 config-version 成组发布/回滚；关闭新单后仍在途查单、Outbox 与对账。
+  integration:
+    foal:
+      enabled: ${FOAL_ENABLED:false}
+      new-orders-enabled: ${FOAL_NEW_ORDERS_ENABLED:false}
+      create-order-mock: ${FOAL_CREATE_ORDER_MOCK:false}
+      config-version: ${FOAL_CONFIG_VERSION:}
+      environment: ${FOAL_ENVIRONMENT:}
+      base-url: ${FOAL_BASE_URL:}
+      client-id: ${FOAL_CLIENT_ID:}
+      client-secret: ${FOAL_CLIENT_SECRET:}
+      connect-timeout: ${FOAL_CONNECT_TIMEOUT:10s}
+      read-timeout: ${FOAL_READ_TIMEOUT:30s}
+      oauth2:
+        client-id: ${FOAL_OAUTH2_CLIENT_ID:}
+        client-secret: ${FOAL_OAUTH2_CLIENT_SECRET:}
+      paths:
+        product-list: ${FOAL_PRODUCT_LIST_PATH:}
+        store-list: ${FOAL_STORE_LIST_PATH:}
+        distributor-list: ${FOAL_DISTRIBUTOR_LIST_PATH:}
+        staff-login: ${FOAL_STAFF_LOGIN_PATH:}
+        create-order: ${FOAL_CREATE_ORDER_PATH:}
+        query-order: ${FOAL_QUERY_ORDER_PATH:}
+        deliver-order: ${FOAL_DELIVER_ORDER_PATH:}
+        vehicle-info: ${FOAL_VEHICLE_INFO_PATH:}
+        daily-statistics: ${FOAL_DAILY_STATISTICS_PATH:}
+        oauth-authorize: ${FOAL_OAUTH_AUTHORIZE_PATH:}
+        oauth-exchange: ${FOAL_OAUTH_EXCHANGE_PATH:}
+        contract-notify: ${FOAL_CONTRACT_NOTIFY_PATH:}
+        delivery-notify: ${FOAL_DELIVERY_NOTIFY_PATH:}
+      sync:
+        page-size: ${FOAL_SYNC_PAGE_SIZE:100}
+        max-pages: ${FOAL_SYNC_MAX_PAGES:1000}
+      callback:
+        channel-code: ${FOAL_CALLBACK_CHANNEL_CODE:}
+        api-key: ${FOAL_CALLBACK_API_KEY:}
+        sign-secret: ${FOAL_CALLBACK_SIGN_SECRET:}
+        timestamp-window: ${FOAL_CALLBACK_TIMESTAMP_WINDOW:5m}
+        require-https: ${FOAL_CALLBACK_REQUIRE_HTTPS:true}
+      reconcile:
+        zone-id: ${FOAL_RECONCILE_ZONE_ID:}
+        batch-size: ${FOAL_RECONCILE_BATCH_SIZE:100}
+        max-retry-count: ${FOAL_MAX_RETRY_COUNT:20}
+
+# 分期放款主动对账；默认关闭，部署时注入调度中心配置后启用
+snail-job:
+  enabled: ${SNAIL_JOB_ENABLED:false}
+  group: "folypay_group"
+  token: ${SNAIL_JOB_TOKEN:}
+  server:
+    server-name: folypay-snailjob-server
+    host: ${SNAIL_JOB_SERVER_HOST:127.0.0.1}
+    port: ${SNAIL_JOB_SERVER_PORT:17888}
+  namespace: ${SNAIL_JOB_NAMESPACE:public}
+  port: 2${server.port}
+  host:

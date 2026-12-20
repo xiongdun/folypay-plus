@@ -5,6 +5,8 @@ import com.folypay.credit.domain.LoanApply;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskEventBo;
 import com.folypay.risk.api.domain.RemoteRiskEventReceipt;
+import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
+import com.folypay.risk.api.domain.RemoteRiskSupplementSubmitBo;
 
 import java.util.List;
 
@@ -46,5 +48,16 @@ public interface RiskService {
 
     /** 批量投递贷后事件并取得逐项回执。 */
     List<RemoteRiskEventReceipt> ingestEventBatch(List<RemoteRiskEventBo> events);
+
+    /** 真实风险补件能力；Mock风险默认不支持，禁止模拟重评成功。 */
+    default RemoteRiskSupplementResultVo submitSupplement(RemoteRiskSupplementSubmitBo request) {
+        throw new UnsupportedOperationException("Risk supplement submission is not supported");
+    }
+
+    /** 按原决策和请求号查单，不触发重评。 */
+    default RemoteRiskSupplementResultVo getSupplement(String sceneCode, Long decisionId, Long customerId,
+                                                       String requestId) {
+        throw new UnsupportedOperationException("Risk supplement query is not supported");
+    }
 
 }

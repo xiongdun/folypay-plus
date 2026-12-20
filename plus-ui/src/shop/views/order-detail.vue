@@ -65,6 +65,15 @@
         </section>
 
         <el-button
+          v-if="order.payType === 'INSTALLMENT'"
+          class="shop-btn-buy order-detail__installment shop-tap"
+          type="primary"
+          @click="goInstallment"
+        >
+          {{ t('shop.installment.viewJourney') }}
+        </el-button>
+
+        <el-button
           v-if="order.status === 'UNPAID'"
           class="order-detail__cancel shop-tap"
           plain
@@ -102,12 +111,16 @@ const statusText = (value: string) => t(`shop.order.${value.toLowerCase()}` as '
 const goBack = () => {
   router.push({ path: `${SHOP_BASE_PATH}/orders` });
 };
+const goInstallment = () => {
+  if (order.value) router.push({ name: 'ShopInstallmentEntry', params: { orderNo: order.value.orderNo } });
+};
 
 const handleCancel = async () => {
   try {
     await ElMessageBox.confirm(t('shop.order.confirmCancel'), {
       confirmButtonText: t('shop.common.confirm'),
       cancelButtonText: t('shop.common.cancel'),
+      customClass: 'shop-confirm-box',
       type: 'warning'
     });
   } catch {
@@ -236,6 +249,7 @@ onMounted(async () => {
     }
   }
 
+  &__installment,
   &__cancel {
     width: 100%;
     margin-top: 12px;

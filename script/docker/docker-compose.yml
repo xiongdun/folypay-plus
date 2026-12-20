@@ -145,7 +145,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9100:9100"
+      - "9280:9280"
     volumes:
       # 配置文件
       - /docker/folypay-monitor/logs/:/folypay/monitor/logs
@@ -162,7 +162,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "8800:8800"
+      - "9284:9284"
       - "17888:17888"
     volumes:
       - /docker/snailjob/logs/:/folypay/snailjob/logs
@@ -182,7 +182,7 @@ services:
       SNAIL_AI_RAG_DOCLING_PADDLE_OCR_ENABLED: ${SNAIL_AI_RAG_DOCLING_PADDLE_OCR_ENABLED:-true}
       SNAIL_AI_RAG_DOCLING_PADDLE_OCR_URL: ${SNAIL_AI_RAG_DOCLING_PADDLE_OCR_URL:-http://127.0.0.1:8866/ocr}
     ports:
-      - "8900:8900"
+      - "9282:9282"
       - "18888:18888"
     volumes:
       - /docker/snailai/logs/:/folypay/snailai/logs
@@ -198,7 +198,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "8080:8080"
+      - "9200:9200"
     volumes:
       # 配置文件
       - /docker/folypay-gateway/logs/:/folypay/gateway/logs
@@ -232,7 +232,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9201:9201"
+      - "9220:9220"
     volumes:
       # 配置文件
       - /docker/folypay-system/logs/:/folypay/system/logs
@@ -249,7 +249,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9202:9202"
+      - "9276:9276"
     volumes:
       # 配置文件
       - /docker/folypay-gen/logs/:/folypay/gen/logs
@@ -265,10 +265,10 @@ services:
     environment:
       # 时区上海
       TZ: Asia/Shanghai
-      SERVER_PORT: 9203
+      SERVER_PORT: 9260
       SNAIL_PORT: 29203
     ports:
-      - "9203:9203"
+      - "9260:9260"
     volumes:
       # 配置文件
       - /docker/folypay-job/logs/:/folypay/job/logs
@@ -285,7 +285,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9204:9204"
+      - "9272:9272"
     volumes:
       # 配置文件
       - /docker/folypay-resource/logs/:/folypay/resource/logs
@@ -302,7 +302,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9205:9205"
+      - "9274:9274"
     volumes:
       # 配置文件
       - /docker/folypay-workflow/logs/:/folypay/workflow/logs
@@ -319,7 +319,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9206:9206"
+      - "9278:9278"
       - "29206:29206"
     volumes:
       # 配置文件
@@ -339,7 +339,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9207:9207"
+      - "9230:9230"
     volumes:
       # 配置文件
       - /docker/folypay-mall/logs/:/folypay/mall/logs
@@ -356,7 +356,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9208:9208"
+      - "9240:9240"
     volumes:
       # 配置文件
       - /docker/folypay-credit/logs/:/folypay/credit/logs
@@ -373,7 +373,7 @@ services:
       # 时区上海
       TZ: Asia/Shanghai
     ports:
-      - "9209:9209"
+      - "9250:9250"
     volumes:
       # 配置文件
       - /docker/folypay-risk/logs/:/folypay/risk/logs
@@ -391,8 +391,8 @@ services:
     image: elasticsearch:8.19.16
     container_name: elasticsearch
     ports:
-      - "9200:9200"
-      - "9300:9300"
+      - "9211:9200"
+      - "9311:9300"
     environment:
       # 时区上海
       TZ: Asia/Shanghai
@@ -542,7 +542,7 @@ services:
       #分析指标数据的有效期，单位天
       SW_CORE_METRICS_DATA_TTL: 7
       SW_STORAGE: elasticsearch
-      SW_STORAGE_ES_CLUSTER_NODES: 127.0.0.1:9200
+      SW_STORAGE_ES_CLUSTER_NODES: 127.0.0.1:9211
       TZ: Asia/Shanghai
     network_mode: "host"
 

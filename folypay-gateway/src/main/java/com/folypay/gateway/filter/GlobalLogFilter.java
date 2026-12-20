@@ -54,7 +54,9 @@ public class GlobalLogFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !Boolean.TRUE.equals(customGatewayProperties.getRequestLog());
+        // FOAL 回调必须在 mall 使用原始 body 验签，且网关不得记录完整 VIN/事件报文。
+        return !Boolean.TRUE.equals(customGatewayProperties.getRequestLog())
+            || "/mall/integration/foal/events".equals(request.getRequestURI());
     }
 
     @Override

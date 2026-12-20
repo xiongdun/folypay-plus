@@ -2,7 +2,7 @@
   <div class="shop-app shop-auth">
     <div class="shop-auth__card shop-card">
       <div class="shop-auth__top">
-        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand">FolyPay</router-link>
+        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand shop-tap">FolyPay</router-link>
         <ShopLanguageSwitch />
       </div>
 
@@ -64,6 +64,7 @@ import { getMyPreference, getShopCodeImg, sendSmsCode, shopLogin } from '@/shop/
 import { setToken } from '@/utils/auth';
 import { useShopStore } from '@/shop/store/shop';
 import { applyShopLanguage } from '@/shop/locale';
+import { safeShopRedirect } from '@/shop/installment/routing';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_REGISTER_PATH } from '@/shop/router';
 import '@/shop/styles/theme.scss';
@@ -151,8 +152,7 @@ const handleLogin = () => {
       setToken(res.data.access_token);
       await syncPreference();
       ElMessage.success(t('shop.auth.loginSuccess'));
-      const redirect = typeof route.query.redirect === 'string' ? decodeURIComponent(route.query.redirect) : SHOP_BASE_PATH;
-      router.replace(redirect);
+      router.replace(safeShopRedirect(route.query.redirect, SHOP_BASE_PATH));
     } catch {
       // 错误提示由请求封装统一处理
       if (captchaEnabled.value) {
@@ -195,6 +195,8 @@ onMounted(() => {
   }
 
   &__brand {
+    display: inline-flex;
+    align-items: center;
     font-size: 24px;
     font-weight: 800;
     color: var(--shop-color-brand);

@@ -1,44 +1,78 @@
 package com.folypay.risk.core.decision;
 
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.risk.core.strategy.StrategyExecutionSession;
+import com.folypay.risk.core.strategy.StrategyRouteContext;
+import com.folypay.risk.domain.RiskDecision;
+import com.folypay.risk.domain.RiskStrategy;
+import com.folypay.risk.domain.RiskStrategyVersion;
+import com.folypay.risk.mapper.RiskStrategyMapper;
+import com.folypay.risk.mapper.RiskStrategyVersionMapper;
+import com.folypay.risk.service.IRiskStrategyReleaseService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
+import java.util.Objects;
 
 /**
- * 在单次决策开始时固定全部运行版本。
+ * 在单次决策开始时通过批准发布路由固定全部运行版本。
  */
 @Component
+@RequiredArgsConstructor
 public class DecisionVersionResolver {
 
+    private final RiskStrategyMapper strategyMapper;
+    private final RiskStrategyVersionMapper strategyVersionMapper;
+    private final IRiskStrategyReleaseService strategyReleaseService;
+
     /**
-     * 从请求快照解析版本并返回不可变对象，缺省版本仅用于当前基础技术链。
+     * 选择冠军或灰度发布并固定影子集合、变量集和制品版本。
      *
-     * @param snapshot 决策时点快照
-     * @return 固定版本指针
+     * @param context 单次决策上下文
+     * @return 本次执行不可漂移的版本指针
      */
-    public DecisionVersion resolve(Map<String, Object> snapshot) {
-        return new DecisionVersion(
-            text(snapshot, "strategyVersion", "STRATEGY-BASE-1"),
-            longValue(snapshot.get("releaseId")),
-            text(snapshot, "variableSetVersion", "VARIABLE-SET-BASE-1"),
-            text(snapshot, "offlineDataVersion", "OFFLINE-BASE-1"),
-            text(snapshot, "engineVersion", "ENGINE-1"),
-            text(snapshot, "ruleArtifactVersion", "RULE-BASE-1")
-        );
+    public DecisionVersion resolve(DecisionContext context) {
+        RiskDecision decision = context.getDecision();
+        RiskStrategy strategy = strategyMapper.selectEnabledByScene(decision.getSceneCode());
+        if (strategy == null) {
+            throw new ServiceException("当前场景没有启用的策略主档: " + decision.getSceneCode());
+        }
+        StrategyRouteContext route = new StrategyRouteContext(decision.getSceneCode(), decision.getProductId(),
+            decision.getChannel(), decision.getCustomerGroup(), stableRouteKey(decision), decision.getDecisionTime());
+        StrategyExecutionSession session = strategyReleaseService.beginDecision(strategy.getStrategyId(), route);
+        if (session == null) {
+            throw new ServiceException("发布路由未返回固定执行会话: " + decision.getSceneCode());
+        }
+        RiskStrategyVersion version = strategyVersionMapper.selectById(session.strategyVersionId());
+        if (version == null || !Objects.equals(version.getVersionNo(), session.strategyVersion())
+            || version.getVariableSetId() == null || StringUtils.isBlank(version.getVariableSetVersion())
+            || StringUtils.isBlank(version.getEngineVersion())) {
+            throw new ServiceException("选中发布缺少一致的策略版本、冻结变量集或引擎版本: " + session.releaseId());
+        }
+        String offlineDataVersion = text(context.getRequest().getContextSnapshot().get("offlineDataVersion"));
+        if (offlineDataVersion == null) {
+            throw new ServiceException("请求缺少固定的离线数据版本: offlineDataVersion");
+        }
+        context.setStrategySession(session);
+        decision.setStrategyId(strategy.getStrategyId());
+        decision.setVariableSetId(version.getVariableSetId());
+        decision.setExecutionMode("REAL");
+        return new DecisionVersion(session.strategyVersion(), session.releaseId(), version.getVariableSetVersion(),
+            offlineDataVersion, version.getEngineVersion(), session.artifactHash());
     }
 
-    private String text(Map<String, Object> snapshot, String key, String defaultValue) {
-        Object value = snapshot.get(key);
-        return value == null || value.toString().isBlank() ? defaultValue : value.toString();
+    private String stableRouteKey(RiskDecision decision) {
+        if (StringUtils.isNotBlank(decision.getRequestId())) {
+            return decision.getRequestId();
+        }
+        return String.valueOf(decision.getCustomerId());
     }
 
-    private Long longValue(Object value) {
-        if (value == null) {
-            return 1L;
+    private String text(Object value) {
+        if (value == null || StringUtils.isBlank(value.toString())) {
+            return null;
         }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        return Long.valueOf(value.toString());
+        return value.toString();
     }
 }

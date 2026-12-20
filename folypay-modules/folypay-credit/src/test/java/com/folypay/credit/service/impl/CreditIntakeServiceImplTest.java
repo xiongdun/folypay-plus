@@ -2,12 +2,19 @@ package com.folypay.credit.service.impl;
 
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import com.folypay.credit.api.domain.apply.*;
 import com.folypay.credit.domain.*;
 import com.folypay.credit.domain.vo.CreditApplyPayloadVo;
+import com.folypay.credit.domain.vo.CreditApplyVo;
+import com.folypay.credit.domain.vo.CreditCustomerVo;
+import com.folypay.credit.domain.vo.CreditInstallmentIntakeVo;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.*;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditIntakeExtraService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ICustomerInfoService;
@@ -22,10 +29,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 /**
@@ -46,6 +55,8 @@ class CreditIntakeServiceImplTest {
     @Mock
     private CreditApplyPayloadMapper payloadMapper;
     @Mock
+    private CreditInstallmentIntakeMapper installmentIntakeMapper;
+    @Mock
     private CreditCustomerEmploymentMapper employmentMapper;
     @Mock
     private CreditCustomerAddressMapper addressMapper;
@@ -65,15 +76,25 @@ class CreditIntakeServiceImplTest {
     private ICreditOutboxEventService outboxService;
     @Mock
     private CreditRiskDecisionService riskDecisionService;
+    @Mock
+    private CreditFlowChainExecutor flowChainExecutor;
+    @Mock
+    private IBizStatusLogService bizStatusLogService;
+    @Mock
+    private LambdaCrudChainWrapper<CreditApply, CreditApplyVo> applyWrapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditCustomer, CreditCustomerVo> customerWrapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditInstallmentIntake, CreditInstallmentIntakeVo> intakeWrapper;
 
     private CreditIntakeServiceImpl service;
 
     @BeforeEach
     void setup() {
         service = new CreditIntakeServiceImpl(
-            customerInfoService, applyMapper, customerMapper, payloadMapper,
+            customerInfoService, applyMapper, customerMapper, payloadMapper, installmentIntakeMapper,
             employmentMapper, addressMapper, bankMapper, documentMapper, deviceMapper, buroMapper,
-            new JsonMapper(), extraService, outboxService, riskDecisionService);
+            new JsonMapper(), extraService, outboxService, riskDecisionService, flowChainExecutor, bizStatusLogService);
     }
 
     private RemoteApplyMessage buildMessage() {
@@ -175,6 +196,9 @@ class CreditIntakeServiceImplTest {
         assertEquals(ProcessStatusEnum.PENDING.getCode(), applyCaptor.getValue().getProcessStatus());
         assertEquals(GrantBizStatusEnum.APPLYING.getCode(), applyCaptor.getValue().getBizStatus());
         assertEquals(700, applyCaptor.getValue().getBuroScore());
+        verify(flowChainExecutor).execute(eq(CreditFlowChainExecutor.CREDIT_CHAIN), any(CreditFlowContext.class));
+        verify(bizStatusLogService).recordTransition(eq("CREDIT"), eq(result.getApplyId()), eq(result.getApplyNo()),
+            isNull(), eq("PENDING"), isNull(), eq("APPLYING"), eq("CREDIT_INTAKE"), eq("App"), isNull(), eq("SEQ-1"));
 
         verify(customerMapper).insert(any(CreditCustomer.class));
 
@@ -229,6 +253,118 @@ class CreditIntakeServiceImplTest {
         msg.getBanks().get(0).setClabe("123");
         ServiceException ex = assertThrows(ServiceException.class, () -> service.applyCredit(msg));
         assertTrue(ex.getMessage().contains("CLABE"));
+    }
+
+    @Test
+    void testApplyCredit_InstallmentComputesApplyAmount() {
+        mockPayloadChain(null);
+        stubCustomer();
+        stubOutbox();
+        RemoteApplyMessage msg = buildMessage();
+        msg.getApplyInfo().setGoodsPrice(new BigDecimal("12000"));
+        msg.getApplyInfo().setDownPayment(new BigDecimal("2000"));
+        msg.getApplyInfo().setGoodsId(9L);
+        msg.getApplyInfo().setGoodsName("Moto X");
+        msg.getApplyInfo().setMallOrderNo("MO1");
+
+        service.applyCredit(msg);
+
+        ArgumentCaptor<CreditApply> captor = ArgumentCaptor.forClass(CreditApply.class);
+        verify(applyMapper).insert(captor.capture());
+        assertEquals(0, new BigDecimal("10000").compareTo(captor.getValue().getApplyAmount()));
+        assertEquals(0, new BigDecimal("2000").compareTo(captor.getValue().getDownPayment()));
+        assertEquals(9L, captor.getValue().getGoodsId());
+        assertEquals("Moto X", captor.getValue().getGoodsName());
+        assertEquals("MO1", captor.getValue().getMallOrderNo());
+    }
+
+    @Test
+    void submitInstallmentIntakeIsIdempotentWithoutSecondApplyCustomerOrRiskRequest() {
+        CreditApply apply = formalApply("APPLYING");
+        AtomicReference<CreditInstallmentIntake> stored = new AtomicReference<>();
+        mockFormalChains(apply, stored);
+        RemoteInstallmentIntakeBo request = formalRequest();
+
+        RemoteApplyResult first = service.submitInstallmentIntake(request);
+        RemoteApplyResult duplicate = service.submitInstallmentIntake(request);
+        RemoteApplyResult recovered = service.getInstallmentIntake("MO1", "CA1", 100L, "FORMAL-1");
+
+        assertEquals("SUBMITTED", first.getStatus());
+        assertEquals("DUPLICATE", duplicate.getStatus());
+        assertEquals("DUPLICATE", recovered.getStatus());
+        assertEquals(1L, first.getApplyId());
+        assertEquals("FORMAL-1", first.getRequestId());
+        verify(extraService, times(1)).replaceExtras(request.getPayload(), 1L, 100L);
+        verify(installmentIntakeMapper, times(1)).insert(any(CreditInstallmentIntake.class));
+        verify(customerInfoService, never()).reuseOrCreate(any());
+        verify(applyMapper, never()).insert(any(CreditApply.class));
+        verify(outboxService, never()).enqueueCreditDecision(any(), any());
+        verify(riskDecisionService, never()).triggerAfterCommit(any());
+    }
+
+    @Test
+    void submitInstallmentIntakeRejectsEffectiveApplication() {
+        CreditApply apply = formalApply("EFFECTIVE");
+        mockFormalChains(apply, new AtomicReference<>());
+        assertThrows(ServiceException.class, () -> service.submitInstallmentIntake(formalRequest()));
+        verify(extraService, never()).replaceExtras(any(), any(), any());
+        verify(installmentIntakeMapper, never()).insert(any(CreditInstallmentIntake.class));
+    }
+
+    private CreditApply formalApply(String status) {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(1L);
+        apply.setApplyNo("CA1");
+        apply.setMallOrderNo("MO1");
+        apply.setCustomerId(100L);
+        apply.setBizStatus(status);
+        apply.setProcessStatus("PENDING");
+        return apply;
+    }
+
+    private RemoteInstallmentIntakeBo formalRequest() {
+        RemoteInstallmentIntakeBo request = new RemoteInstallmentIntakeBo();
+        request.setRequestId("FORMAL-1");
+        request.setMallOrderNo("MO1");
+        request.setCreditApplyNo("CA1");
+        request.setCustomerId(100L);
+        RemoteApplyMessage payload = buildMessage();
+        payload.getApplyInfo().setMallOrderNo("MO1");
+        request.setPayload(payload);
+        return request;
+    }
+
+    private void mockFormalChains(CreditApply apply, AtomicReference<CreditInstallmentIntake> stored) {
+        when(applyMapper.lambda()).thenReturn(applyWrapper);
+        when(applyWrapper.eq(any(), any())).thenReturn(applyWrapper);
+        when(applyWrapper.one()).thenReturn(apply);
+        when(installmentIntakeMapper.lambda()).thenReturn(intakeWrapper);
+        when(intakeWrapper.eq(any(), any())).thenReturn(intakeWrapper);
+        when(intakeWrapper.one()).thenAnswer(invocation -> stored.get());
+        lenient().doAnswer(invocation -> {
+            stored.set(invocation.getArgument(0));
+            return 1;
+        }).when(installmentIntakeMapper).insert(any(CreditInstallmentIntake.class));
+        CreditCustomer customer = new CreditCustomer();
+        customer.setId(99L);
+        customer.setApplyId(1L);
+        customer.setCustomerId(100L);
+        lenient().when(customerMapper.lambda()).thenReturn(customerWrapper);
+        lenient().when(customerWrapper.eq(any(), any())).thenReturn(customerWrapper);
+        lenient().when(customerWrapper.one()).thenReturn(customer);
+    }
+
+    @Test
+    void testApplyCredit_InstallmentDownPaymentExceedsPrice() {
+        mockPayloadChain(null);
+        stubCustomer();
+        RemoteApplyMessage msg = buildMessage();
+        msg.getApplyInfo().setGoodsPrice(new BigDecimal("10000"));
+        msg.getApplyInfo().setDownPayment(new BigDecimal("10000"));
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.applyCredit(msg));
+        assertTrue(ex.getMessage().contains("首付"));
+        verify(applyMapper, never()).insert(any(CreditApply.class));
     }
 
 }

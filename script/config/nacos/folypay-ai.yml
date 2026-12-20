@@ -47,7 +47,7 @@ snail-ai:
     # OpenAPI 服务端地址，不配置则取 snail-ai.server-host
     server-host:
     # Server HTTP 端口
-    web-port: 8900
+    web-port: 9282
     # 是否使用 HTTPS
     https: false
     # API 路径前缀

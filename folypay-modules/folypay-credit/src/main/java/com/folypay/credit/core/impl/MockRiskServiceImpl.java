@@ -10,16 +10,18 @@ import com.folypay.risk.api.domain.RemoteRiskEventReceipt;
 
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /**
  * 风控决策本地模拟实现
- * 仅在显式配置 risk.client.mode=mock 时启用
+ * 仅在非生产环境显式配置 risk.client.mode=mock 时启用
  *
  * @author xiongdun
  * @since 2026/12/12
  */
 @Service
+@Profile("!prod & !production")
 @ConditionalOnProperty(prefix = "risk.client", name = "mode", havingValue = "mock")
 public class MockRiskServiceImpl implements RiskService {
 

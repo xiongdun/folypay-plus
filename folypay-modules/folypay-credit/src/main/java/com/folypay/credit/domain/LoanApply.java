@@ -138,9 +138,14 @@ public class LoanApply extends BaseEntity {
     private String approveOpinion;
 
     /**
-     * 合作方请求流水号
+     * 合作方请求流水号(商城订单编号)
      */
     private String partnerReqNo;
+
+    /**
+     * 用信请求编号(商城交付重试保持不变)
+     */
+    private String loanRequestId;
 
     /**
      * 流程状态

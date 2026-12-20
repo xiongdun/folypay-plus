@@ -1,0 +1,99 @@
+import type { EvidenceDraft, EvidenceImageCode, EvidenceSaveCommand } from '@/store/api/types';
+
+export const REQUIRED_EVIDENCE_IMAGES: EvidenceImageCode[] = ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT'];
+
+export function emptyEvidenceDraft(orderNo = ''): EvidenceDraft {
+  return {
+    orderNo,
+    vin: '',
+    images: {},
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+    authorizationConfirmed: false,
+    version: 0
+  };
+}
+
+export function normalizeVin(vin: string): string {
+  return vin.trim().toUpperCase();
+}
+
+export function isValidVin(vin: string): boolean {
+  return /^[A-HJ-NPR-Z0-9]{17}$/.test(normalizeVin(vin));
+}
+
+export function evidenceMissingItems(draft: EvidenceDraft): string[] {
+  const missing: string[] = [];
+  if (!isValidVin(draft.vin)) missing.push('VIN');
+  REQUIRED_EVIDENCE_IMAGES.forEach(code => {
+    if (!draft.images[code]) missing.push(code);
+  });
+  if (!draft.emergencyContactName?.trim()) missing.push('EMERGENCY_NAME');
+  if (!draft.emergencyContactPhone?.trim()) missing.push('EMERGENCY_PHONE');
+  if (!draft.authorizationConfirmed) missing.push('EMERGENCY_AUTHORIZATION');
+  return missing;
+}
+
+export function canDeliverEvidence(draft: EvidenceDraft, expectedVin?: string): boolean {
+  return evidenceMissingItems(draft).length === 0 && (!expectedVin || normalizeVin(draft.vin) === normalizeVin(expectedVin));
+}
+
+/** 恢复时只接受同一订单且非更低版本的服务端草稿，空本地状态不得覆盖已有证据。 */
+export function restoreEvidenceDraft(server: EvidenceDraft | null | undefined, local?: EvidenceDraft | null): EvidenceDraft | null {
+  if (!server) return local?.orderNo && hasEvidenceContent(local) ? local : null;
+  if (!local || local.orderNo !== server.orderNo) return server;
+  if (!hasEvidenceContent(local) || server.version >= local.version) return server;
+  return local;
+}
+
+export function hasEvidenceContent(draft: EvidenceDraft): boolean {
+  return Boolean(
+    draft.vin.trim() ||
+      Object.values(draft.images).some(Boolean) ||
+      draft.emergencyContactName?.trim() ||
+      draft.emergencyContactPhone?.trim() ||
+      draft.authorizationConfirmed
+  );
+}
+
+export function applyEvidencePatch(
+  current: EvidenceDraft,
+  patch: Partial<Omit<EvidenceDraft, 'orderNo' | 'version'>> & { version: number },
+  orderNo: string
+): EvidenceDraft {
+  if (current.orderNo !== orderNo || patch.version < current.version) return current;
+  const patchContent: EvidenceDraft = { ...emptyEvidenceDraft(orderNo), ...patch, orderNo, version: patch.version };
+  if (hasEvidenceContent(current) && !hasEvidenceContent(patchContent)) return current;
+  const next: EvidenceDraft = {
+    ...current,
+    ...patch,
+    orderNo,
+    images: { ...current.images, ...patch.images },
+    version: patch.version
+  };
+  return hasEvidenceContent(current) && !hasEvidenceContent(next) ? current : next;
+}
+
+export function normalizeEvidenceDraft(value: EvidenceDraft): EvidenceDraft {
+  return {
+    ...value,
+    vin: value.vin || '',
+    images: value.images || {},
+    emergencyContactName: value.emergencyContactName || '',
+    emergencyContactPhone: value.emergencyContactPhone || '',
+    authorizationConfirmed: value.authorizationConfirmed === true,
+    version: value.version || 0
+  };
+}
+
+export function toEvidenceSaveCommand(draft: EvidenceDraft): EvidenceSaveCommand {
+  return {
+    orderNo: draft.orderNo,
+    expectedVersion: draft.version,
+    vin: normalizeVin(draft.vin),
+    emergencyContactName: draft.emergencyContactName.trim(),
+    emergencyContactPhone: draft.emergencyContactPhone.trim(),
+    authorizationConfirmed: draft.authorizationConfirmed,
+    images: draft.images
+  };
+}

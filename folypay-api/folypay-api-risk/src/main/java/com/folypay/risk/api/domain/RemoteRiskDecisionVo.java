@@ -3,6 +3,7 @@ package com.folypay.risk.api.domain;
 import lombok.Data;
 
 import java.io.Serial;
+import java.time.LocalDateTime;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -91,6 +92,18 @@ public class RemoteRiskDecisionVo implements Serializable {
      * 总耗时(毫秒)
      */
     private Long totalCostMs;
+
+    /** 当前复审任务最近一次补件要求的项目编码,如INCOME/IDENTITY */
+    private List<String> supplementItems = new ArrayList<>();
+
+    /** 当前复审动作的真实补件截止时间 */
+    private LocalDateTime supplementDeadline;
+
+    /** 当前复审任务处理或补件截止时间 */
+    private LocalDateTime dueTime;
+
+    /** 当前复审任务真实状态,如WAITING_SUPPLEMENT/TIMEOUT */
+    private String reviewStatus;
 
     /**
      * 扩展字段

@@ -5,6 +5,9 @@ import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.enums.RepayScheduleStatusEnum;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.liteflow.CreditFlowChainExecutor;
+import com.folypay.credit.liteflow.CreditFlowContext;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.RepayScheduleServiceImpl;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,10 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -36,6 +43,10 @@ class RepayScheduleServiceImplTest {
     private LoanContractMapper loanContractMapper;
     @Mock
     private ICreditOutboxEventService outboxEventService;
+    @Mock
+    private CreditFlowChainExecutor flowChainExecutor;
+    @Mock
+    private IBizStatusLogService bizStatusLogService;
 
     @InjectMocks
     private RepayScheduleServiceImpl scheduleService;
@@ -57,6 +68,9 @@ class RepayScheduleServiceImplTest {
             .multiply(BigDecimal.valueOf(days)).divide(BigDecimal.valueOf(360), 2, RoundingMode.HALF_UP);
         assertEquals(0, s.getOverdueFee().compareTo(expected));
         assertEquals(RepayScheduleStatusEnum.OVERDUE.getCode(), s.getBizStatus());
+        verify(flowChainExecutor).execute(eq(CreditFlowChainExecutor.POSTLOAN_OVERDUE_CHAIN), any(CreditFlowContext.class));
+        verify(bizStatusLogService).recordTransition(eq("POSTLOAN_SCHEDULE"), eq(1L), eq("1"),
+            isNull(), isNull(), eq("DUE"), eq("OVERDUE"), eq("POSTLOAN_OVERDUE"), eq("snail-job"), isNull(), isNull());
     }
 
     @Test

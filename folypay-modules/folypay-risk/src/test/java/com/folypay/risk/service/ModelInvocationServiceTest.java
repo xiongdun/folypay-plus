@@ -4,6 +4,8 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.core.evidence.EvidencePayloadStorage;
 import com.folypay.risk.core.evidence.StoredEvidencePayload;
+import com.folypay.risk.core.model.ModelExecutionResult;
+import com.folypay.risk.core.model.ModelExecutor;
 import com.folypay.risk.core.model.ModelInvocationCommand;
 import com.folypay.risk.core.model.ModelInvocationResult;
 import com.folypay.risk.core.model.ModelMetadata;
@@ -114,6 +116,65 @@ class ModelInvocationServiceTest {
             () -> assertNotNull(captor.getValue().getInputHash()),
             () -> assertNotNull(captor.getValue().getCostTime())
         );
+    }
+
+    @Test
+    @DisplayName("超过节点时间预算保存真实TIMEOUT失败而非成功记录")
+    void shouldPersistFailedEvidenceWhenModelTimesOut() {
+        String content = "{}";
+        ModelMetadata metadata = new ModelMetadata("SLOW", "SLOW", "V1", "VARIABLES", "VS1",
+            EncryptUtils.encryptBySha256(content), true);
+        when(versionService.loadOnline(9L)).thenReturn(new OnlineModelArtifact(90L, 9L, "memory://slow",
+            "ENGINE-1", content, metadata));
+        when(payloadStorage.store(any(), any(), any(), any())).thenAnswer(invocation -> {
+            String input = invocation.getArgument(3);
+            return new StoredEvidencePayload("DB", "", EncryptUtils.encryptBySha256(input), "N", input);
+        });
+        when(decisionModelMapper.insert(any(RiskDecisionModel.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, RiskDecisionModel.class).setDecisionModelId(3000L);
+            return 1;
+        });
+        ModelExecutor slow = new ModelExecutor() {
+            @Override
+            public String supportedModelType() {
+                return "SLOW";
+            }
+
+            @Override
+            public ModelExecutionResult execute(com.folypay.risk.core.model.ModelExecutionRequest request) {
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(exception);
+                }
+                return new ModelExecutionResult(request.metadata(), BigDecimal.ONE, "LOW", List.of(), List.of());
+            }
+        };
+        ModelInvocationService service = new ModelInvocationService(versionService, decisionModelMapper,
+            payloadStorage, jsonMapper, List.of(slow));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.execute(
+            new ModelInvocationCommand(902L, 93L, 1, 1, 9L, Map.of(), 10L)));
+        ArgumentCaptor<RiskDecisionModel> captor = ArgumentCaptor.forClass(RiskDecisionModel.class);
+        verify(decisionModelMapper).insert(captor.capture());
+
+        assertAll(
+            () -> assertEquals("FAIL", captor.getValue().getModelStatus()),
+            () -> assertTrue(captor.getValue().getErrorMsg().contains("时间预算")),
+            () -> assertTrue(hasTimeoutCause(exception))
+        );
+    }
+
+    private boolean hasTimeoutCause(Throwable exception) {
+        Throwable current = exception;
+        while (current != null) {
+            if (current instanceof java.util.concurrent.TimeoutException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private ModelInvocationService service(String... artifacts) {

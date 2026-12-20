@@ -41,11 +41,18 @@
   color: var(--shop-color-buy-text);
   font-weight: 600;
 
-  &:hover,
   &:focus {
     background-color: #ffd14d;
     border-color: #ffd14d;
     color: var(--shop-color-buy-text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background-color: #ffd14d;
+      border-color: #ffd14d;
+      color: var(--shop-color-buy-text);
+    }
   }
 
   &.is-disabled {
@@ -90,6 +97,69 @@
 // 可点击元素的最小高度,保证手机上易点按
 .shop-tap {
   min-height: var(--shop-touch-min-height);
+}
+
+// 轮播指示线保留 2px 视觉高度，按钮本身提供完整触控区域
+.shop-app .el-carousel__button {
+  box-sizing: border-box;
+  height: var(--shop-touch-min-height);
+  padding-top: calc((var(--shop-touch-min-height) - 2px) / 2);
+  padding-bottom: calc((var(--shop-touch-min-height) - 2px) / 2);
+  background-clip: content-box;
+}
+
+// 商城表单和组件统一触控尺寸，不影响后台页面
+.shop-app {
+  .el-input {
+    // Element Plus 会从该变量减去上下边框，补偿后输入本体仍为 44px
+    --el-input-height: calc(var(--shop-touch-min-height) + 2px);
+  }
+
+  .el-tabs {
+    --el-tabs-header-height: var(--shop-touch-min-height);
+  }
+
+  .el-select__wrapper {
+    min-height: var(--shop-touch-min-height);
+  }
+
+  .el-carousel {
+    --el-carousel-arrow-size: var(--shop-touch-min-height);
+  }
+}
+
+// 输入后缀图标通过伪元素扩大点击区域，不改变表单布局
+.shop-app .el-input__clear,
+.shop-app .el-input__password,
+.shop-app .el-select__clear {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--shop-touch-min-height);
+    height: var(--shop-touch-min-height);
+    transform: translate(-50%, -50%);
+  }
+}
+
+// 浮层挂载在 body，使用商城专用类保持触控尺寸
+.shop-select-popper .el-select-dropdown__item {
+  min-height: 44px;
+  line-height: 44px;
+}
+
+.shop-confirm-box {
+  .el-message-box__headerbtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .el-message-box__btns .el-button {
+    min-height: 44px;
+  }
 }
 
 // 悬停效果只在带鼠标的设备上出现

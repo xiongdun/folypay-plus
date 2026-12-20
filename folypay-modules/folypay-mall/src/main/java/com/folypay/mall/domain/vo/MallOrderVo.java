@@ -129,6 +129,41 @@ public class MallOrderVo implements Serializable {
     private String payType;
 
     /**
+     * 首付金额(分期)
+     */
+    private BigDecimal downPayment;
+
+    /**
+     * 分期金额(分期)
+     */
+    private BigDecimal installmentAmount;
+
+    /**
+     * 分期期数
+     */
+    private Integer installmentTerm;
+
+    /**
+     * 授信申请编号
+     */
+    private String creditApplyNo;
+
+    /**
+     * 授信合同编号
+     */
+    private String creditContractNo;
+
+    /**
+     * 借据编号
+     */
+    private String billNo;
+
+    /**
+     * 用信请求编号
+     */
+    private String loanRequestId;
+
+    /**
      * 订单状态
      */
     private String status;
@@ -137,6 +172,21 @@ public class MallOrderVo implements Serializable {
      * 完成时间
      */
     private LocalDateTime finishTime;
+
+    /**
+     * 门店交付确认时间
+     */
+    private LocalDateTime deliverTime;
+
+    /**
+     * 最终放款成功/还款开始时间
+     */
+    private LocalDateTime repayStartTime;
+
+    /**
+     * 最近用信结果或失败原因
+     */
+    private String loanResultMessage;
 
     /**
      * 取消时间
@@ -152,6 +202,16 @@ public class MallOrderVo implements Serializable {
      * 取消原因
      */
     private String cancelReason;
+
+    /**
+     * 信贷取消请求编号
+     */
+    private String creditCancelRequestId;
+
+    /**
+     * 信贷取消处理状态
+     */
+    private String creditCancelStatus;
 
     /**
      * 客户下单留言

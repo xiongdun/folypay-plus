@@ -7,6 +7,7 @@ import com.folypay.credit.domain.CreditRiskAction;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
 import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.mapper.CreditRiskActionMapper;
+import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICollectionRecordService;
 import com.folypay.credit.service.ICreditLineService;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,8 @@ class CreditRiskActionServiceImplTest {
     private ICreditLineService lineService;
     @Mock
     private ICollectionRecordService collectionRecordService;
+    @Mock
+    private IBizStatusLogService bizStatusLogService;
 
     private final Map<String, CreditRiskAction> stored = new ConcurrentHashMap<>();
     private CreditRiskActionServiceImpl service;
@@ -53,7 +56,8 @@ class CreditRiskActionServiceImplTest {
             stored.put(action.getActionRequestId(), action);
             return 1;
         });
-        service = new CreditRiskActionServiceImpl(actionMapper, lineService, collectionRecordService, new JsonMapper());
+        service = new CreditRiskActionServiceImpl(actionMapper, lineService, collectionRecordService,
+            new JsonMapper(), bizStatusLogService);
     }
 
     @Test

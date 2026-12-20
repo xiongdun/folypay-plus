@@ -9,7 +9,9 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.satoken.utils.LoginHelper;
+import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.core.MallTime;
+import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.MallOrderItem;
@@ -64,6 +66,8 @@ public class AppOrderServiceImpl implements IAppOrderService {
     private final MallGoodsMapper goodsMapper;
     private final MallStoreMapper storeMapper;
     private final MallOrderServiceImpl orderService;
+    private final MallCreditService mallCreditService;
+    private final MallInstallmentProperties installmentProperties;
 
     /**
      * 创建到店付款的订单
@@ -74,11 +78,35 @@ public class AppOrderServiceImpl implements IAppOrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(AppOrderCreateBo bo) {
+        return create(bo, currentUserId(), null);
+    }
+
+    /**
+     * 门店员工代客下单，复用客户订单的校验、库存和授信主链并保存员工快照。
+     *
+     * @param bo 下单参数
+     * @param employeeId 门店员工ID
+     * @param requestId 门店稳定请求号
+     * @return 订单ID
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Long createForStore(AppOrderCreateBo bo, Long employeeId, String requestId) {
+        return create(bo, employeeId, requestId);
+    }
+
+    private Long create(AppOrderCreateBo bo, Long ownerId, String storeRequestId) {
         // 1. 校验在前,保证数据不合法时不写入任何数据、不扣减库存
         validItems(bo.getItems());
         String payType = StringUtils.blankToDefault(bo.getPayType(), PayTypeEnum.CASH_ON_PICKUP.getCode());
-        if (!PayTypeEnum.CASH_ON_PICKUP.getCode().equals(payType)) {
+        boolean installment = PayTypeEnum.INSTALLMENT.getCode().equals(payType);
+        if (installment && !installmentProperties.getJourney().isEnabled()) {
+            throw new ServiceException("分期新单暂未开放");
+        }
+        if (!installment && !PayTypeEnum.CASH_ON_PICKUP.getCode().equals(payType)) {
             throw new ServiceException("该支付方式暂不支持");
+        }
+        if (installment) {
+            validInstallment(bo);
         }
         MallStoreVo store = storeMapper.selectVoById(bo.getStoreId());
         if (store == null || !EnableStatusEnum.ENABLE.getCode().equals(store.getStatus())
@@ -90,10 +118,14 @@ public class AppOrderServiceImpl implements IAppOrderService {
         // 2. 校验商品并计算金额(售价为含税价,总金额等于各商品小计之和)
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<MallOrderItem> items = new ArrayList<>();
+        MallGoodsVo firstGoods = null;
         for (AppOrderCreateBo.Item item : bo.getItems()) {
             MallGoodsVo goods = goodsMapper.selectVoById(item.getGoodsId());
             if (goods == null || !GoodsStatusEnum.ON_SHELF.getCode().equals(goods.getStatus())) {
                 throw new ServiceException("商品不可购买");
+            }
+            if (firstGoods == null) {
+                firstGoods = goods;
             }
             BigDecimal subtotal = goods.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
                 .setScale(2, RoundingMode.HALF_UP);
@@ -109,6 +141,10 @@ public class AppOrderServiceImpl implements IAppOrderService {
             orderItem.setQuantity(item.getQuantity());
             orderItem.setSubtotalAmount(subtotal);
             items.add(orderItem);
+        }
+
+        if (installment && bo.getDownPayment().compareTo(totalAmount) >= 0) {
+            throw new ServiceException("首付金额不能大于或等于商品总价");
         }
 
         // 3. 扣减库存,库存不足时整体不创建订单
@@ -129,7 +165,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
         order.setOrderId(IdWorker.getId());
         order.setOrderNo("MO" + IdWorker.getId());
         order.setPickupCode(generatePickupCode());
-        order.setUserId(currentUserId());
+        order.setUserId(ownerId);
         order.setStoreId(store.getStoreId());
         order.setStoreNameEs(store.getNameEs());
         order.setStoreNameZh(store.getNameZh());
@@ -146,9 +182,22 @@ public class AppOrderServiceImpl implements IAppOrderService {
         order.setInvoiceName(bo.getInvoiceName());
         order.setInvoiceTaxRegime(bo.getInvoiceTaxRegime());
         order.setInvoicePostalCode(bo.getInvoicePostalCode());
-        order.setPayType(PayTypeEnum.CASH_ON_PICKUP.getCode());
-        order.setStatus(OrderStatusEnum.UNPAID.getCode());
+        order.setPayType(payType);
+        order.setStatus(installment ? OrderStatusEnum.PENDING_CREDIT.getCode() : OrderStatusEnum.UNPAID.getCode());
+        if (installment) {
+            order.setDownPayment(bo.getDownPayment());
+            order.setInstallmentAmount(totalAmount.subtract(bo.getDownPayment()));
+            order.setInstallmentTerm(bo.getInstallmentTerm());
+        }
         order.setUserRemark(bo.getUserRemark());
+        order.setVehicleVin(bo.getVin());
+        if (storeRequestId != null) {
+            order.setSource("STORE_PC");
+            order.setEmployeeId(ownerId);
+            order.setStoreRequestId(storeRequestId);
+        } else {
+            order.setSource("CUSTOMER");
+        }
         order.setCreateTime(MallTime.now());
         orderMapper.insert(order);
         items.forEach(item -> {
@@ -156,6 +205,13 @@ public class AppOrderServiceImpl implements IAppOrderService {
             item.setCreateTime(MallTime.now());
         });
         orderItemMapper.insertBatch(items);
+
+        // 6. 分期订单下单后发起授信进件并记录授信申请编号
+        if (installment) {
+            String applyNo = mallCreditService.applyInstallmentCredit(order, bo, firstGoods);
+            order.setCreditApplyNo(applyNo);
+            orderMapper.updateById(order);
+        }
         return order.getOrderId();
     }
 
@@ -214,6 +270,21 @@ public class AppOrderServiceImpl implements IAppOrderService {
             if (item.getGoodsId() == null || item.getQuantity() == null || item.getQuantity() <= 0) {
                 throw new ServiceException("购买数量不合法");
             }
+        }
+    }
+
+    /**
+     * 校验分期下单要素:证件与期数必填,首付为非负数
+     */
+    void validInstallment(AppOrderCreateBo bo) {
+        if (StringUtils.isBlank(bo.getDocumentType()) || StringUtils.isBlank(bo.getDocumentNumber())) {
+            throw new ServiceException("分期支付需填写证件类型与证件号码");
+        }
+        if (bo.getInstallmentTerm() == null || bo.getInstallmentTerm() <= 0) {
+            throw new ServiceException("分期期数不合法");
+        }
+        if (bo.getDownPayment() == null || bo.getDownPayment().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ServiceException("首付金额不合法");
         }
     }
 
