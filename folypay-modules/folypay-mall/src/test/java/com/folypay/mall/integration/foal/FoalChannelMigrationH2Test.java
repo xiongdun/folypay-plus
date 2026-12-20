@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class FoalChannelMigrationH2Test {
 
     private static final String URL = "jdbc:h2:mem:foal_channel;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+    private static final String MYSQL_URL = "jdbc:h2:mem:foal_channel_mysql;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
 
     @Test
     void migrationEnforcesMappingRequestEventOutboxAndReconcileUniqueness() throws Exception {
@@ -27,7 +28,7 @@ class FoalChannelMigrationH2Test {
             sql.executeUpdate("insert into mall_foal_external_mapping(mapping_id,mapping_type,external_id,owner_system)"
                 + " values(1,'ORDER','FOAL-1','NEW')");
             assertThatThrownBy(() -> sql.executeUpdate("insert into mall_foal_external_mapping(mapping_id,mapping_type,external_id,owner_system)"
-                + " values(2,'ORDER','FOAL-1','NEW')")).hasMessageContaining("UK_MALL_FOAL_MAPPING_EXTERNAL");
+                + " values(2,'ORDER','FOAL-1','NEW')")).hasMessageContaining("uk_mall_foal_mapping_external");
 
             sql.executeUpdate("insert into mall_foal_channel_request(request_pk,request_id,operation,internal_order_no,"
                 + "external_order_no,payload_hash,status) values(1,'REQ-1','CREATE_ORDER','MALL-1','FOAL-1',"
@@ -35,7 +36,7 @@ class FoalChannelMigrationH2Test {
             assertThatThrownBy(() -> sql.executeUpdate("insert into mall_foal_channel_request(request_pk,request_id,operation,"
                 + "internal_order_no,payload_hash,status) values(2,'REQ-1','CREATE_ORDER','MALL-1',"
                 + "'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','PENDING')"))
-                .hasMessageContaining("UK_MALL_FOAL_REQUEST_BIZ");
+                .hasMessageContaining("uk_mall_foal_request_biz");
 
             String eventColumns = "mall_foal_inbound_event(event_pk,event_id,nonce,channel_code,event_type,event_timestamp,"
                 + "received_time,order_no,owner_system,status,payload_hash)";
@@ -44,7 +45,7 @@ class FoalChannelMigrationH2Test {
             assertThatThrownBy(() -> sql.executeUpdate("insert into " + eventColumns + " values(2,'EVT-2','NONCE-1','FOAL',"
                 + "'car.delivered',1,current_timestamp,'FOAL-1','NEW','RECEIVED',"
                 + "'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd')"))
-                .hasMessageContaining("UK_MALL_FOAL_EVENT_NONCE");
+                .hasMessageContaining("uk_mall_foal_event_nonce");
 
             sql.executeUpdate("insert into mall_foal_outbox_event(outbox_id,event_id,event_type,order_no,request_id,payload_hash,status)"
                 + " values(1,'FOAL:EVENT:1','VEHICLE_DELIVERED','MALL-1','DELIVERY-1',"
@@ -52,7 +53,7 @@ class FoalChannelMigrationH2Test {
             assertThatThrownBy(() -> sql.executeUpdate("insert into mall_foal_outbox_event(outbox_id,event_id,event_type,order_no,"
                 + "request_id,payload_hash,status) values(2,'FOAL:EVENT:1','VEHICLE_DELIVERED','MALL-1','DELIVERY-1',"
                 + "'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee','PENDING')"))
-                .hasMessageContaining("UK_MALL_FOAL_OUTBOX_EVENT");
+                .hasMessageContaining("uk_mall_foal_outbox_event");
 
             sql.executeUpdate("insert into mall_foal_reconcile_difference(difference_id,business_date,zone_id,difference_type,"
                 + "order_no,snapshot_hash,status) values(1,date '2026-12-18','UTC','DELIVERY_MISSING','FOAL-1',"
@@ -60,17 +61,32 @@ class FoalChannelMigrationH2Test {
             assertThatThrownBy(() -> sql.executeUpdate("insert into mall_foal_reconcile_difference(difference_id,business_date,zone_id,"
                 + "difference_type,order_no,snapshot_hash,status) values(2,date '2026-12-18','UTC','DELIVERY_MISSING','FOAL-1',"
                 + "'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff','MANUAL_REQUIRED')"))
-                .hasMessageContaining("UK_MALL_FOAL_RECONCILE_SNAPSHOT");
+                .hasMessageContaining("uk_mall_foal_reconcile_snapshot");
 
             ScriptUtils.executeSqlScript(connection, new FileSystemResource(script("ry-mall-foal-channel-rollback.sql")));
             assertThat(connection.getMetaData().getTables(null, null, "mall_foal_%", null).next()).isFalse();
         }
     }
 
+    @Test
+    void mysqlIncrementAndRollbackAlsoExecuteInH2MysqlMode() throws Exception {
+        try (Connection connection = DriverManager.getConnection(MYSQL_URL, "sa", ""); Statement sql = connection.createStatement()) {
+            sql.execute("drop all objects");
+            ScriptUtils.executeSqlScript(connection, new FileSystemResource(script("", "ry-mall-foal-channel.sql")));
+            assertThat(connection.getMetaData().getTables(null, null, "mall_foal_reconcile_difference", null).next()).isTrue();
+            ScriptUtils.executeSqlScript(connection, new FileSystemResource(script("", "ry-mall-foal-channel-rollback.sql")));
+            assertThat(connection.getMetaData().getTables(null, null, "mall_foal_%", null).next()).isFalse();
+        }
+    }
+
     private static Path script(String name) {
+        return script("postgres", name);
+    }
+
+    private static Path script(String directory, String name) {
         Path current = Path.of("").toAbsolutePath();
         for (int i = 0; i < 6; i++) {
-            Path candidate = current.resolve("script/sql/postgres").resolve(name);
+            Path candidate = current.resolve("script/sql").resolve(directory).resolve(name);
             if (Files.exists(candidate)) {
                 return candidate;
             }

@@ -110,6 +110,20 @@ export const dynamicRoutes: RouteRecordRaw[] = [
                 meta: { title: '风险决策详情', icon: 'documentation', noCache: true, activeMenu: '/risk/decision' }
             }
         ]
+    },
+    {
+        path: '/credit/payment',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:payment:order:list', 'credit:payment:recon:list'],
+        children: [
+            {
+                path: '',
+                component: () => import('@/views/credit/payment/index.vue'),
+                name: 'CreditPaymentOperations',
+                meta: { title: '支付运营与对账', icon: 'money', noCache: true, activeMenu: '/credit/payment' }
+            }
+        ]
     }
 ];
 

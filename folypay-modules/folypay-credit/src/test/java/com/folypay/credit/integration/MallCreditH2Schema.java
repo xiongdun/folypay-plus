@@ -9,9 +9,19 @@ import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditLineLog;
 import com.folypay.credit.domain.CreditProduct;
+import com.folypay.credit.domain.CreditCustomerBank;
+import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.domain.CreditPaymentAttempt;
+import com.folypay.credit.domain.CreditPaymentEvent;
+import com.folypay.credit.domain.CreditPaymentOrder;
+import com.folypay.credit.domain.CreditPaymentReconAction;
+import com.folypay.credit.domain.CreditPaymentReconBatch;
+import com.folypay.credit.domain.CreditPaymentReconDiff;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
+import com.folypay.credit.domain.RepayApply;
+import com.folypay.credit.domain.RepayRecord;
 import com.folypay.mall.domain.MallGoods;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.MallOrderItem;
@@ -31,7 +41,10 @@ final class MallCreditH2Schema {
 
     private static final List<Class<?>> ENTITY_TYPES = List.of(
         CreditProduct.class, CreditApply.class, CreditContract.class, CreditLine.class, CreditLineLog.class,
-        ApproveLog.class, LoanApply.class, LoanContract.class, RepaySchedule.class,
+        ApproveLog.class, LoanApply.class, LoanContract.class, RepaySchedule.class, RepayApply.class, RepayRecord.class,
+        CreditCustomerBank.class, CreditOutboxEvent.class, CreditPaymentOrder.class, CreditPaymentAttempt.class,
+        CreditPaymentEvent.class, CreditPaymentReconBatch.class, CreditPaymentReconDiff.class,
+        CreditPaymentReconAction.class,
         MallOrder.class, MallOrderItem.class, MallGoods.class);
 
     private MallCreditH2Schema() {
@@ -47,7 +60,14 @@ final class MallCreditH2Schema {
             "ALTER TABLE loan_apply ADD CONSTRAINT uk_h2_loan_apply_request UNIQUE (loan_request_id)",
             "ALTER TABLE loan_contract ADD CONSTRAINT uk_h2_loan_contract_apply UNIQUE (loan_apply_id)",
             "ALTER TABLE loan_contract ADD CONSTRAINT uk_h2_loan_contract_bill UNIQUE (bill_no)",
-            "ALTER TABLE mall_order ADD CONSTRAINT uk_h2_mall_order_no UNIQUE (order_no)");
+            "ALTER TABLE mall_order ADD CONSTRAINT uk_h2_mall_order_no UNIQUE (order_no)",
+            "ALTER TABLE credit_payment_order ADD CONSTRAINT uk_h2_payment_no UNIQUE (payment_no)",
+            "ALTER TABLE credit_payment_order ADD CONSTRAINT uk_h2_payment_request UNIQUE (payment_type, business_request_no)",
+            "ALTER TABLE credit_payment_order ADD CONSTRAINT uk_h2_payment_trade UNIQUE (channel, merchant_id, channel_trade_no)",
+            "ALTER TABLE credit_payment_attempt ADD CONSTRAINT uk_h2_payment_attempt_no UNIQUE (payment_order_id, attempt_no)",
+            "ALTER TABLE credit_payment_attempt ADD CONSTRAINT uk_h2_payment_attempt_req UNIQUE (request_no)",
+            "ALTER TABLE credit_payment_event ADD CONSTRAINT uk_h2_payment_event UNIQUE (channel, event_id)",
+            "ALTER TABLE credit_payment_event ADD CONSTRAINT uk_h2_payment_nonce UNIQUE (channel, merchant_id, nonce)");
         constraints.forEach(jdbc::execute);
     }
 

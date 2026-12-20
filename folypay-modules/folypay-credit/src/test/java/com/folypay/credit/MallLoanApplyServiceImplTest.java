@@ -34,6 +34,8 @@ import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.credit.service.IPaymentApplicationService;
+import com.folypay.credit.domain.vo.CreditPaymentOrderVo;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,6 +74,7 @@ class MallLoanApplyServiceImplTest {
     @Mock private LambdaCrudChainWrapper<CreditContract, CreditContractVo> contractQuery;
     @Mock private LambdaCrudChainWrapper<CreditLine, CreditLineVo> lineQuery;
     @Mock private LambdaCrudChainWrapper<LoanContract, LoanContractVo> loanContractQuery;
+    @Mock private IPaymentApplicationService paymentApplicationService;
 
     private LoanApplyServiceImpl service;
 
@@ -83,7 +86,8 @@ class MallLoanApplyServiceImplTest {
         initTable(LoanContract.class);
         service = new LoanApplyServiceImpl(applyMapper, loanContractMapper, scheduleMapper, productMapper,
             lineService, repayPlanEngine, riskService, requestFactory, lineMapper, creditContractMapper,
-            approveLogService, outboxEventService, mallNotifyService, flowChainExecutor, bizStatusLogService);
+            approveLogService, outboxEventService, mallNotifyService, flowChainExecutor, bizStatusLogService,
+            paymentApplicationService);
         lenient().when(applyMapper.lambda()).thenReturn(applyQuery);
         lenient().when(creditContractMapper.lambda()).thenReturn(contractQuery);
         lenient().when(lineMapper.lambda()).thenReturn(lineQuery);
@@ -208,18 +212,25 @@ class MallLoanApplyServiceImplTest {
     }
 
     @Test
-    void finalPassAutomaticallyDisbursesAndReturnsBill() {
+    void finalPassAutomaticallyCreatesPaymentWithoutDirectBillSideEffects() {
         stubNewApply(risk("PASS", true));
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
+        CreditPaymentOrderVo created = new CreditPaymentOrderVo();
+        created.setPaymentOrderId(99L);
+        created.setStatus("PROCESSING");
+        when(paymentApplicationService.create(any())).thenReturn(created);
 
         RemoteLoanApplyVo result = service.applyLoan(request());
 
-        assertEquals("SUCCESS", result.getStatus());
-        assertNotNull(result.getBillNo());
+        assertEquals("ACCEPTED", result.getStatus());
+        assertNull(result.getBillNo());
         assertFalse(result.getDuplicated());
-        verify(lineService).occupy(eq(3L), eq(new BigDecimal("10000")), any(), eq("LOAN"), eq("LA1"));
-        verify(loanContractMapper).insert(any(LoanContract.class));
-        verify(scheduleMapper).insert(any(RepaySchedule.class));
-        verify(mallNotifyService).notifyLoanResult(any(), anyString(), eq("SUCCESS"), anyString());
+        verify(paymentApplicationService).create(argThat(item -> "LRMO1".equals(item.getBusinessRequestNo())
+            && "LA1".equals(item.getBusinessNo())
+            && new BigDecimal("10000").compareTo(item.getAmount()) == 0));
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+        verify(scheduleMapper, never()).insert(any(RepaySchedule.class));
     }
 
     @Test
@@ -280,7 +291,7 @@ class MallLoanApplyServiceImplTest {
     }
 
     @Test
-    void disburseFailureDoesNotCreateContractScheduleOrSuccessNotification() {
+    void paymentCreateFailureLeavesRetryableStateWithoutLoanFacts() {
         LoanApply existing = buildExisting(LoanBizStatusEnum.TO_DISBURSE.getCode());
         storeFinalPass(existing);
         when(applyQuery.one()).thenReturn(existing);
@@ -288,37 +299,40 @@ class MallLoanApplyServiceImplTest {
         when(creditContractMapper.selectById(33L)).thenReturn(contract());
         when(lineMapper.selectById(3L)).thenReturn(line());
         when(productMapper.selectById(22L)).thenReturn(product());
-        doThrow(new ServiceException("occupy failed")).when(lineService)
-            .occupy(any(), any(), any(), any(), any());
+        // 支付创建失败发生在旧的本地放款链之前，不能再触达任何借据/额度副作用。
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
+        when(paymentApplicationService.create(any())).thenThrow(new ServiceException("支付渠道未配置"));
 
-        assertThrows(ServiceException.class, () -> service.applyLoan(request()));
+        RemoteLoanApplyVo result = service.applyLoan(request());
 
+        assertEquals("ACCEPTED", result.getStatus());
+        verify(paymentApplicationService).create(any());
         verify(loanContractMapper, never()).insert(any(LoanContract.class));
         verify(scheduleMapper, never()).insert(any(RepaySchedule.class));
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
         verify(mallNotifyService, never()).notifyLoanResult(any(), any(), eq("SUCCESS"), any());
         assertNotEquals(LoanBizStatusEnum.DISBURSED.getCode(), existing.getBizStatus());
     }
 
     @Test
-    void finalRiskRecoveryAutomaticallyDisbursesMallApplication() {
+    void finalRiskRecoveryCreatesPaymentWithoutDirectLoanSideEffects() {
         LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
         when(applyMapper.selectById(1L)).thenReturn(existing);
         when(creditContractMapper.selectById(33L)).thenReturn(contract());
         when(lineMapper.selectById(3L)).thenReturn(line());
         when(productMapper.selectById(22L)).thenReturn(product());
-        RepayPlanResult plan = new RepayPlanResult();
-        plan.setSchedules(List.of(new RepaySchedule()));
-        plan.setTotalInterest(BigDecimal.TEN);
-        plan.setTotalTax(BigDecimal.ONE);
-        plan.setTotalAmount(new BigDecimal("10011"));
-        when(repayPlanEngine.generate(any(), any(), any())).thenReturn(plan);
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
+        CreditPaymentOrderVo created = new CreditPaymentOrderVo();
+        created.setPaymentOrderId(99L);
+        created.setStatus("PROCESSING");
+        when(paymentApplicationService.create(any())).thenReturn(created);
 
         service.applyRiskResult(1L, risk("PASS", true));
 
-        assertEquals(LoanBizStatusEnum.DISBURSED.getCode(), existing.getBizStatus());
-        verify(lineService).occupy(any(), any(), any(), any(), any());
-        verify(loanContractMapper).insert(any(LoanContract.class));
-        verify(mallNotifyService).notifyLoanResult(any(), any(), eq("SUCCESS"), anyString());
+        verify(paymentApplicationService).create(any());
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+        assertNotEquals(LoanBizStatusEnum.DISBURSED.getCode(), existing.getBizStatus());
     }
 
     @Test

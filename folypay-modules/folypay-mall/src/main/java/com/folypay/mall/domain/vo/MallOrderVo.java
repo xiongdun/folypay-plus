@@ -143,6 +143,13 @@ public class MallOrderVo implements Serializable {
      */
     private Integer installmentTerm;
 
+    /** 首付状态，与交付状态分离。 */
+    private String downPaymentStatus;
+    private String downPaymentPaymentNo;
+    private String downPaymentChannel;
+    private LocalDateTime downPaymentPaidTime;
+    private BigDecimal downPaymentReceiptAmount;
+
     /**
      * 授信申请编号
      */

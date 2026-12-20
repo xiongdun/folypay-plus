@@ -38,6 +38,7 @@ import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditCustomer;
 import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditIdentityVerification;
+import com.folypay.credit.domain.CreditIdentityCallbackEvent;
 import com.folypay.credit.domain.CreditIdentityVerificationResult;
 import com.folypay.credit.domain.CreditInstallmentCommand;
 import com.folypay.credit.domain.CreditInstallmentSupplement;
@@ -46,6 +47,7 @@ import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditIdentityCallbackEventMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
@@ -58,6 +60,7 @@ import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationResultMapper;
 import com.folypay.credit.service.impl.CreditConsentServiceImpl;
+import com.folypay.credit.service.IdentityCallbackService;
 import com.folypay.credit.service.impl.IdentityVerificationServiceImpl;
 import com.folypay.credit.service.impl.InstallmentJourneyServiceImpl;
 import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
@@ -136,7 +139,7 @@ class IdentityVerificationServiceImplH2Test {
         verificationMapper = context.getBean(CreditIdentityVerificationMapper.class);
         resultMapper = context.getBean(CreditIdentityVerificationResultMapper.class);
         properties = new CreditIdentityProperties();
-        properties.setProvider("mock");
+        properties.setProvider("kynect");
         properties.setFaceThreshold(new BigDecimal("0.80"));
         properties.setLivenessThreshold(new BigDecimal("0.80"));
         properties.setThresholdVersion("threshold-v1");
@@ -188,6 +191,95 @@ class IdentityVerificationServiceImplH2Test {
         assertNull(service.query("MO2", "CA2", 100L, "REQ-OCR-1"));
         assertThrows(ServiceException.class,
             () -> service.start(request("REQ-OCR-1", "MO2", "CA2", "OCR", DOC_HASH)));
+    }
+
+    @Test
+    void kynectReturnPersistsBeforeQueryAndReplayOrUnknownOwnershipHasNoSideEffect() {
+        whenResult("LIVENESS", "PROCESSING", "0.85");
+        RemoteIdentityVerificationVo started = service.start(
+            request("REQ-CB-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        assertEquals("PROCESSING", started.getStatus());
+        assertEquals("KYNECT", started.getProvider());
+        CreditIdentityVerification waiting = verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-CB-1").one();
+        assertEquals(1, verificationMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers
+            .<CreditIdentityVerification>lambdaUpdate().eq(CreditIdentityVerification::getVerificationId,
+                waiting.getVerificationId()).set(CreditIdentityVerification::getProviderRequestId, null)));
+        whenResult("LIVENESS", "PASS", "0.85");
+        CreditIdentityCallbackEventMapper eventMapper = context.getBean(CreditIdentityCallbackEventMapper.class);
+        IdentityCallbackService callbacks = new IdentityCallbackService(eventMapper, verificationMapper, service);
+
+        CreditIdentityCallbackEvent processed = callbacks.acceptKynectReturn("REQ-CB-1", "provider-session-1");
+        assertEquals("PROCESSED", processed.getStatus(), "event error=" + processed.getErrorCode());
+        assertEquals("REQ-CB-1", processed.getVerificationRequestId());
+        assertEquals("provider-session-1", processed.getProviderRequestId());
+        assertEquals(1, provider.queryCount.get());
+        CreditIdentityVerification stored = verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-CB-1").one();
+        assertEquals("PASS", stored.getStatus());
+        assertEquals("provider-session-1", stored.getProviderRequestId());
+        assertEquals(1, eventMapper.selectCount(null));
+
+        CreditIdentityCallbackEvent replay = callbacks.acceptKynectReturn("REQ-CB-1", "provider-session-1");
+        assertEquals(processed.getEventPk(), replay.getEventPk());
+        assertEquals("PROCESSED", replay.getStatus());
+        assertEquals(1, provider.queryCount.get());
+        assertEquals(1, eventMapper.selectCount(null));
+
+        CreditIdentityCallbackEvent unknown = callbacks.acceptKynectReturn("UNKNOWN-BIZ", "provider-session-2");
+        assertEquals("EXCEPTION", unknown.getStatus());
+        assertEquals("OWNERSHIP_UNKNOWN", unknown.getErrorCode());
+        assertNull(unknown.getVerificationRequestId());
+        assertEquals(1, provider.queryCount.get());
+        assertEquals(2, eventMapper.selectCount(null));
+        assertEquals("PASS", verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-CB-1").one().getStatus());
+
+        CreditIdentityCallbackEvent lateSession = callbacks.acceptKynectReturn("REQ-CB-1", "provider-session-late");
+        assertEquals("EXCEPTION", lateSession.getStatus());
+        assertEquals("OWNERSHIP_UNKNOWN", lateSession.getErrorCode());
+        assertEquals(1, provider.queryCount.get(), "已终态验证的迟到会话不得重新查单或推进KYC");
+        assertEquals(3, eventMapper.selectCount(null));
+        assertThrows(ServiceException.class, () -> callbacks.acceptKynectReturn("REQ-CB-1", "../invalid"));
+    }
+
+    @Test
+    void persistedCallbackIsRecoveredByOriginalProviderSessionWithoutNewStart() {
+        whenResult("LIVENESS", "PROCESSING", "0.85");
+        service.start(request("REQ-CB-RECOVER", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        CreditIdentityVerification waiting = verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-CB-RECOVER").one();
+        waiting.setProviderRequestId("persisted-session-1");
+        assertEquals(1, verificationMapper.updateById(waiting));
+        CreditIdentityCallbackEventMapper eventMapper = context.getBean(CreditIdentityCallbackEventMapper.class);
+        CreditIdentityCallbackEvent pending = new CreditIdentityCallbackEvent();
+        pending.setEventPk(System.nanoTime());
+        pending.setProvider("KYNECT");
+        pending.setEventKind("REDIRECT_CODE");
+        pending.setEventKeyHash(DigestUtil.sha256Hex("test-persisted-event"));
+        pending.setEventType("H5_LITE_RETURN");
+        pending.setVerificationRequestId("REQ-CB-RECOVER");
+        pending.setProviderRequestId("persisted-session-1");
+        pending.setApplyId(waiting.getApplyId());
+        pending.setMallOrderNo(waiting.getMallOrderNo());
+        pending.setCustomerId(waiting.getCustomerId());
+        pending.setStatus("RECEIVED");
+        pending.setPayloadData("redacted-test-envelope");
+        pending.setPayloadHash(DigestUtil.sha256Hex("redacted-test-envelope"));
+        pending.setReceivedTime(LocalDateTime.now().minusMinutes(1));
+        pending.setVersion(0);
+        assertEquals(1, eventMapper.insert(pending));
+        whenResult("LIVENESS", "PASS", "0.85");
+        IdentityCallbackService callbacks = new IdentityCallbackService(eventMapper, verificationMapper, service);
+
+        assertEquals(1, callbacks.recoverPending(10));
+        assertEquals(1, provider.queryCount.get());
+        assertEquals(1, provider.startCount.get());
+        CreditIdentityCallbackEvent recovered = eventMapper.lambda()
+            .eq(CreditIdentityCallbackEvent::getEventPk, pending.getEventPk()).one();
+        assertEquals("PROCESSED", recovered.getStatus());
+        assertEquals("PASS", verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-CB-RECOVER").one().getStatus());
     }
 
     @Test
@@ -864,7 +956,7 @@ class IdentityVerificationServiceImplH2Test {
         List<Class<?>> entities = List.of(CreditApply.class, CreditCustomer.class, CreditCustomerConsent.class,
             CreditContract.class, CreditProduct.class, LoanApply.class, LoanContract.class, RepaySchedule.class,
             CreditIdentityVerification.class, CreditIdentityVerificationResult.class, CreditInstallmentCommand.class,
-            CreditInstallmentSupplement.class);
+            CreditInstallmentSupplement.class, CreditIdentityCallbackEvent.class);
         entities.forEach(type -> createTable(jdbc, type));
         jdbc.execute("ALTER TABLE credit_identity_verification ADD CONSTRAINT uk_h2_identity_request UNIQUE (verification_request_id)");
         jdbc.execute("ALTER TABLE credit_identity_verification ADD CONSTRAINT uk_h2_identity_active UNIQUE (active_key)");
@@ -1003,7 +1095,7 @@ class IdentityVerificationServiceImplH2Test {
 
         @Override
         public String providerCode() {
-            return "MOCK";
+            return "KYNECT";
         }
 
         @Override
@@ -1024,7 +1116,8 @@ class IdentityVerificationServiceImplH2Test {
         public IdentityProviderResult query(CreditIdentityVerification verification) {
             queryCount.incrementAndGet();
             IdentityProviderResult result = copyResult(verification.getVerificationType());
-            result.setProviderRequestId("MOCK-" + verification.getVerificationRequestId());
+            result.setProviderRequestId(verification.getProviderRequestId() == null
+                ? "MOCK-" + verification.getVerificationRequestId() : verification.getProviderRequestId());
             return result;
         }
 

@@ -109,6 +109,21 @@ class FoalMasterDataSyncServiceTest {
             .hasMessageContaining("尚无成功同步快照");
     }
 
+    @Test
+    void explicitInternalMappingIsStoredButGuessedNamesAreNeverAutoBound() {
+        when(client.masterData(eq("PRODUCT"), eq(1), eq(2), eq(from), eq(to)))
+            .thenReturn(new FoalModels.Page<>(List.of(
+                new FoalModels.MasterData("SKU-1", "{\"skuNo\":\"SKU-1\",\"mallGoodsId\":\"201\"}", null),
+                new FoalModels.MasterData("SKU-2", "{\"skuNo\":\"SKU-2\",\"name\":\"201\"}", null)),
+                1, 1, 2));
+
+        service.synchronize("PRODUCT", from, to);
+
+        assertThat(mappings).hasSize(2);
+        assertThat(mappings.get(0).getInternalId()).isEqualTo("201");
+        assertThat(mappings.get(1).getInternalId()).isNull();
+    }
+
     private static FoalModels.MasterData item(String id) {
         return new FoalModels.MasterData(id, "{\"skuNo\":\"" + id + "\"}", "2026-12-18T10:00:00Z");
     }

@@ -1,9 +1,11 @@
 package com.folypay.credit.notify;
 
 import com.folypay.credit.domain.LoanApply;
+import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -42,5 +44,34 @@ class MallNotifyServiceTest {
         assertEquals(List.of("LRMO1:REJECTED", "LRMO1:SUCCESS"), keys.getAllValues());
         assertEquals("LRMO1", ((RemoteInstallmentLoanResultBo) payloads.getAllValues().get(0)).getLoanRequestId());
         assertEquals("LA1", ((RemoteInstallmentLoanResultBo) payloads.getAllValues().get(0)).getApplyNo());
+    }
+
+    @Test
+    void downPaymentIntermediateAndFinalResultsCarryStablePaymentAttemptIdentity() {
+        MallNotifyService service = new MallNotifyService(outboxService);
+        CreditPaymentOrder payment = new CreditPaymentOrder();
+        payment.setMallOrderNo("MO-DP");
+        payment.setPaymentNo("DP-PAY-1");
+        payment.setCustomerId(77L);
+        payment.setPaymentType("DOWN_PAYMENT");
+        payment.setStatus("WAIT_PAY");
+        payment.setFinalFlag("N");
+        payment.setAmount(new java.math.BigDecimal("200.00"));
+        payment.setCurrency("MXN");
+        payment.setChannel("OXXO");
+        payment.setReferenceNo("REF-1");
+        service.notifyDownPaymentResult(payment);
+
+        ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object> payloads = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService).enqueueMallNotify(eq(CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT),
+            eq("MO-DP"), keys.capture(), payloads.capture());
+        assertEquals("DP-PAY-1:WAIT_PAY", keys.getValue());
+        RemoteInstallmentDownPaymentResultBo payload =
+            (RemoteInstallmentDownPaymentResultBo) payloads.getValue();
+        assertEquals("WAIT_PAY", payload.getResult());
+        assertEquals("N", payload.getFinalFlag());
+        assertEquals("REF-1", payload.getReferenceNo());
+        assertEquals(77L, payload.getCustomerId());
     }
 }

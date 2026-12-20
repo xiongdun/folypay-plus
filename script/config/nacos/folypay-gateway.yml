@@ -29,6 +29,10 @@ security:
       - /resource/store/upload/**
       # 仅实际由 FoalEventController 处理并验签的车辆事件回调
       - /mall/integration/foal/events
+      # 仅实际由 Kynect 回跳控制器处理并查询供应商核验的ChromaLive回跳
+      - /credit/integration/identity/kynect/return
+      # 仅实际由 PaymentCallbackController 处理并原始报文验签的 Cashier 支付通知
+      - /credit/integration/payment/cashier/callback
       - /credit/health
       - /risk/health
 

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getTrustedNativeBridge, isTrustedNativeOrigin, requestBrowserCameraPermission, startNativeLiveness } from '../native';
 import { InstallmentImageError, prepareInstallmentImage, validateInstallmentImage } from '../media';
+import { safeIdentityActionUrl } from '../presentation';
 
 function fakeWindow(origin: string, bridge?: object): Window {
   return { location: { origin }, FolypayNative: bridge } as unknown as Window;
@@ -27,6 +28,17 @@ describe('受保护原生能力与浏览器降级', () => {
     await expect(startNativeLiveness('V2', fakeWindow('https://shop.example'), ['https://shop.example'])).rejects.toMatchObject({ code: 'NATIVE_UNAVAILABLE' });
     expect(await requestBrowserCameraPermission(undefined)).toBe('UNAVAILABLE');
     expect(await requestBrowserCameraPermission({ getUserMedia: vi.fn().mockRejectedValue(new Error('denied')) } as unknown as MediaDevices)).toBe('DENIED');
+  });
+
+  it('托管活体只跳转到批准的HTTPS主机', () => {
+    const allowed = ['kyc.dyna.example'];
+    expect(safeIdentityActionUrl('https://kyc.dyna.example/static/index.html#/colorful?token=t', allowed))
+      .toBe('https://kyc.dyna.example/static/index.html#/colorful?token=t');
+    expect(safeIdentityActionUrl('http://kyc.dyna.example/static/index.html', allowed)).toBe('');
+    expect(safeIdentityActionUrl('https://kyc.dyna.example.evil.test/static/index.html', allowed)).toBe('');
+    expect(safeIdentityActionUrl('https://user:pass@kyc.dyna.example/static/index.html', allowed)).toBe('');
+    expect(safeIdentityActionUrl('javascript:alert(1)', allowed)).toBe('');
+    expect(safeIdentityActionUrl('https://kyc.dyna.example/static/index.html')).toBe('');
   });
 });
 

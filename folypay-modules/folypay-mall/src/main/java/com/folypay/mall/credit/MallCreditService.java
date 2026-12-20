@@ -13,6 +13,8 @@ import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
 import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
@@ -22,6 +24,7 @@ import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
 import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.bo.AppOrderCreateBo;
@@ -54,8 +57,11 @@ public class MallCreditService {
         RemoteApplyMessage message = new RemoteApplyMessage();
 
         ApplyHeader header = new ApplyHeader();
-        header.setSeqNo(order.getOrderNo());
-        header.setPartnerReqNo(order.getOrderNo());
+        // 门店代客下单以稳定业务请求号作为授信幂等键，避免本地回滚后重试重复进件。
+        String requestNo = StringUtils.isNotBlank(order.getStoreRequestId())
+            ? "STORE:" + order.getStoreId() + ":" + order.getStoreRequestId() : order.getOrderNo();
+        header.setSeqNo(requestNo);
+        header.setPartnerReqNo(requestNo);
         header.setChannel("MALL");
         message.setHeader(header);
 
@@ -203,6 +209,26 @@ public class MallCreditService {
                                                                  boolean temporaryUrlRequired) {
         return remoteCreditService.getInstallmentContractContent(orderNo, customerId, contractId,
             contractVersion, temporaryUrlRequired);
+    }
+
+    /** 发起或幂等恢复首付/还款支付交易。 */
+    public RemoteInstallmentPaymentVo startInstallmentPayment(RemoteInstallmentPaymentBo request) {
+        return remoteCreditService.startInstallmentPayment(request);
+    }
+
+    /** 查询同一客户订单的本地支付状态。 */
+    public RemoteInstallmentPaymentVo getInstallmentPayment(String orderNo, Long customerId, String paymentNo) {
+        return remoteCreditService.getInstallmentPayment(orderNo, customerId, paymentNo);
+    }
+
+    /** 按原支付单查单恢复，不重新发起资金请求。 */
+    public RemoteInstallmentPaymentVo recoverInstallmentPayment(String orderNo, Long customerId, String paymentNo) {
+        return remoteCreditService.recoverInstallmentPayment(orderNo, customerId, paymentNo);
+    }
+
+    public java.util.List<RemoteInstallmentPaymentVo> listInstallmentPayments(String orderNo, Long customerId,
+                                                                               String paymentType) {
+        return remoteCreditService.listInstallmentPayments(orderNo, customerId, paymentType);
     }
 
 }

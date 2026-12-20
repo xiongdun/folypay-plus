@@ -51,11 +51,12 @@ create table store_evidence (
 );
 create index idx_store_evidence_order on store_evidence (order_id, status, version);
 create table store_delivery_request (
-  delivery_id bigint primary key, order_id bigint not null unique, store_id bigint not null, employee_id bigint not null,
+  delivery_id bigint primary key, order_id bigint not null, store_id bigint not null, employee_id bigint not null,
   delivery_request_id varchar(64) not null unique, evidence_version integer not null,
   before_status varchar(32) not null, current_status varchar(32) not null,
   loan_request_id varchar(64) not null, recovery_reason varchar(100), version integer not null default 0,
-  create_dept bigint, create_by bigint, create_time timestamp, update_by bigint, update_time timestamp
+  create_dept bigint, create_by bigint, create_time timestamp, update_by bigint, update_time timestamp,
+  constraint uk_store_delivery_order_request unique (order_id, delivery_request_id)
 );
 create index idx_store_delivery_recovery on store_delivery_request (current_status, delivery_id);
 create index idx_store_delivery_store on store_delivery_request (store_id, employee_id);
@@ -76,35 +77,3 @@ create table store_operation_audit (
 create index idx_store_audit_order on store_operation_audit (order_id, create_time);
 create index idx_store_audit_request on store_operation_audit (request_id);
 create index idx_store_audit_employee on store_operation_audit (employee_id, store_id, create_time);
-create table store_channel_mapping (
-  mapping_id bigint primary key, channel varchar(16) not null, mapping_type varchar(24) not null,
-  external_id varchar(100) not null, internal_id varchar(100) not null, sync_version varchar(100),
-  last_success_time timestamp, payload_hash char(64), create_time timestamp, update_time timestamp,
-  constraint uk_store_channel_mapping unique (channel, mapping_type, external_id)
-);
-create index idx_store_channel_mapping_internal on store_channel_mapping (mapping_type, internal_id);
-create table store_channel_request (
-  request_pk bigint primary key, channel varchar(16) not null, operation varchar(32) not null,
-  request_id varchar(64) not null, order_no varchar(32), external_order_no varchar(100),
-  status varchar(24) not null, attempts integer not null default 0, last_error varchar(500),
-  next_retry_time timestamp, create_time timestamp, update_time timestamp,
-  constraint uk_store_channel_request unique (channel, operation, request_id)
-);
-create index idx_store_channel_request_order on store_channel_request (order_no, status);
-create index idx_store_channel_request_retry on store_channel_request (status, next_retry_time);
-create table store_channel_event (
-  event_pk bigint primary key, channel varchar(16) not null, event_id varchar(100) not null,
-  nonce varchar(100), order_no varchar(32), event_type varchar(32) not null,
-  event_time timestamp, process_status varchar(24) not null, payload text,
-  receive_time timestamp not null, create_time timestamp, update_time timestamp,
-  constraint uk_store_channel_event unique (channel, event_id), constraint uk_store_channel_nonce unique (channel, nonce)
-);
-create index idx_store_channel_event_order on store_channel_event (order_no, event_time);
-create table store_channel_reconciliation (
-  reconciliation_id bigint primary key, channel varchar(16) not null, business_date date not null,
-  time_zone varchar(64) not null, difference_type varchar(40) not null, order_no varchar(32),
-  external_fact text, internal_fact text, status varchar(24) not null, recovery_reason varchar(500),
-  create_time timestamp, update_time timestamp,
-  constraint uk_store_channel_recon unique (channel, business_date, difference_type, order_no)
-);
-create index idx_store_channel_recon_status on store_channel_reconciliation (business_date, status);

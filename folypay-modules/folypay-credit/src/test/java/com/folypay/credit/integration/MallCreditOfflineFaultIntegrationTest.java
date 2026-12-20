@@ -22,6 +22,8 @@ import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.credit.core.RepayPlanEngine;
+import com.folypay.credit.config.properties.CreditPaymentProperties;
+import com.folypay.credit.core.payment.MockPaymentChannelGateway;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
@@ -47,10 +49,16 @@ import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.mapper.LoanApplyMapper;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.mapper.RepayApplyMapper;
+import com.folypay.credit.mapper.CreditCustomerBankMapper;
+import com.folypay.credit.mapper.CreditPaymentAttemptMapper;
+import com.folypay.credit.mapper.CreditPaymentEventMapper;
+import com.folypay.credit.mapper.CreditPaymentOrderMapper;
 import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.credit.service.IPaymentPostingService;
 import com.folypay.credit.service.ICreditRiskActionService;
 import com.folypay.credit.service.IIdentityVerificationService;
 import com.folypay.credit.service.IInstallmentJourneyService;
@@ -58,8 +66,12 @@ import com.folypay.credit.service.impl.ApproveLogServiceImpl;
 import com.folypay.credit.service.impl.CreditApplyServiceImpl;
 import com.folypay.credit.service.impl.CreditLineServiceImpl;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
+import com.folypay.credit.service.impl.PaymentApplicationServiceImpl;
+import com.folypay.credit.service.impl.PaymentPostingServiceImpl;
+import com.folypay.credit.service.impl.RepaymentPostingService;
 import com.folypay.credit.service.impl.LoanContractServiceImpl;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.credit.MallCreditService;
@@ -290,7 +302,8 @@ class MallCreditOfflineFaultIntegrationTest {
         }
 
         assertTrue(orderService.deliver(1L));
-        assertEquals(2, remoteCreditService.loanRequestIds().size());
+        // 交付提交后首次响应只拿到受理态，随后确认交付的调用复用同一请求号读取成功事实。
+        assertTrue(remoteCreditService.loanRequestIds().size() >= 2);
         assertTrue(remoteCreditService.loanRequestIds().stream().allMatch("LRMO1"::equals));
         LoanContract actual = loanContractMapper.selectList(null).getFirst();
         assertSingleDisbursedFacts(actual.getBillNo());
@@ -328,6 +341,79 @@ class MallCreditOfflineFaultIntegrationTest {
 
         assertThrows(RuntimeException.class, () -> loanApplyMapper.insert(duplicate));
         assertEquals(1, loanApplyMapper.selectCount(null));
+    }
+
+    @Test
+    void downPaymentMustBeFinallyConfirmedBeforeDeliveryAndLateResultsCannotOverwrite() {
+        approvedCredit();
+        MallOrder waitingOrder = orderMapper.selectById(1L);
+        assertEquals(OrderStatusEnum.CREDIT_APPROVED.getCode(), waitingOrder.getStatus());
+        waitingOrder.setDownPaymentStatus("WAIT_PAY");
+        waitingOrder.setDownPaymentPaymentNo("DP-1");
+        orderMapper.updateById(waitingOrder);
+
+        // 首付只处于受理/处理中、金额不一致或归属不一致时，交付首付门禁必须阻断。
+        RemoteInstallmentDownPaymentResultBo waiting = downPaymentResult("DP-1", "PROCESSING",
+            new BigDecimal("2000"), "MXN");
+        remoteMallService.notifyDownPaymentResult(waiting);
+        assertThrows(ServiceException.class, () -> orderService.deliver(1L));
+        assertEquals("PROCESSING", orderMapper.selectById(1L).getDownPaymentStatus());
+        RemoteInstallmentDownPaymentResultBo wrongAmount = downPaymentResult("DP-1", "SUCCESS",
+            new BigDecimal("1999"), "MXN");
+        remoteMallService.notifyDownPaymentResult(wrongAmount);
+        assertEquals("PROCESSING", orderMapper.selectById(1L).getDownPaymentStatus());
+        assertThrows(ServiceException.class, () -> orderService.deliver(1L));
+        RemoteInstallmentDownPaymentResultBo wrongCurrency = downPaymentResult("DP-1", "SUCCESS",
+            new BigDecimal("2000"), "USD");
+        remoteMallService.notifyDownPaymentResult(wrongCurrency);
+        assertEquals("PROCESSING", orderMapper.selectById(1L).getDownPaymentStatus());
+        assertThrows(ServiceException.class, () -> orderService.deliver(1L));
+
+        RemoteInstallmentDownPaymentResultBo success = downPaymentResult("DP-1", "SUCCESS",
+            new BigDecimal("2000"), "MXN");
+        remoteMallService.notifyDownPaymentResult(success);
+        MallOrder paid = orderMapper.selectById(1L);
+        assertEquals("SUCCESS", paid.getDownPaymentStatus());
+        assertEquals("DP-1", paid.getDownPaymentPaymentNo());
+        assertEquals(0, new BigDecimal("2000").compareTo(paid.getDownPaymentReceiptAmount()));
+        assertNotNull(paid.getDownPaymentPaidTime());
+        // 首付成功只更新首付事实；交付仍由门店动作和产品规则推进。
+        assertEquals(OrderStatusEnum.CREDIT_APPROVED.getCode(), paid.getStatus());
+        assertEquals(0, loanContractMapper.selectCount(null));
+
+        remoteMallService.notifyDownPaymentResult(downPaymentResult("DP-1", "SUCCESS",
+            new BigDecimal("2000"), "MXN"));
+        remoteMallService.notifyDownPaymentResult(downPaymentResult("DP-1", "FAILED",
+            new BigDecimal("2000"), "MXN"));
+        remoteMallService.notifyDownPaymentResult(downPaymentResult("DP-2", "SUCCESS",
+            new BigDecimal("2000"), "MXN"));
+        MallOrder stillPaid = orderMapper.selectById(1L);
+        assertEquals("SUCCESS", stillPaid.getDownPaymentStatus());
+        assertEquals("DP-1", stillPaid.getDownPaymentPaymentNo());
+
+        assertTrue(orderService.deliver(1L));
+        assertEquals(OrderStatusEnum.DISBURSING.getCode(), orderMapper.selectById(1L).getStatus());
+        assertTrue(orderService.reconcileLoan(1L));
+        assertEquals(OrderStatusEnum.REPAYING.getCode(), orderMapper.selectById(1L).getStatus());
+        assertSingleDisbursedFacts(loanContractMapper.selectList(null).getFirst().getBillNo());
+    }
+
+    private RemoteInstallmentDownPaymentResultBo downPaymentResult(String paymentNo, String result,
+                                                                   BigDecimal amount, String currency) {
+        RemoteInstallmentDownPaymentResultBo bo = new RemoteInstallmentDownPaymentResultBo();
+        bo.setOrderNo("MO1");
+        bo.setCustomerId(9L);
+        bo.setPaymentNo(paymentNo);
+        bo.setBusinessRequestNo("DP-" + paymentNo);
+        bo.setResult(result);
+        bo.setFinalFlag("SUCCESS".equals(result) || "FAILED".equals(result) ? "Y" : "N");
+        bo.setAmount(amount);
+        bo.setCurrency(currency);
+        bo.setReceivedAmount("SUCCESS".equals(result) ? amount : null);
+        bo.setChannel("SPEI");
+        bo.setChannelTradeNo("DP-TRADE-" + paymentNo);
+        bo.setPaidTime("SUCCESS".equals(result) ? LocalDateTime.now() : null);
+        return bo;
     }
 
     private boolean deliverAfterSignal(CountDownLatch ready, CountDownLatch start) throws InterruptedException {
@@ -418,6 +504,7 @@ class MallCreditOfflineFaultIntegrationTest {
         order.setPayType("INSTALLMENT");
         order.setTotalAmount(new BigDecimal("10000"));
         order.setDownPayment(new BigDecimal("2000"));
+        order.setDownPaymentStatus("SUCCESS");
         order.setInstallmentAmount(AMOUNT);
         order.setInstallmentTerm(2);
         order.setCurrency("MXN");
@@ -530,6 +617,66 @@ class MallCreditOfflineFaultIntegrationTest {
         }
 
         @Bean
+        CreditPaymentProperties creditPaymentProperties() {
+            CreditPaymentProperties properties = new CreditPaymentProperties();
+            properties.setEnabled(true);
+            properties.setProvider("mock");
+            properties.setPayloadKey("0123456789abcdef0123456789abcdef");
+            properties.getMock().setEnabled(true);
+            properties.getMock().setResult("SUCCESS");
+            CreditPaymentProperties.Channel route = new CreditPaymentProperties.Channel();
+            route.setCode("SPEI");
+            route.setProvider("mock");
+            route.setMerchantId("MOCK-MERCHANT");
+            route.setCountry("MX");
+            route.setEnabled(true);
+            route.setPaymentTypes(List.of("DISBURSEMENT", "REPAYMENT", "DOWN_PAYMENT"));
+            properties.getChannels().add(route);
+            return properties;
+        }
+
+        @Bean
+        MockPaymentChannelGateway mockPaymentChannelGateway(CreditPaymentProperties properties) {
+            return new MockPaymentChannelGateway(properties);
+        }
+
+        @Bean
+        IPaymentPostingService paymentPostingService(CreditPaymentOrderMapper orderMapper,
+                                                     LoanApplyMapper loanApplyMapper,
+                                                     LoanContractMapper loanContractMapper,
+                                                     RepayScheduleMapper scheduleMapper,
+                                                     CreditProductMapper productMapper,
+                                                     CreditLineMapper lineMapper,
+                                                     CreditContractMapper creditContractMapper,
+                                                     RepayApplyMapper repayApplyMapper,
+                                                     CreditFlowChainExecutor flowChainExecutor,
+                                                     ICreditOutboxEventService outboxService,
+                                                     MallNotifyService mallNotifyService,
+                                                     IBizStatusLogService bizStatusLogService,
+                                                     ApproveLogServiceImpl approveLogService,
+                                                     CreditPaymentProperties properties) {
+            return new PaymentPostingServiceImpl(orderMapper, loanApplyMapper, loanContractMapper, scheduleMapper,
+                productMapper, lineMapper, creditContractMapper, repayApplyMapper, flowChainExecutor, outboxService,
+                mallNotifyService, bizStatusLogService, approveLogService,
+                Mockito.mock(RepaymentPostingService.class), properties);
+        }
+
+        @Bean
+        PaymentApplicationServiceImpl paymentApplicationService(CreditPaymentOrderMapper orderMapper,
+                                                               CreditPaymentAttemptMapper attemptMapper,
+                                                               CreditPaymentEventMapper eventMapper,
+                                                               CreditCustomerBankMapper bankMapper,
+                                                               CreditPaymentProperties properties,
+                                                               MockPaymentChannelGateway gateway,
+                                                               IPaymentPostingService postingService,
+                                                               ApproveLogServiceImpl approveLogService,
+                                                               MallNotifyService mallNotifyService,
+                                                               PlatformTransactionManager transactionManager) {
+            return new PaymentApplicationServiceImpl(orderMapper, attemptMapper, eventMapper, bankMapper, properties,
+                List.of(gateway), postingService, approveLogService, mallNotifyService, transactionManager);
+        }
+
+        @Bean
         CreditLineServiceImpl creditLineService(CreditLineMapper lineMapper, CreditLineLogMapper lineLogMapper,
                                                 IBizStatusLogService bizStatusLogService) {
             return new CreditLineServiceImpl(lineMapper, lineLogMapper, bizStatusLogService);
@@ -594,10 +741,12 @@ class MallCreditOfflineFaultIntegrationTest {
                                               ICreditOutboxEventService outboxService,
                                               MallNotifyService mallNotifyService,
                                               CreditFlowChainExecutor flowChainExecutor,
-                                              IBizStatusLogService bizStatusLogService) {
+                                              IBizStatusLogService bizStatusLogService,
+                                              PaymentApplicationServiceImpl paymentApplicationService) {
             return new LoanApplyServiceImpl(applyMapper, loanContractMapper, scheduleMapper, productMapper,
                 lineService, new RepayPlanEngine(), riskService, requestFactory, lineMapper, creditContractMapper,
-                approveLogService, outboxService, mallNotifyService, flowChainExecutor, bizStatusLogService);
+                approveLogService, outboxService, mallNotifyService, flowChainExecutor, bizStatusLogService,
+                paymentApplicationService);
         }
 
         @Bean

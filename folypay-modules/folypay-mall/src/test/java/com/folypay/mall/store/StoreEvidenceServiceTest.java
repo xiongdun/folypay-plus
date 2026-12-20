@@ -1,5 +1,6 @@
 package com.folypay.mall.store;
 
+import cn.hutool.crypto.digest.DigestUtil;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.enums.OrderStatusEnum;
@@ -20,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -45,7 +47,7 @@ class StoreEvidenceServiceTest {
     void setUp() {
         StoreWorkbenchProperties properties = new StoreWorkbenchProperties();
         service = new StoreEvidenceService(accessService, orderService, evidenceMapper, properties, auditService,
-            JsonMapper.builder().build());
+            JsonMapper.builder().build(), List.of());
         order = new MallOrder();
         order.setOrderId(1L);
         order.setOrderNo("MO1");
@@ -92,11 +94,11 @@ class StoreEvidenceServiceTest {
         locked.setVersion(1);
         locked.setStatus("LOCKED");
         locked.setVin(VIN);
-        locked.setImagesJson("{\"STAMP\":\"oss://store/evidence/MO1/old.enc\"}");
+        locked.setImagesJson("{\"STAMP\":\"oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc\"}");
         when(evidenceMapper.findLatest(1L)).thenReturn(locked);
         StoreWorkbenchModels.EvidenceRequest correction = request(1);
         correction.setCorrectionReason("补充左侧影像");
-        correction.setImages(Map.of("LEFT", "oss://store/evidence/MO1/left.enc"));
+        correction.setImages(Map.of("LEFT", "oss://store/evidence/MO1/LEFT/0123456789abcdef0123456789abcdef.enc"));
         StoreWorkbenchModels.EvidenceResponse result = service.saveEvidence("MO1", correction, true);
         assertEquals(2, result.getVersion());
         assertEquals("CORRECTION", result.getStatus());
@@ -114,6 +116,46 @@ class StoreEvidenceServiceTest {
         assertNull(result.getConfirmationToken());
     }
 
+    @Test
+    void precheckBlocksMissingContractAndUnconfirmedDownPayment() {
+        order.setStatus(OrderStatusEnum.CREDIT_APPROVED.getCode());
+        order.setCreditContractNo(null);
+        order.setDownPayment(BigDecimal.ZERO);
+        StoreWorkbenchModels.PrecheckResponse result = service.precheck("MO1");
+        assertFalse(result.isCanDeliver());
+        assertTrue(result.getBlockers().contains("CREDIT_CONTRACT_NOT_SIGNED"));
+        assertTrue(result.getBlockers().contains("DOWN_PAYMENT_NOT_CONFIRMED"));
+        assertNull(result.getConfirmationToken());
+    }
+
+    @Test
+    void completeEvidenceMintsSingleVersionBoundConfirmationAndPassesHardGate() {
+        StoreEvidence evidence = new StoreEvidence();
+        evidence.setEvidenceId(9L);
+        evidence.setOrderId(1L);
+        evidence.setVersion(2);
+        evidence.setStatus("DRAFT");
+        evidence.setVin(VIN);
+        evidence.setEmergencyContactName("Contact");
+        evidence.setEmergencyContactPhone("5550000000");
+        evidence.setAuthorizationConfirmed(true);
+        evidence.setImagesJson("{\"VIN\":\"oss://store/evidence/MO1/VIN/0123456789abcdef0123456789abcdef.enc\","
+            + "\"STAMP\":\"oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc\","
+            + "\"FRONT\":\"oss://store/evidence/MO1/FRONT/0123456789abcdef0123456789abcdef.enc\","
+            + "\"REAR\":\"oss://store/evidence/MO1/REAR/0123456789abcdef0123456789abcdef.enc\","
+            + "\"LEFT\":\"oss://store/evidence/MO1/LEFT/0123456789abcdef0123456789abcdef.enc\","
+            + "\"RIGHT\":\"oss://store/evidence/MO1/RIGHT/0123456789abcdef0123456789abcdef.enc\"}");
+        when(evidenceMapper.findLatest(1L)).thenReturn(evidence);
+        StoreWorkbenchModels.PrecheckResponse result = service.precheck("MO1");
+        assertTrue(result.isCanDeliver());
+        assertEquals(2, result.getEvidenceVersion());
+        assertNotNull(result.getConfirmationToken());
+        assertEquals(DigestUtil.sha256Hex(result.getConfirmationToken()), evidence.getConfirmationTokenHash());
+        assertDoesNotThrow(() -> service.assertDeliverable(order, evidence));
+        evidence.setImagesJson("{\"STAMP\":\"oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc\"}");
+        assertThrows(ServiceException.class, () -> service.assertDeliverable(order, evidence));
+    }
+
     private StoreWorkbenchModels.EvidenceRequest request(int version) {
         StoreWorkbenchModels.EvidenceRequest request = new StoreWorkbenchModels.EvidenceRequest();
         request.setExpectedVersion(version);
@@ -121,7 +163,7 @@ class StoreEvidenceServiceTest {
         request.setEmergencyContactName("Contact");
         request.setEmergencyContactPhone("5550000000");
         request.setAuthorizationConfirmed(true);
-        request.setImages(Map.of("STAMP", "oss://store/evidence/MO1/stamp.enc"));
+        request.setImages(Map.of("STAMP", "oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc"));
         return request;
     }
 }

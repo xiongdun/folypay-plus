@@ -13,6 +13,7 @@ import {
   saveStoreSession
 } from '@/store/utils/storage';
 import { safeStoreRedirect } from '@/store/utils/routing';
+import { resetStoreWorkbenchState } from '@/store/stores/workbenchReset';
 
 export const useStoreSession = defineStore('store-workbench-session', () => {
   const token = ref(getStoreToken());
@@ -35,6 +36,7 @@ export const useStoreSession = defineStore('store-workbench-session', () => {
     employee.value = null;
     currentStore.value = null;
     loginContext.value = null;
+    resetStoreWorkbenchState();
   }
 
   function contextExpired(context: StoreLoginContext): boolean {
@@ -51,6 +53,13 @@ export const useStoreSession = defineStore('store-workbench-session', () => {
     if (!store) return false;
     busy.value = true;
     try {
+      // 已认证状态下直接调用 chooseStore（例如手工访问 /store/select）时同样必须先注销旧门店会话。
+      if (token.value) {
+        try { await storeLogout(); } catch { /* 旧会话注销失败不阻止本地清理 */ }
+        clear();
+        loginContext.value = context;
+        saveLoginContext(context);
+      }
       const response = await selectStore({ loginContext: context.loginContext, storeId: store.storeId, clientId: STORE_CLIENT_ID });
       if (response.data.clientType !== 'STORE_PC' || String(response.data.storeId) !== String(store.storeId)) {
         clear();
@@ -61,6 +70,7 @@ export const useStoreSession = defineStore('store-workbench-session', () => {
       token.value = response.data.accessToken;
       employee.value = nextEmployee;
       currentStore.value = store;
+      resetStoreWorkbenchState();
       return true;
     } finally {
       busy.value = false;
@@ -114,9 +124,9 @@ export const useStoreSession = defineStore('store-workbench-session', () => {
     return 'LOGIN';
   }
 
-  function expire(redirect?: unknown): { path: string; query: { redirect: string; reason: string } } {
+  function expire(redirect?: unknown, reason: 'expired' | 'revoked' = 'expired'): { path: string; query: { redirect: string; reason: string } } {
     clear();
-    return { path: STORE_LOGIN_PATH, query: { redirect: encodeURIComponent(safeStoreRedirect(redirect)), reason: 'expired' } };
+    return { path: STORE_LOGIN_PATH, query: { redirect: encodeURIComponent(safeStoreRedirect(redirect)), reason } };
   }
 
   function destinationForCurrentSession(): string {

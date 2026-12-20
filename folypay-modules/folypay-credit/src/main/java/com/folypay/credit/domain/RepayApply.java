@@ -80,6 +80,9 @@ public class RepayApply extends BaseEntity {
     /** 支付通道扣款流水号 */
     private String paymentTransNo;
 
+    /** 指定核销期次；空表示按现有顺序冲销规则处理全部到期/提前结清金额 */
+    private Integer periodNo;
+
     /**
      * 申请时间
      */

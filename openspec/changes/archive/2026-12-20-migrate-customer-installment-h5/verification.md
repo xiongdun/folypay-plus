@@ -57,3 +57,32 @@
 - 在 `script/sql/ry-credit-identity-verification.sql`、`script/sql/postgres/postgres_ry_credit_identity_verification.sql` 增加 `credit_identity_callback_event`，并在对应回滚脚本中增加删除语句。
 - 表以 `provider + event_key_hash` 唯一约束阻止同一供应商的一次性 code 或事件重复入库，保存事件种类、验证/订单归属、接收和处理状态、加密报文及校验哈希、乐观锁版本和恢复索引。
 - 已静态核对两种数据库脚本的列定义顺序一致，回滚均包含新表；没有可用的 MySQL/PostgreSQL 目标实例，尚未执行目标库验证。真实回跳/通知的验签、消费、补偿和白名单实现仍由 3.4/4.1/4.2 阻塞。
+
+## 2026-12-20 Kynect 真实适配离线进展
+
+- 业务确认首个真实供应商为 Kynect / ChromaLive；尚未提供真实凭据或沙箱环境，以下仅为本地 HTTP 桩契约结果。
+- `KynectIdentityClientContractTest` 实际执行 6 项，覆盖自然排序签名向量、OCR multipart 的 authorize 无 body sign、base64 OCR/人脸比对的原文签名、ChromaLive 独立账号及 4005 签名口径单次重试、OAuth token 缓存与过期刷新、传输错误仅暴露脱敏错误码；0 失败。
+- `IdentityVerificationServiceImplH2Test` 回归 17 项、`IdentityVerificationProviderProfileTest` 回归 3 项，0 失败。
+- 已新增 Kynect 适配器：OCR、人脸比对、托管活体地址及 ChromaLive 原会话查单；新增最佳帧受控引用和供应商原始响应保存路径。尚缺真实供应商响应样本、真实 token/签名联调及托管回跳完整闭环，因此 3.4、7.4 仍不勾选。
+
+## 2026-12-20 回跳持久化与最小网关白名单
+
+- 新增 `credit_identity_callback_event` 的实体、Mapper 与 `IdentityCallbackService`：先以规范化 `request_id` 哈希落库，再核验稳定 `biz_num` 是否为当前有效 KYNECT 活体验证；首次核验调用供应商查单，同会话重放直接返回原事件，不同供应商请求号冲突与归属不明事件进入异常状态且不推进 KYC。
+- 新增公开回跳控制器 `/integration/identity/kynect/return`；Gateway 只增加精确白名单 `/credit/integration/identity/kynect/return`。
+- `IdentityVerificationServiceImplH2Test` 实际执行 18 项，新增测试证明首次回跳推进、重复回跳不再调用供应商、未知归属只落异常事件；0 失败。`GatewayIntegrationConfigTest` 2 项通过，确认未增加通用 callback/notify 或通配路径。
+- 尚未实现 RECEIVED 事件的补单作业、真实本地故障恢复联调以及匿名/非法参数的独立 MVC 安全测试；4.1、4.2 仍不勾选。前端托管跳转和真实环境任务继续待办。
+
+## 2026-12-20 回跳补偿、托管跳转与最佳帧传递
+
+- 新增 `IdentityCallbackRecoveryJob` 与 `IdentityCallbackService.recoverPending`，有限批次恢复已持久化的 RECEIVED 事件，只按原供应商会话查单；H2 测试证明恢复不增加 `startCount`、沿用原 `requestId`，最终将事件转为 PROCESSED。
+- 前端收到服务端一次性 `actionUrl` 后只保存在内存并立即消费；仅允许 HTTPS、无内嵌凭据、主机精确命中 `VITE_APP_SHOP_IDENTITY_PROVIDER_HOSTS` 的地址。不存在桥时浏览器走托管页，受信原生桥保持优先。
+- LIVENESS 发起不再要求用户先上传影像；后续验证绑定同申请有效 OCR 的证件指纹。ChromaLive 成功查单保存的最佳帧受控引用经旅程回传，`FACE_MATCH` 自动使用该帧与 OCR 证件正面照，不接收客户端任意第二张照片。
+- 当次测试：后端身份 H2 与回跳恢复 19 项、Kynect 协议 6 项、Gateway 白名单 2 项全部通过；`plus-ui` 分期 6 个测试文件 78 项全部通过，`vue-tsc --noEmit` 通过。
+- 仍缺真实供应商样本、真实凭据/沙箱联调、独立匿名/非法参数 MVC 安全用例及真实环境证据；任务清单继续按真实完成度保持未勾选。
+
+## 2026-12-20 离线安全验收与任务勾选
+
+- `KynectIdentityVerificationProviderTest` 2 项通过：使用本地 HTTP 桩执行适配器，验证托管活体发起只返回一次性地址、ChromaLive 成功结果保存加密最佳帧引用和原始响应引用、OCR 读取受控解密影像并保存原始响应。
+- `IdentityCallbackControllerSecurityTest` 2 项通过：精确 GET 路由、匿名业务核验、缺少必需参数在进入服务前返回400、扩展路径404；H2 回跳测试补充已终态验证收到新会话时只落异常事件、不重新查单，非法参数被拒绝。
+- Kynect 协议测试覆盖签名错误4005单次签名口径重试、非法签名/错误响应脱敏、token过期刷新；Gateway 测试确认只开放两个精确集成路径且不含通用callback/notify。
+- 因此勾选4.1、4.2；3.4仍需真实供应商样本、真实凭据和沙箱联调，7.4仍受3.4、1.3及真实环境证据缺口阻塞，保持未勾选。

@@ -97,4 +97,14 @@ class FoalIntegrationPropertiesTest {
         assertThatThrownBy(() -> new FoalConfigurationValidator(properties).validate())
             .hasMessageContaining("new-orders-enabled");
     }
+
+    @Test
+    void productionCannotDisableCallbackHttpsRequirement() {
+        FoalIntegrationProperties properties = FoalTestSupport.properties();
+        properties.setEnvironment("production");
+        properties.setBaseUrl("https://foal.production.example");
+        properties.getCallback().setRequireHttps(false);
+        assertThatThrownBy(() -> new FoalConfigurationValidator(properties).validate())
+            .hasMessageContaining("callback.require-https");
+    }
 }

@@ -7,7 +7,7 @@
       </div>
       <h1>{{ t('storeWorkbench.auth.selectTitle') }}</h1>
       <p class="store-muted">{{ t('storeWorkbench.auth.selectHint') }}</p>
-      <p v-if="session.employee">{{ session.employee.employeeName }}</p>
+      <p v-if="session.employee || session.loginContext">{{ session.employee?.employeeName || session.loginContext?.employee.employeeName }}</p>
       <el-radio-group v-model="selectedStoreId" class="store-options">
         <el-radio v-for="store in availableStores" :key="store.storeId" :value="String(store.storeId)" class="store-option store-tap" border>
           {{ store.storeName }}

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORE_CURRENT_KEY, STORE_EMPLOYEE_KEY, STORE_LOGIN_CONTEXT_KEY, STORE_TOKEN_KEY } from '@/store/constants';
 import { useStoreSession } from '@/store/stores/session';
 import { selectStore, storeLogin, storeLogout } from '@/store/api';
+import { registerStoreWorkbenchReset } from '@/store/stores/workbenchReset';
 import { MemoryStorage } from './testUtils';
 
 vi.mock('@/store/api', () => ({ storeLogin: vi.fn(), selectStore: vi.fn(), storeLogout: vi.fn() }));
@@ -92,5 +93,24 @@ describe('门店双阶段登录与隔离', () => {
     expect(await session.chooseStore(1)).toBe(false);
     expect(session.authenticated).toBe(false);
     expect(select).not.toHaveBeenCalled();
+  });
+
+  it('清理门店上下文统一通知 workbench 清理，expire 透传 revoked 原因', async () => {
+    let resets = 0;
+    const unregister = registerStoreWorkbenchReset(() => { resets += 1; });
+    try {
+      login.mockResolvedValue(loginResult(2));
+      select.mockResolvedValue(selectResult());
+      const session = useStoreSession();
+      await session.login('employee', 'secret');
+      const beforeChoose = resets;
+      expect(await session.chooseStore(10)).toBe(true);
+      expect(resets).toBeGreaterThan(beforeChoose);
+      const route = session.expire('/store/orders/ORDER-1', 'revoked');
+      expect(route.query.reason).toBe('revoked');
+      expect(session.authenticated).toBe(false);
+    } finally {
+      unregister();
+    }
   });
 });

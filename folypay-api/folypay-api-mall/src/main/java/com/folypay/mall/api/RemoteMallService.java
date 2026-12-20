@@ -1,6 +1,7 @@
 package com.folypay.mall.api;
 
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 
 /**
@@ -33,5 +34,14 @@ public interface RemoteMallService {
      * @param result 用信结果(订单号/借据编号/成功或失败)
      */
     void notifyLoanResult(RemoteInstallmentLoanResultBo result);
+
+    /**
+     * 首付结果回写(credit -> mall)。只保存首付事实，不因渠道受理把交付置为可交付。
+     *
+     * @param result 首付状态与脱敏证据摘要
+     */
+    default void notifyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result) {
+        throw new UnsupportedOperationException("Down payment result callback is not implemented");
+    }
 
 }

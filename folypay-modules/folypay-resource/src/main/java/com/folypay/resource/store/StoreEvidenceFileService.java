@@ -16,7 +16,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Set;
@@ -26,12 +29,24 @@ import java.util.Set;
 public class StoreEvidenceFileService implements RemoteStoreFileService {
     private static final long MAX_SIZE = 5L * 1024 * 1024;
     private static final Set<String> TYPES = Set.of("VIN", "STAMP", "FRONT", "REAR", "LEFT", "RIGHT");
+    private static final Duration ACCESS_URL_TTL = Duration.ofMinutes(5);
+    private static final int ACCESS_KEY_BYTES = 32;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @DubboReference
     private RemoteStoreEmployeeService remoteStoreEmployeeService;
 
     @Value("${resource.store-file.encryption-key:}")
     private String encryptionKey;
+
+    @Value("${integration.public-gateway-base-url:}")
+    private String publicGatewayBaseUrl;
+
+    private final StoreEvidenceAccessStore accessStore;
+
+    public StoreEvidenceFileService(StoreEvidenceAccessStore accessStore) {
+        this.accessStore = accessStore;
+    }
 
     public RemoteStoreEvidenceFile upload(MultipartFile file, String uploadSession, String orderNo, String evidenceType) {
         RemoteStoreUploadSessionVo session = remoteStoreEmployeeService.validateUploadSession(
@@ -54,7 +69,7 @@ public class StoreEvidenceFileService implements RemoteStoreFileService {
         if (!isImage(content)) {
             throw new ServiceException("仅支持真实JPEG或PNG影像");
         }
-        String key = "store/evidence/" + orderNo + "/" + IdUtil.fastSimpleUUID() + ".enc";
+        String key = "store/evidence/" + orderNo + "/" + evidenceType + "/" + IdUtil.fastSimpleUUID() + ".enc";
         store(key, encrypt(content));
         RemoteStoreEvidenceFile result = new RemoteStoreEvidenceFile();
         result.setResourceRef("oss://" + key);
@@ -73,10 +88,10 @@ public class StoreEvidenceFileService implements RemoteStoreFileService {
             || !resourceRef.startsWith(prefix) || resourceRef.contains("..")) {
             throw new ServiceException("影像访问会话或资源归属无效");
         }
-        return OssFactory.instance().presignGetUrl(resourceRef.substring("oss://".length()), Duration.ofMinutes(5));
+        return createControlledContentUrl(orderNo, resourceRef);
     }
 
-    /** 门店 PC 逐请求校验员工、门店和订单归属后签发五分钟 URL。 */
+    /** 门店 PC 逐请求校验员工、门店和订单归属后签发五分钟受控内容 URL。 */
     public String createWorkbenchTemporaryUrl(Long employeeId, Long storeId, String orderNo, String resourceRef) {
         String prefix = "oss://store/evidence/" + orderNo + "/";
         if (employeeId == null || storeId == null || StringUtils.isBlank(resourceRef)
@@ -84,12 +99,73 @@ public class StoreEvidenceFileService implements RemoteStoreFileService {
             || !remoteStoreEmployeeService.validateWorkbenchFileAccess(employeeId, storeId, orderNo, resourceRef)) {
             throw new ServiceException("门店影像访问权限或资源归属无效");
         }
-        return OssFactory.instance().presignGetUrl(resourceRef.substring("oss://".length()), Duration.ofMinutes(5));
+        return createControlledContentUrl(orderNo, resourceRef);
+    }
+
+    /** 按短期访问 key 校验订单归属并返回解密后的影像字节，授权无效或过期即拒绝。 */
+    public StoreEvidenceContent readAuthorizedContent(String orderNo, String accessKey) {
+        if (StringUtils.isBlank(orderNo) || StringUtils.isBlank(accessKey) || accessKey.length() > 128) {
+            throw new ServiceException("影像访问授权无效或已过期");
+        }
+        StoreEvidenceAccess access;
+        try {
+            access = accessStore.get(accessKey);
+        } catch (RuntimeException exception) {
+            throw new ServiceException("影像访问授权校验失败");
+        }
+        String prefix = "oss://store/evidence/" + orderNo + "/";
+        if (access == null || !orderNo.equals(access.getOrderNo()) || StringUtils.isBlank(access.getResourceRef())
+            || !access.getResourceRef().startsWith(prefix) || access.getResourceRef().contains("..")) {
+            throw new ServiceException("影像访问授权无效或已过期");
+        }
+        if (StringUtils.isBlank(encryptionKey)) {
+            throw new ServiceException("未配置门店影像加密密钥");
+        }
+        byte[] content;
+        try {
+            byte[] encrypted = load(access.getResourceRef().substring("oss://".length()));
+            String base64 = EncryptUtils.decryptByAes(new String(encrypted, StandardCharsets.UTF_8), encryptionKey);
+            content = Base64.getDecoder().decode(base64);
+        } catch (RuntimeException exception) {
+            throw new ServiceException("门店影像读取或解密失败");
+        }
+        String contentType = imageContentType(content);
+        if (contentType == null) {
+            throw new ServiceException("门店影像内容不合法");
+        }
+        return new StoreEvidenceContent(content, contentType);
+    }
+
+    private String createControlledContentUrl(String orderNo, String resourceRef) {
+        byte[] random = new byte[ACCESS_KEY_BYTES];
+        SECURE_RANDOM.nextBytes(random);
+        String accessKey = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        StoreEvidenceAccess access = new StoreEvidenceAccess();
+        access.setOrderNo(orderNo);
+        access.setResourceRef(resourceRef);
+        try {
+            accessStore.save(accessKey, access, ACCESS_URL_TTL);
+        } catch (RuntimeException exception) {
+            throw new ServiceException("门店影像访问授权创建失败");
+        }
+        String base = StringUtils.isBlank(publicGatewayBaseUrl) ? "" : publicGatewayBaseUrl.trim();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + "/resource/store/upload/files/content?mallOrderNo="
+            + URLEncoder.encode(orderNo, StandardCharsets.UTF_8) + "&key=" + accessKey;
     }
 
     /** 独立存储点便于离线验证只保存密文。 */
     protected void store(String key, byte[] encrypted) {
         OssFactory.instance().upload(key, encrypted, Options.builder().setContentType("application/octet-stream"));
+    }
+
+    /** 独立读取点便于离线验证仅解密授权内容。 */
+    protected byte[] load(String key) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        OssFactory.instance().download(key, output);
+        return output.toByteArray();
     }
 
     private byte[] encrypt(byte[] content) {
@@ -102,13 +178,24 @@ public class StoreEvidenceFileService implements RemoteStoreFileService {
     }
 
     private boolean isImage(byte[] content) {
+        return imageContentType(content) != null;
+    }
+
+    private String imageContentType(byte[] content) {
         if (content.length >= 8) {
             byte[] png = new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
             boolean matched = true;
             for (int i = 0; i < png.length; i++) matched &= content[i] == png[i];
-            if (matched) return true;
+            if (matched) return "image/png";
         }
-        return content.length >= 3 && (content[0] & 0xff) == 0xff
-            && (content[1] & 0xff) == 0xd8 && (content[2] & 0xff) == 0xff;
+        if (content.length >= 3 && (content[0] & 0xff) == 0xff
+            && (content[1] & 0xff) == 0xd8 && (content[2] & 0xff) == 0xff) {
+            return "image/jpeg";
+        }
+        return null;
+    }
+
+    /** 一次请求内使用的解密影像，不写入缓存或日志。 */
+    public record StoreEvidenceContent(byte[] content, String contentType) {
     }
 }

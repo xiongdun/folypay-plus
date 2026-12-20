@@ -9,6 +9,7 @@ export type InstallmentStep =
   | 'SUPPLEMENT'
   | 'PLAN'
   | 'CONTRACT'
+  | 'DOWN_PAYMENT'
   | 'DELIVERY'
   | 'DISBURSEMENT'
   | 'REPAYMENT'
@@ -34,6 +35,10 @@ export type InstallmentAction =
   | 'REVOKE_CONSENT'
   | 'VIEW_CONTRACT'
   | 'VIEW_ORDER'
+  | 'PAY_DOWN_PAYMENT'
+  | 'QUERY_PAYMENT'
+  | 'RECOVER_PAYMENT'
+  | 'START_REPAYMENT'
   | 'QUERY_LOAN'
   | 'VIEW_REPAYMENT'
   | 'RETRY_QUERY';
@@ -185,6 +190,11 @@ export interface InstallmentVerification {
   duplicated?: boolean;
   kycStatus?: string;
   failureCode?: string;
+  /** 仅首次发起托管活体返回的一次性跳转地址，不进入持久化状态。 */
+  actionUrl?: string;
+  /** 服务端保存的活体最佳帧受控引用与哈希，仅供后续FACE_MATCH使用。 */
+  captureResourceRef?: string;
+  captureSha256?: string;
   ocrFields: InstallmentOcrField[];
   expireTime?: string;
   completedTime?: string;
@@ -238,6 +248,56 @@ export interface InstallmentRepayPlan {
   currency?: string;
   schedules: RepaymentScheduleItem[];
   queriedAt: string;
+}
+
+export type InstallmentPaymentType = 'DOWN_PAYMENT' | 'REPAYMENT';
+export type InstallmentPaymentStatus = 'CREATED' | 'WAIT_PAY' | 'PROCESSING' | 'UNKNOWN' | 'RECOVERING' | 'SUCCESS' | 'FAILED' | 'EXPIRED';
+
+/** 与 AppInstallmentPaymentVo 对齐；处理中/未知状态不是成功，只有 SUCCESS + finalFlag=Y 才是最终成功。 */
+export interface InstallmentPayment {
+  paymentNo: string;
+  paymentType: InstallmentPaymentType | string;
+  businessRequestNo?: string;
+  businessNo?: string;
+  mallOrderNo?: string;
+  repayApplyId?: number;
+  periodNo?: number;
+  amount?: number;
+  currency?: string;
+  receivedAmount?: number;
+  feeAmount?: number;
+  taxAmount?: number;
+  channel?: string;
+  payUrl?: string;
+  paymentInstruction?: string;
+  referenceNo?: string;
+  validUntil?: string;
+  status: InstallmentPaymentStatus | string;
+  channelResult?: string;
+  finalFlag?: string;
+  channelTradeNo?: string;
+  failureCode?: string;
+  failureMessage?: string;
+  localPostingStatus?: string;
+  postingError?: string;
+  acceptedTime?: string;
+  finalTime?: string;
+  postedTime?: string;
+  queriedAt?: string;
+}
+
+export interface StartDownPaymentCommand {
+  requestId: string;
+  channel: string;
+}
+
+export interface StartRepaymentCommand {
+  requestId: string;
+  channel: string;
+  amount: number;
+  billNo?: string;
+  periodNo?: number;
+  repayApplyId?: number;
 }
 
 export interface InstallmentListItem {
@@ -302,6 +362,12 @@ export interface InstallmentJourney {
   signedTime?: string;
   submissionRequestId?: string;
   submissionStatus?: 'PENDING' | 'ACCEPTED' | 'PROCESSING' | 'REJECTED' | 'UNKNOWN';
+  downPaymentStatus?: string;
+  downPaymentAmount?: number;
+  downPaymentPaymentNo?: string;
+  downPaymentChannel?: string;
+  downPaymentPaidTime?: string;
+  downPaymentReceiptAmount?: number;
   version: number;
   queriedAt: string;
 }

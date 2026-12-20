@@ -109,7 +109,24 @@ public class FoalStoreChannelAdapter implements StoreChannelAdapter {
     }
 
     @Override
+    public void validateOrderPrerequisites(Long goodsId, Long storeId, Long employeeId) {
+        channelService.requireNewOrdersEnabled();
+        internalMapping("PRODUCT", String.valueOf(goodsId));
+        internalMapping("STORE", String.valueOf(storeId));
+        internalMapping("EMPLOYEE", String.valueOf(employeeId));
+    }
+
+    @Override
+    public void prepareOrder(String orderNo, String requestId) {
+        channelService.enqueueOrder(createOrderCommand(orderNo, requestId));
+    }
+
+    @Override
     public StoreChannelResult createOrder(String orderNo, String requestId) {
+        return storeResult(channelService.createOrder(createOrderCommand(orderNo, requestId)));
+    }
+
+    private FoalModels.CreateOrderCommand createOrderCommand(String orderNo, String requestId) {
         MallOrder order = order(orderNo);
         if (order == null || !requestId.equals(order.getStoreRequestId())) {
             throw new ServiceException("内部订单或稳定建单请求号不匹配");
@@ -122,10 +139,14 @@ public class FoalStoreChannelAdapter implements StoreChannelAdapter {
         FoalExternalMapping product = internalMapping("PRODUCT", String.valueOf(items.getFirst().getGoodsId()));
         FoalExternalMapping store = internalMapping("STORE", String.valueOf(order.getStoreId()));
         FoalExternalMapping employee = internalMapping("EMPLOYEE", String.valueOf(order.getEmployeeId()));
-        FoalModels.CreateOrderCommand command = new FoalModels.CreateOrderCommand(requestId, orderNo,
+        return new FoalModels.CreateOrderCommand(requestId, orderNo,
             product.getExternalId(), store.getExternalId(), employee.getExternalId(), order.getContactName(),
             order.getContactPhone(), null, 2, 1);
-        return storeResult(channelService.createOrder(command));
+    }
+
+    @Override
+    public void prepareDelivery(String orderNo, String deliveryRequestId) {
+        channelService.enqueueDelivery(deliveryCommand(orderNo, deliveryRequestId));
     }
 
     @Override

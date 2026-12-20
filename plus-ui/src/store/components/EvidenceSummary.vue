@@ -7,7 +7,7 @@
         <dt>{{ t('storeWorkbench.evidence.vin') }}</dt><dd>{{ evidence.vin || '-' }}</dd>
         <dt>{{ t('storeWorkbench.evidence.contactName') }}</dt><dd>{{ evidence.emergencyContactName || '-' }}</dd>
         <dt>{{ t('storeWorkbench.evidence.contactPhone') }}</dt><dd>{{ evidence.emergencyContactPhone || '-' }}</dd>
-        <dt>Version</dt><dd>{{ evidence.version }}</dd>
+        <dt>{{ t('storeWorkbench.evidence.version') }}</dt><dd>{{ evidence.version }}</dd>
       </dl>
       <div class="store-photo-grid">
         <figure v-for="code in imageCodes" :key="code" class="evidence-image">

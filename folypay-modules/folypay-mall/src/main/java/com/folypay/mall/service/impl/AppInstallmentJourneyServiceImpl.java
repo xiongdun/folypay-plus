@@ -17,6 +17,8 @@ import com.folypay.credit.api.domain.RemoteInstallmentConsentRevokeBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
@@ -34,6 +36,7 @@ import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractSignBo;
 import com.folypay.mall.domain.bo.AppInstallmentPlanConfirmBo;
+import com.folypay.mall.domain.bo.AppInstallmentPaymentBo;
 import com.folypay.mall.domain.bo.AppInstallmentSupplementSubmitBo;
 import com.folypay.mall.domain.bo.AppSupplementEvidenceBo;
 import com.folypay.mall.domain.vo.AppContractContentVo;
@@ -42,6 +45,7 @@ import com.folypay.mall.domain.vo.AppIdentityVerificationVo;
 import com.folypay.mall.domain.vo.AppInstallmentActionVo;
 import com.folypay.mall.domain.vo.AppInstallmentJourneyVo;
 import com.folypay.mall.domain.vo.AppInstallmentListItemVo;
+import com.folypay.mall.domain.vo.AppInstallmentPaymentVo;
 import com.folypay.mall.domain.vo.AppInstallmentPlanVo;
 import com.folypay.mall.domain.vo.AppInstallmentSupplementVo;
 import com.folypay.mall.domain.vo.AppRepayPlanVo;
@@ -62,6 +66,7 @@ import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 客户分期旅程编排实现,仅组合服务端订单与credit事实。
@@ -354,6 +359,75 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         return vo;
     }
 
+    @Override
+    public AppInstallmentPaymentVo startDownPayment(String orderNo, AppInstallmentPaymentBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            throw new ServiceException("已取消订单不能发起首付");
+        }
+        if (order.getDownPayment() == null || order.getDownPayment().signum() <= 0) {
+            throw new ServiceException("订单无首付金额");
+        }
+        if ("SUCCESS".equals(order.getDownPaymentStatus())) {
+            return latestOrOwned(orderNo, customerId, order.getDownPaymentPaymentNo());
+        }
+        requirePaymentChannel(bo);
+        RemoteInstallmentPaymentBo request = new RemoteInstallmentPaymentBo();
+        request.setPaymentType("DOWN_PAYMENT");
+        request.setRequestId(bo.getRequestId());
+        request.setCustomerId(customerId);
+        request.setMallOrderNo(order.getOrderNo());
+        request.setAmount(order.getDownPayment());
+        request.setCurrency(order.getCurrency());
+        request.setChannel(upper(bo.getChannel()));
+        return toPaymentVo(mallCreditService.startInstallmentPayment(request));
+    }
+
+    @Override
+    public AppInstallmentPaymentVo startRepayment(String orderNo, AppInstallmentPaymentBo bo) {
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        if (!OrderStatusEnum.REPAYING.getCode().equals(order.getStatus()) || StringUtils.isBlank(order.getBillNo())) {
+            throw new ServiceException("订单尚未放款或借据未生成,不能发起还款");
+        }
+        requirePaymentChannel(bo);
+        RemoteInstallmentPaymentBo request = new RemoteInstallmentPaymentBo();
+        request.setPaymentType("REPAYMENT");
+        request.setRequestId(bo.getRequestId());
+        request.setCustomerId(customerId);
+        request.setMallOrderNo(order.getOrderNo());
+        request.setBillNo(order.getBillNo());
+        request.setRepayApplyId(bo.getRepayApplyId());
+        request.setAmount(bo.getAmount());
+        request.setCurrency(order.getCurrency());
+        request.setChannel(upper(bo.getChannel()));
+        request.setPeriodNo(bo.getPeriodNo());
+        return toPaymentVo(mallCreditService.startInstallmentPayment(request));
+    }
+
+    @Override
+    public AppInstallmentPaymentVo getPayment(String orderNo, String paymentNo) {
+        Long customerId = currentUserId();
+        orderAccess.requireOwnedInstallment(orderNo, customerId);
+        return toPaymentVo(mallCreditService.getInstallmentPayment(orderNo, customerId, paymentNo));
+    }
+
+    @Override
+    public AppInstallmentPaymentVo recoverPayment(String orderNo, String paymentNo) {
+        Long customerId = currentUserId();
+        orderAccess.requireOwnedInstallment(orderNo, customerId);
+        return toPaymentVo(mallCreditService.recoverInstallmentPayment(orderNo, customerId, paymentNo));
+    }
+
+    @Override
+    public List<AppInstallmentPaymentVo> listPayments(String orderNo, String paymentType) {
+        Long customerId = currentUserId();
+        orderAccess.requireOwnedInstallment(orderNo, customerId);
+        return mallCreditService.listInstallmentPayments(orderNo, customerId, upper(paymentType))
+            .stream().map(this::toPaymentVo).toList();
+    }
+
     private void validateTemporaryUrl(String url, java.time.LocalDateTime expireTime) {
         try {
             URI uri = URI.create(url);
@@ -366,12 +440,80 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         }
     }
 
+    private void requirePaymentChannel(AppInstallmentPaymentBo bo) {
+        if (bo == null || StringUtils.isBlank(bo.getRequestId())
+            || !bo.getRequestId().matches("[A-Za-z0-9_.:\\-]{1,128}")
+            || StringUtils.isBlank(bo.getChannel())
+            || !List.of("SPEI", "OXXO", "CARD", "PAY_PAGE").contains(upper(bo.getChannel()))) {
+            throw new ServiceException("支付请求号或渠道不合法");
+        }
+    }
+
+    private AppInstallmentPaymentVo latestOrOwned(String orderNo, Long customerId, String paymentNo) {
+        if (StringUtils.isNotBlank(paymentNo)) {
+            return toPaymentVo(mallCreditService.getInstallmentPayment(orderNo, customerId, paymentNo));
+        }
+        List<RemoteInstallmentPaymentVo> payments = mallCreditService.listInstallmentPayments(orderNo, customerId,
+            "DOWN_PAYMENT");
+        if (payments == null || payments.isEmpty()) {
+            throw new ServiceException("首付已确认但支付交易不存在");
+        }
+        return toPaymentVo(payments.getFirst());
+    }
+
+    private AppInstallmentPaymentVo toPaymentVo(RemoteInstallmentPaymentVo source) {
+        if (source == null) {
+            throw new ServiceException("支付状态暂不可用");
+        }
+        AppInstallmentPaymentVo target = new AppInstallmentPaymentVo();
+        target.setPaymentNo(source.getPaymentNo());
+        target.setPaymentType(source.getPaymentType());
+        target.setBusinessRequestNo(source.getBusinessRequestNo());
+        target.setBusinessNo(source.getBusinessNo());
+        target.setMallOrderNo(source.getMallOrderNo());
+        target.setRepayApplyId(source.getRepayApplyId());
+        target.setPeriodNo(source.getPeriodNo());
+        target.setAmount(source.getAmount());
+        target.setCurrency(source.getCurrency());
+        target.setReceivedAmount(source.getReceivedAmount());
+        target.setFeeAmount(source.getFeeAmount());
+        target.setTaxAmount(source.getTaxAmount());
+        target.setChannel(source.getChannel());
+        target.setPayUrl(source.getPayUrl());
+        target.setPaymentInstruction(source.getPaymentInstruction());
+        target.setReferenceNo(source.getReferenceNo());
+        target.setValidUntil(source.getValidUntil());
+        target.setStatus(source.getStatus());
+        target.setChannelResult(source.getChannelResult());
+        target.setFinalFlag(source.getFinalFlag());
+        target.setChannelTradeNo(source.getChannelTradeNo());
+        target.setFailureCode(source.getFailureCode());
+        target.setFailureMessage(source.getFailureMessage());
+        target.setLocalPostingStatus(source.getLocalPostingStatus());
+        target.setPostingError(source.getPostingError());
+        target.setAcceptedTime(source.getAcceptedTime());
+        target.setFinalTime(source.getFinalTime());
+        target.setPostedTime(source.getPostedTime());
+        target.setQueriedAt(source.getQueriedAt());
+        return target;
+    }
+
+    private String upper(String value) {
+        return value == null ? null : value.trim().toUpperCase(Locale.ROOT);
+    }
+
     private AppInstallmentJourneyVo baseProjection(MallOrder order, MallInstallmentSubmission submission) {
         AppInstallmentJourneyVo vo = new AppInstallmentJourneyVo();
         vo.setMallOrderNo(order.getOrderNo());
         vo.setCreditApplyNo(order.getCreditApplyNo());
         vo.setLoanRequestId(order.getLoanRequestId());
         vo.setBillNo(order.getBillNo());
+        vo.setDownPaymentStatus(StringUtils.blankToDefault(order.getDownPaymentStatus(), "NOT_STARTED"));
+        vo.setDownPaymentAmount(order.getDownPayment());
+        vo.setDownPaymentPaymentNo(order.getDownPaymentPaymentNo());
+        vo.setDownPaymentChannel(order.getDownPaymentChannel());
+        vo.setDownPaymentPaidTime(order.getDownPaymentPaidTime());
+        vo.setDownPaymentReceiptAmount(order.getDownPaymentReceiptAmount());
         vo.setOrderStatus(order.getStatus());
         vo.setProcessStatus(UNKNOWN);
         vo.setBizStatus(UNKNOWN);
@@ -418,6 +560,13 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
 
         String remoteStep = StringUtils.blankToDefault(credit.getCurrentStep(), UNKNOWN);
         if ("COMPLETED".equals(remoteStep)) {
+            if (order.getDownPayment() != null && order.getDownPayment().signum() > 0
+                && !"SUCCESS".equals(order.getDownPaymentStatus())) {
+                vo.setCurrentStep(InstallmentJourneyStepEnum.DOWN_PAYMENT.name());
+                vo.setAllowedActions(List.of(InstallmentActionEnum.PAY_DOWN_PAYMENT.name(),
+                    InstallmentActionEnum.QUERY_PAYMENT.name()));
+                return;
+            }
             remoteStep = InstallmentJourneyStepEnum.DELIVERY.name();
             List<String> actions = new ArrayList<>();
             actions.add(InstallmentActionEnum.VIEW_ORDER.name());
@@ -460,7 +609,10 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         }
         if (InstallmentJourneyStepEnum.REPAYMENT.name().equals(step)
             || InstallmentJourneyStepEnum.COMPLETED.name().equals(step)) {
-            return List.of(InstallmentActionEnum.VIEW_REPAYMENT.name());
+            return List.of(InstallmentActionEnum.VIEW_REPAYMENT.name(),
+                InstallmentActionEnum.START_REPAYMENT.name(),
+                InstallmentActionEnum.QUERY_PAYMENT.name(),
+                InstallmentActionEnum.RECOVER_PAYMENT.name());
         }
         if (InstallmentJourneyStepEnum.DELIVERY.name().equals(step)) {
             return List.of(InstallmentActionEnum.VIEW_ORDER.name());
@@ -572,6 +724,8 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         target.setKycStatus(source.getKycStatus());
         target.setFailureCode(source.getFailureCode());
         target.setActionUrl(source.getActionUrl());
+        target.setCaptureResourceRef(source.getCaptureResourceRef());
+        target.setCaptureSha256(source.getCaptureSha256());
         target.setOcrFields(copy(source.getOcrFields()).stream().map(this::toOcrFieldVo).toList());
         target.setExpireTime(source.getExpireTime());
         target.setCompletedTime(source.getCompletedTime());

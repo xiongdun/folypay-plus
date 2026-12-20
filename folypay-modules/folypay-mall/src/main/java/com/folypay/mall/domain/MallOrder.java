@@ -143,6 +143,31 @@ public class MallOrder extends BaseEntity {
     private Integer installmentTerm;
 
     /**
+     * 首付状态(NOT_STARTED/WAIT_PAY/PROCESSING/UNKNOWN/RECOVERING/SUCCESS/FAILED/EXPIRED)
+     */
+    private String downPaymentStatus;
+
+    /**
+     * 最近首付支付单号
+     */
+    private String downPaymentPaymentNo;
+
+    /**
+     * 首付渠道
+     */
+    private String downPaymentChannel;
+
+    /**
+     * 首付渠道最终成功时间
+     */
+    private LocalDateTime downPaymentPaidTime;
+
+    /**
+     * 首付渠道实收金额
+     */
+    private BigDecimal downPaymentReceiptAmount;
+
+    /**
      * 授信申请编号
      */
     private String creditApplyNo;

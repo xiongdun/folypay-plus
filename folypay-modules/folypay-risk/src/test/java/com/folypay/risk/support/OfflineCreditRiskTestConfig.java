@@ -20,6 +20,8 @@ import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.credit.core.PaymentService;
+import com.folypay.credit.config.properties.CreditPaymentProperties;
+import com.folypay.credit.core.payment.MockPaymentChannelGateway;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskSuggestionValidator;
@@ -47,6 +49,9 @@ import com.folypay.credit.mapper.CreditLineLogMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
+import com.folypay.credit.mapper.CreditPaymentAttemptMapper;
+import com.folypay.credit.mapper.CreditPaymentEventMapper;
+import com.folypay.credit.mapper.CreditPaymentOrderMapper;
 import com.folypay.credit.mapper.CreditRiskActionMapper;
 import com.folypay.credit.mapper.LoanApplyMapper;
 import com.folypay.credit.mapper.LoanContractMapper;
@@ -55,6 +60,7 @@ import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.IPaymentPostingService;
 import com.folypay.credit.service.ICreditIntakeExtraService;
 import com.folypay.credit.service.ICustomerInfoService;
 import com.folypay.credit.service.IIdentityVerificationService;
@@ -72,7 +78,10 @@ import com.folypay.credit.service.impl.CreditRiskDecisionService;
 import com.folypay.credit.service.impl.CreditRiskEventDeliveryService;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
 import com.folypay.credit.service.impl.LoanContractServiceImpl;
+import com.folypay.credit.service.impl.PaymentApplicationServiceImpl;
+import com.folypay.credit.service.impl.PaymentPostingServiceImpl;
 import com.folypay.credit.service.impl.RepayApplyServiceImpl;
+import com.folypay.credit.service.impl.RepaymentPostingService;
 import com.folypay.credit.service.impl.RepayScheduleServiceImpl;
 import com.folypay.risk.api.RemoteRiskService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
@@ -290,6 +299,78 @@ public class OfflineCreditRiskTestConfig {
         Mockito.when(service.deduct(Mockito.any(), Mockito.any(), Mockito.anyString()))
             .thenAnswer(invocation -> "H2-DEDUCT-" + invocation.getArgument(2));
         return service;
+    }
+
+    @Bean
+    CreditPaymentProperties creditPaymentProperties() {
+        CreditPaymentProperties properties = new CreditPaymentProperties();
+        properties.setEnabled(true);
+        properties.setProvider("mock");
+        properties.setPayloadKey("0123456789abcdef0123456789abcdef");
+        properties.getMock().setEnabled(true);
+        properties.getMock().setResult("SUCCESS");
+        CreditPaymentProperties.Channel route = new CreditPaymentProperties.Channel();
+        route.setCode("SPEI");
+        route.setProvider("mock");
+        route.setMerchantId("OFFLINE-RISK-MERCHANT");
+        route.setCountry("MX");
+        route.setEnabled(true);
+        route.setPaymentTypes(java.util.List.of("DISBURSEMENT", "REPAYMENT", "DOWN_PAYMENT"));
+        properties.getChannels().add(route);
+        return properties;
+    }
+
+    @Bean
+    MockPaymentChannelGateway mockPaymentChannelGateway(CreditPaymentProperties properties) {
+        return new MockPaymentChannelGateway(properties);
+    }
+
+    @Bean
+    RepaymentPostingService repaymentPostingService(RepayApplyMapper applyMapper,
+                                                    RepayScheduleMapper scheduleMapper,
+                                                    RepayRecordMapper recordMapper,
+                                                    LoanContractMapper loanContractMapper,
+                                                    CreditFlowChainExecutor flowChainExecutor,
+                                                    IBizStatusLogService bizStatusLogService,
+                                                    CreditOutboxEventServiceImpl outboxEventService) {
+        return new RepaymentPostingService(applyMapper, scheduleMapper, recordMapper, loanContractMapper,
+            flowChainExecutor, bizStatusLogService, outboxEventService);
+    }
+
+    @Bean
+    IPaymentPostingService paymentPostingService(CreditPaymentOrderMapper orderMapper,
+                                                 LoanApplyMapper loanApplyMapper,
+                                                 LoanContractMapper loanContractMapper,
+                                                 RepayScheduleMapper scheduleMapper,
+                                                 CreditProductMapper productMapper,
+                                                 CreditLineMapper lineMapper,
+                                                 CreditContractMapper creditContractMapper,
+                                                 RepayApplyMapper repayApplyMapper,
+                                                 CreditFlowChainExecutor flowChainExecutor,
+                                                 CreditOutboxEventServiceImpl outboxEventService,
+                                                 MallNotifyService mallNotifyService,
+                                                 IBizStatusLogService bizStatusLogService,
+                                                 ApproveLogServiceImpl approveLogService,
+                                                 RepaymentPostingService repaymentPostingService,
+                                                 CreditPaymentProperties properties) {
+        return new PaymentPostingServiceImpl(orderMapper, loanApplyMapper, loanContractMapper, scheduleMapper,
+            productMapper, lineMapper, creditContractMapper, repayApplyMapper, flowChainExecutor, outboxEventService,
+            mallNotifyService, bizStatusLogService, approveLogService, repaymentPostingService, properties);
+    }
+
+    @Bean
+    PaymentApplicationServiceImpl paymentApplicationService(CreditPaymentOrderMapper orderMapper,
+                                                           CreditPaymentAttemptMapper attemptMapper,
+                                                           CreditPaymentEventMapper eventMapper,
+                                                           CreditCustomerBankMapper bankMapper,
+                                                           CreditPaymentProperties properties,
+                                                           MockPaymentChannelGateway gateway,
+                                                           IPaymentPostingService postingService,
+                                                           ApproveLogServiceImpl approveLogService,
+                                                           MallNotifyService mallNotifyService,
+                                                           PlatformTransactionManager transactionManager) {
+        return new PaymentApplicationServiceImpl(orderMapper, attemptMapper, eventMapper, bankMapper, properties,
+            java.util.List.of(gateway), postingService, approveLogService, mallNotifyService, transactionManager);
     }
 
     @Bean
@@ -704,11 +785,12 @@ public class OfflineCreditRiskTestConfig {
                                           MallNotifyService mallNotifyService,
                                           CreditFlowChainExecutor flowChainExecutor,
                                           IBizStatusLogService bizStatusLogService,
-                                          RepayPlanEngine repayPlanEngine) {
+                                          RepayPlanEngine repayPlanEngine,
+                                          PaymentApplicationServiceImpl paymentApplicationService) {
         return new LoanApplyServiceImpl(applyMapper, loanContractMapper, scheduleMapper, productMapper,
             lineService, repayPlanEngine, riskService, requestFactory,
             lineMapper, creditContractMapper, approveLogService, outboxEventService, mallNotifyService,
-            flowChainExecutor, bizStatusLogService);
+            flowChainExecutor, bizStatusLogService, paymentApplicationService);
     }
 
     @Bean
@@ -720,9 +802,11 @@ public class OfflineCreditRiskTestConfig {
                                             CreditOutboxEventServiceImpl outboxEventService,
                                             CreditFlowChainExecutor flowChainExecutor,
                                             IBizStatusLogService bizStatusLogService,
-                                            WriteOffEngine writeOffEngine) {
-        return new RepayApplyServiceImpl(applyMapper, scheduleMapper, recordMapper, loanContractMapper,
-            lineService, writeOffEngine, outboxEventService, flowChainExecutor, bizStatusLogService);
+                                            WriteOffEngine writeOffEngine,
+                                            PaymentApplicationServiceImpl paymentApplicationService,
+                                            RepaymentPostingService repaymentPostingService) {
+        return new RepayApplyServiceImpl(applyMapper, bizStatusLogService,
+            paymentApplicationService, repaymentPostingService);
     }
 
     @Bean

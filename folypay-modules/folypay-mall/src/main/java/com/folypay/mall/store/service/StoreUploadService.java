@@ -2,6 +2,7 @@ package com.folypay.mall.store.service;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.crypto.digest.DigestUtil;
+import com.baomidou.lock.annotation.Lock4j;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
@@ -9,6 +10,9 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.mall.api.domain.store.RemoteStoreUploadSessionVo;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.MallStore;
+import com.folypay.mall.enums.EnableStatusEnum;
+import com.folypay.mall.mapper.MallStoreMapper;
 import com.folypay.mall.store.domain.StoreUploadSession;
 import com.folypay.mall.store.domain.StoreUploadTicket;
 import com.folypay.mall.store.mapper.StoreUploadSessionMapper;
@@ -30,10 +34,12 @@ public class StoreUploadService {
     private final StoreUploadTicketMapper ticketMapper;
     private final StoreUploadSessionMapper sessionMapper;
     private final StoreWorkbenchProperties properties;
+    private final MallStoreMapper storeMapper;
     private final StoreEvidenceService evidenceService;
     private final StoreAuditService auditService;
 
     @Transactional(rollbackFor = Exception.class)
+    @Lock4j(keys = {"#orderNo"})
     public StoreWorkbenchModels.TicketResponse createTicket(String orderNo) {
         StoreSession session = accessService.require("store:evidence:edit");
         MallOrder order = orderService.requireOrder(orderNo, session.storeId());
@@ -88,6 +94,7 @@ public class StoreUploadService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Lock4j(keys = {"#orderNo"})
     public void revokeTickets(String orderNo) {
         StoreSession session = accessService.require("store:evidence:edit");
         MallOrder order = orderService.requireOrder(orderNo, session.storeId());
@@ -123,6 +130,8 @@ public class StoreUploadService {
         uploadSession.setActions(ACTIONS);
         uploadSession.setCreateTime(now);
         sessionMapper.insert(uploadSession);
+        auditService.record(new StoreSession(null, order.getStoreId(), Set.of()), order.getOrderId(), null,
+            "UPLOAD_TICKET_EXCHANGE", null, "REDEEMED", "ACTIVE", null, "ticketId=" + ticket.getTicketId());
         StoreWorkbenchModels.ExchangeResponse response = new StoreWorkbenchModels.ExchangeResponse();
         response.setUploadSession(rawSession);
         response.setExpiresAt(uploadSession.getExpireAt());
@@ -139,11 +148,16 @@ public class StoreUploadService {
         }
         StoreUploadSession session = sessionMapper.selectOne(QueryBuilder.lambda(StoreUploadSession.class)
             .eq(true, StoreUploadSession::getSessionHash, DigestUtil.sha256Hex(rawSession)).build());
-        if (session == null || !"ACTIVE".equals(session.getStatus())
+        if (session == null || session.getOrderId() == null || !"ACTIVE".equals(session.getStatus())
             || session.getExpireAt() == null || !session.getExpireAt().isAfter(MallTime.now())) {
             return result;
         }
-        MallOrder order = orderService.requireOrder(session.getOrderId(), orderStoreId(session.getOrderId()));
+        Long storeId = orderStoreId(session.getOrderId());
+        MallStore store = storeId == null ? null : storeMapper.selectById(storeId);
+        if (store == null || !EnableStatusEnum.ENABLE.getCode().equals(store.getStatus())) {
+            return result;
+        }
+        MallOrder order = orderService.requireOrder(session.getOrderId(), storeId);
         if (!orderNo.equals(order.getOrderNo()) || !Set.of(session.getActions().split(",")).contains(action)) {
             return result;
         }

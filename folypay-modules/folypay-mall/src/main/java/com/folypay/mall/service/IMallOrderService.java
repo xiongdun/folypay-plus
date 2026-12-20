@@ -4,6 +4,7 @@ import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.mall.domain.bo.MallOrderBo;
 import com.folypay.mall.domain.vo.MallOrderVo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 
 /**
  * 后台订单Service接口
@@ -56,6 +57,9 @@ public interface IMallOrderService {
      * @param message 结果说明
      */
     void applyLoanResult(String orderNo, String loanRequestId, String status, String billNo, String message);
+
+    /** 应用 credit 经 Outbox 回写的首付状态；只推进首付事实，不直接推进放款或还款。 */
+    void applyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result);
 
     /**
      * 对账一笔放款处理中的订单。

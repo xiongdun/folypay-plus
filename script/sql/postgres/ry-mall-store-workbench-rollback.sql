@@ -1,8 +1,4 @@
 -- migrate-store-workbench-foal PostgreSQL 回滚；仅用于明确的新增量回退
-drop table if exists store_channel_reconciliation;
-drop table if exists store_channel_event;
-drop table if exists store_channel_request;
-drop table if exists store_channel_mapping;
 drop table if exists store_operation_audit;
 drop table if exists store_outbox;
 drop table if exists store_delivery_request;

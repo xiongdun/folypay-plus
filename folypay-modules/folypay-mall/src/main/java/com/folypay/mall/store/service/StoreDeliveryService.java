@@ -10,6 +10,7 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.integration.foal.service.FoalOutboxService;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.service.IMallOrderService;
 import com.folypay.mall.store.domain.StoreDeliveryRequest;
@@ -20,11 +21,16 @@ import com.folypay.mall.store.mapper.StoreEvidenceMapper;
 import com.folypay.mall.store.mapper.StoreOutboxMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +49,10 @@ public class StoreDeliveryService {
     private final IMallOrderService mallOrderService;
     private final StoreAuditService auditService;
     private final List<StoreChannelAdapter> channelAdapters;
+    private final FoalOutboxService foalOutboxService;
+
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
 
     /** 重复请求读取首次记录；本地提交前不产生任何外部副作用。 */
     @Lock4j(keys = {"#orderNo"})
@@ -91,6 +101,9 @@ public class StoreDeliveryService {
         delivery.setCreateTime(MallTime.now());
         deliveryMapper.insert(delivery);
         evidenceService.lock(evidence);
+        if ("FOAL".equals(order.getSource())) {
+            channelAdapter("FOAL").prepareDelivery(orderNo, command.getDeliveryRequestId());
+        }
         StoreOutbox outbox = new StoreOutbox();
         outbox.setOutboxId(IdWorker.getId());
         outbox.setEventId("STORE_DELIVERY:" + command.getDeliveryRequestId());
@@ -162,7 +175,7 @@ public class StoreDeliveryService {
 
     private void dispatchSafely(String deliveryRequestId, Long orderId) {
         try {
-            dispatch(deliveryRequestId, orderId, "AFTER_COMMIT");
+            inNewTransaction(() -> dispatch(deliveryRequestId, orderId, "AFTER_COMMIT"));
         } catch (RuntimeException exception) {
             log.warn("交付事务已提交,外部结果等待原请求恢复,deliveryRequestId={},error={}",
                 deliveryRequestId, exception.getClass().getSimpleName());
@@ -176,49 +189,73 @@ public class StoreDeliveryService {
         if (delivery == null || "SUCCESS".equals(delivery.getCurrentStatus())
             || "FAILED".equals(delivery.getCurrentStatus())) return;
         MallOrder order = orderMapper.selectById(orderId);
-        delivery.setCurrentStatus("PROCESSING");
-        delivery.setRecoveryReason(recoveryReason);
-        deliveryMapper.updateById(delivery);
+        if (order == null) return;
+        inNewTransaction(() -> {
+            delivery.setCurrentStatus("PROCESSING");
+            delivery.setRecoveryReason(recoveryReason);
+            deliveryMapper.updateById(delivery);
+        });
         try {
             // FOAL 订单必须先取得确定交车事实，之后才能触发同一 credit 用信请求。
             boolean channelConfirmed = dispatchChannel(order, delivery, recoveryReason);
             if (!channelConfirmed) {
-                delivery.setCurrentStatus("FAILED");
-                delivery.setRecoveryReason(null);
-                deliveryMapper.updateById(delivery);
-                updateOutbox(delivery, "FAILED");
-                auditService.record(new StoreSession(delivery.getEmployeeId(), delivery.getStoreId(), null), orderId,
-                    deliveryRequestId, "DELIVERY_FAILED", delivery.getEvidenceVersion(), delivery.getBeforeStatus(),
-                    "FAILED", recoveryReason, "channel returned final rejection before credit");
+                inNewTransaction(() -> {
+                    delivery.setCurrentStatus("FAILED");
+                    delivery.setRecoveryReason(recoveryReason);
+                    deliveryMapper.updateById(delivery);
+                    updateOutbox(delivery, "FAILED");
+                    auditService.record(new StoreSession(delivery.getEmployeeId(), delivery.getStoreId(), null),
+                        orderId, deliveryRequestId, "DELIVERY_FAILED", delivery.getEvidenceVersion(),
+                        delivery.getBeforeStatus(), "FAILED", recoveryReason,
+                        "channel returned final rejection before credit");
+                });
                 return;
             }
-            if (OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
+            order = orderMapper.selectById(orderId);
+            if (order != null && OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
                 mallOrderService.deliver(orderId);
-            } else if (OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())) {
+            } else if (order != null && OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())) {
                 mallOrderService.reconcileLoan(orderId);
             }
             order = orderMapper.selectById(orderId);
+            if (order == null) {
+                throw new ServiceException("交付对应的门店订单不存在");
+            }
             String next = status(order);
-            delivery.setCurrentStatus(next);
-            delivery.setRecoveryReason("PROCESSING".equals(next) ? recoveryReason : null);
-            deliveryMapper.updateById(delivery);
-            updateOutbox(delivery, next);
-            auditService.record(new StoreSession(delivery.getEmployeeId(), delivery.getStoreId(), null), orderId,
-                deliveryRequestId, "DELIVERY_RECOVER", delivery.getEvidenceVersion(), delivery.getBeforeStatus(),
-                next, recoveryReason, "same deliveryRequestId and loanRequestId");
+            MallOrder finalOrder = order;
+            inNewTransaction(() -> {
+                delivery.setCurrentStatus(next);
+                delivery.setRecoveryReason("PROCESSING".equals(next) ? recoveryReason : null);
+                deliveryMapper.updateById(delivery);
+                updateOutbox(delivery, next);
+                auditService.record(new StoreSession(delivery.getEmployeeId(), delivery.getStoreId(), null), orderId,
+                    deliveryRequestId, "DELIVERY_RECOVER", delivery.getEvidenceVersion(), delivery.getBeforeStatus(),
+                    next, recoveryReason, "same deliveryRequestId and loanRequestId");
+                if ("FOAL".equals(finalOrder.getSource())
+                    && ("PROCESSING".equals(next) || "SUCCESS".equals(next))) {
+                    Map<String, Object> payload = new LinkedHashMap<>();
+                    payload.put("orderNo", finalOrder.getOrderNo());
+                    payload.put("deliveryRequestId", deliveryRequestId);
+                    payload.put("evidenceVersion", delivery.getEvidenceVersion());
+                    payload.put("vin", finalOrder.getVehicleVin());
+                    payload.put("deliveryStatus", next);
+                    foalOutboxService.enqueueVehicleDelivered(finalOrder.getOrderNo(), deliveryRequestId, payload);
+                }
+            });
         } catch (RuntimeException exception) {
-            delivery.setCurrentStatus("PROCESSING");
-            delivery.setRecoveryReason("REMOTE_RESULT_UNKNOWN");
-            deliveryMapper.updateById(delivery);
-            updateOutbox(delivery, "PROCESSING");
+            inNewTransaction(() -> {
+                delivery.setCurrentStatus("PROCESSING");
+                delivery.setRecoveryReason("REMOTE_RESULT_UNKNOWN");
+                deliveryMapper.updateById(delivery);
+                updateOutbox(delivery, "PROCESSING");
+            });
             throw exception;
         }
     }
 
     private boolean dispatchChannel(MallOrder order, StoreDeliveryRequest delivery, String recoveryReason) {
         if (!"FOAL".equals(order.getSource())) return true;
-        StoreChannelAdapter adapter = channelAdapters.stream().filter(item -> "FOAL".equals(item.channel()))
-            .findFirst().orElseThrow(() -> new ServiceException("FOAL渠道适配未启用"));
+        StoreChannelAdapter adapter = channelAdapter("FOAL");
         StoreChannelResult result = "AFTER_COMMIT".equals(recoveryReason)
             ? adapter.confirmDelivery(order.getOrderNo(), delivery.getDeliveryRequestId())
             : adapter.queryDelivery(order.getOrderNo(), delivery.getDeliveryRequestId());
@@ -232,7 +269,9 @@ public class StoreDeliveryService {
 
     private String status(MallOrder order) {
         if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) return "SUCCESS";
-        if (OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus())) return "FAILED";
+        if (OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus())
+            || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())
+            || OrderStatusEnum.CREDIT_REJECTED.getCode().equals(order.getStatus())) return "FAILED";
         return "PROCESSING";
     }
 
@@ -241,9 +280,26 @@ public class StoreDeliveryService {
             .eq(true, StoreOutbox::getEventId, "STORE_DELIVERY:" + delivery.getDeliveryRequestId()).build());
         if (outbox == null) return;
         outbox.setAttempts(outbox.getAttempts() + 1);
-        outbox.setStatus("PROCESSING".equals(status) ? "PENDING" : "DONE");
+        outbox.setStatus("PROCESSING".equals(status) ? "PENDING"
+            : "SUCCESS".equals(status) ? "DONE" : "FAILED");
         outbox.setNextRetryAt(MallTime.now().plusMinutes(1));
         outboxMapper.updateById(outbox);
+    }
+
+    private StoreChannelAdapter channelAdapter(String channel) {
+        return channelAdapters.stream().filter(item -> channel.equals(item.channel()))
+            .findFirst().orElseThrow(() -> new ServiceException("FOAL渠道适配未启用"));
+    }
+
+    /** afterCommit 仍绑定已完成事务的连接，新增本地状态必须在独立事务提交。 */
+    private void inNewTransaction(Runnable action) {
+        if (transactionManager == null) {
+            action.run();
+            return;
+        }
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        template.executeWithoutResult(status -> action.run());
     }
 
     private StoreDeliveryRequest find(Long orderId, String deliveryRequestId) {

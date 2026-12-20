@@ -14,6 +14,7 @@ import com.folypay.mall.integration.foal.mapper.FoalInboundEventMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -56,6 +57,7 @@ public class FoalInboundEventService {
         this.clock = clock;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public FoalModels.InboundEvent receive(String channelCode, String apiKey, String timestamp,
                                            String nonce, String signature, String rawBody,
                                            boolean secure, String forwardedProto) {
@@ -78,14 +80,24 @@ public class FoalInboundEventService {
             || !StringUtils.hasText(orderNo) || root == null || root.get("timestamp") == null) {
             throw new FoalCallbackException(400, "EVENT_INVALID", "event fields missing");
         }
-        long eventTimestamp = root.get("timestamp").asLong();
+        JsonNode timestampNode = root.get("timestamp");
+        if (!timestampNode.isNumber()) {
+            throw new FoalCallbackException(400, "EVENT_INVALID", "event timestamp invalid");
+        }
+        long eventTimestamp = timestampNode.asLong();
+        long nowMillis = clock.millis();
+        long callbackWindow = properties.getCallback().getTimestampWindow().toMillis();
+        if (eventTimestamp < nowMillis - callbackWindow || eventTimestamp > nowMillis + callbackWindow) {
+            throw new FoalCallbackException(400, "EVENT_TIMESTAMP_INVALID", "event timestamp outside window");
+        }
         String payloadHash = FoalSignatures.sha256(rawBody);
         FoalInboundEvent existing = event(eventId);
         if (existing != null) {
             if (!payloadHash.equals(existing.getPayloadHash())) {
                 throw new FoalCallbackException(409, "EVENT_CONFLICT", "event id reused");
             }
-            if ("EXCEPTION".equals(existing.getStatus()) && "NEW".equals(existing.getOwnerSystem())) {
+            if ("RECEIVED".equals(existing.getStatus())
+                || ("EXCEPTION".equals(existing.getStatus()) && "NEW".equals(existing.getOwnerSystem()))) {
                 return process(existing);
             }
             return model(existing, "DUPLICATE");
@@ -164,7 +176,14 @@ public class FoalInboundEventService {
             return model(event, null);
         }
         try {
-            deliveryFactHandler.confirmExternalDelivery(mapping.getInternalId(), delivery.getRequestId(), event.getEventId());
+            deliveryFactHandler.confirmExternalDelivery(mapping.getInternalId(), delivery.getRequestId(),
+                event.getEventId(), event.getVin());
+            delivery.setStatus("SUCCESS");
+            delivery.setRecoveryStatus("RECOVERED");
+            delivery.setEventTime(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
+            if (requestMapper.updateById(delivery) != 1) {
+                throw new IllegalStateException("FOAL delivery request changed concurrently");
+            }
             mapping.setLastEventTime(eventTime);
             mappingMapper.updateById(mapping);
             event.setStatus("SUCCESS");

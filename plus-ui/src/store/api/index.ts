@@ -21,12 +21,13 @@ import type {
   UploadSession
 } from './types';
 
-const workbench = '/store/workbench';
-const upload = '/store/upload';
+const workbench = '/mall/store/workbench';
+const upload = '/mall/store/upload';
+const auth = '/auth/store/auth';
 
 export function storeLogin(data: StoreLoginCommand): AxiosPromise<StoreLoginResult> {
   return publicUploadRequest<StoreLoginResult>({
-    url: '/store/auth/login',
+    url: `${auth}/login`,
     method: 'post',
     data: { ...data, clientId: STORE_CLIENT_ID },
     headers: { isEncrypt: 'true', repeatSubmit: false }
@@ -35,7 +36,7 @@ export function storeLogin(data: StoreLoginCommand): AxiosPromise<StoreLoginResu
 
 export function selectStore(data: StoreSelectCommand): AxiosPromise<StoreSession> {
   return publicUploadRequest<StoreSession>({
-    url: '/store/auth/select-store',
+    url: `${auth}/select-store`,
     method: 'post',
     data,
     headers: { isEncrypt: 'true', repeatSubmit: false }
@@ -43,7 +44,7 @@ export function selectStore(data: StoreSelectCommand): AxiosPromise<StoreSession
 }
 
 export function storeLogout(): AxiosPromise<void> {
-  return storeRequest<void>({ url: '/store/auth/logout', method: 'post', headers: { repeatSubmit: false } });
+  return storeRequest<void>({ url: `${auth}/logout`, method: 'post', headers: { repeatSubmit: false } });
 }
 
 export function getStoreOverview(): AxiosPromise<StoreOverview> {
@@ -141,7 +142,7 @@ export function recoverStoreDelivery(orderNo: string, deliveryRequestId: string)
 }
 
 export function getStoreEvidenceFileUrl(mallOrderNo: string, resourceRef: string): AxiosPromise<string> {
-  return storeRequest<string>({ url: `${workbench}/files/url`, method: 'get', params: { mallOrderNo, resourceRef } });
+  return storeRequest<string>({ url: '/resource/store/workbench/files/url', method: 'get', params: { mallOrderNo, resourceRef } });
 }
 
 export function exchangeUploadTicket(ticket: string): AxiosPromise<UploadSession> {
@@ -177,7 +178,7 @@ export function uploadStoreEvidenceFile(
   data.append('evidenceType', evidenceType);
   data.append('mallOrderNo', mallOrderNo);
   return publicUploadRequest<StoreEvidenceFile>({
-    url: `${upload}/files`,
+    url: '/resource/store/upload/files',
     method: 'post',
     data,
     headers: { 'X-Store-Upload-Session': sessionToken, repeatSubmit: false }
@@ -186,7 +187,7 @@ export function uploadStoreEvidenceFile(
 
 export function getUploadEvidenceFileUrl(sessionToken: string, mallOrderNo: string, resourceRef: string): AxiosPromise<string> {
   return publicUploadRequest<string>({
-    url: `${upload}/files/url`,
+    url: '/resource/store/upload/files/url',
     method: 'get',
     params: { mallOrderNo, resourceRef },
     headers: { 'X-Store-Upload-Session': sessionToken }

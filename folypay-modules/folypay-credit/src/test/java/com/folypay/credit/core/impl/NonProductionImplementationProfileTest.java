@@ -18,6 +18,7 @@ class NonProductionImplementationProfileTest {
     @Test
     void nonProductionMayExplicitlyUseLocalMocks() {
         contextRunner.withInitializer(context -> context.getEnvironment().setActiveProfiles("test"))
+            .withPropertyValues("credit.payment.mock.enabled=true")
             .run(context -> {
                 assertThat(context).hasSingleBean(MockPaymentServiceImpl.class);
                 assertThat(context).hasSingleBean(MockBuroServiceImpl.class);
@@ -29,6 +30,7 @@ class NonProductionImplementationProfileTest {
     void productionProfilesNeverLoadLocalMocks() {
         for (String profile : new String[]{"prod", "production"}) {
             contextRunner.withInitializer(context -> context.getEnvironment().setActiveProfiles(profile))
+                .withPropertyValues("credit.payment.mock.enabled=true")
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(PaymentService.class);
                     assertThat(context).doesNotHaveBean(BuroService.class);

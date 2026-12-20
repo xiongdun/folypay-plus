@@ -3,6 +3,7 @@ package com.folypay.credit.core.impl;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.folypay.credit.core.PaymentService;
 import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
  */
 @Service
 @Profile("!prod & !production")
+@ConditionalOnProperty(prefix = "credit.payment.mock", name = "enabled", havingValue = "true")
 public class MockPaymentServiceImpl implements PaymentService {
 
     /**

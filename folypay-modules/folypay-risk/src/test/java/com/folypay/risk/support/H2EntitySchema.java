@@ -13,6 +13,13 @@ import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditCustomer;
 import com.folypay.credit.domain.CreditCustomerBuro;
 import com.folypay.credit.domain.CreditCustomerDevice;
+import com.folypay.credit.domain.CreditCustomerBank;
+import com.folypay.credit.domain.CreditPaymentAttempt;
+import com.folypay.credit.domain.CreditPaymentEvent;
+import com.folypay.credit.domain.CreditPaymentOrder;
+import com.folypay.credit.domain.CreditPaymentReconAction;
+import com.folypay.credit.domain.CreditPaymentReconBatch;
+import com.folypay.credit.domain.CreditPaymentReconDiff;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditLineLog;
 import com.folypay.credit.domain.CreditOutboxEvent;
@@ -57,7 +64,9 @@ public final class H2EntitySchema {
 
     private static final List<Class<?>> ENTITY_TYPES = List.of(
         CreditProduct.class, CreditApply.class, CreditCustomer.class, CreditApplyPayload.class, BizStatusLog.class,
-        CreditCustomerDevice.class, CreditCustomerBuro.class, CreditOutboxEvent.class,
+        CreditCustomerDevice.class, CreditCustomerBank.class, CreditCustomerBuro.class, CreditOutboxEvent.class,
+        CreditPaymentOrder.class, CreditPaymentAttempt.class, CreditPaymentEvent.class,
+        CreditPaymentReconBatch.class, CreditPaymentReconDiff.class, CreditPaymentReconAction.class,
         CreditContract.class, CreditLine.class, CreditLineLog.class, ApproveLog.class,
         LoanApply.class, LoanContract.class, RepaySchedule.class, RepayApply.class, RepayRecord.class,
         CollectionRecord.class, CreditRiskAction.class, RiskEvent.class, RiskBehaviorView.class,
@@ -82,6 +91,9 @@ public final class H2EntitySchema {
             "ALTER TABLE credit_apply_payload ADD CONSTRAINT uk_h2_intake_seq UNIQUE (seq_no)",
             "ALTER TABLE credit_outbox_event ADD CONSTRAINT uk_h2_credit_outbox_event UNIQUE (event_id)",
             "ALTER TABLE credit_outbox_event ADD CONSTRAINT uk_h2_credit_outbox_request UNIQUE (scene_code, request_id, event_type)",
+            "ALTER TABLE credit_payment_order ADD CONSTRAINT uk_h2_payment_no UNIQUE (payment_no)",
+            "ALTER TABLE credit_payment_order ADD CONSTRAINT uk_h2_payment_request UNIQUE (payment_type, business_request_no)",
+            "ALTER TABLE credit_payment_attempt ADD CONSTRAINT uk_h2_payment_attempt_req UNIQUE (request_no)",
             "ALTER TABLE credit_contract ADD CONSTRAINT uk_h2_credit_contract_apply UNIQUE (apply_id)",
             "ALTER TABLE credit_line ADD CONSTRAINT uk_h2_credit_line_contract UNIQUE (credit_contract_id)",
             "ALTER TABLE loan_contract ADD CONSTRAINT uk_h2_loan_contract_apply UNIQUE (loan_apply_id)",

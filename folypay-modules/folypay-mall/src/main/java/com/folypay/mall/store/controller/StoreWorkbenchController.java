@@ -34,6 +34,8 @@ public class StoreWorkbenchController {
     private final StoreUploadService uploadService;
     private final StoreEvidenceService evidenceService;
     private final StoreDeliveryService deliveryService;
+    private final com.folypay.mall.store.service.StoreAccessService accessService;
+    private final com.folypay.mall.store.service.StoreAuditService auditService;
 
     @GetMapping("/overview")
     public R<StoreWorkbenchModels.Overview> overview() {
@@ -121,5 +123,12 @@ public class StoreWorkbenchController {
     public R<StoreWorkbenchModels.DeliveryResponse> recover(@PathVariable String orderNo,
                                                              @RequestParam String deliveryRequestId) {
         return R.ok(deliveryService.recover(orderNo, deliveryRequestId));
+    }
+
+    @GetMapping("/orders/{orderNo}/audit")
+    public R<List<StoreWorkbenchModels.AuditEntry>> audit(@PathVariable String orderNo) {
+        com.folypay.mall.store.service.StoreSession session = accessService.require("store:audit:list");
+        var order = orderService.requireOrder(orderNo, session.storeId());
+        return R.ok(auditService.history(order.getOrderId(), session.storeId()));
     }
 }

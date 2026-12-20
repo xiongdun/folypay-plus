@@ -1,6 +1,7 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
 import { STORE_CLIENT_ID } from '@/store/constants';
+import { getStoreLanguage } from '@/store/utils/language';
 import { getStoreToken } from '@/store/utils/storage';
 
 export interface StoreRequestConfig {
@@ -18,7 +19,9 @@ export function storeRequest<T>(config: StoreRequestConfig): AxiosPromise<T> {
     ...config.headers,
     clientid: STORE_CLIENT_ID,
     isToken: false,
-    skipAuthRedirect: 'true'
+    skipAuthRedirect: 'true',
+    storeRequest: 'true',
+    storeLang: getStoreLanguage()
   };
   if (token) headers.Authorization = `Bearer ${token}`;
   else delete headers.Authorization;
@@ -31,6 +34,8 @@ export function publicUploadRequest<T>(config: StoreRequestConfig): AxiosPromise
     ...config.headers,
     isToken: false,
     skipAuthRedirect: 'true',
+    storeRequest: 'true',
+    storeLang: getStoreLanguage(),
     clientid: STORE_CLIENT_ID
   };
   delete headers.Authorization;

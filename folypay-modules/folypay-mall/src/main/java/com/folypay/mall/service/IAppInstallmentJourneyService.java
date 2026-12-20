@@ -7,13 +7,17 @@ import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractSignBo;
 import com.folypay.mall.domain.bo.AppInstallmentPlanConfirmBo;
+import com.folypay.mall.domain.bo.AppInstallmentPaymentBo;
 import com.folypay.mall.domain.bo.AppInstallmentSupplementSubmitBo;
 import com.folypay.mall.domain.vo.AppContractContentVo;
 import com.folypay.mall.domain.vo.AppIdentityVerificationVo;
 import com.folypay.mall.domain.vo.AppInstallmentActionVo;
 import com.folypay.mall.domain.vo.AppInstallmentJourneyVo;
 import com.folypay.mall.domain.vo.AppInstallmentListItemVo;
+import com.folypay.mall.domain.vo.AppInstallmentPaymentVo;
 import com.folypay.mall.domain.vo.AppRepayPlanVo;
+
+import java.util.List;
 
 /**
  * 客户分期旅程编排服务
@@ -58,6 +62,21 @@ public interface IAppInstallmentJourneyService {
 
     /** 查询本人订单的真实借据和还款计划。 */
     AppRepayPlanVo getRepaymentPlan(String orderNo);
+
+    /** 为本人订单发起首付，重复requestId返回首次交易当前状态。 */
+    AppInstallmentPaymentVo startDownPayment(String orderNo, AppInstallmentPaymentBo bo);
+
+    /** 为本人已放款借据发起还款，返回支付页/SPEI指令/OXXO参考号或真实状态。 */
+    AppInstallmentPaymentVo startRepayment(String orderNo, AppInstallmentPaymentBo bo);
+
+    /** 只查本地支付状态，不在GET中发新资金请求。 */
+    AppInstallmentPaymentVo getPayment(String orderNo, String paymentNo);
+
+    /** 外部支付页返回/刷新后按原支付单查单恢复。 */
+    AppInstallmentPaymentVo recoverPayment(String orderNo, String paymentNo);
+
+    /** 查询本人订单的服务端支付状态列表。 */
+    List<AppInstallmentPaymentVo> listPayments(String orderNo, String paymentType);
 
     /** 查询本人合同的受控引用或短期下载地址。 */
     AppContractContentVo getContractContent(String orderNo, Long contractId, Integer contractVersion,

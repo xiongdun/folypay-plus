@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, onScopeDispose, ref } from 'vue';
 import {
   confirmStoreDelivery,
   createStoreOrder,
@@ -22,10 +22,12 @@ import type {
   StoreOverview
 } from '@/store/api/types';
 import { STORE_CACHE_PREFIX } from '@/store/constants';
-import { canOrdinaryCancel, canRequestDelivery, mergeDelivery, shouldRecoverDelivery, type DeliveryConfirmation } from '@/store/utils/delivery';
+import { canRequestDelivery, mergeDelivery, type DeliveryConfirmation } from '@/store/utils/delivery';
 import { normalizeEvidenceDraft } from '@/store/utils/evidence';
-import { createStoreRequestId, StableRequest } from '@/store/utils/idempotency';
+import { createStoreRequestId, StableRequest, stableCommandKey } from '@/store/utils/idempotency';
 import { mergeServerProgress, projectStoreOrder } from '@/store/utils/progress';
+import { isDeliveryNotFound, isStoreAccessRevoked, storeErrorStatus } from '@/store/utils/errors';
+import { registerStoreWorkbenchReset } from './workbenchReset';
 import { useStoreSession } from './session';
 
 function deliveryCacheKey(storeId: string | number, orderNo: string): string {
@@ -41,6 +43,10 @@ function cacheDeliveryRequest(storeId: string | number, orderNo: string, request
   if (typeof localStorage !== 'undefined') localStorage.setItem(deliveryCacheKey(storeId, orderNo), requestId);
 }
 
+function forgetCachedDeliveryRequest(storeId: string | number, orderNo: string): void {
+  if (typeof localStorage !== 'undefined') localStorage.removeItem(deliveryCacheKey(storeId, orderNo));
+}
+
 export const useStoreWorkbench = defineStore('store-workbench-data', () => {
   const session = useStoreSession();
   const orders = ref<StoreOrderSummary[]>([]);
@@ -50,12 +56,18 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
   const precheck = ref<DeliveryCheck | null>(null);
   const confirmation = ref<DeliveryConfirmation>('IDLE');
   const confirmationOpen = ref(false);
-  const busy = ref(false);
+  const pending = ref(0);
+  const busy = computed(() => pending.value > 0);
   const recovering = ref(false);
+  const deliveryMissing = ref(false);
   const errorCode = ref('');
   const lastOrderReceipt = ref<StoreOrderSummary | null>(null);
   let createRequest: StableRequest<StoreOrderCommand, StoreOrderSummary> | undefined;
+  let createRequestKey = '';
   let deliveryRequest: StableRequest<{ deliveryRequestId: string; evidenceVersion: number; confirmationToken: string }, StoreDelivery> | undefined;
+  let overviewSequence = 0;
+  let ordersSequence = 0;
+  let orderSequence = 0;
 
   function contextMatches(storeId: string | number): boolean {
     return String(session.currentStore?.storeId) === String(storeId);
@@ -63,37 +75,45 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
 
   async function loadOverview(): Promise<boolean> {
     const storeId = session.currentStore?.storeId;
-    if (storeId === undefined || busy.value) return false;
-    busy.value = true;
+    if (storeId === undefined) return false;
+    const sequence = ++overviewSequence;
+    pending.value += 1;
     try {
       const response = await getStoreOverview();
-      if (contextMatches(storeId)) overview.value = response.data;
+      if (contextMatches(storeId) && sequence === overviewSequence) overview.value = response.data;
       return true;
     } finally {
-      busy.value = false;
+      pending.value -= 1;
     }
   }
 
   async function loadOrders(query: StoreOrderQuery): Promise<boolean> {
     const storeId = session.currentStore?.storeId;
-    if (storeId === undefined || busy.value) return false;
-    busy.value = true;
+    if (storeId === undefined) return false;
+    const sequence = ++ordersSequence;
+    pending.value += 1;
     try {
       const response = await getStoreOrders(query);
-      if (contextMatches(storeId)) {
+      if (contextMatches(storeId) && sequence === ordersSequence) {
         orders.value = response.data;
         total.value = response.data.length;
       }
       return true;
     } finally {
-      busy.value = false;
+      pending.value -= 1;
     }
   }
 
-  async function loadOrder(orderNo: string): Promise<boolean> {
+  async function loadOrder(orderNo: string, silent = false): Promise<boolean> {
     const storeId = session.currentStore?.storeId;
-    if (storeId === undefined || busy.value) return false;
-    busy.value = true;
+    if (storeId === undefined) return false;
+    if (order.value && order.value.orderNo !== orderNo) {
+      order.value = null;
+      precheck.value = null;
+      deliveryMissing.value = false;
+    }
+    const sequence = ++orderSequence;
+    if (!silent) pending.value += 1;
     errorCode.value = '';
     try {
       const [orderResponse, timelineResponse, evidenceResponse, precheckResponse] = await Promise.all([
@@ -102,6 +122,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
         getStoreEvidence(orderNo),
         getDeliveryPrecheck(orderNo)
       ]);
+      if (sequence !== orderSequence) return false;
       if (!contextMatches(storeId) || String(orderResponse.data.storeId) !== String(storeId) || timelineResponse.data.orderNo !== orderNo) {
         errorCode.value = 'FORBIDDEN';
         return false;
@@ -112,9 +133,10 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
         try {
           delivery = (await getStoreDelivery(orderNo, orderResponse.data.loanRequestId)).data;
         } catch (error) {
-          if ((error as { status?: number })?.status === 401) throw error;
+          if (storeErrorStatus(error) === 401 || isStoreAccessRevoked(error)) throw error;
         }
       }
+      if (sequence !== orderSequence) return false;
       const incoming = {
         ...projectStoreOrder(orderResponse.data, timelineResponse.data),
         evidence: normalizeEvidenceDraft(evidenceResponse.data),
@@ -123,14 +145,19 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
       };
       order.value = mergeServerProgress(order.value, incoming);
       precheck.value = precheckResponse.data;
+      deliveryMissing.value = false;
       return true;
     } finally {
-      busy.value = false;
+      if (!silent) pending.value -= 1;
     }
   }
 
   function createAssistedOrder(command: Omit<StoreOrderCommand, 'requestId'>): Promise<StoreOrderSummary> {
-    if (!createRequest) {
+    const commandKey = stableCommandKey(command);
+    // 同一业务内容重试复用请求号；表单内容变化后必须使用新请求号，避免提交旧内容或被幂等校验拒绝。
+    if (!createRequest || createRequestKey !== commandKey) {
+      lastOrderReceipt.value = null;
+      createRequestKey = commandKey;
       const completeCommand: StoreOrderCommand = { ...command, requestId: createStoreRequestId('order') };
       createRequest = new StableRequest(completeCommand, async data => {
         const response = await createStoreOrder(data);
@@ -144,16 +171,23 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
 
   function resetOrderDraft(): void {
     createRequest = undefined;
+    createRequestKey = '';
     lastOrderReceipt.value = null;
   }
 
   async function prepareDelivery(): Promise<boolean> {
     const current = order.value;
-    if (!current || current.delivery?.status === 'SUCCESS' || !canOrdinaryCancel(current.delivery) && !shouldRecoverDelivery(current.delivery)) return false;
+    const status = current?.delivery?.status;
+    if (!current || status === 'SUCCESS' || status === 'ACCEPTED' || status === 'CONFIRMED' || status === 'PROCESSING') return false;
+    const storeId = session.currentStore?.storeId;
+    if (storeId === undefined) return false;
     const response = await getDeliveryPrecheck(current.orderNo);
+    if (!contextMatches(storeId) || order.value?.orderNo !== current.orderNo) return false;
     precheck.value = response.data;
     confirmation.value = 'IDLE';
     confirmationOpen.value = false;
+    deliveryRequest = undefined;
+    deliveryMissing.value = false;
     return response.data.canDeliver;
   }
 
@@ -177,8 +211,14 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     if (!canRequestDelivery(check, confirmation.value) || !check.confirmationToken || !check.evidenceVersion) return undefined;
     const storeId = session.currentStore?.storeId;
     if (storeId === undefined) return undefined;
-    const deliveryRequestId = cachedDeliveryRequest(storeId, current.orderNo) || createStoreRequestId('delivery');
+    const existing = current.delivery;
+    if (existing && ['ACCEPTED', 'CONFIRMED', 'PROCESSING', 'SUCCESS'].includes(existing.status)) return undefined;
+    // 明确 FAILED 后必须换新请求号；UNKNOWN/无交付记录时可继续用原请求号查单或幂等重提。
+    const deliveryRequestId = existing?.status === 'FAILED'
+      ? createStoreRequestId('delivery')
+      : existing?.deliveryRequestId || cachedDeliveryRequest(storeId, current.orderNo) || createStoreRequestId('delivery');
     cacheDeliveryRequest(storeId, current.orderNo, deliveryRequestId);
+    deliveryMissing.value = false;
     confirmation.value = 'SUBMITTING';
     deliveryRequest = new StableRequest(
       { deliveryRequestId, evidenceVersion: check.evidenceVersion, confirmationToken: check.confirmationToken },
@@ -203,6 +243,11 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     // 后端仅在订单已进入 REPAYING 时返回 SUCCESS；据此同步最终投影，不把处理中当成功。
     const finalProjection = delivery.status === 'SUCCESS' ? { status: 'REPAYING', currentStep: 'REPAYMENT' as const, version: Math.max(40, order.value.version) } : {};
     order.value = { ...order.value, ...finalProjection, delivery };
+    const storeId = session.currentStore?.storeId;
+    if (storeId !== undefined && (delivery.status === 'FAILED' || delivery.status === 'SUCCESS')) {
+      forgetCachedDeliveryRequest(storeId, delivery.orderNo);
+    }
+    deliveryMissing.value = false;
     confirmation.value = delivery.status === 'PENDING' ? 'FIRST_CONFIRMED' : 'DONE';
     confirmationOpen.value = false;
   }
@@ -217,25 +262,40 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     try {
       const response = force ? await recoverStoreDelivery(current.orderNo, requestId) : await getStoreDelivery(current.orderNo, requestId);
       if (response.data.orderNo !== current.orderNo || response.data.deliveryRequestId !== requestId) return null;
+      deliveryMissing.value = false;
       applyDelivery(response.data);
       return response.data;
+    } catch (error) {
+      if (isDeliveryNotFound(error)) {
+        deliveryMissing.value = true;
+        return null;
+      }
+      throw error;
     } finally {
       recovering.value = false;
     }
   }
 
   function clearData(): void {
+    overviewSequence += 1;
+    ordersSequence += 1;
+    orderSequence += 1;
     orders.value = [];
     total.value = 0;
     overview.value = null;
     order.value = null;
     precheck.value = null;
     createRequest = undefined;
+    createRequestKey = '';
     deliveryRequest = undefined;
     lastOrderReceipt.value = null;
+    deliveryMissing.value = false;
     confirmation.value = 'IDLE';
     confirmationOpen.value = false;
   }
+
+  const unregisterReset = registerStoreWorkbenchReset(clearData);
+  onScopeDispose(unregisterReset);
 
   return {
     orders,
@@ -247,6 +307,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     confirmationOpen,
     busy,
     recovering,
+    deliveryMissing,
     errorCode,
     lastOrderReceipt,
     loadOverview,

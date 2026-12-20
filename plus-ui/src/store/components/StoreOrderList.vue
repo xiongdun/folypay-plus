@@ -3,7 +3,7 @@
     <article v-for="order in orders" :key="order.orderNo" class="store-order-card">
       <div class="store-order-card__top">
         <strong>{{ order.orderNo }}</strong>
-        <el-tag>{{ order.status }}</el-tag>
+        <el-tag>{{ codeLabel('status', order.status) }}</el-tag>
       </div>
       <dl>
         <dt>{{ t('storeWorkbench.order.goods') }}</dt><dd>{{ order.vin }}</dd>
@@ -20,8 +20,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import type { StoreOrderSummary } from '@/store/api/types';
+import { useStoreLabels } from '@/store/composables/useStoreLabels';
 
 defineProps<{ orders: StoreOrderSummary[]; loading: boolean }>();
 const emit = defineEmits<{ view: [orderNo: string] }>();
 const { t } = useI18n();
+const { codeLabel } = useStoreLabels();
 </script>

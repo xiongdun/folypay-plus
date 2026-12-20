@@ -16,6 +16,8 @@ import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
 import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
@@ -31,9 +33,11 @@ import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditRiskActionService;
 import com.folypay.credit.service.IIdentityVerificationService;
 import com.folypay.credit.service.IInstallmentJourneyService;
+import com.folypay.credit.service.IInstallmentPaymentService;
 import com.folypay.credit.service.ILoanApplyService;
 import com.folypay.credit.service.ILoanContractService;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -55,6 +59,9 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     private final ILoanApplyService loanApplyService;
     private final IIdentityVerificationService identityVerificationService;
     private final IInstallmentJourneyService installmentJourneyService;
+
+    @Autowired(required = false)
+    private IInstallmentPaymentService installmentPaymentService;
 
     /**
      * ping
@@ -212,6 +219,35 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
                                                                  boolean temporaryUrlRequired) {
         return installmentJourneyService.getContractContent(mallOrderNo, customerId, contractId, contractVersion,
             temporaryUrlRequired);
+    }
+
+    @Override
+    public RemoteInstallmentPaymentVo startInstallmentPayment(RemoteInstallmentPaymentBo request) {
+        return requiredPaymentService().start(request);
+    }
+
+    @Override
+    public RemoteInstallmentPaymentVo getInstallmentPayment(String mallOrderNo, Long customerId, String paymentNo) {
+        return requiredPaymentService().get(mallOrderNo, customerId, paymentNo);
+    }
+
+    @Override
+    public RemoteInstallmentPaymentVo recoverInstallmentPayment(String mallOrderNo, Long customerId,
+                                                                String paymentNo) {
+        return requiredPaymentService().recover(mallOrderNo, customerId, paymentNo);
+    }
+
+    @Override
+    public java.util.List<RemoteInstallmentPaymentVo> listInstallmentPayments(String mallOrderNo, Long customerId,
+                                                                              String paymentType) {
+        return requiredPaymentService().list(mallOrderNo, customerId, paymentType);
+    }
+
+    private IInstallmentPaymentService requiredPaymentService() {
+        if (installmentPaymentService == null) {
+            throw new com.folypay.common.core.exception.ServiceException("分期支付服务尚未装配");
+        }
+        return installmentPaymentService;
     }
 
 }

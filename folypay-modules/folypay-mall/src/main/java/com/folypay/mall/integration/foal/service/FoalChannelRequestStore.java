@@ -20,7 +20,7 @@ public class FoalChannelRequestStore {
 
     private final FoalChannelRequestMapper requestMapper;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(rollbackFor = Exception.class)
     public FoalChannelRequest begin(String operation, String requestId, String internalOrderNo,
                                     String externalOrderNo, String storeNo, String payload, String payloadHash) {
         FoalChannelRequest existing = find(operation, requestId);
@@ -110,7 +110,8 @@ public class FoalChannelRequestStore {
             return;
         }
         boolean unknown = "TIMEOUT".equals(category) || "TRANSPORT".equals(category)
-            || "INVALID_RESPONSE".equals(category);
+            || "INVALID_RESPONSE".equals(category) || "DELIVERY_PENDING".equals(category)
+            || "QUERY_PENDING".equals(category);
         request.setStatus(unknown ? "PENDING" : "REJECTED");
         request.setErrorCategory(category);
         request.setCostMs(costMs);
@@ -123,7 +124,6 @@ public class FoalChannelRequestStore {
         int limit = Math.max(1, Math.min(batchSize, 500));
         return requestMapper.selectList(Wrappers.<FoalChannelRequest>lambdaQuery()
             .in(FoalChannelRequest::getStatus, "PENDING", "RETRY")
-            .gt(FoalChannelRequest::getAttemptCount, 0)
             .and(wrapper -> wrapper.isNull(FoalChannelRequest::getNextRetryTime)
                 .or().le(FoalChannelRequest::getNextRetryTime, LocalDateTime.now()))
             .orderByAsc(FoalChannelRequest::getRequestPk)
@@ -131,11 +131,17 @@ public class FoalChannelRequestStore {
     }
 
     public List<FoalChannelRequest> successfulCreates(int batchSize) {
+        return successfulCreates(batchSize, 0L);
+    }
+
+    /** 按主键游标扫描已成功建单请求，避免已有映射的前批记录饿死后续补偿。 */
+    public List<FoalChannelRequest> successfulCreates(int batchSize, long afterRequestPk) {
         int limit = Math.max(1, Math.min(batchSize, 500));
         return requestMapper.selectList(Wrappers.<FoalChannelRequest>lambdaQuery()
             .eq(FoalChannelRequest::getOperation, "CREATE_ORDER")
             .eq(FoalChannelRequest::getStatus, "SUCCESS")
             .isNotNull(FoalChannelRequest::getExternalOrderNo)
+            .gt(FoalChannelRequest::getRequestPk, afterRequestPk)
             .orderByAsc(FoalChannelRequest::getRequestPk)
             .last("limit " + limit));
     }

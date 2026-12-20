@@ -48,7 +48,7 @@ credit:
     outbox-batch-size: 100
     reconcile-batch-size: 100
   identity:
-    # 真实供应商未选择，不提供生产实现；非生产仅可显式设置mock，prod/production不会加载Mock
+    # 首个真实供应商已选定Kynect/ChromaLive；默认不启用，非生产仅可显式设置mock
     provider: ${CREDIT_IDENTITY_PROVIDER:}
     required-verification-types: ${CREDIT_IDENTITY_REQUIRED_TYPES:OCR,LIVENESS,FACE_MATCH}
     required-consent-type: ${CREDIT_IDENTITY_REQUIRED_CONSENT_TYPE:IDENTITY_VERIFICATION}
@@ -63,6 +63,89 @@ credit:
       # 默认处理中，不能因未配置模拟结果而自动认证成功
       result: ${CREDIT_IDENTITY_MOCK_RESULT:PROCESSING}
       score: ${CREDIT_IDENTITY_MOCK_SCORE:0.80}
+    kynect:
+      # 仅启用provider=kynect时加载；缺少任一必需配置拒绝启动，不自动回落Mock
+      base-url: ${KYNECT_BASE_URL:}
+      account-id: ${KYNECT_ACCOUNT_ID:}
+      app-key: ${KYNECT_APP_KEY:}
+      chroma-account-id: ${KYNECT_CHROMA_ACCOUNT_ID:}
+      chroma-app-key: ${KYNECT_CHROMA_APP_KEY:}
+      return-url: ${KYNECT_RETURN_URL:${INTEGRATION_PUBLIC_GATEWAY_BASE_URL:}/credit/integration/identity/kynect/return}
+      lang: ${KYNECT_LANG:es}
+      orientation-mode: ${KYNECT_ORIENTATION_MODE:0}
+      sign-include-all-params: ${KYNECT_SIGN_INCLUDE_ALL_PARAMS:true}
+      connect-timeout: ${KYNECT_CONNECT_TIMEOUT:5s}
+      request-timeout: ${KYNECT_REQUEST_TIMEOUT:20s}
+      token-ttl: ${KYNECT_TOKEN_TTL:55m}
+      token-refresh-skew-seconds: ${KYNECT_TOKEN_REFRESH_SKEW_SECONDS:120}
+  payment:
+    # 新交易总开关，默认关闭；关闭只阻止新交易，在途原交易查单/通知/对账仍由作业恢复。
+    enabled: ${CREDIT_PAYMENT_ENABLED:false}
+    # 首个真实适配器协议待业务确认：cashier 为通用Cashier协议；非生产可显式开启 mock。
+    provider: ${CREDIT_PAYMENT_PROVIDER:}
+    # 原始通知/请求报文 AES 密钥只通过环境变量注入，至少16位，不写入日志和仓库。
+    payload-key: ${CREDIT_PAYMENT_PAYLOAD_KEY:}
+    callback-version: ${CREDIT_PAYMENT_CALLBACK_VERSION:v1}
+    callback-timestamp-window: ${CREDIT_PAYMENT_CALLBACK_TIMESTAMP_WINDOW:5m}
+    # 共享入口仅登记旧商户/旧版本用于识别归属，识别后新系统不解析或核销。
+    legacy-merchants: ${CREDIT_PAYMENT_LEGACY_MERCHANTS:}
+    legacy-callback-versions: ${CREDIT_PAYMENT_LEGACY_VERSIONS:}
+    recovery-batch-size: ${CREDIT_PAYMENT_RECOVERY_BATCH_SIZE:100}
+    recovery-max-attempts: ${CREDIT_PAYMENT_RECOVERY_MAX_ATTEMPTS:20}
+    recovery-sla: ${CREDIT_PAYMENT_RECOVERY_SLA:30m}
+    recovery-backoff: ${CREDIT_PAYMENT_RECOVERY_BACKOFF:2m}
+    # 成组发布：provider、商户、地址、凭证、路径、时区一起生效，默认重启加载，不回退Mock。
+    channels:
+      - code: SPEI
+        provider: ${CREDIT_PAYMENT_PROVIDER:}
+        merchant-id: ${CREDIT_PAYMENT_SPEI_MERCHANT_ID:}
+        country: MX
+        enabled: ${CREDIT_PAYMENT_SPEI_ENABLED:false}
+        payment-types: ${CREDIT_PAYMENT_SPEI_TYPES:DISBURSEMENT,REPAYMENT}
+      - code: OXXO
+        provider: ${CREDIT_PAYMENT_PROVIDER:}
+        merchant-id: ${CREDIT_PAYMENT_OXXO_MERCHANT_ID:}
+        country: MX
+        enabled: ${CREDIT_PAYMENT_OXXO_ENABLED:false}
+        payment-types: ${CREDIT_PAYMENT_OXXO_TYPES:DOWN_PAYMENT,REPAYMENT}
+      - code: CARD
+        provider: ${CREDIT_PAYMENT_PROVIDER:}
+        merchant-id: ${CREDIT_PAYMENT_CARD_MERCHANT_ID:}
+        country: MX
+        enabled: ${CREDIT_PAYMENT_CARD_ENABLED:false}
+        payment-types: ${CREDIT_PAYMENT_CARD_TYPES:DOWN_PAYMENT,REPAYMENT}
+      - code: PAY_PAGE
+        provider: ${CREDIT_PAYMENT_PROVIDER:}
+        merchant-id: ${CREDIT_PAYMENT_PAY_PAGE_MERCHANT_ID:}
+        country: MX
+        enabled: ${CREDIT_PAYMENT_PAY_PAGE_ENABLED:false}
+        payment-types: ${CREDIT_PAYMENT_PAY_PAGE_TYPES:DOWN_PAYMENT,REPAYMENT}
+    cashier:
+      enabled: ${CREDIT_PAYMENT_CASHIER_ENABLED:false}
+      base-url: ${CREDIT_PAYMENT_CASHIER_BASE_URL:}
+      api-key: ${CREDIT_PAYMENT_CASHIER_API_KEY:}
+      api-secret: ${CREDIT_PAYMENT_CASHIER_API_SECRET:}
+      platform-code: ${CREDIT_PAYMENT_CASHIER_PLATFORM_CODE:}
+      callback-secret: ${CREDIT_PAYMENT_CASHIER_CALLBACK_SECRET:}
+      callback-url: ${CREDIT_PAYMENT_CASHIER_CALLBACK_URL:${INTEGRATION_PUBLIC_GATEWAY_BASE_URL:}/credit/integration/payment/cashier/callback}
+      create-path: ${CREDIT_PAYMENT_CASHIER_CREATE_PATH:}
+      query-path: ${CREDIT_PAYMENT_CASHIER_QUERY_PATH:}
+      instruction-path: ${CREDIT_PAYMENT_CASHIER_INSTRUCTION_PATH:}
+      settlement-path: ${CREDIT_PAYMENT_CASHIER_SETTLEMENT_PATH:}
+      connect-timeout: ${CREDIT_PAYMENT_CASHIER_CONNECT_TIMEOUT:5s}
+      request-timeout: ${CREDIT_PAYMENT_CASHIER_REQUEST_TIMEOUT:20s}
+    mock:
+      enabled: ${CREDIT_PAYMENT_MOCK_ENABLED:false}
+      result: ${CREDIT_PAYMENT_MOCK_RESULT:WAIT_PAY}
+      channel-status: ${CREDIT_PAYMENT_MOCK_CHANNEL_STATUS:SIMULATED}
+      pay-url: ${CREDIT_PAYMENT_MOCK_PAY_URL:https://sandbox.invalid/pay}
+    reconcile:
+      zone-id: ${CREDIT_PAYMENT_RECON_ZONE:America/Mexico_City}
+      batch-size: ${CREDIT_PAYMENT_RECON_BATCH_SIZE:100}
+      amount-tolerance: ${CREDIT_PAYMENT_RECON_TOLERANCE:0}
+      approved: ${CREDIT_PAYMENT_RECON_APPROVED:false}
+      approval-reference: ${CREDIT_PAYMENT_RECON_APPROVAL_REFERENCE:}
+      channel-snapshot-provided: ${CREDIT_PAYMENT_RECON_CHANNEL_SNAPSHOT_PROVIDED:false}
   behavior:
     # 默认关闭采集；开启前必须同时具备有效授权和环境注入的加密、哈希密钥
     collect-switches:

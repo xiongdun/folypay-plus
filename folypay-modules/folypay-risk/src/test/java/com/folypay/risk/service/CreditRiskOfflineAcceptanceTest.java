@@ -342,7 +342,11 @@ class CreditRiskOfflineAcceptanceTest {
 
         // 终态重复 dispatch 不新增催收记录；催收 Outbox 回流仍关联原预警和动作。
         riskActionService.dispatch(collection.getActionId());
-        assertEquals(1, eventDeliveryService.compensate(100));
+        jdbcTemplate.update("UPDATE credit_outbox_event SET next_retry_time = ? WHERE event_type = 'COLLECTION_RESULT'",
+            LocalDateTime.now().minusSeconds(1));
+        String outboxDebug = jdbcTemplate.queryForList("SELECT event_id, event_type, publish_status, retry_count, last_error "
+            + "FROM credit_outbox_event ORDER BY outbox_id").toString();
+        assertEquals(1, eventDeliveryService.compensate(100), outboxDebug);
         assertAll(
             () -> assertEquals(4, count("risk_event")),
             () -> assertEquals(1, countWhere("collection_record", "risk_action_request_id = '"

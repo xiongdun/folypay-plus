@@ -6,7 +6,7 @@
       <el-form-item :label="t('storeWorkbench.order.orderNo')"><el-input v-model="query.orderNo" clearable /></el-form-item>
       <el-form-item :label="t('storeWorkbench.order.customer')"><el-input v-model="query.customer" clearable /></el-form-item>
       <el-form-item :label="t('storeWorkbench.order.status')">
-        <el-select v-model="query.status" clearable class="status-filter"><el-option v-for="status in statuses" :key="status" :label="status" :value="status" /></el-select>
+        <el-select v-model="query.status" clearable class="status-filter"><el-option v-for="status in statuses" :key="status" :label="codeLabel('status', status)" :value="status" /></el-select>
       </el-form-item>
       <el-form-item :label="t('storeWorkbench.order.createdAt')">
         <el-date-picker v-model="dateRange" class="date-filter" type="datetimerange" value-format="YYYY-MM-DDTHH:mm:ss" :start-placeholder="t('storeWorkbench.order.createdAt')" :end-placeholder="t('storeWorkbench.order.updatedAt')" />
@@ -23,15 +23,17 @@ import { useI18n } from 'vue-i18n';
 import StoreOrderList from '@/store/components/StoreOrderList.vue';
 import { STORE_BASE_PATH } from '@/store/constants';
 import { useStoreErrors } from '@/store/composables/useStoreErrors';
+import { useStoreLabels } from '@/store/composables/useStoreLabels';
 import { useStoreWorkbench } from '@/store/stores/workbench';
 
 const { t } = useI18n();
+const { codeLabel } = useStoreLabels();
 const router = useRouter();
 const workbench = useStoreWorkbench();
 const { handleStoreError } = useStoreErrors();
 const query = reactive({ orderNo: '', customer: '', status: '' });
 const dateRange = ref<string[]>([]);
-const statuses = ['PENDING_CREDIT', 'CREDIT_APPROVED', 'DISBURSING', 'REPAYING', 'LOAN_REJECTED', 'CANCELLED'];
+const statuses = ['PENDING_CREDIT', 'CREDIT_APPROVED', 'DISBURSING', 'REPAYING', 'LOAN_REJECTED', 'CREDIT_REJECTED', 'CANCELLED'];
 async function load(): Promise<void> {
   try {
     await workbench.loadOrders({

@@ -15,7 +15,7 @@ import type {
 } from './types';
 
 /** 主流程展示顺序；SUPPLEMENT 与终态由服务端投影单独映射。 */
-export const INSTALLMENT_STEPS: InstallmentStep[] = ['DRAFT', 'IDENTITY', 'RISK', 'PLAN', 'CONTRACT', 'DELIVERY'];
+export const INSTALLMENT_STEPS: InstallmentStep[] = ['DRAFT', 'IDENTITY', 'RISK', 'PLAN', 'CONTRACT', 'DOWN_PAYMENT', 'DELIVERY'];
 
 export function createEmptyApplication(lang = 'es'): InstallmentApplicationData {
   return {

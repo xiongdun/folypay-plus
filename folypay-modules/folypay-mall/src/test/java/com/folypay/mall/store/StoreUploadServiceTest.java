@@ -4,6 +4,9 @@ import cn.hutool.crypto.digest.DigestUtil;
 import com.folypay.mall.api.domain.store.RemoteStoreUploadSessionVo;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.MallStore;
+import com.folypay.mall.enums.EnableStatusEnum;
+import com.folypay.mall.mapper.MallStoreMapper;
 import com.folypay.mall.store.domain.StoreUploadSession;
 import com.folypay.mall.store.domain.StoreUploadTicket;
 import com.folypay.mall.store.mapper.StoreUploadSessionMapper;
@@ -26,6 +29,7 @@ class StoreUploadServiceTest {
     @Mock private StoreOrderService orderService;
     @Mock private StoreUploadTicketMapper ticketMapper;
     @Mock private StoreUploadSessionMapper sessionMapper;
+    @Mock private MallStoreMapper storeMapper;
     @Mock private StoreEvidenceService evidenceService;
     @Mock private StoreAuditService auditService;
 
@@ -52,11 +56,16 @@ class StoreUploadServiceTest {
     void uploadSessionCannotReadAnotherOrder() {
         StoreUploadService service = service();
         StoreUploadSession session = new StoreUploadSession();
+        session.setOrderId(1L);
         session.setSessionHash(DigestUtil.sha256Hex("raw-session"));
         session.setStatus("ACTIVE");
         session.setExpireAt(MallTime.now().plusMinutes(10));
         session.setActions("EVIDENCE_READ,EVIDENCE_WRITE,FILE_UPLOAD,FILE_READ");
         when(sessionMapper.selectOne(any())).thenReturn(session);
+        MallStore store = new MallStore();
+        store.setStoreId(2L);
+        store.setStatus(EnableStatusEnum.ENABLE.getCode());
+        when(storeMapper.selectById(2L)).thenReturn(store);
         StoreUploadTicket ticket = new StoreUploadTicket();
         ticket.setStoreId(2L);
         when(ticketMapper.selectOne(any())).thenReturn(ticket);
@@ -68,7 +77,7 @@ class StoreUploadServiceTest {
 
     private StoreUploadService service() {
         return new StoreUploadService(accessService, orderService, ticketMapper, sessionMapper,
-            new StoreWorkbenchProperties(), evidenceService, auditService);
+            new StoreWorkbenchProperties(), storeMapper, evidenceService, auditService);
     }
 
     private MallOrder order() {

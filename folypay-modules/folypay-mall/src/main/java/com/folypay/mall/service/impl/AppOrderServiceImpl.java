@@ -1,6 +1,7 @@
 package com.folypay.mall.service.impl;
 
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.folypay.common.core.domain.PageResult;
@@ -163,7 +164,8 @@ public class AppOrderServiceImpl implements IAppOrderService {
         // 5. 保存订单与明细,商品和门店名称保存下单时的三种语言
         MallOrder order = new MallOrder();
         order.setOrderId(IdWorker.getId());
-        order.setOrderNo("MO" + IdWorker.getId());
+        order.setOrderNo(storeRequestId == null ? "MO" + IdWorker.getId()
+            : "MS" + DigestUtil.sha256Hex(store.getStoreId() + "|" + storeRequestId).substring(0, 24).toUpperCase());
         order.setPickupCode(generatePickupCode());
         order.setUserId(ownerId);
         order.setStoreId(store.getStoreId());

@@ -27,6 +27,8 @@ import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.credit.service.IPaymentApplicationService;
+import com.folypay.credit.domain.vo.CreditPaymentOrderVo;
 import com.folypay.credit.service.impl.LoanApplyServiceImpl;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,6 +83,8 @@ class LoanApplyServiceImplTest {
     private CreditFlowChainExecutor flowChainExecutor;
     @Mock
     private IBizStatusLogService bizStatusLogService;
+    @Mock
+    private IPaymentApplicationService paymentApplicationService;
 
     private LoanApplyServiceImpl applyService;
 
@@ -91,7 +95,8 @@ class LoanApplyServiceImplTest {
             LoanApply.class);
         applyService = new LoanApplyServiceImpl(applyMapper, loanContractMapper, scheduleMapper, productMapper,
             lineService, repayPlanEngine, riskService, requestFactory, lineMapper, creditContractMapper,
-            approveLogService, outboxEventService, mallNotifyService, flowChainExecutor, bizStatusLogService);
+            approveLogService, outboxEventService, mallNotifyService, flowChainExecutor, bizStatusLogService,
+            paymentApplicationService);
         lenient().when(applyMapper.update(isNull(), any())).thenReturn(1);
         lenient().when(flowChainExecutor.execute(anyString(), any(CreditFlowContext.class))).thenAnswer(invocation -> {
             CreditFlowContext context = invocation.getArgument(1);
@@ -274,27 +279,29 @@ class LoanApplyServiceImplTest {
     }
 
     @Test
-    void testDisburseOccupyLineAndGenerateContractAfterIndependentChecks() {
+    void testDisburseCreatesUnifiedPaymentWithoutDirectAccountingSideEffects() {
         LoanApply apply = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
         storeFinalPass(apply);
         when(applyMapper.selectById(1L)).thenReturn(apply);
         stubValidBusiness();
-        RepayPlanResult plan = new RepayPlanResult();
-        List<RepaySchedule> schedules = new ArrayList<>();
-        schedules.add(new RepaySchedule());
-        plan.setSchedules(schedules);
-        plan.setTotalInterest(BigDecimal.TEN);
-        plan.setTotalTax(BigDecimal.ONE);
-        plan.setTotalAmount(new BigDecimal("10011"));
-        when(repayPlanEngine.generate(any(), any(), any())).thenReturn(plan);
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LA001")).thenReturn(null);
+        CreditPaymentOrderVo created = new CreditPaymentOrderVo();
+        created.setPaymentOrderId(99L);
+        created.setStatus("PROCESSING");
+        created.setLocalPostingStatus("NONE");
+        when(paymentApplicationService.create(any())).thenReturn(created);
 
         applyService.disburse(1L);
 
-        verify(lineService).occupy(eq(3L), eq(new BigDecimal("10000")), any(), eq("LOAN"), eq("LA001"));
-        verify(flowChainExecutor).execute(eq(CreditFlowChainExecutor.DISBURSE_CHAIN), any(CreditFlowContext.class));
-        verify(loanContractMapper).insert(any(LoanContract.class));
-        verify(scheduleMapper).insert(any(RepaySchedule.class));
-        assertEquals(LoanBizStatusEnum.DISBURSED.getCode(), apply.getBizStatus());
+        verify(paymentApplicationService).create(argThat(item -> "DISBURSEMENT".equals(item.getPaymentType())
+            && "LA001".equals(item.getBusinessRequestNo())
+            && new BigDecimal("10000").compareTo(item.getAmount()) == 0
+            && "MXN".equals(item.getCurrency())));
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+        verify(loanContractMapper, never()).insert(any(LoanContract.class));
+        verify(scheduleMapper, never()).insert(any(RepaySchedule.class));
+        assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), apply.getBizStatus());
+        assertEquals(ProcessStatusEnum.PROCESSING.getCode(), apply.getProcessStatus());
     }
 
     @Test

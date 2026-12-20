@@ -85,4 +85,44 @@ describe('公开手机上传会话与恢复', () => {
     expect(vi.mocked(uploadStoreEvidenceFile)).toHaveBeenCalledWith('short-session', expect.any(File), 'FRONT', 'ORDER-1');
     expect(saveEvidence.mock.calls[0][1]).toMatchObject({ orderNo: 'ORDER-1', expectedVersion: 1, images: { FRONT: 'oss://store/evidence/ORDER-1/front-new' } });
   });
+
+  it('前后台恢复同版本保留本地未保存输入，服务端更高版本或显式刷新才覆盖', async () => {
+    exchange.mockResolvedValue(exchangeResult());
+    getEvidence.mockResolvedValue({ data: { ...evidence(), version: 1 } } as any);
+    const store = useStoreUpload();
+    await store.exchange('ticket');
+    store.draft.emergencyContactName = 'Typed locally';
+    expect(await store.restore()).toBe(true);
+    expect(store.draft.emergencyContactName).toBe('Typed locally');
+    expect(await store.restore(true)).toBe(true);
+    expect(store.draft.emergencyContactName).toBe('Contact');
+    store.draft.emergencyContactName = 'Typed locally';
+    getEvidence.mockResolvedValue({ data: { ...evidence(), emergencyContactName: 'Server v2', version: 2 } } as any);
+    expect(await store.restore()).toBe(true);
+    expect(store.draft.emergencyContactName).toBe('Server v2');
+    expect(store.draft.version).toBe(2);
+  });
+
+  it('恢复/保存时服务端短会被吊销（业务失败消息）会清理会话并提示重新扫码', async () => {
+    exchange.mockResolvedValue(exchangeResult());
+    getEvidence.mockResolvedValue({ data: { ...evidence(), version: 2 } } as any);
+    let store = useStoreUpload();
+    await store.exchange('ticket');
+    getEvidence.mockRejectedValue(new Error('上传会话无效、过期或不具备该订单动作权限'));
+    expect(await store.restore()).toBe(false);
+    expect(store.errorCode).toBe('EXPIRED');
+    expect(store.uploadSession).toBe('');
+    expect(store.ready).toBe(false);
+    expect(sessionStorage.getItem(STORE_UPLOAD_SESSION_KEY)).toBeNull();
+
+    setActivePinia(createPinia());
+    exchange.mockResolvedValue(exchangeResult());
+    store = useStoreUpload();
+    await store.exchange('ticket');
+    saveEvidence.mockRejectedValue(new Error('上传会话无效、过期或不具备该订单动作权限'));
+    expect(await store.save()).toBe(false);
+    expect(store.errorCode).toBe('EXPIRED');
+    expect(store.uploadSession).toBe('');
+    expect(store.ready).toBe(false);
+  });
 });

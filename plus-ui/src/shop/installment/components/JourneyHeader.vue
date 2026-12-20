@@ -55,7 +55,7 @@ const currentIndex = computed(() => steps.indexOf(props.journey.currentStep));
 
   &__steps {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
     padding: 0;
     margin: 18px 0 0;

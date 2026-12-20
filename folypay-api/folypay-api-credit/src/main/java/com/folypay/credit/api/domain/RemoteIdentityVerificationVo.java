@@ -38,6 +38,9 @@ public class RemoteIdentityVerificationVo implements Serializable {
     private String failureCode;
     /** 仅首次发起托管活体时返回的一次性跳转地址，不写入数据库。 */
     private String actionUrl;
+    /** ChromaLive最佳帧的加密受控引用，仅由服务端在FACE_MATCH中消费。 */
+    private String captureResourceRef;
+    private String captureSha256;
     private List<RemoteIdentityOcrFieldVo> ocrFields = new ArrayList<>();
     private LocalDateTime expireTime;
     private LocalDateTime completedTime;

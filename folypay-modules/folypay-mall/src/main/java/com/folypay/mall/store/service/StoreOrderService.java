@@ -16,16 +16,22 @@ import com.folypay.mall.service.impl.AppOrderServiceImpl;
 import com.folypay.mall.store.domain.StoreOrderRequest;
 import com.folypay.mall.store.mapper.StoreOrderRequestMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** 代客下单、门店工作列表和只前进时间线。 */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class StoreOrderService {
     private final StoreAccessService accessService;
@@ -35,6 +41,8 @@ public class StoreOrderService {
     private final StoreAuditService auditService;
     private final StoreWorkbenchProperties properties;
     private final List<StoreChannelAdapter> channelAdapters;
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
 
     /** 同一门店请求号串行恢复首次订单，唯一约束作为跨实例最终防线。 */
     @Lock4j(keys = {"#request.requestId"})
@@ -42,8 +50,12 @@ public class StoreOrderService {
     public StoreWorkbenchModels.OrderSummary createOrder(StoreWorkbenchModels.OrderCreateRequest request) {
         StoreSession session = accessService.require("store:order:create");
         validateCreate(request);
-        String payloadHash = DigestUtil.sha256Hex(request.getGoodsId() + "|" + request.getQuantity() + "|"
-            + request.getCustomerPhone() + "|" + request.getDocumentNumber() + "|" + request.getVin());
+        String payloadHash = DigestUtil.sha256Hex(String.join("|",
+            String.valueOf(request.getGoodsId()), String.valueOf(request.getQuantity()),
+            request.getCustomerName().trim(), request.getCustomerPhone().trim(),
+            request.getDocumentType().trim(), request.getDocumentNumber().trim(),
+            request.getDownPayment().stripTrailingZeros().toPlainString(),
+            String.valueOf(request.getInstallmentTerm()), request.getVin().toUpperCase()));
         StoreOrderRequest existing = orderRequestMapper.selectOne(QueryBuilder.lambda(StoreOrderRequest.class)
             .eq(true, StoreOrderRequest::getStoreId, session.storeId())
             .eq(true, StoreOrderRequest::getRequestId, request.getRequestId()).build());
@@ -52,6 +64,10 @@ public class StoreOrderService {
                 throw new ServiceException("相同下单请求号不能提交不同内容");
             }
             return summary(requireOrder(existing.getOrderId(), session.storeId()));
+        }
+        if ("FOAL".equals(channel())) {
+            channelAdapter("FOAL").validateOrderPrerequisites(request.getGoodsId(), session.storeId(),
+                session.employeeId());
         }
         AppOrderCreateBo bo = new AppOrderCreateBo();
         bo.setStoreId(session.storeId());
@@ -82,6 +98,9 @@ public class StoreOrderService {
         MallOrder order = requireOrder(orderId, session.storeId());
         order.setSource(channel());
         orderMapper.updateById(order);
+        if ("FOAL".equals(channel())) {
+            channelAdapter("FOAL").prepareOrder(order.getOrderNo(), request.getRequestId());
+        }
         auditService.record(session, orderId, request.getRequestId(), "ORDER_CREATE", null,
             null, order.getStatus(), null, "source=" + channel());
         registerChannelOrderAfterCommit(order.getOrderNo(), request.getRequestId());
@@ -185,9 +204,14 @@ public class StoreOrderService {
     private void registerChannelOrderAfterCommit(String orderNo, String requestId) {
         if (!"FOAL".equals(channel())) return;
         Runnable dispatch = () -> {
-            StoreChannelAdapter adapter = channelAdapters.stream().filter(item -> "FOAL".equals(item.channel()))
-                .findFirst().orElseThrow(() -> new ServiceException("FOAL渠道适配未启用"));
-            adapter.createOrder(orderNo, requestId);
+            inNewTransaction(() -> {
+                try {
+                    channelAdapter("FOAL").createOrder(orderNo, requestId);
+                } catch (RuntimeException exception) {
+                    log.warn("门店订单已提交,FOAL建单等待原请求恢复,orderNo={},requestId={},error={}",
+                        orderNo, requestId, exception.getClass().getSimpleName());
+                }
+            });
         };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -203,6 +227,7 @@ public class StoreOrderService {
 
     private void validateCreate(StoreWorkbenchModels.OrderCreateRequest request) {
         if (request == null || StringUtils.isBlank(request.getRequestId()) || request.getGoodsId() == null
+            || request.getRequestId().length() > 64
             || request.getQuantity() == null || request.getQuantity() <= 0
             || StringUtils.isBlank(request.getCustomerName()) || StringUtils.isBlank(request.getCustomerPhone())
             || StringUtils.isBlank(request.getDocumentType()) || StringUtils.isBlank(request.getDocumentNumber())
@@ -210,6 +235,21 @@ public class StoreOrderService {
             || request.getVin() == null || !request.getVin().toUpperCase().matches("[A-HJ-NPR-Z0-9]{17}")) {
             throw new ServiceException("代客下单要素不完整或VIN不是有效17位编码");
         }
+    }
+
+    private StoreChannelAdapter channelAdapter(String channel) {
+        return channelAdapters.stream().filter(item -> channel.equals(item.channel()))
+            .findFirst().orElseThrow(() -> new ServiceException("FOAL渠道适配未启用"));
+    }
+
+    private void inNewTransaction(Runnable action) {
+        if (transactionManager == null) {
+            action.run();
+            return;
+        }
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        template.executeWithoutResult(status -> action.run());
     }
 
     private long count(List<MallOrder> orders, String status) {

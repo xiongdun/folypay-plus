@@ -47,6 +47,7 @@ class FoalChannelServiceTest {
                     request.setInternalOrderNo(invocation.getArgument(2));
                     request.setExternalOrderNo(invocation.getArgument(3));
                     request.setStoreNo(invocation.getArgument(4));
+                    request.setRequestPayload(invocation.getArgument(5));
                     request.setPayloadHash(invocation.getArgument(6));
                     request.setStatus("PENDING");
                     request.setAttemptCount(0);
@@ -77,16 +78,18 @@ class FoalChannelServiceTest {
         doAnswer(invocation -> {
             FoalChannelRequest request = byPk(invocation.getArgument(0));
             String category = invocation.getArgument(1);
-            request.setStatus(List.of("TIMEOUT", "TRANSPORT", "INVALID_RESPONSE").contains(category)
+            request.setStatus(List.of("TIMEOUT", "TRANSPORT", "INVALID_RESPONSE", "DELIVERY_PENDING",
+                "QUERY_PENDING").contains(category)
                 ? "PENDING" : "REJECTED");
             request.setErrorCategory(category);
             return null;
         }).when(requestStore).failed(anyLong(), anyString(), anyLong());
         when(requestStore.pending(anyInt())).thenAnswer(invocation -> requests.values().stream()
-            .filter(request -> "PENDING".equals(request.getStatus()) && request.getAttemptCount() > 0).toList());
-        when(requestStore.successfulCreates(anyInt())).thenAnswer(invocation -> requests.values().stream()
+            .filter(request -> "PENDING".equals(request.getStatus())).toList());
+        when(requestStore.successfulCreates(anyInt(), anyLong())).thenAnswer(invocation -> requests.values().stream()
             .filter(request -> "CREATE_ORDER".equals(request.getOperation())
-                && "SUCCESS".equals(request.getStatus())).toList());
+                && "SUCCESS".equals(request.getStatus())
+                && request.getRequestPk() > invocation.getArgument(1, Long.class)).toList());
         when(mappingMapper.selectOne(any())).thenAnswer(invocation -> orderMapping.get());
         when(mappingMapper.insert(any(FoalExternalMapping.class))).thenAnswer(invocation -> {
             FoalExternalMapping mapping = invocation.getArgument(0);
@@ -113,6 +116,17 @@ class FoalChannelServiceTest {
         service.createOrder(command);
         verify(client, times(1)).createOrder(command);
         verifyNoMoreInteractions(client);
+    }
+
+    @Test
+    void createResponseWithoutMatchingRequestIdIsNeverRecordedAsSuccess() {
+        FoalModels.CreateOrderCommand command = FoalTestSupport.createCommand();
+        when(client.createOrder(command)).thenReturn(new FoalModels.Order("FOAL-ORDER-1", null,
+            "CUSTOMER-1", 0, null, null));
+        assertThatThrownBy(() -> service.createOrder(command))
+            .isInstanceOf(ServiceException.class).hasMessageContaining("请求号");
+        verify(requestStore, never()).complete(anyLong(), anyString(), any(), any(), anyLong(), anyBoolean());
+        assertThat(requests.values()).singleElement().extracting(FoalChannelRequest::getStatus).isEqualTo("PENDING");
     }
 
     @Test
@@ -178,6 +192,52 @@ class FoalChannelServiceTest {
     }
 
     @Test
+    void acceptedButNotDeliveredResponseStaysPendingUntilOriginalRequestQueryConfirms() {
+        seedCreatedOrder();
+        FoalModels.DeliveryCommand command = deliveryCommand();
+        when(client.deliver(command)).thenReturn(new FoalModels.Order("FOAL-ORDER-1", "DELIVERY-1",
+            "CUSTOMER-1", 10, "1M8GDM9AXKP042788", null));
+        when(client.queryOrder("FOAL-ORDER-1", "DELIVERY-1"))
+            .thenReturn(FoalTestSupport.externalOrder("DELIVERY-1", 40));
+
+        assertThat(service.deliver(command).status()).isEqualTo("PENDING");
+        assertThat(service.deliver(command).status()).isEqualTo("SUCCESS");
+        verify(client, times(1)).deliver(command);
+        verify(client, times(1)).queryOrder("FOAL-ORDER-1", "DELIVERY-1");
+    }
+
+    @Test
+    void deliveryResponseFromAnotherOrderOrWithWrongVinNeverCompletes() {
+        seedCreatedOrder();
+        FoalModels.DeliveryCommand command = deliveryCommand();
+        when(client.deliver(command)).thenReturn(new FoalModels.Order("OTHER-ORDER", "DELIVERY-1",
+            "CUSTOMER-1", 40, "1M8GDM9AXKP042788", null));
+        assertThatThrownBy(() -> service.deliver(command))
+            .isInstanceOf(ServiceException.class).hasMessageContaining("外部订单归属");
+        verify(requestStore, never()).complete(anyLong(), anyString(), any(), any(), anyLong(), anyBoolean());
+
+        requests.clear();
+        seedCreatedOrder();
+        when(client.deliver(command)).thenReturn(new FoalModels.Order("FOAL-ORDER-1", "DELIVERY-1",
+            "CUSTOMER-1", 40, "1HGCM82633A004352", null));
+        assertThatThrownBy(() -> service.deliver(command))
+            .isInstanceOf(ServiceException.class).hasMessageContaining("VIN");
+        verify(requestStore, never()).complete(anyLong(), anyString(), any(), any(), anyLong(), anyBoolean());
+    }
+
+    @Test
+    void preparedOrderIsDurableBeforeCommitAndRecoveryDispatchesItOnce() {
+        FoalModels.CreateOrderCommand command = FoalTestSupport.createCommand();
+        when(client.createOrder(command)).thenReturn(FoalTestSupport.externalOrder(command.requestId(), 0));
+        assertThat(service.enqueueOrder(command).status()).isEqualTo("PENDING");
+        verifyNoInteractions(client);
+        assertThat(service.recoverPending(10)).isEqualTo(1);
+        verify(client, times(1)).createOrder(command);
+        assertThat(requests.values()).singleElement().extracting(FoalChannelRequest::getStatus)
+            .isEqualTo("SUCCESS");
+    }
+
+    @Test
     void vinOrOrderOwnershipMismatchIsRejectedWithoutMutation() {
         seedCreatedOrder();
         when(client.vehicle("1M8GDM9AXKP042788")).thenReturn(new FoalModels.Vehicle(
@@ -197,6 +257,7 @@ class FoalChannelServiceTest {
         create.setExternalOrderNo("FOAL-ORDER-1");
         create.setStatus("SUCCESS");
         create.setAttemptCount(1);
+        create.setRequestPayload(FoalTestSupport.jsonMapper().writeValueAsString(FoalTestSupport.createCommand()));
         requests.put(key("CREATE_ORDER", create.getRequestId()), create);
         FoalExternalMapping mapping = new FoalExternalMapping();
         mapping.setMappingType("ORDER");

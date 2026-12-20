@@ -4,6 +4,7 @@ import { exchangeUploadTicket, getUploadEvidence, getUploadEvidenceFileUrl, save
 import type { EvidenceDraft, EvidenceImageCode, StoreEvidenceFile } from '@/store/api/types';
 import { STORE_UPLOAD_SESSION_KEY } from '@/store/constants';
 import { emptyEvidenceDraft, hasEvidenceContent, normalizeEvidenceDraft, restoreEvidenceDraft, toEvidenceSaveCommand } from '@/store/utils/evidence';
+import { isUploadSessionInvalid } from '@/store/utils/errors';
 
 interface StoredUploadSession {
   uploadSession: string;
@@ -88,7 +89,8 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
       expiresAt.value = session.expiresAt;
       sourceTicket.value = ticket.trim();
       const serverDraft = normalizeEvidenceDraft(session.evidence);
-      draft.value = restoreEvidenceDraft(serverDraft, draft.value) || serverDraft;
+      // 重新扫码兑换新短会时以服务端草稿为准，不把上一短会的本地状态带过去。
+      draft.value = restoreEvidenceDraft(serverDraft, draft.value, { preferServer: true }) || serverDraft;
       if (typeof sessionStorage !== 'undefined') {
         const value: StoredUploadSession = { uploadSession: uploadSession.value, orderNo: orderNo.value, expiresAt: expiresAt.value, sourceTicket: sourceTicket.value };
         sessionStorage.setItem(STORE_UPLOAD_SESSION_KEY, JSON.stringify(value));
@@ -103,7 +105,7 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
     }
   }
 
-  async function restore(): Promise<boolean> {
+  async function restore(preferServer = false): Promise<boolean> {
     if (!ready.value || busy.value) return false;
     busy.value = true;
     errorCode.value = '';
@@ -112,10 +114,11 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
       if (response.data.orderNo !== orderNo.value) return fail('FORBIDDEN');
       const local = draft.value;
       const serverDraft = normalizeEvidenceDraft(response.data);
-      draft.value = restoreEvidenceDraft(serverDraft, local) || serverDraft;
+      draft.value = restoreEvidenceDraft(serverDraft, local, { preferServer }) || serverDraft;
       await refreshImageUrls();
       return true;
     } catch (error) {
+      if (isUploadSessionInvalid(error)) return fail('EXPIRED');
       const status = errorStatus(error);
       return fail(status === 401 ? 'EXPIRED' : status === 403 ? 'FORBIDDEN' : 'RESTORE_FAILED');
     } finally {
@@ -138,6 +141,8 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
       draft.value = restoreEvidenceDraft(serverDraft, draft.value) || serverDraft;
       return true;
     } catch (error) {
+      // 重新出码/撤销会吊销手机短会；后台业务失败目前是 code 500，需要按业务消息清理并提示重新扫码。
+      if (isUploadSessionInvalid(error)) return fail('EXPIRED');
       const status = errorStatus(error);
       return fail(status === 401 ? 'EXPIRED' : status === 403 ? 'FORBIDDEN' : 'SAVE_FAILED');
     } finally {
@@ -159,6 +164,10 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
       draft.value.images = { ...draft.value.images, [code]: image.resourceRef };
       return image;
     } catch (error) {
+      if (isUploadSessionInvalid(error)) {
+        fail('EXPIRED');
+        return null;
+      }
       const status = errorStatus(error);
       if (status === 401 || status === 403) {
         fail(status === 401 ? 'EXPIRED' : 'FORBIDDEN');

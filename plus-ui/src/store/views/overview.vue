@@ -27,7 +27,7 @@ const stats = computed(() => [
   { label: 'storeWorkbench.overview.applications', value: workbench.overview?.pendingCredit ?? '-' },
   { label: 'storeWorkbench.overview.pickups', value: workbench.overview?.readyToDeliver ?? '-' },
   { label: 'storeWorkbench.overview.processing', value: workbench.overview?.disbursing ?? '-' },
-  { label: 'storeWorkbench.overview.delivered', value: workbench.overview?.repaying ?? '-' }
+  { label: 'storeWorkbench.overview.repaying', value: workbench.overview?.repaying ?? '-' }
 ]);
 async function load(): Promise<void> {
   try { await workbench.loadOverview(); } catch (error) { await handleStoreError(error); }

@@ -9,7 +9,7 @@
         <template v-if="store.ready">
           <p><strong>{{ t('storeWorkbench.upload.order') }}:</strong> {{ store.orderNo }}</p>
           <p class="store-muted">{{ t('storeWorkbench.upload.sessionExpires') }}: {{ store.expiresAt }}</p>
-          <div class="store-stepper" aria-label="Steps">
+          <div class="store-stepper" :aria-label="t('storeWorkbench.upload.steps')">
             <span v-for="(label, index) in stepLabels" :key="label" :aria-current="step === index ? 'step' : undefined">{{ index + 1 }}. {{ t(label) }}</span>
           </div>
           <p v-if="errorMessage" class="store-error" role="alert">{{ errorMessage }}</p>
@@ -54,7 +54,7 @@
             <h2 id="review-step">{{ t('storeWorkbench.upload.stepReview') }}</h2>
             <p><strong>VIN:</strong> {{ store.draft.vin }}</p>
             <p><strong>{{ t('storeWorkbench.evidence.contactName') }}:</strong> {{ store.draft.emergencyContactName }}</p>
-            <div v-if="missingItems.length" class="store-error"><strong>{{ t('storeWorkbench.delivery.missing') }}</strong><ul><li v-for="item in missingItems" :key="item">{{ item }}</li></ul></div>
+            <div v-if="missingItems.length" class="store-error"><strong>{{ t('storeWorkbench.delivery.missing') }}</strong><ul><li v-for="item in missingItems" :key="item">{{ codeLabel('missing', item) }}</li></ul></div>
             <p v-else class="store-success">{{ t('storeWorkbench.upload.completed') }}</p>
             <div class="store-actions"><el-button class="store-tap" @click="step = 2">{{ t('storeWorkbench.action.previous') }}</el-button><el-button class="store-tap" :loading="store.busy" @click="restore">{{ t('storeWorkbench.action.refresh') }}</el-button></div>
           </section>
@@ -75,10 +75,12 @@ import type { EvidenceImageCode } from '@/store/api/types';
 import { applyStoreLanguage } from '@/store/locale';
 import { useStoreUpload } from '@/store/stores/upload';
 import { evidenceMissingItems, isValidVin, normalizeVin } from '@/store/utils/evidence';
+import { useStoreLabels } from '@/store/composables/useStoreLabels';
 import { prepareInstallmentImage } from '@/shop/installment/media';
 import '@/store/styles/theme.scss';
 
 const { t } = useI18n();
+const { codeLabel } = useStoreLabels();
 const route = useRoute();
 const store = useStoreUpload();
 const step = ref(0);
@@ -126,7 +128,8 @@ async function initialize(): Promise<void> {
 }
 
 async function restore(): Promise<void> {
-  restored.value = await store.restore();
+  // 显式刷新按钮允许用服务端同版本覆盖本地未保存输入。
+  restored.value = await store.restore(true);
 }
 
 async function saveVehicle(): Promise<void> {

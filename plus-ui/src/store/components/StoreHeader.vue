@@ -2,7 +2,7 @@
   <header class="store-header">
     <div class="store-header__inner">
       <router-link :to="STORE_BASE_PATH" class="store-header__brand store-tap">{{ t('storeWorkbench.brand') }}</router-link>
-      <nav class="store-header__nav" :aria-label="t('storeWorkbench.nav.overview')">
+      <nav class="store-header__nav" :aria-label="t('storeWorkbench.nav.label')">
         <router-link v-for="item in navigation" :key="item.path" :to="item.path" class="store-tap">{{ t(item.label) }}</router-link>
       </nav>
       <div class="store-header__session">
@@ -79,4 +79,5 @@ async function confirmSwitch(): Promise<void> {
   .store-header__session { flex-basis: 100%; justify-content: flex-start; }
   .store-header__session .el-button { flex: 1 1 120px; margin: 0; }
 }
+.store-header__brand, .store-header__nav a { min-height: var(--store-touch-min-height); }
 </style>

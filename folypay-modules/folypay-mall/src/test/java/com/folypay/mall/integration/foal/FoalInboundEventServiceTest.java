@@ -64,6 +64,7 @@ class FoalInboundEventServiceTest {
             saved.set(invocation.getArgument(0));
             return 1;
         });
+        when(requestMapper.updateById(any(FoalChannelRequest.class))).thenReturn(1);
     }
 
     @Test
@@ -72,11 +73,11 @@ class FoalInboundEventServiceTest {
         FoalModels.InboundEvent result = receive(body, "nonce-1", signature(body, "nonce-1"));
         assertThat(result.status()).isEqualTo("SUCCESS");
         assertThat(saved.get().getPayloadHash()).isEqualTo(FoalSignatures.sha256(body));
-        verify(handler).confirmExternalDelivery("MALL-ORDER-1", "DELIVERY-1", "EVT-1");
+        verify(handler).confirmExternalDelivery("MALL-ORDER-1", "DELIVERY-1", "EVT-1", "1M8GDM9AXKP042788");
 
         FoalModels.InboundEvent duplicate = receive(body, "nonce-1", signature(body, "nonce-1"));
         assertThat(duplicate.status()).isEqualTo("DUPLICATE");
-        verify(handler, times(1)).confirmExternalDelivery(any(), any(), any());
+        verify(handler, times(1)).confirmExternalDelivery(any(), any(), any(), any());
     }
 
     @Test
@@ -142,6 +143,17 @@ class FoalInboundEventServiceTest {
             String.valueOf(CLOCK.millis()), "nonce-https", signature(body, "nonce-https"), body,
             false, "https");
         assertThat(accepted.status()).isEqualTo("SUCCESS");
+    }
+
+    @Test
+    void eventTimestampOutsideReplayWindowCannotBlockFutureEvents() {
+        String body = body("EVT-FUTURE", CLOCK.millis() + 600_000);
+        assertThatThrownBy(() -> receive(body, "nonce-future", signature(body, "nonce-future")))
+            .isInstanceOfSatisfying(FoalCallbackException.class, exception -> {
+                assertThat(exception.getHttpStatus()).isEqualTo(400);
+                assertThat(exception.getCode()).isEqualTo("EVENT_TIMESTAMP_INVALID");
+            });
+        verifyNoInteractions(handler);
     }
 
     private FoalModels.InboundEvent receive(String body, String nonce, String signature) {

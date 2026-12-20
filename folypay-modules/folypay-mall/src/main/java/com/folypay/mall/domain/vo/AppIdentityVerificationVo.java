@@ -39,6 +39,8 @@ public class AppIdentityVerificationVo implements Serializable {
     private String failureCode;
     /** 仅首次发起托管活体时返回的一次性跳转地址，禁止缓存。 */
     private String actionUrl;
+    private String captureResourceRef;
+    private String captureSha256;
     private List<AppIdentityOcrFieldVo> ocrFields = new ArrayList<>();
     private LocalDateTime expireTime;
     private LocalDateTime completedTime;

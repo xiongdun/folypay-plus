@@ -45,6 +45,7 @@ export function routeStepOf(step: InstallmentStep): string {
   if (step === 'RISK' || step === 'SUPPLEMENT' || step === 'REJECTED') return 'risk';
   if (step === 'PLAN') return 'plan';
   if (step === 'CONTRACT') return 'contract';
+  if (step === 'DOWN_PAYMENT') return 'progress';
   if (step === 'UNKNOWN') return 'unknown';
   return 'progress';
 }

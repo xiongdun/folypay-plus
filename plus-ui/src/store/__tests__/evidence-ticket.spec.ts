@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyEvidencePatch, canDeliverEvidence, emptyEvidenceDraft, evidenceMissingItems, isValidVin, restoreEvidenceDraft, toEvidenceSaveCommand } from '@/store/utils/evidence';
-import { ticketAvailability, ticketCountdown } from '@/store/utils/ticket';
+import { shouldPollUploadTicket, ticketAvailability, ticketCountdown, ticketShowsQr } from '@/store/utils/ticket';
 import { evidence } from './testUtils';
 
 describe('证据完整性与草稿恢复', () => {
@@ -29,6 +29,16 @@ describe('证据完整性与草稿恢复', () => {
     expect(applyEvidencePatch(server, { version: 2, vin: '', images: {}, emergencyContactName: '', emergencyContactPhone: '', authorizationConfirmed: false }, 'ORDER-1')).toBe(server);
     expect(applyEvidencePatch(server, { version: 2, vin: '1HGCM82633A004353' }, 'OTHER')).toBe(server);
   });
+
+  it('同版本保留本地未保存输入，服务端更高版本或显式刷新才覆盖', () => {
+    const server = evidence();
+    const dirtyLocal = { ...evidence(), vin: '1HGCM82633A004353', emergencyContactName: 'Edited locally' };
+    expect(restoreEvidenceDraft(server, dirtyLocal)).toBe(dirtyLocal);
+    expect(restoreEvidenceDraft(server, dirtyLocal, { preferServer: true })).toBe(server);
+    expect(restoreEvidenceDraft({ ...server, version: 2 }, dirtyLocal)).toEqual({ ...server, version: 2 });
+    const emptyNewOrder = { ...emptyEvidenceDraft('ORDER-1'), vin: '1HGCM82633A004352' };
+    expect(restoreEvidenceDraft(emptyEvidenceDraft('ORDER-1'), emptyNewOrder)).toBe(emptyNewOrder);
+  });
 });
 
 describe('一次性 ticket 全状态', () => {
@@ -51,5 +61,15 @@ describe('一次性 ticket 全状态', () => {
     expect(ticketAvailability({ ...base, status: 'NONE' }, now)).toBe('MISSING');
     expect(ticketCountdown(base.expiresAt, now)).toBe(300);
     expect(ticketCountdown('2026-12-19T11:00:00Z', now)).toBe(0);
+  });
+  it('刷新后没有原始 ticket 时不展示可扫码，USED 后仍继续轮询证据', () => {
+    const active = { ...base, status: 'NEW' as const };
+    expect(ticketShowsQr({ ...active, ticket: '' }, now)).toBe(false);
+    expect(ticketShowsQr({ ...active, ticket: 'raw-ticket' }, now)).toBe(true);
+    expect(ticketShowsQr({ ...active, ticket: 'raw-ticket', status: 'USED', usedAt: '2026-12-19T11:59:00Z' }, now)).toBe(false);
+    expect(shouldPollUploadTicket(active, now)).toBe(true);
+    expect(shouldPollUploadTicket({ ...active, status: 'USED', usedAt: '2026-12-19T11:59:00Z' }, now)).toBe(true);
+    expect(shouldPollUploadTicket({ ...active, status: 'REVOKED', revokedAt: '2026-12-19T11:59:00Z' }, now)).toBe(false);
+    expect(shouldPollUploadTicket({ ...active, status: 'EXPIRED' }, now)).toBe(false);
   });
 });

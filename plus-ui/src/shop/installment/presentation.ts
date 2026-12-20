@@ -1,4 +1,4 @@
-import type { InstallmentJourney, InstallmentPlan, InstallmentRepayPlan, InstallmentVerification, VerificationStatus } from './types';
+import type { InstallmentJourney, InstallmentPayment, InstallmentPlan, InstallmentRepayPlan, InstallmentVerification, RepaymentScheduleItem, VerificationStatus } from './types';
 
 export function isVerificationSuccess(item?: InstallmentVerification): boolean {
   return item?.status === 'PASS' && item.validFlag !== 'N' && item.validFlag !== 'false';
@@ -48,6 +48,60 @@ export function isPaymentConfirmed(journey?: InstallmentJourney): boolean {
   return ['REPAYING', 'COMPLETED'].includes(journey.orderStatus) || journey.currentStep === 'COMPLETED';
 }
 
+export type PaymentViewState = 'none' | 'pending' | 'unconfirmed' | 'stale' | 'success' | 'failed' | 'expired';
+
+/** 只有服务端渠道最终成功（SUCCESS 且 finalFlag=Y）才能展示最终成功。 */
+export function isPaymentFinalSuccess(payment?: Pick<InstallmentPayment, 'status' | 'finalFlag'>): boolean {
+  return payment?.status === 'SUCCESS' && payment?.finalFlag === 'Y';
+}
+
+/** 只对真实中间态轮询；CREATED、终态与未确认成功都不自动轮询。 */
+export function isPaymentPolling(status?: string): boolean {
+  return ['WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'].includes(status || '');
+}
+
+export function isPaymentExpired(payment?: Pick<InstallmentPayment, 'status' | 'finalFlag' | 'validUntil'>, now = Date.now()): boolean {
+  if (!payment) return false;
+  if (payment.status === 'EXPIRED') return true;
+  if (isPaymentFinalSuccess(payment) || payment.status === 'FAILED') return false;
+  if (!payment.validUntil) return false;
+  const time = new Date(payment.validUntil).getTime();
+  return Number.isFinite(time) && time <= now;
+}
+
+export function paymentViewState(
+  payment?: Pick<InstallmentPayment, 'status' | 'finalFlag' | 'validUntil'>,
+  options: { stale?: boolean; now?: number } = {}
+): PaymentViewState {
+  if (!payment) return 'none';
+  if (options.stale) {
+    const state = paymentViewState(payment, { now: options.now });
+    return state === 'success' || state === 'unconfirmed' ? 'stale' : state;
+  }
+  if (isPaymentFinalSuccess(payment)) return 'success';
+  if (payment.status === 'FAILED') return 'failed';
+  if (payment.status === 'EXPIRED' || isPaymentExpired(payment, options.now)) return 'expired';
+  if (payment.status === 'SUCCESS') return 'unconfirmed';
+  return 'pending';
+}
+
+/** 可按原交易查单恢复的状态；已过期或最终成功/失败不再触发恢复。 */
+export function isPaymentRecoverable(payment?: InstallmentPayment, now = Date.now()): boolean {
+  if (!payment || isPaymentExpired(payment, now)) return false;
+  return ['CREATED', 'WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'].includes(payment.status)
+    || (payment.status === 'SUCCESS' && payment.finalFlag !== 'Y');
+}
+
+export function isPaymentPostingComplete(payment?: InstallmentPayment): boolean {
+  return isPaymentFinalSuccess(payment) && ['POSTED', 'SUCCESS'].includes(payment?.localPostingStatus || '');
+}
+
+/** 期次是否仍可还款只读取服务端还款计划，不用渠道支付结果推断。 */
+export function isPeriodPayable(item?: Pick<RepaymentScheduleItem, 'remainAmount' | 'bizStatus'>): boolean {
+  if (!item || !Number.isFinite(Number(item.remainAmount)) || Number(item.remainAmount) <= 0) return false;
+  return !['SETTLED', 'PAID', 'CLEARED', 'CANCELLED'].includes((item.bizStatus || '').toUpperCase());
+}
+
 /** 合同与借据只打开 HTTPS 或当前站点相对地址，拒绝脚本和凭据 URL。 */
 export function safeControlledUrl(value?: string): string {
   if (!value || /[\r\n]/.test(value)) return '';
@@ -58,6 +112,22 @@ export function safeControlledUrl(value?: string): string {
     if (url.protocol === 'https:') return url.href;
     if (url.protocol === 'http:' && url.origin === base) return url.href;
     return '';
+  } catch {
+    return '';
+  }
+}
+
+/** 托管身份供应商地址只允许HTTPS、无内嵌凭据且主机精确命中环境白名单。 */
+export function safeIdentityActionUrl(value?: string, allowedHosts?: string[]): string {
+  if (!value || /[\r\n]/.test(value)) return '';
+  const configured = allowedHosts ?? (import.meta.env.VITE_APP_SHOP_IDENTITY_PROVIDER_HOSTS as string | undefined || '')
+    .split(',').map(host => host.trim().toLowerCase()).filter(Boolean);
+  if (!configured.length) return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return '';
+    if (!configured.includes(url.hostname.toLowerCase())) return '';
+    return url.href;
   } catch {
     return '';
   }

@@ -13,6 +13,8 @@ import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
 import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
@@ -174,6 +176,27 @@ public interface RemoteCreditService {
                                                                   Long contractId, Integer contractVersion,
                                                                   boolean temporaryUrlRequired) {
         throw new UnsupportedOperationException("Contract content access is not implemented");
+    }
+
+    /** 由商城校验客户订单归属后发起首付/还款交易；受理只返回等待支付或处理中，不直接显示成功。 */
+    default RemoteInstallmentPaymentVo startInstallmentPayment(RemoteInstallmentPaymentBo request) {
+        throw new UnsupportedOperationException("Installment payment is not implemented");
+    }
+
+    /** 按支付单号查询同一客户/订单归属的本地状态，不主动调用渠道。 */
+    default RemoteInstallmentPaymentVo getInstallmentPayment(String mallOrderNo, Long customerId, String paymentNo) {
+        throw new UnsupportedOperationException("Installment payment query is not implemented");
+    }
+
+    /** 外部返回或刷新后按原支付单查单恢复，不重发资金请求。 */
+    default RemoteInstallmentPaymentVo recoverInstallmentPayment(String mallOrderNo, Long customerId, String paymentNo) {
+        throw new UnsupportedOperationException("Installment payment recovery is not implemented");
+    }
+
+    /** 查询同一客户订单下全部首付/还款支付状态，按最新优先。 */
+    default java.util.List<RemoteInstallmentPaymentVo> listInstallmentPayments(String mallOrderNo, Long customerId,
+                                                                                String paymentType) {
+        throw new UnsupportedOperationException("Installment payment list is not implemented");
     }
 
 }

@@ -1,0 +1,38 @@
+export type StoreLabelGroup = 'status' | 'step' | 'missing' | 'blocker';
+
+export const STORE_STATUS_CODES = [
+  'PENDING_CREDIT',
+  'CREDIT_APPROVED',
+  'DISBURSING',
+  'REPAYING',
+  'LOAN_REJECTED',
+  'CREDIT_REJECTED',
+  'CANCELLED',
+  'UNPAID',
+  'COMPLETED',
+  'UNKNOWN'
+] as const;
+
+export const STORE_STEP_CODES = ['CREATED', 'READY', 'DELIVERY', 'DISBURSEMENT', 'REPAYMENT', 'REJECTED', 'CANCELLED', 'UNKNOWN'] as const;
+
+export const STORE_MISSING_CODES = [
+  'VIN',
+  'STAMP',
+  'FRONT',
+  'REAR',
+  'LEFT',
+  'RIGHT',
+  'EMERGENCY_NAME',
+  'EMERGENCY_PHONE',
+  'EMERGENCY_AUTHORIZATION',
+  'EMERGENCY_CONTACT',
+  'CUSTOMER_AUTHORIZATION',
+  'EVIDENCE_DRAFT',
+  'VIN_MISMATCH'
+] as const;
+
+export const STORE_BLOCKER_CODES = ['ORDER_NOT_CREDIT_APPROVED', 'CREDIT_CONTRACT_NOT_SIGNED', 'DOWN_PAYMENT_NOT_CONFIRMED'] as const;
+
+export function storeLabelKey(group: StoreLabelGroup, code: string): string {
+  return `storeWorkbench.${group}.${code}`;
+}

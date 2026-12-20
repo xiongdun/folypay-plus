@@ -82,6 +82,9 @@ public class RepayApplyBo implements Serializable {
     /** 支付通道扣款流水号 */
     private String paymentTransNo;
 
+    /** 指定核销期次，可为空；非空时必须在借据还款计划范围内 */
+    private Integer periodNo;
+
     /**
      * 申请时间
      */

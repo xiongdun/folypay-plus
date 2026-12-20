@@ -11,12 +11,14 @@ import com.folypay.mall.domain.vo.MallOrderVo;
 import com.folypay.mall.enums.OrderStatusEnum;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.service.IMallOrderService;
+import com.folypay.mall.integration.foal.service.FoalOutboxService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -121,5 +123,32 @@ class RemoteMallServiceImplTest {
 
         verify(orderService).applyLoanResult("MO1", "LRMO1", "SUCCESS", "LN1", "放款成功");
         verifyNoInteractions(orderMapper);
+    }
+
+    @Test
+    void approvedFoalOrderQueuesOneContractSignedNotification() {
+        FoalOutboxService outbox = mock(FoalOutboxService.class);
+        ReflectionTestUtils.setField(service, "foalOutboxService", outbox);
+        MallOrder order = new MallOrder();
+        order.setOrderId(1L);
+        order.setOrderNo("MO1");
+        order.setSource("FOAL");
+        order.setStatus(OrderStatusEnum.PENDING_CREDIT.getCode());
+        when(orderMapper.lambda()).thenReturn(orderQuery);
+        when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
+        when(orderQuery.one()).thenReturn(order);
+        when(orderMapper.lambdaUpdate()).thenReturn(orderUpdate);
+        when(orderUpdate.set(any(), any())).thenReturn(orderUpdate);
+        when(orderUpdate.eq(any(), any())).thenReturn(orderUpdate);
+        when(orderUpdate.update()).thenReturn(true);
+        RemoteInstallmentCreditResultBo result = new RemoteInstallmentCreditResultBo();
+        result.setOrderNo("MO1");
+        result.setApplyNo("CA1");
+        result.setCreditContractNo("CC1");
+        result.setResult("APPROVED");
+
+        service.notifyCreditResult(result);
+
+        verify(outbox).enqueueContractSigned(eq("MO1"), eq("CC1"), any());
     }
 }

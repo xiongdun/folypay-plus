@@ -18,6 +18,7 @@ export function progressStep(status: string): StoreProgressStep {
     DISBURSING: 'DISBURSEMENT',
     REPAYING: 'REPAYMENT',
     LOAN_REJECTED: 'REJECTED',
+    CREDIT_REJECTED: 'REJECTED',
     CANCELLED: 'CANCELLED'
   };
   return steps[status] || 'UNKNOWN';

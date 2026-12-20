@@ -24,7 +24,7 @@
 |---|---|---|---|
 | FOAL 商品、门店、订单、OAuth、交车和通知 | `folypay-mall` | `folypay-mall.yml` | `mall.integration.foal.*`，默认不启用，不改变 credit 分期主链 |
 | KYC、OCR、活体、人脸和证件验证 | `folypay-credit` | `folypay-credit.yml` | `credit.integration.kyc.<provider>.*`，验证结果供内部风控使用 |
-| 收银台、首付、放款、还款和支付渠道 | `folypay-credit` | `folypay-credit.yml` | `credit.integration.cashier.*`、`credit.integration.payment.<channel>.*`，真实渠道由后续变更实现 |
+| 收银台、首付、放款、还款和支付渠道 | `folypay-credit` | `folypay-credit.yml` | `credit.payment.*`（`provider`、`channels`、`cashier`、`mock`、`reconcile`）；默认关闭 |
 | 外部风控、征信、名单和采集供数 | `folypay-risk` | `folypay-risk.yml` | `risk.integration.<provider>.*`，credit 不持有外部风控凭证 |
 | SMS、邮件、OSS、WhatsApp 和告警通知 | `folypay-resource` | `folypay-resource.yml` | 保留现有 `sms`、`mail` 和 common-oss 配置；新渠道使用有业务语义的配置前缀 |
 | 公网回调基址、路由和白名单 | 共享配置与 `folypay-gateway` | `application-common.yml`、`folypay-gateway.yml` | `integration.public-gateway-base-url` 只保存公网基址；具体回调路径随真实处理方开放 |
@@ -40,8 +40,10 @@
 | 外部 RiskEngine | `risk.integration.risk-engine.*` | `RISK_ENGINE_BASE_URL`、`RISK_ENGINE_APP_KEY`、`RISK_ENGINE_APP_SECRET` 及超时变量 | 当前为可选外部适配，不改变内部 Dubbo 风控主链 |
 | Kynect / ChromaLive | `credit.integration.kyc.kynect.*` | `KYNECT_BASE_URL`、`KYNECT_ACCOUNT_ID`、`KYNECT_APP_KEY`、`KYNECT_CHROMA_ACCOUNT_ID`、`KYNECT_CHROMA_APP_KEY`、`KYNECT_SIGN_INCLUDE_ALL_PARAMS` | 供应商和独立账号待确认；取得授权和环境证据后启用 |
 | YLJZ | `credit.integration.kyc.yljz.*` | `YLJZ_BASE_URL`、`YLJZ_API_KEY`、`YLJZ_API_SECRET`、`YLJZ_OCR_BASE_URL`、`YLJZ_OCR_API_KEY`、`YLJZ_OCR_API_SECRET` | 备选供应商，不与 Kynect 同时默认启用 |
-| Cashier | `credit.integration.cashier.*` | `CASHIER_API_SECRET`、`CASHIER_API_AUTH_ENABLED`、`CASHIER_CALLBACK_URL`、`CASHIER_PLATFORM_CODE`、`CASHIER_CALLBACK_APP_SECRET`、`CASHIER_PAID_SUMMARY_URL` | 真实供应商、商户和回调版本由支付变更确认 |
-| 支付渠道 | `credit.integration.payment.<channel>.*` | `PAYMENT_<CHANNEL>_*`、`CREDIT_PAYMENT_CALLBACK_*` | 本期不发起真实交易；后续渠道必须实现幂等和状态查询 |
+| 支付总开关/适配器 | `credit.payment.enabled/provider/payload-key/callback-version/legacy-*` | `CREDIT_PAYMENT_ENABLED`、`CREDIT_PAYMENT_PROVIDER`、`CREDIT_PAYMENT_PAYLOAD_KEY`、`CREDIT_PAYMENT_CALLBACK_VERSION`、`CREDIT_PAYMENT_LEGACY_MERCHANTS`、`CREDIT_PAYMENT_LEGACY_CALLBACK_VERSIONS` | 默认关闭；`provider=cashier` 或非生产显式 `provider=mock` + `CREDIT_PAYMENT_MOCK_ENABLED=true`；生产启动拒绝 Mock/SIM，密钥不得有仓库默认值 |
+| 支付渠道路由/商户 | `credit.payment.channels[].code/provider/merchant-id/country/enabled/payment-types` | `CREDIT_PAYMENT_<CHANNEL>_MERCHANT_ID`、`CREDIT_PAYMENT_<CHANNEL>_ENABLED`、`CREDIT_PAYMENT_<CHANNEL>_TYPES`；支持 SPEI/OXXO/CARD/PAY_PAGE | 仅 MX；仅批准业务类型组合可启用，缺商户/类型/凭证时启动失败，报错不含配置值 |
+| Cashier 协议地址/凭证/路径 | `credit.payment.cashier.*` | `CREDIT_PAYMENT_CASHIER_ENABLED`、`BASE_URL`、`API_KEY`、`API_SECRET`、`PLATFORM_CODE`、`CALLBACK_SECRET`、`CALLBACK_URL`、`CREATE_PATH`、`QUERY_PATH`、`INSTRUCTION_PATH`、`SETTLEMENT_PATH`、连接/请求超时 | 地址、商户、凭证和路径作为一组重启发布；回调 URL 默认由 `INTEGRATION_PUBLIC_GATEWAY_BASE_URL` 生成；生产要求 HTTPS，不公开具体供应商/商户确认 |
+| 对账口径/SLA | `credit.payment.reconcile.*`、`recovery-*` | `CREDIT_PAYMENT_RECON_ZONE`、`APPROVED`、`AMOUNT_TOLERANCE`、`APPROVAL_REFERENCE`、`RECOVERY_SLA`、`RECOVERY_BACKOFF`、`RECOVERY_MAX_ATTEMPTS` | 默认业务时区 America/Mexico_City、容差0；批准时必须有批准引用；放款/还款本金差异禁止容差自动放行。真实财务/运营批准仍待确认 |
 | SMS 多供应商 | `sms.blends.<id>.*` | 例如 `SMS_CONFIG1_ACCESS_KEY_ID`、`SMS_CONFIG1_ACCESS_KEY_SECRET`、`SMS_CONFIG1_SIGNATURE`、`SMS_CONFIG1_SDK_APP_ID` | 保留 SMS4J 结构；按实际启用供应商设置签名、限频和 OTP 隔离 |
 | 邮件 | `mail.host/port/from/user/pass/timeout/connectionTimeout` 等 | `MAIL_HOST`、`MAIL_PORT`、`MAIL_FROM`、`MAIL_USER`、`MAIL_PASS`、`MAIL_TIMEOUT`、`MAIL_CONNECTION_TIMEOUT` | 验证 SSL/STARTTLS、发件人、认证和超时；不得记录密码 |
 | WhatsApp | `resource.integration.whatsapp.*` | `RESOURCE_WHATSAPP_URL`、`RESOURCE_WHATSAPP_SIGN` | 后续催收通知变更实现；手机号不得明文进入日志 |
@@ -79,7 +81,7 @@
 | FOAL 建单、查单、交车和 OAuth | `folypay-mall`；普通接口使用 clientId、timestamp、nonce、HTTP method、path 和专用 secret，OAuth 使用独立 Client | 建单/交车以渠道订单号和事件 ID 幂等；只读查询有限重试，副作用请求结果未知时禁止直接重发 | 使用 FOAL 查单、交车回执和每日对账恢复；第三方成功本地失败进入悬挂补偿，鉴权失败不得推进订单 | `create-order-mock` 及交付 Mock 仅非生产显式使用；当前默认主链不经过 FOAL |
 | 外部 RiskEngine | `folypay-risk`；使用 appKey、秒级 timestamp、nonce、body 原文和 secret，金额 JSON 不得科学计数法漂移 | 评估以申请号/合作方请求号幂等；方案确认以 applyNo 和方案幂等；网络重试只用于可恢复读取 | 通过供应商结果查询恢复；超时、限流和不可用保持技术处理状态，不生成 PASS/REJECT 最终结论 | 当前 credit 只走 Dubbo `RiskService`；外部引擎 Mock 不得进入生产 |
 | Kynect/YLJZ OCR、活体和人脸 | `folypay-credit`；分别兼容 token、authorize、可选 body sign、Multipart 和独立 Chroma/OCR 账号 | 以 requestId/bizNo/bizId 关联申请；只允许只读结果查询的有限兼容重试，活体业务结果按订单幂等 | 保存 credit 验证记录；处理中、识别失败和技术异常分别映射，证件变更后旧 OCR 结果不可继续信任 | 仅非生产使用模拟结果；不得与备选供应商同时默认启用 |
-| Cashier、首付、放款和还款 | `folypay-credit`；签名原文为 platformCode、apiKey、timestamp、nonce 和 body SHA256 的换行拼接，再做 HMAC-SHA256 | 以支付单、借据、还款申请、eventId 和渠道流水幂等；结果未知先查渠道，不做无边界重试 | 扣款流程与核销分离；HTTP 返回或外跳不等于成功，回调和重新查询才是最终依据 | 当前 `PaymentService` 保留模拟扩展点；真实渠道由后续支付变更选择，生产禁止模拟成功 |
+| Cashier、首付、放款和还款 | `folypay-credit`；签名原文为 platformCode、apiKey、timestamp、nonce 和 body SHA256 的换行拼接，再做 HMAC-SHA256；回调原始字节验签 | 以 `payment_type+business_request_no`、商户+渠道流水、channel+eventId、nonce 唯一约束幂等；未知先原单查单，禁止重发资金请求 | 统一交易状态机；首付/放款/还款最终成功才进入对应本地事务；回调事件先加密落库，重复/乱序/本地失败可恢复；每日对账+人工双人审批 | 当前 `CashierPaymentChannelGateway` 为通用协议离线实现，仅非生产显式 Mock；真实供应商/商户/凭证待确认，生产拒绝 Mock/SIM |
 | SMS、WhatsApp、邮件、OSS 和监控通知 | `folypay-resource`；保留 SMS4J、邮件和 S3 已有配置契约，新增 WhatsApp/告警适配时使用各自签名规范 | 通知以业务事件 ID 幂等；短信和告警限频；失败可降级但不能伪造业务交易状态 | 复用资源服务回执与日志；OSS 文件 ID、URL 翻译和权限边界保持现有语义 | 仅非生产使用 Mock/Stub；真实凭证只能注入 resource，业务模块不得复制 |
 
 ## 回调与新旧系统并行
@@ -96,8 +98,7 @@
 | 回调类别 | 公网与网关责任 | 业务处理方 | 验签、持久化与恢复责任 | 本期状态 |
 |---|---|---|---|---|
 | FOAL 渠道与车辆事件 | 后续使用公网基址和 `mall` 的具体回调路径；无处理方时不得加入白名单 | 后续门店/FOAL 兼容变更在 `folypay-mall` 实现 | 验证 `X-Channel-*`、时间戳和 nonce；按 eventId 持久化，重复/乱序只读处理，失败由 SnailJob 补偿 | 仅登记，未开放 |
-| Cashier 与首付结果 | 后续使用 `credit` 的具体回调路径和回调版本 | 后续支付/首付变更在 `folypay-credit` 实现 | 验证换行签名原文、body SHA256 和 HMAC；按事件、支付单和订单幂等，提交失败返回可重试结果 | 仅登记，未开放 |
-| 放款与还款结果 | 后续使用 `credit` 的具体渠道路径，不使用旧 Admin 地址 | 后续真实支付/现金贷渠道变更在 `folypay-credit` 实现 | 验签后保存渠道事件；扣款与核销分离，本地失败不得伪报成功，渠道查单与补偿保持同一业务请求号 | 仅登记，未开放 |
+| Cashier 与首付/放款/还款结果 | Gateway 白名单仅 `/credit/integration/payment/cashier/callback`，公网地址由 `INTEGRATION_PUBLIC_GATEWAY_BASE_URL` + 相对路径生成 | `PaymentCallbackController` + `PaymentCallbackServiceImpl`（`folypay-credit`） | 原始字节验签、时间窗/nonce/商户/版本校验、加密事件先行、重复幂等、乱序忽略、LEGACY/UNKNOWN 异常队列；本地失败返回可重试；SnailJob 用原单查单/对账恢复 | 离线实现并验证；默认关闭，尚无确认的真实供应商和环境证据，未标 ACTIVE |
 | 监控与通用通知 | 后续使用 `resource` 的具体通知路径 | 后续监控通知变更在 `folypay-resource` 实现 | 验证通知 token 或供应商签名；按事件 ID 去重并限频，通知失败不得改变业务交易 | 仅登记，未开放 |
 
 每个回调在实现时必须同时更新矩阵、Nacos 配置、网关白名单、事件/业务记录、补偿任务和测试。网关匿名放行与业务验签不可互相替代。

@@ -36,8 +36,8 @@ class CreditLiteFlowChainTest {
             assertNotNull(input);
             xml = new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
-        assertEquals("THEN(accountCheck,payment,repayPlan,lineOccupy);", chainBody(xml, "disburse_chain"));
-        assertEquals("THEN(channel,payment);", chainBody(xml, "repay_deduct_chain"));
+        assertEquals("THEN(repayPlan,lineOccupy);", chainBody(xml, "disburse_chain"));
+        assertEquals("THEN(channel);", chainBody(xml, "repay_deduct_chain"));
         assertEquals("THEN(writeOff,lineRelease,settle);", chainBody(xml, "repay_chain"));
         assertEquals("THEN(overdue);", chainBody(xml, "postloan_overdue_chain"));
         assertEquals("THEN(collection);", chainBody(xml, "postloan_collection_chain"));

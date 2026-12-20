@@ -19,4 +19,7 @@ public interface RemoteStoreEmployeeService {
 
     /** 校验门店 PC 员工是否有权读取同一门店订单的受控影像。 */
     boolean validateWorkbenchFileAccess(Long employeeId, Long storeId, String orderNo, String resourceRef);
+
+    /** auth 登录/选店成功后记录脱敏审计，不接收密码或令牌。 */
+    void recordAuthAudit(Long employeeId, Long storeId, String action, String detail);
 }

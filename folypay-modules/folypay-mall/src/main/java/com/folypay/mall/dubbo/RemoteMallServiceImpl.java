@@ -3,13 +3,21 @@ package com.folypay.mall.dubbo;
 import com.folypay.mall.api.RemoteMallService;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
+import com.folypay.common.core.utils.StringUtils;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.integration.foal.service.FoalOutboxService;
 import com.folypay.mall.mapper.MallOrderMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 商城服务远程接口实现
@@ -26,6 +34,9 @@ public class RemoteMallServiceImpl implements RemoteMallService {
     private final MallOrderMapper orderMapper;
     private final com.folypay.mall.service.IMallOrderService orderService;
 
+    @Autowired(required = false)
+    private FoalOutboxService foalOutboxService;
+
     /**
      * ping
      *
@@ -41,6 +52,7 @@ public class RemoteMallServiceImpl implements RemoteMallService {
      * 授信结果回写: 待授信 -> 已授信/已拒绝(状态只前进, 幂等)
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void notifyCreditResult(RemoteInstallmentCreditResultBo result) {
         MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, result.getOrderNo()).one();
         if (order == null) {
@@ -55,13 +67,22 @@ public class RemoteMallServiceImpl implements RemoteMallService {
             return;
         }
         if ("APPROVED".equals(result.getResult())) {
-            orderMapper.lambdaUpdate()
+            boolean updated = orderMapper.lambdaUpdate()
                 .set(MallOrder::getStatus, OrderStatusEnum.CREDIT_APPROVED.getCode())
                 .set(MallOrder::getCreditApplyNo, result.getApplyNo())
                 .set(MallOrder::getCreditContractNo, result.getCreditContractNo())
                 .eq(MallOrder::getOrderId, order.getOrderId())
                 .eq(MallOrder::getStatus, OrderStatusEnum.PENDING_CREDIT.getCode())
                 .update();
+            if (updated && "FOAL".equals(order.getSource()) && foalOutboxService != null) {
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("orderNo", order.getOrderNo());
+                payload.put("applyNo", result.getApplyNo());
+                payload.put("creditContractNo", result.getCreditContractNo());
+                payload.put("status", "SIGNED");
+                foalOutboxService.enqueueContractSigned(order.getOrderNo(),
+                    StringUtils.blankToDefault(result.getCreditContractNo(), result.getApplyNo()), payload);
+            }
         } else {
             orderMapper.lambdaUpdate()
                 .set(MallOrder::getStatus, OrderStatusEnum.CREDIT_REJECTED.getCode())
@@ -80,6 +101,12 @@ public class RemoteMallServiceImpl implements RemoteMallService {
     public void notifyLoanResult(RemoteInstallmentLoanResultBo result) {
         orderService.applyLoanResult(result.getOrderNo(), result.getLoanRequestId(), result.getResult(),
             result.getBillNo(), result.getMessage());
+    }
+
+    /** 首付状态独立回写，不混同授信或交付状态。 */
+    @Override
+    public void notifyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result) {
+        orderService.applyDownPaymentResult(result);
     }
 
 }
