@@ -14,6 +14,7 @@ export const SHOP_REGISTER_PATH = `${SHOP_BASE_PATH}/register`;
 export const shopRoutes: RouteRecordRaw[] = [
   {
     path: SHOP_BASE_PATH,
+    hidden: true,
     component: ShopLayout,
     children: [
       {
@@ -88,16 +89,19 @@ export const shopRoutes: RouteRecordRaw[] = [
   {
     path: SHOP_LOGIN_PATH,
     name: 'ShopLogin',
+    hidden: true,
     component: () => import('@/shop/views/login.vue')
   },
   {
     path: SHOP_REGISTER_PATH,
     name: 'ShopRegister',
+    hidden: true,
     component: () => import('@/shop/views/register.vue')
   },
   {
     // 商城内的未知地址回到商城首页,不进入后台的 404 页面
     path: `${SHOP_BASE_PATH}/:pathMatch(.*)*`,
+    hidden: true,
     redirect: SHOP_BASE_PATH
   }
 ];

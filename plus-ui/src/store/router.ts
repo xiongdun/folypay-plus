@@ -5,23 +5,27 @@ export const storeRoutes: RouteRecordRaw[] = [
   {
     path: STORE_UPLOAD_PATH,
     name: 'StorePublicUpload',
+    hidden: true,
     component: () => import('@/store/views/upload.vue'),
     meta: { storePublic: true }
   },
   {
     path: STORE_LOGIN_PATH,
     name: 'StoreLogin',
+    hidden: true,
     component: () => import('@/store/views/login.vue'),
     meta: { storePublic: true }
   },
   {
     path: STORE_SELECT_PATH,
     name: 'StoreSelect',
+    hidden: true,
     component: () => import('@/store/views/select-store.vue'),
     meta: { storePublic: true }
   },
   {
     path: STORE_BASE_PATH,
+    hidden: true,
     component: () => import('@/store/layout/StoreLayout.vue'),
     meta: { requiresStoreAuth: true },
     children: [
@@ -38,7 +42,7 @@ export const storeRoutes: RouteRecordRaw[] = [
       }
     ]
   },
-  { path: `${STORE_BASE_PATH}/:pathMatch(.*)*`, redirect: STORE_BASE_PATH }
+  { path: `${STORE_BASE_PATH}/:pathMatch(.*)*`, hidden: true, redirect: STORE_BASE_PATH }
 ];
 
 export const isStorePath = (path: string): boolean => path === STORE_BASE_PATH || path.startsWith(`${STORE_BASE_PATH}/`);
