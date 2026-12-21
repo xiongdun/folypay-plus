@@ -132,10 +132,6 @@ public class CreditIntakeAdminService {
         if (bo.getReason() == null || bo.getReason().isBlank()) {
             throw new ServiceException("进件恢复原因不能为空");
         }
-        CreditApplyVo current = requiredApply(applyId);
-        if (!versionOf(current).equals(bo.getExpectedVersion())) {
-            throw new ServiceException("进件版本已变化，请刷新后重试");
-        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("expectedVersion", bo.getExpectedVersion());
         payload.put("reason", bo.getReason());

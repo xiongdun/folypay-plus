@@ -1,6 +1,8 @@
 package com.folypay.credit.domain.vo;
 
 import com.folypay.common.mybatis.core.domain.BaseEntity;
+import com.folypay.credit.domain.CreditPaymentOrder;
+import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -10,6 +12,7 @@ import java.time.LocalDateTime;
 /** 支付交易只读投影，不含原始报文、密钥或完整银行账号。 */
 @Data
 @EqualsAndHashCode(callSuper = true)
+@AutoMapper(target = CreditPaymentOrder.class)
 public class CreditPaymentOrderVo extends BaseEntity {
     private Long paymentOrderId;
     private String paymentNo;

@@ -109,4 +109,19 @@ describe('credit 管理页面静态与交互契约', () => {
     expect(collection).toContain('不调用供应商发送');
     expect(collection).not.toContain('供应商发送成功回执已生成');
   });
+
+  it('详情隐藏路由使用完整参数路径，刷新列表时不会被同路径 Layout 路由遮蔽', () => {
+    const router = readFileSync(fileURLToPath(new URL('../../../router/index.ts', import.meta.url)), 'utf8');
+    for (const [path, param] of [
+      ['customer', 'snapshotId'],
+      ['intake', 'applyId'],
+      ['grant', 'applyId'],
+      ['line', 'lineId'],
+      ['loan', 'loanApplyId'],
+      ['collection', 'loanContractId']
+    ]) {
+      expect(router).toContain(`path: '/credit/${path}/:${param}'`);
+      expect(router).not.toContain(`path: '/credit/${path}',`);
+    }
+  });
 });

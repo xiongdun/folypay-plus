@@ -49,6 +49,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -196,13 +197,15 @@ class CreditAdminServiceTest {
         apply.setRiskSuggestRate(new BigDecimal("0.12"));
         apply.setUpdateTime(LocalDateTime.of(2026, 12, 20, 10, 0));
         when(applyMapper.selectAdminById(20L)).thenReturn(apply);
+        when(executor.execute(anyString(), anyString(), anyLong(), anyString(), any(), any()))
+            .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(5)).get());
         CreditGrantCommandBo command = new CreditGrantCommandBo();
         command.setRequestId("GRANT-1");
         command.setExpectedVersion(apply.getUpdateTime().toString());
         command.setApproveAmount(new BigDecimal("1500"));
         command.setOpinion("人工提高额度");
         assertThrows(ServiceException.class, () -> service.approve(20L, command, "alice"));
-        verifyNoInteractions(executor);
+        verify(executor).execute(eq("GRANT-1"), eq("GRANT_APPROVE"), eq(20L), eq("alice"), any(), any());
 
         CreditAdminReviewService reviewService = mock(CreditAdminReviewService.class);
         CreditAdminReviewVo review = new CreditAdminReviewVo();
@@ -211,7 +214,7 @@ class CreditAdminServiceTest {
         CreditApplyMapper secondApplyMapper = mock(CreditApplyMapper.class);
         when(secondApplyMapper.selectAdminById(20L)).thenReturn(apply);
         when(reviewService.request(eq("GRANT-2"), eq("GRANT_MANUAL_OVERRIDE"), eq(20L), eq("alice"), any(),
-            eq(apply.getUpdateTime().toString()), eq("合规复审"))).thenReturn(review);
+            eq(apply.getUpdateTime().toString()), eq("合规复审"), any(Runnable.class))).thenReturn(review);
         CreditGrantAdminService second = new CreditGrantAdminService(secondApplyMapper,
             mock(com.folypay.credit.mapper.CreditContractMapper.class), mock(com.folypay.credit.mapper.CreditLineMapper.class),
             mock(com.folypay.credit.mapper.ApproveLogMapper.class), mock(ICreditApplyService.class),
@@ -225,7 +228,7 @@ class CreditAdminServiceTest {
         CreditAdminReviewVo requested = second.requestOverride(20L, override, "alice");
         assertEquals(3L, requested.getReviewId());
         verify(reviewService).request(anyString(), eq("GRANT_MANUAL_OVERRIDE"), eq(20L), eq("alice"), any(),
-            anyString(), eq("合规复审"));
+            anyString(), eq("合规复审"), any(Runnable.class));
     }
 
     @Test

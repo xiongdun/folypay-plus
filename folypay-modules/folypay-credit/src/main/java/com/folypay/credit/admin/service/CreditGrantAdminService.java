@@ -106,7 +106,6 @@ public class CreditGrantAdminService {
     }
 
     public CreditCommandReceiptVo approve(Long applyId, CreditGrantCommandBo bo, String actorId) {
-        rejectAdjustedTermsInNormalApprove(applyId, bo);
         return decide(applyId, "GRANT_APPROVE", bo, actorId, true);
     }
 
@@ -114,7 +113,6 @@ public class CreditGrantAdminService {
         if (StringUtils.isBlank(opinionOf(bo))) {
             throw new ServiceException("拒绝原因/审批意见不能为空");
         }
-        rejectAdjustedTermsInNormalApprove(applyId, bo);
         return decide(applyId, "GRANT_REJECT", bo, actorId, false);
     }
 
@@ -122,15 +120,8 @@ public class CreditGrantAdminService {
      * 发起人工推翻风险建议的双人复核。申请阶段只创建复核单，不执行审批、不生成合同或额度。
      */
     public CreditAdminReviewVo requestOverride(Long applyId, CreditGrantCommandBo bo, String actorId) {
-        CreditApplyVo apply = requiredVersion(applyId, bo.getExpectedVersion());
-        if (!GrantBizStatusEnum.APPLYING.getCode().equals(apply.getBizStatus())) {
-            throw new ServiceException("当前申请状态不允许人工审批");
-        }
         if (StringUtils.isBlank(bo.getAdjustReason())) {
             throw new ServiceException("人工调整风险建议值必须填写调整原因");
-        }
-        if (!isDifferent(apply, bo)) {
-            throw new ServiceException("未调整风险建议值，无需发起人工推翻复核");
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         putIfPresent(payload, "approveAmount", bo.getApproveAmount());
@@ -140,7 +131,15 @@ public class CreditGrantAdminService {
         payload.put("opinion", opinionOf(bo));
         String reason = StringUtils.blankToDefault(bo.getReason(), bo.getAdjustReason());
         return reviewService.request(bo.getRequestId(), OVERRIDE_COMMAND, applyId, actorId,
-            payload, bo.getExpectedVersion(), reason);
+            payload, bo.getExpectedVersion(), reason, () -> {
+                CreditApplyVo apply = requiredVersion(applyId, bo.getExpectedVersion());
+                if (!GrantBizStatusEnum.APPLYING.getCode().equals(apply.getBizStatus())) {
+                    throw new ServiceException("当前申请状态不允许人工审批");
+                }
+                if (!isDifferent(apply, bo)) {
+                    throw new ServiceException("未调整风险建议值，无需发起人工推翻复核");
+                }
+            });
     }
 
     public CreditAdminReviewVo decideOverride(Long reviewId, CreditReviewDecisionBo bo, String reviewerId) {
@@ -150,10 +149,6 @@ public class CreditGrantAdminService {
 
     private CreditCommandReceiptVo decide(Long applyId, String commandType, CreditGrantCommandBo bo,
                                           String actorId, boolean approve) {
-        CreditApplyVo current = requiredApply(applyId);
-        if (!versionOf(current).equals(bo.getExpectedVersion())) {
-            throw new ServiceException("授信申请版本已变化，请刷新后重试");
-        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("expectedVersion", bo.getExpectedVersion());
         payload.put("opinion", opinionOf(bo));
@@ -162,6 +157,9 @@ public class CreditGrantAdminService {
         payload.put("approveRate", bo.getApproveRate());
         return commandExecutor.execute(bo.getRequestId(), commandType, applyId, actorId, payload, () -> {
             CreditApplyVo latest = requiredVersion(applyId, bo.getExpectedVersion());
+            if (isDifferent(latest, bo)) {
+                throw new ServiceException("调整风险建议额度/期限/利率须通过人工推翻双人复核入口");
+            }
             CreditApplyBo command = new CreditApplyBo();
             command.setApplyId(applyId);
             command.setApprover(actorId);

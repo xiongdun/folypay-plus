@@ -127,7 +127,6 @@ public class CreditLoanAdminService {
     }
 
     public CreditCommandReceiptVo approve(Long loanApplyId, CreditGrantCommandBo bo, String actorId) {
-        LoanApplyVo current = requiredVersion(loanApplyId, bo.getExpectedVersion());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("expectedVersion", bo.getExpectedVersion());
         payload.put("opinion", StringUtils.blankToDefault(bo.getOpinion(), bo.getReason()));
@@ -150,16 +149,24 @@ public class CreditLoanAdminService {
         if (bo.getReason() == null || bo.getReason().isBlank()) {
             throw new ServiceException("放款指令原因不能为空");
         }
-        LoanApplyVo current = requiredVersion(loanApplyId, bo.getExpectedVersion());
-        if (!"TO_DISBURSE".equals(current.getBizStatus()) && !"DISBURSED".equals(current.getBizStatus())
-            && !"REPAYING".equals(current.getBizStatus()) && !"SETTLED".equals(current.getBizStatus())) {
-            throw new ServiceException("当前状态不允许放款:" + current.getBizStatus());
-        }
-        loanApplyService.disburse(loanApplyId);
-        Map<String, Object> result = state(requiredApply(loanApplyId), "LOAN_DISBURSE");
-        result.put("triggeredBy", actorId);
-        result.put("requestId", bo.getRequestId());
-        return result;
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("expectedVersion", bo.getExpectedVersion());
+        payload.put("reason", bo.getReason());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>) commandExecutor.executeResult(bo.getRequestId(),
+            "LOAN_DISBURSE", loanApplyId, actorId, payload, () -> {
+                LoanApplyVo current = requiredVersion(loanApplyId, bo.getExpectedVersion());
+                if (!"TO_DISBURSE".equals(current.getBizStatus()) && !"DISBURSED".equals(current.getBizStatus())
+                    && !"REPAYING".equals(current.getBizStatus()) && !"SETTLED".equals(current.getBizStatus())) {
+                    throw new ServiceException("当前状态不允许放款:" + current.getBizStatus());
+                }
+                loanApplyService.disburse(loanApplyId);
+                Map<String, Object> currentState = state(requiredApply(loanApplyId), "LOAN_DISBURSE");
+                currentState.put("triggeredBy", actorId);
+                currentState.put("requestId", bo.getRequestId());
+                return currentState;
+            });
+        return new LinkedHashMap<>(result);
     }
 
     private LoanApplyVo requiredApply(Long loanApplyId) {

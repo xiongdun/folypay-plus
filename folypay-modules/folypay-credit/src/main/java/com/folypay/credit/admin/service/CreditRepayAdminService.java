@@ -145,7 +145,6 @@ public class CreditRepayAdminService {
         if (bo.getReason() == null || bo.getReason().isBlank()) {
             throw new ServiceException("核销原因不能为空");
         }
-        requiredVersion(repayApplyId, bo.getExpectedVersion());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("expectedVersion", bo.getExpectedVersion());
         payload.put("reason", bo.getReason());
@@ -163,12 +162,20 @@ public class CreditRepayAdminService {
         if (bo.getReason() == null || bo.getReason().isBlank()) {
             throw new ServiceException("扣款指令原因不能为空");
         }
-        requiredVersion(repayApplyId, bo.getExpectedVersion());
-        repayApplyService.deduct(repayApplyId);
-        Map<String, Object> result = state(requiredApply(repayApplyId), "REPAY_DEDUCT");
-        result.put("triggeredBy", actorId);
-        result.put("requestId", bo.getRequestId());
-        return result;
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("expectedVersion", bo.getExpectedVersion());
+        payload.put("reason", bo.getReason());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>) commandExecutor.executeResult(bo.getRequestId(),
+            "REPAY_DEDUCT", repayApplyId, actorId, payload, () -> {
+                requiredVersion(repayApplyId, bo.getExpectedVersion());
+                repayApplyService.deduct(repayApplyId);
+                Map<String, Object> current = state(requiredApply(repayApplyId), "REPAY_DEDUCT");
+                current.put("triggeredBy", actorId);
+                current.put("requestId", bo.getRequestId());
+                return current;
+            });
+        return new LinkedHashMap<>(result);
     }
 
     private RepayApplyVo requiredApply(Long repayApplyId) {

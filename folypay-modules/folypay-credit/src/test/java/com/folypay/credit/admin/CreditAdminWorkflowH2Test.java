@@ -11,6 +11,8 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.credit.admin.config.CreditAdminProperties;
+import com.folypay.credit.admin.domain.bo.CreditAdminCommandBo;
+import com.folypay.credit.admin.domain.bo.CreditGrantCommandBo;
 import com.folypay.credit.admin.domain.bo.CreditCollectionClaimBo;
 import com.folypay.credit.admin.domain.bo.CreditCollectionQueueQueryBo;
 import com.folypay.credit.admin.domain.bo.CreditCollectionFollowupBo;
@@ -26,21 +28,37 @@ import com.folypay.credit.admin.service.CreditAdminAccessLogService;
 import com.folypay.credit.admin.service.CreditAdminCommandExecutor;
 import com.folypay.credit.admin.service.CreditAdminReviewService;
 import com.folypay.credit.admin.service.CreditLineAdminService;
+import com.folypay.credit.admin.service.CreditGrantAdminService;
+import com.folypay.credit.admin.service.CreditLoanAdminService;
+import com.folypay.credit.admin.service.CreditRepayAdminService;
+import com.folypay.credit.admin.service.CreditRemoteSummaryService;
 import com.folypay.credit.admin.service.CreditCollectionAdminService;
 import com.folypay.credit.admin.mapper.CreditAdminCollectionCaseMapper;
 import com.folypay.credit.admin.mapper.CreditCollectionAdminMapper;
 import com.folypay.credit.domain.CollectionRecord;
+import com.folypay.credit.domain.bo.CreditApplyBo;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
 import com.folypay.credit.domain.vo.CreditLineVo;
+import com.folypay.credit.domain.vo.CreditApplyVo;
 import com.folypay.credit.domain.vo.LoanContractVo;
+import com.folypay.credit.domain.vo.LoanApplyVo;
+import com.folypay.credit.domain.vo.RepayApplyVo;
 import com.folypay.credit.mapper.CollectionRecordMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineLogMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.LoanContractMapper;
+import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditPaymentOrderMapper;
+import com.folypay.credit.mapper.LoanApplyMapper;
+import com.folypay.credit.mapper.RepayApplyMapper;
+import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.service.ICollectionRecordService;
+import com.folypay.credit.service.ICreditApplyService;
 import com.folypay.credit.service.ICreditLineService;
+import com.folypay.credit.service.ILoanApplyService;
+import com.folypay.credit.service.IRepayApplyService;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +79,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -283,6 +302,164 @@ class CreditAdminWorkflowH2Test {
         stale.setTargetTotal(new BigDecimal("1200"));
         stale.setReason("旧版本");
         assertThrows(ServiceException.class, () -> service.requestAdjustment(9L, stale, "alice"));
+    }
+
+    @Test
+    void grantApproveReplayReturnsFirstReceiptAfterApplyVersionAdvanced() {
+        CreditApplyMapper applyMapper = Mockito.mock(CreditApplyMapper.class);
+        CreditApplyVo before = applyVo(20L, "APPLYING", LocalDateTime.of(2026, 12, 20, 12, 0));
+        CreditApplyVo after = applyVo(20L, "EFFECTIVE", LocalDateTime.of(2026, 12, 20, 12, 1));
+        when(applyMapper.selectAdminById(20L)).thenReturn(before, after, after);
+        ICreditApplyService applyService = Mockito.mock(ICreditApplyService.class);
+        CreditGrantAdminService service = new CreditGrantAdminService(applyMapper,
+            Mockito.mock(com.folypay.credit.mapper.CreditContractMapper.class),
+            Mockito.mock(CreditLineMapper.class), Mockito.mock(com.folypay.credit.mapper.ApproveLogMapper.class),
+            applyService, commandExecutor, Mockito.mock(CreditAdminReviewService.class),
+            Mockito.mock(CreditRemoteSummaryService.class), jsonMapper);
+        CreditGrantCommandBo command = new CreditGrantCommandBo();
+        command.setRequestId("GRANT-REPLAY-1");
+        command.setExpectedVersion(before.getUpdateTime().toString());
+        command.setOpinion("E2E replay");
+
+        CreditCommandReceiptVo first = service.approve(20L, command, "alice");
+        assertFalse(first.isIdempotentReplay());
+        assertEquals("EFFECTIVE", ((Map<?, ?>) first.getResult()).get("bizStatus"));
+        CreditCommandReceiptVo replay = service.approve(20L, command, "alice");
+        assertTrue(replay.isIdempotentReplay());
+        assertEquals(first.getRequestId(), replay.getRequestId());
+        Map<?, ?> firstResult = (Map<?, ?>) first.getResult();
+        Map<?, ?> replayResult = (Map<?, ?>) replay.getResult();
+        for (String key : List.of("applyId", "action", "processStatus", "bizStatus", "applyVersion")) {
+            assertEquals(String.valueOf(firstResult.get(key)), String.valueOf(replayResult.get(key)), key);
+        }
+        verify(applyService, times(1)).approve(any(CreditApplyBo.class));
+        verify(applyMapper, times(2)).selectAdminById(20L);
+    }
+
+    @Test
+    void lineFreezeReplayDoesNotRecheckAdvancedVersionOrRepeatDomainWrite() {
+        CreditLineMapper lineMapper = Mockito.mock(CreditLineMapper.class);
+        CreditLineVo before = lineVo(9L, 4, "NORMAL", "6000");
+        CreditLineVo after = lineVo(9L, 5, "FROZEN", "6000");
+        when(lineMapper.selectAdminById(9L)).thenReturn(before, after);
+        ICreditLineService lineService = Mockito.mock(ICreditLineService.class);
+        CreditLineAdminService service = new CreditLineAdminService(lineMapper,
+            Mockito.mock(CreditLineLogMapper.class), Mockito.mock(CreditContractMapper.class), lineService,
+            commandExecutor, Mockito.mock(CreditAdminReviewService.class), jsonMapper);
+        CreditLineCommandBo command = new CreditLineCommandBo();
+        command.setRequestId("LINE-FREEZE-REPLAY-1");
+        command.setExpectedVersion("4");
+        command.setReason("E2E replay");
+
+        CreditCommandReceiptVo first = service.freeze(9L, command, "alice");
+        assertFalse(first.isIdempotentReplay());
+        assertEquals(5, ((Number) ((Map<?, ?>) first.getResult()).get("version")).intValue());
+        CreditCommandReceiptVo replay = service.freeze(9L, command, "alice");
+        assertTrue(replay.isIdempotentReplay());
+        assertEquals(5, ((Number) ((Map<?, ?>) replay.getResult()).get("version")).intValue());
+        assertEquals("FROZEN", ((Map<?, ?>) replay.getResult()).get("bizStatus"));
+        verify(lineService, times(1)).freeze(9L, "E2E replay");
+        verify(lineMapper, times(2)).selectAdminById(9L);
+    }
+
+    @Test
+    void loanDisburseReplayReturnsFirstReceiptAndDoesNotCallDomainAgain() {
+        LoanApplyMapper applyMapper = Mockito.mock(LoanApplyMapper.class);
+        LoanApplyVo before = loanVo(31L, "TO_DISBURSE", LocalDateTime.of(2026, 12, 20, 13, 0));
+        LoanApplyVo after = loanVo(31L, "DISBURSED", LocalDateTime.of(2026, 12, 20, 13, 1));
+        when(applyMapper.selectAdminById(31L)).thenReturn(before, after);
+        ILoanApplyService loanService = Mockito.mock(ILoanApplyService.class);
+        CreditLoanAdminService service = new CreditLoanAdminService(applyMapper,
+            Mockito.mock(LoanContractMapper.class), Mockito.mock(CreditContractMapper.class),
+            Mockito.mock(CreditApplyMapper.class), Mockito.mock(CreditLineMapper.class),
+            Mockito.mock(RepayScheduleMapper.class), Mockito.mock(RepayApplyMapper.class),
+            Mockito.mock(CreditPaymentOrderMapper.class), loanService, commandExecutor,
+            Mockito.mock(CreditRemoteSummaryService.class));
+        CreditAdminCommandBo command = new CreditAdminCommandBo();
+        command.setRequestId("LOAN-DISBURSE-REPLAY-1");
+        command.setExpectedVersion(before.getUpdateTime().toString());
+        command.setReason("E2E replay");
+
+        Map<String, Object> first = service.disburse(31L, command, "alice");
+        assertEquals("DISBURSED", first.get("bizStatus"));
+        assertEquals("LOAN_DISBURSE", first.get("action"));
+        Map<String, Object> replay = service.disburse(31L, command, "alice");
+        for (String key : List.of("loanApplyId", "action", "processStatus", "bizStatus", "applyVersion",
+            "triggeredBy", "requestId")) {
+            assertEquals(String.valueOf(first.get(key)), String.valueOf(replay.get(key)), key);
+        }
+        verify(loanService, times(1)).disburse(31L);
+        verify(applyMapper, times(2)).selectAdminById(31L);
+    }
+
+    @Test
+    void repayDeductReplayReturnsFirstReceiptAndDoesNotCallDomainAgain() {
+        RepayApplyMapper applyMapper = Mockito.mock(RepayApplyMapper.class);
+        RepayApplyVo before = repayVo(41L, "PROCESSING", "TO_VERIFY", LocalDateTime.of(2026, 12, 20, 14, 0));
+        RepayApplyVo after = repayVo(41L, "PROCESSING", "TO_VERIFY", LocalDateTime.of(2026, 12, 20, 14, 1));
+        when(applyMapper.selectAdminById(41L)).thenReturn(before, after);
+        IRepayApplyService repayService = Mockito.mock(IRepayApplyService.class);
+        CreditRepayAdminService service = new CreditRepayAdminService(applyMapper,
+            Mockito.mock(RepayScheduleMapper.class), Mockito.mock(RepayRecordMapper.class),
+            Mockito.mock(LoanContractMapper.class), Mockito.mock(CreditPaymentOrderMapper.class),
+            repayService, commandExecutor);
+        CreditAdminCommandBo command = new CreditAdminCommandBo();
+        command.setRequestId("REPAY-DEDUCT-REPLAY-1");
+        command.setExpectedVersion(before.getUpdateTime().toString());
+        command.setReason("E2E replay");
+
+        Map<String, Object> first = service.deduct(41L, command, "alice");
+        assertEquals("REPAY_DEDUCT", first.get("action"));
+        Map<String, Object> replay = service.deduct(41L, command, "alice");
+        for (String key : List.of("repayApplyId", "action", "processStatus", "bizStatus", "applyVersion",
+            "triggeredBy", "requestId")) {
+            assertEquals(String.valueOf(first.get(key)), String.valueOf(replay.get(key)), key);
+        }
+        verify(repayService, times(1)).deduct(41L);
+        verify(applyMapper, times(2)).selectAdminById(41L);
+    }
+
+    private static CreditApplyVo applyVo(Long id, String status, LocalDateTime updateTime) {
+        CreditApplyVo vo = new CreditApplyVo();
+        vo.setApplyId(id);
+        vo.setApplyNo("CA-REPLAY-" + id);
+        vo.setProcessStatus("SUCCESS");
+        vo.setBizStatus(status);
+        vo.setUpdateTime(updateTime);
+        return vo;
+    }
+
+    private static CreditLineVo lineVo(Long id, int version, String status, String total) {
+        CreditLineVo vo = new CreditLineVo();
+        vo.setLineId(id);
+        vo.setVersion(version);
+        vo.setBizStatus(status);
+        vo.setTotalAmount(new BigDecimal(total));
+        vo.setUsedAmount(BigDecimal.ZERO);
+        vo.setAvailableAmount(new BigDecimal(total));
+        vo.setFrozenAmount(BigDecimal.ZERO);
+        vo.setCurrency("MXN");
+        return vo;
+    }
+
+    private static LoanApplyVo loanVo(Long id, String status, LocalDateTime updateTime) {
+        LoanApplyVo vo = new LoanApplyVo();
+        vo.setLoanApplyId(id);
+        vo.setApplyNo("LA-REPLAY-" + id);
+        vo.setProcessStatus("SUCCESS");
+        vo.setBizStatus(status);
+        vo.setUpdateTime(updateTime);
+        return vo;
+    }
+
+    private static RepayApplyVo repayVo(Long id, String processStatus, String bizStatus, LocalDateTime updateTime) {
+        RepayApplyVo vo = new RepayApplyVo();
+        vo.setRepayApplyId(id);
+        vo.setApplyNo("RA-REPLAY-" + id);
+        vo.setProcessStatus(processStatus);
+        vo.setBizStatus(bizStatus);
+        vo.setUpdateTime(updateTime);
+        return vo;
     }
 
     @Test

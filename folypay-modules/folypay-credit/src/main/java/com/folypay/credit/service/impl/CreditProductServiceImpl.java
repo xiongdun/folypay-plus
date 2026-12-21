@@ -45,7 +45,7 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
     @Override
     public PageResult<CreditProductVo> selectPageProductList(CreditProductBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<CreditProduct> lqw = buildQueryWrapper(bo);
-        Page<CreditProductVo> page = productMapper.selectVoPage(pageQuery.build(), lqw);
+        Page<CreditProductVo> page = productMapper.selectAdminPage(pageQuery.build(), lqw);
         page.getRecords().forEach(this::applyRowVersion);
         return PageResult.build(page.getRecords(), page.getTotal());
     }
@@ -58,7 +58,7 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
      */
     @Override
     public CreditProductVo selectProductById(Long productId) {
-        CreditProductVo vo = productMapper.selectVoById(productId);
+        CreditProductVo vo = productMapper.selectAdminById(productId);
         applyRowVersion(vo);
         return vo;
     }
@@ -71,7 +71,7 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
      */
     @Override
     public List<CreditProductVo> selectProductList(CreditProductBo bo) {
-        List<CreditProductVo> list = productMapper.selectVoList(buildQueryWrapper(bo));
+        List<CreditProductVo> list = productMapper.selectAdminList(buildQueryWrapper(bo));
         list.forEach(this::applyRowVersion);
         return list;
     }
@@ -112,7 +112,7 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
      */
     @Override
     public void updateProduct(CreditProductBo bo) {
-        CreditProduct existing = bo.getProductId() == null ? null : productMapper.selectById(bo.getProductId());
+        CreditProduct existing = bo.getProductId() == null ? null : productMapper.selectAdminEntityById(bo.getProductId());
         if (existing == null) {
             throw new ServiceException("产品不存在");
         }
@@ -198,7 +198,7 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
 
     private void changeBizStatus(Long productId, List<ProductStatusEnum> allowedFrom,
                                  ProductStatusEnum target, String expectedVersion, boolean validateCompleteness) {
-        CreditProduct product = productId == null ? null : productMapper.selectById(productId);
+        CreditProduct product = productId == null ? null : productMapper.selectAdminEntityById(productId);
         if (product == null) {
             throw new ServiceException("产品不存在");
         }

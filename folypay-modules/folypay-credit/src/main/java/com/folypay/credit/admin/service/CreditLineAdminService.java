@@ -88,15 +88,16 @@ public class CreditLineAdminService {
         if (bo.getTargetTotal() == null || bo.getTargetTotal().compareTo(BigDecimal.ZERO) < 0) {
             throw new ServiceException("目标总额度不能为空且不能小于零");
         }
-        CreditLineVo line = requiredVersion(lineId, bo.getExpectedVersion());
-        if (bo.getTargetTotal().compareTo(line.getUsedAmount()) < 0) {
-            throw new ServiceException("目标总额度不能小于已用额度");
-        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("targetTotal", bo.getTargetTotal());
         payload.put("reason", bo.getReason().trim());
         return reviewService.request(bo.getRequestId(), ADJUST_COMMAND, lineId, actorId,
-            payload, String.valueOf(line.getVersion()), bo.getReason());
+            payload, bo.getExpectedVersion(), bo.getReason(), () -> {
+                CreditLineVo line = requiredVersion(lineId, bo.getExpectedVersion());
+                if (bo.getTargetTotal().compareTo(line.getUsedAmount()) < 0) {
+                    throw new ServiceException("目标总额度不能小于已用额度");
+                }
+            });
     }
 
     /**
@@ -125,12 +126,11 @@ public class CreditLineAdminService {
                                                  String actorId,
                                                  java.util.function.BiFunction<CreditLineVo, String, Object> action) {
         requireCommand(bo);
-        CreditLineVo line = requiredVersion(lineId, bo.getExpectedVersion());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("expectedVersion", bo.getExpectedVersion());
         payload.put("reason", bo.getReason().trim());
         return commandExecutor.execute(bo.getRequestId(), commandType, lineId, actorId, payload,
-            () -> action.apply(line, bo.getReason().trim()));
+            () -> action.apply(requiredVersion(lineId, bo.getExpectedVersion()), bo.getReason().trim()));
     }
 
     @SuppressWarnings("unchecked")

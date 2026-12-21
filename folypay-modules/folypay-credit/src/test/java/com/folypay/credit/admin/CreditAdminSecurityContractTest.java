@@ -19,6 +19,7 @@ import com.folypay.credit.admin.service.CreditCollectionAdminService;
 import com.folypay.credit.core.impl.DubboRiskServiceImpl;
 import com.folypay.credit.mapper.CollectionRecordMapper;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CustomerInfoMapper;
@@ -81,7 +82,7 @@ class CreditAdminSecurityContractTest {
 
     @Test
     void adminQueriesAndCommandsCarryExplicitCreateDeptAndOwnerDataScope() {
-        List<Class<?>> mappers = List.of(CreditCustomerMapper.class, CreditApplyMapper.class, CreditLineMapper.class,
+        List<Class<?>> mappers = List.of(CreditProductMapper.class, CreditCustomerMapper.class, CreditApplyMapper.class, CreditLineMapper.class,
             LoanApplyMapper.class, LoanContractMapper.class, RepayApplyMapper.class, RepayScheduleMapper.class,
             RepayRecordMapper.class, CollectionRecordMapper.class, CustomerInfoMapper.class, CreditCollectionAdminMapper.class);
         for (Class<?> mapper : mappers) {

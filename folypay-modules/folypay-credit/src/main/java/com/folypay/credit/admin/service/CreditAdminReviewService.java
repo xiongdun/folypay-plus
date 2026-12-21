@@ -34,6 +34,14 @@ public class CreditAdminReviewService {
      */
     public CreditAdminReviewVo request(String requestId, String commandType, Long businessId, String actorId,
                                        Object payload, String expectedVersion, String reason) {
+        return request(requestId, commandType, businessId, actorId, payload, expectedVersion, reason, () -> { });
+    }
+
+    /**
+     * 发起双人复核申请；状态/版本等验证放在幂等边界内，首次成功后的同请求号重放直接返回原复核单。
+     */
+    public CreditAdminReviewVo request(String requestId, String commandType, Long businessId, String actorId,
+                                       Object payload, String expectedVersion, String reason, Runnable validateBeforeCreate) {
         if (!properties.getDualReviewCommands().contains(commandType)) {
             throw new ServiceException("该命令未配置为需要双人复核:" + commandType);
         }
@@ -46,6 +54,7 @@ public class CreditAdminReviewService {
         command.put("expectedVersion", expectedVersion);
         command.put("reason", reason);
         commandExecutor.execute(requestId, "REVIEW_REQUEST", businessId, actorId, command, () -> {
+            validateBeforeCreate.run();
             LocalDateTime now = LocalDateTime.now();
             CreditAdminReview review = new CreditAdminReview();
             review.setRequestId(requestId.trim());

@@ -68,7 +68,7 @@ class CreditProductServiceImplTest {
         CreditProduct product = new CreditProduct();
         product.setProductId(1L);
         product.setBizStatus(ProductStatusEnum.DRAFT.getCode());
-        when(productMapper.selectById(1L)).thenReturn(product);
+        when(productMapper.selectAdminEntityById(1L)).thenReturn(product);
         ServiceException error = assertThrows(ServiceException.class, () -> productService.onShelf(1L, null));
         assertTrue(error.getMessage().contains("缺少"));
         verify(productMapper, never()).lambdaUpdate();
@@ -79,7 +79,7 @@ class CreditProductServiceImplTest {
         CreditProduct product = new CreditProduct();
         product.setProductId(1L);
         product.setBizStatus(ProductStatusEnum.DRAFT.getCode());
-        when(productMapper.selectById(1L)).thenReturn(product);
+        when(productMapper.selectAdminEntityById(1L)).thenReturn(product);
         assertThrows(ServiceException.class, () -> productService.offShelf(1L, null));
         verify(productMapper, never()).lambdaUpdate();
     }
@@ -87,7 +87,7 @@ class CreditProductServiceImplTest {
     @Test
     void testOnShelfPassesValidationAndReachesConditionalUpdate() {
         CreditProduct product = completeOnShelfProduct();
-        when(productMapper.selectById(1L)).thenReturn(product);
+        when(productMapper.selectAdminEntityById(1L)).thenReturn(product);
         when(productMapper.lambdaUpdate()).thenThrow(new IllegalStateException("UPDATE_REACHED"));
         IllegalStateException reached = assertThrows(IllegalStateException.class,
             () -> productService.onShelf(1L, product.getUpdateTime().toString()));
@@ -98,7 +98,7 @@ class CreditProductServiceImplTest {
     @Test
     void testLifecycleRejectsStaleVersionAndInvalidTransition() {
         CreditProduct product = completeOnShelfProduct();
-        when(productMapper.selectById(1L)).thenReturn(product);
+        when(productMapper.selectAdminEntityById(1L)).thenReturn(product);
         assertThrows(ServiceException.class, () -> productService.onShelf(1L, "1999-01-01T00:00:00"));
         product.setBizStatus(ProductStatusEnum.ON_SHELF.getCode());
         assertThrows(ServiceException.class, () -> productService.onShelf(1L, null));
@@ -109,7 +109,7 @@ class CreditProductServiceImplTest {
     void testArchiveOnlyAllowsDraftOrOffShelfAndKeepsRowForHistory() {
         CreditProduct product = completeOnShelfProduct();
         product.setBizStatus(ProductStatusEnum.OFF_SHELF.getCode());
-        when(productMapper.selectById(1L)).thenReturn(product);
+        when(productMapper.selectAdminEntityById(1L)).thenReturn(product);
         when(productMapper.lambdaUpdate()).thenThrow(new IllegalStateException("UPDATE_REACHED"));
         IllegalStateException reached = assertThrows(IllegalStateException.class,
             () -> productService.archive(1L, product.getUpdateTime().toString()));
@@ -144,7 +144,7 @@ class CreditProductServiceImplTest {
         CreditProduct product = new CreditProduct();
         product.setProductId(1L);
         product.setBizStatus(ProductStatusEnum.ON_SHELF.getCode());
-        when(productMapper.selectById(1L)).thenReturn(product);
+        when(productMapper.selectAdminEntityById(1L)).thenReturn(product);
         when(productMapper.lambdaUpdate()).thenThrow(new IllegalStateException("UPDATE_REACHED"));
         IllegalStateException reached = assertThrows(IllegalStateException.class, () -> productService.offShelf(1L));
         assertEquals("UPDATE_REACHED", reached.getMessage());
