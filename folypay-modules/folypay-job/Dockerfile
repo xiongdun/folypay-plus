@@ -7,7 +7,7 @@ RUN mkdir -p /folypay/job/logs /folypay/job/temp /folypay/skywalking/agent
 
 WORKDIR /folypay/job
 
-ENV SERVER_PORT=9203 SNAIL_PORT=29203 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
+ENV SERVER_PORT=9260 SNAIL_PORT=29203 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
 
 EXPOSE ${SERVER_PORT}
 EXPOSE ${SNAIL_PORT}

@@ -6,14 +6,18 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.core.PaymentService;
 import com.folypay.credit.liteflow.CreditFlowContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 
 /**
- * 调用已配置支付通道完成放款或扣款，异常直接中断主链
+ * 旧支付节点兼容实现，仅随非生产 Mock 支付显式启用；统一支付主链不再编排该节点。
  *
  * @author xiongdun
  * @since 2026/12/12
  */
 @LiteflowComponent("payment")
+@Profile("!prod & !production")
+@ConditionalOnProperty(prefix = "credit.payment.mock", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class PaymentComponent extends NodeComponent {
 

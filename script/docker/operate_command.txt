@@ -42,3 +42,35 @@ docker run -d \
   -v /folypay/gateway/temp:/folypay/gateway/temp \
   --restart always \
   folypay-gateway:1.0.0
+
+docker run -d \
+  --name folypay-risk \
+  -p 9250:9250 \
+  -v /folypay/risk/logs:/folypay/risk/logs \
+  -v /folypay/risk/temp:/folypay/risk/temp \
+  --restart always \
+  folypay-risk:1.0.0
+
+docker run -d \
+  --name folypay-mall \
+  -p 9230:9230 \
+  -v /folypay/mall/logs:/folypay/mall/logs \
+  -v /folypay/mall/temp:/folypay/mall/temp \
+  --restart always \
+  folypay-mall:1.0.0
+
+docker run -d \
+--name folypay-credit \
+-p 9240:9240 \
+-v /folypay/credit/logs:/folypay/credit/logs \
+-v /folypay/credit/temp:/folypay/credit/temp \
+--restart always \
+folypay-credit:1.0.0
+
+docker run -d \
+--name folypay-resource \
+-p 9272:9272 \
+-v /folypay/resource/logs:/folypay/resource/logs \
+-v /folypay/resource/temp:/folypay/resource/temp \
+--restart always \
+folypay-resource:1.0.0

@@ -7,7 +7,7 @@ RUN mkdir -p /folypay/risk/logs /folypay/risk/temp /folypay/skywalking/agent
 
 WORKDIR /folypay/risk
 
-ENV SERVER_PORT=9209 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
+ENV SERVER_PORT=9250 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
 
 EXPOSE ${SERVER_PORT}
 

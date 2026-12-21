@@ -43,6 +43,7 @@ public class DataSourceGateway implements AutoCloseable {
     private final Duration openDuration;
     private final Map<CircuitKey, CircuitState> circuits = new ConcurrentHashMap<>();
 
+    @Autowired
     public DataSourceGateway(DataSourceCallRecorder callRecorder) {
         this(callRecorder, Executors.newVirtualThreadPerTaskExecutor(), Clock.systemUTC(),
             DEFAULT_FAILURE_THRESHOLD, DEFAULT_OPEN_DURATION);
