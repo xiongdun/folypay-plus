@@ -52,6 +52,8 @@ export interface Refund {
   amount: number | string;
   currency: string;
   status: string;
+  sourceType?: string;
+  channel?: string;
 }
 
 export interface Delivery {

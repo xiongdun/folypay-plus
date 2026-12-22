@@ -7,6 +7,7 @@ import com.folypay.mall.purchase.domain.bo.OfflineRefundRegisterBo;
 import com.folypay.mall.purchase.domain.vo.CollectionVo;
 import com.folypay.mall.purchase.domain.vo.RefundVo;
 import com.folypay.mall.purchase.service.PurchaseCollectionService;
+import com.folypay.mall.purchase.service.PurchaseOnlineRefundService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class StorePurchaseCollectionController extends BaseController {
 
     private final PurchaseCollectionService collectionService;
+    private final PurchaseOnlineRefundService onlineRefundService;
 
     @PostMapping("/orders/{orderNo}/offline")
     public R<CollectionVo> registerOffline(@PathVariable String orderNo,
@@ -34,5 +36,12 @@ public class StorePurchaseCollectionController extends BaseController {
     public R<RefundVo> registerOfflineRefund(@PathVariable String orderNo, @PathVariable Long collectionId,
                                              @Validated @RequestBody OfflineRefundRegisterBo bo) {
         return R.ok(collectionService.registerOfflineRefund(orderNo, collectionId, bo));
+    }
+
+    /** 对线上成功全款登记渠道退款，最终结果以适配器/原退款单查询为准。 */
+    @PostMapping("/orders/{orderNo}/online-refunds/{collectionId}")
+    public R<RefundVo> registerOnlineRefund(@PathVariable String orderNo, @PathVariable Long collectionId,
+                                            @Validated @RequestBody OfflineRefundRegisterBo bo) {
+        return R.ok(onlineRefundService.register(orderNo, collectionId, bo));
     }
 }

@@ -166,6 +166,7 @@ public class PurchaseOrderService {
         order.setStoreNameEn(store.getNameEn());
         order.setContactName(bo.getContactName());
         order.setContactPhone(bo.getContactPhone());
+        order.setVehicleVin(bo.getVehicleVin() == null ? null : bo.getVehicleVin().trim().toUpperCase(java.util.Locale.ROOT));
         order.setTotalAmount(total);
         order.setIvaRate(ivaRate);
         order.setIvaAmount(total.subtract(subtotal));
@@ -299,6 +300,7 @@ public class PurchaseOrderService {
 
     private String payloadHash(MallPurchaseProcess process, PurchaseOrderCreateBo bo, String payType) {
         StringBuilder text = new StringBuilder(String.valueOf(process.getProcessId())).append('|').append(payType).append('|')
+            .append(bo.getVehicleVin()).append('|')
             .append(bo.getDownPayment()).append('|').append(bo.getInstallmentTerm()).append('|')
             .append(bo.getContactName()).append('|').append(bo.getContactPhone()).append('|')
             .append(DigestUtil.sha256Hex(StringUtils.blankToDefault(bo.getDocumentType(), "") + "|"

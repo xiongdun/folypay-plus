@@ -37,6 +37,9 @@ public class PurchaseOrderCreateBo implements Serializable {
     private String invoiceTaxRegime;
     private String invoicePostalCode;
     private String userRemark;
+    /** 订单约定车辆 VIN；普通商品可为空，车辆交付时按履约配置核验。 */
+    @Size(max = 64)
+    private String vehicleVin;
     @Valid
     @NotEmpty(message = "购买的商品不能为空")
     private List<AppOrderCreateBo.Item> items;

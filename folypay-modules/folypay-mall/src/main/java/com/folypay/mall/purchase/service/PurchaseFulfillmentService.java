@@ -322,6 +322,11 @@ public class PurchaseFulfillmentService {
         }
     }
 
+    /** 配置启用前复用同一完整性规则。 */
+    public void validateProfileDefinition(MallFulfillmentProfile profile) {
+        assertProfileComplete(profile);
+    }
+
     private void assertEvidence(MallOrder order, List<MallOrderItem> items, MallFulfillmentProfile profile,
                                 DeliveryRegisterBo bo) {
         if (!"VEHICLE".equals(profile.getProfileType())) {

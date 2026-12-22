@@ -4,6 +4,7 @@ import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.folypay.mall.purchase.domain.MallPurchaseOutbox;
 import com.folypay.mall.purchase.mapper.MallPurchaseOutboxMapper;
+import com.folypay.mall.core.MallTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,7 +32,7 @@ public class MallPurchaseOutboxService {
         if (existing != null) {
             return existing;
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = MallTime.now();
         MallPurchaseOutbox outbox = new MallPurchaseOutbox();
         outbox.setOutboxId(IdWorker.getId());
         outbox.setEventId(DigestUtil.sha256Hex(eventId));

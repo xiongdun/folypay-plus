@@ -56,6 +56,7 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -100,6 +101,7 @@ class PurchaseOrderAndCollectionH2Test {
     private MallCreditService creditService;
     private PurchaseProgressService progressService;
     private PurchaseOnlineCollectionService onlineCollectionService;
+    private PurchaseOnlineRefundService onlineRefundService;
     private StoreAccessService accessService;
     private MallPurchaseProcessMapper processMapper;
     private MallOrderMapper orderMapper;
@@ -120,21 +122,22 @@ class PurchaseOrderAndCollectionH2Test {
         }
         context = new AnnotationConfigApplicationContext(TestConfig.class);
         jdbc = context.getBean(JdbcTemplate.class);
-        processService = Mockito.spy(context.getBean(AppPurchaseProcessService.class));
+        processService = Mockito.spy((AppPurchaseProcessService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(AppPurchaseProcessService.class)));
         doReturn(CUSTOMER).when(processService).currentUserId();
         orderService = context.getBean(PurchaseOrderService.class);
-        collectionService = Mockito.spy(context.getBean(PurchaseCollectionService.class));
+        collectionService = Mockito.spy((PurchaseCollectionService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseCollectionService.class)));
         doReturn(CUSTOMER).when(collectionService).currentUserId();
-        fulfillmentService = Mockito.spy(context.getBean(PurchaseFulfillmentService.class));
+        fulfillmentService = Mockito.spy((PurchaseFulfillmentService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseFulfillmentService.class)));
         doReturn(CUSTOMER).when(fulfillmentService).currentUserId();
-        cancellationService = Mockito.spy(context.getBean(PurchaseCancellationService.class));
+        cancellationService = Mockito.spy((PurchaseCancellationService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseCancellationService.class)));
         doReturn(CUSTOMER).when(cancellationService).currentUserId();
         lifecycleService = context.getBean(PurchaseProcessLifecycleService.class);
         outboxDispatcher = context.getBean(PurchaseOutboxDispatcher.class);
         creditService = context.getBean(MallCreditService.class);
         progressService = context.getBean(PurchaseProgressService.class);
-        onlineCollectionService = Mockito.spy(context.getBean(PurchaseOnlineCollectionService.class));
+        onlineCollectionService = Mockito.spy((PurchaseOnlineCollectionService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseOnlineCollectionService.class)));
         doReturn(CUSTOMER).when(onlineCollectionService).currentUserId();
+        onlineRefundService = context.getBean(PurchaseOnlineRefundService.class);
         accessService = context.getBean(StoreAccessService.class);
         when(accessService.require(Mockito.anyString()))
             .thenReturn(new StoreSession(EMPLOYEE, STORE, Set.of("*")));
@@ -290,6 +293,13 @@ class PurchaseOrderAndCollectionH2Test {
         collectionService.decideCollection(order.getOrderNo(), pending.getCollectionId(),
             decision("CONFIRM-1", true, null));
 
+        assertThrows(ServiceException.class, () -> fulfillmentService.register(order.getOrderNo(),
+            deliveryBo("WRONG-PICKUP", "DELIVERY-WRONG-PICKUP")));
+        DeliveryRegisterBo noIdentifier = deliveryBo(pickupCode, "DELIVERY-NO-IDENTIFIER");
+        noIdentifier.setItemIdentifiers(List.of());
+        assertThrows(ServiceException.class, () -> fulfillmentService.register(order.getOrderNo(), noIdentifier));
+        assertEquals(0, count("mall_order_delivery"));
+
         DeliveryVo registered = fulfillmentService.register(order.getOrderNo(), delivery);
         assertEquals("WAIT_CUSTOMER_CONFIRM", registered.getStatus());
         assertEquals("STANDARD", registered.getProfileType());
@@ -349,6 +359,10 @@ class PurchaseOrderAndCollectionH2Test {
         close.setRequestId("CLOSE-1");
         close.setReason("未成交");
         assertEquals("CLOSED", cancellationService.close(process.getProcessNo(), close).getLifecycleStatus());
+        lifecycleService.recompute(order.getOrderId(), "LATE_CREDIT_RESULT", "late-credit-after-close");
+        assertEquals("CLOSED", processMapper.selectById(process.getProcessId()).getLifecycleStatus());
+        assertEquals("CANCELLED", orderMapper.selectById(order.getOrderId()).getStatus());
+        assertEquals(10, stock());
         assertEquals("CLOSED", cancellationService.close(process.getProcessNo(), close).getLifecycleStatus());
     }
 
@@ -490,9 +504,500 @@ class PurchaseOrderAndCollectionH2Test {
         assertEquals("SUCCESS", success.getStatus());
         assertEquals("SUCCESS", onlineCollectionService.mockSuccess(order.getOrderNo(), attempt.getCollectionId()).getStatus());
         assertEquals(1, count("mall_collection_order where status='SUCCESS'"));
-        assertEquals(0, count("mall_purchase_outbox where event_type like '%LOAN%'"));
+        assertEquals(0, count("mall_purchase_outbox"));
         create.setRequestId("ONLINE-2");
         assertThrows(ServiceException.class, () -> onlineCollectionService.create(order.getOrderNo(), create));
+
+        long duplicateId = 990000001L;
+        jdbc.execute("create table tmp_duplicate_collection as select * from mall_collection_order where collection_id="
+            + attempt.getCollectionId());
+        jdbc.update("update tmp_duplicate_collection set collection_id=?, collection_no='CO-DUP',"
+            + " request_id='DUP-SUCCESS', status='WAIT_PAY', success_lock=null, channel_trade_no=null, paid_at=null",
+            duplicateId);
+        jdbc.execute("insert into mall_collection_order select * from tmp_duplicate_collection");
+        jdbc.execute("drop table tmp_duplicate_collection");
+        onlineCollectionService.applyResult(duplicateId,
+            new com.folypay.mall.purchase.gateway.MallCollectionGateway.Result("SUCCESS", "MOCK-DUP",
+                true, order.getTotalAmount(), "MXN", order.getTotalAmount(), MallTime.now(), null));
+        assertEquals(1, count("mall_collection_order where status='SUCCESS'"));
+        var duplicated = context.getBean(MallCollectionOrderMapper.class).selectById(duplicateId);
+        assertEquals("FAILED", duplicated.getStatus());
+        assertEquals("DUPLICATE_SUCCESS_ATTEMPT", duplicated.getFailureCode());
+        assertEquals("EXCEPTION", processMapper.selectById(process.getProcessId()).getCurrentStage());
+        assertEquals("ACTIVE", processMapper.selectById(process.getProcessId()).getLifecycleStatus());
+        assertEquals(0, count("mall_purchase_outbox"));
+    }
+
+    @Test
+    void onlineRefundIsFinalOnlyOnceAndRejectedOfflineCanSwitchToMockOnline() {
+        PurchaseProcessVo process = arrivedProcess();
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "FULL"));
+        OfflineCollectionRegisterBo offline = new OfflineCollectionRegisterBo();
+        offline.setRequestId("OFFLINE-1");
+        offline.setChannel("CASH");
+        offline.setAmount(new BigDecimal("12000.00"));
+        offline.setCurrency("MXN");
+        offline.setEvidenceRef("receipt://store/301/cash-1");
+        CollectionVo offlineAttempt = collectionService.registerOffline(order.getOrderNo(), offline);
+        collectionService.decideCollection(order.getOrderNo(), offlineAttempt.getCollectionId(),
+            decision("REJECT-OFFLINE", false, "改为线上"));
+        var online = new com.folypay.mall.purchase.domain.bo.OnlineCollectionCreateBo();
+        online.setRequestId("ONLINE-1");
+        online.setChannel("CARD");
+        CollectionVo paid = onlineCollectionService.create(order.getOrderNo(), online);
+        onlineCollectionService.mockSuccess(order.getOrderNo(), paid.getCollectionId());
+        when(accessService.require("store:collection:refund"))
+            .thenReturn(new StoreSession(EMPLOYEE, STORE, Set.of("*")));
+        OfflineRefundRegisterBo request = refund("ONLINE-REFUND-1", "12000.00");
+        request.setChannel("CARD");
+        RefundVo refunded = onlineRefundService.register(order.getOrderNo(), paid.getCollectionId(), request);
+        assertEquals("SUCCESS", refunded.getStatus());
+        assertEquals("ONLINE", refunded.getSourceType());
+        assertEquals("SUCCESS", onlineRefundService.register(order.getOrderNo(), paid.getCollectionId(), request).getStatus());
+        onlineRefundService.applyResult(refunded.getRefundId(), new com.folypay.mall.purchase.gateway.MallCollectionGateway.Result(
+            "SUCCESS", "MOCK-REFUND-DUPLICATE", true, new BigDecimal("12000.00"), "MXN",
+            new BigDecimal("12000.00"), MallTime.now(), null));
+        assertEquals(1, count("mall_collection_refund where status='SUCCESS'"));
+        assertEquals(1, count("mall_collection_order where status='SUCCESS'"));
+        assertEquals("SUCCESS", context.getBean(MallCollectionOrderMapper.class).selectById(paid.getCollectionId()).getStatus());
+        request.setRequestId("ONLINE-REFUND-2");
+        assertThrows(ServiceException.class,
+            () -> onlineRefundService.register(order.getOrderNo(), paid.getCollectionId(), request));
+    }
+
+    @Test
+    void fulfillmentProfileVersionsCannotEnableIncompleteRules() {
+        var mapper = context.getBean(com.folypay.mall.purchase.mapper.MallFulfillmentProfileMapper.class);
+        var admin = new FulfillmentProfileAdminService(mapper, fulfillmentService);
+        var incomplete = new com.folypay.mall.purchase.domain.MallFulfillmentProfile();
+        incomplete.setProfileCode("PHONE");
+        incomplete.setProfileType("STANDARD");
+        incomplete.setScopeType("GOODS");
+        incomplete.setScopeId(GOODS);
+        incomplete.setRequirementsJson("[\"PICKUP_CODE\"]");
+        var v1 = admin.createVersion(incomplete);
+        assertEquals(1, v1.getVersion());
+        assertEquals("DISABLE", v1.getStatus());
+        assertThrows(ServiceException.class, () -> admin.enable(v1.getProfileId()));
+        assertEquals("DISABLE", mapper.selectById(v1.getProfileId()).getStatus());
+
+        incomplete.setRequirementsJson("[\"PICKUP_CODE\",\"RECIPIENT\",\"ITEM_IDENTIFIER\",\"CUSTOMER_ACCEPTANCE\"]");
+        var v2 = admin.createVersion(incomplete);
+        assertEquals(2, v2.getVersion());
+        assertEquals("ENABLE", admin.enable(v2.getProfileId()).getStatus());
+        assertEquals("DISABLE", admin.disable(v2.getProfileId()).getStatus());
+    }
+
+    @Test
+    void failedOnlineRefundIsFinalAuditFactAndCanBeRetriedWithNewRequest() {
+        PurchaseProcessVo process = arrivedProcess();
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-REFUND-FAIL", "FULL"));
+        var create = new com.folypay.mall.purchase.domain.bo.OnlineCollectionCreateBo();
+        create.setRequestId("ONLINE-REFUND-FAIL");
+        create.setChannel("CARD");
+        CollectionVo paid = onlineCollectionService.create(order.getOrderNo(), create);
+        onlineCollectionService.mockSuccess(order.getOrderNo(), paid.getCollectionId());
+        var gateway = Mockito.mock(com.folypay.mall.purchase.gateway.MallCollectionGateway.class);
+        when(gateway.providerCode()).thenReturn(com.folypay.mall.purchase.gateway.MockMallCollectionGateway.PROVIDER);
+        when(gateway.refund(Mockito.any())).thenReturn(new com.folypay.mall.purchase.gateway.MallCollectionGateway.Result(
+            "FAILED", null, true, new BigDecimal("12000.00"), "MXN", null, MallTime.now(), "渠道拒绝退款"));
+        var service = new PurchaseOnlineRefundService(orderMapper, context.getBean(MallCollectionOrderMapper.class),
+            context.getBean(MallCollectionRefundMapper.class), List.of(gateway), accessService);
+        var first = refund("REFUND-FAIL-1", "12000.00");
+        first.setChannel("CARD");
+        RefundVo failed = service.register(order.getOrderNo(), paid.getCollectionId(), first);
+        assertEquals("FAILED", failed.getStatus());
+        assertEquals("FAILED", context.getBean(MallCollectionRefundMapper.class).selectById(failed.getRefundId()).getStatus());
+        when(gateway.refund(Mockito.any())).thenReturn(new com.folypay.mall.purchase.gateway.MallCollectionGateway.Result(
+            "SUCCESS", "MOCK-REFUND-RETRY-1", true, new BigDecimal("12000.00"), "MXN", new BigDecimal("12000.00"), MallTime.now(), null));
+        var retry = refund("REFUND-FAIL-2", "12000.00");
+        retry.setChannel("CARD");
+        RefundVo succeeded = service.register(order.getOrderNo(), paid.getCollectionId(), retry);
+        assertEquals("SUCCESS", succeeded.getStatus());
+        assertEquals(1, count("mall_collection_refund where status='SUCCESS'"));
+        assertEquals(1, count("mall_collection_refund where status='FAILED'"));
+        assertEquals("SUCCESS", context.getBean(MallCollectionOrderMapper.class).selectById(paid.getCollectionId()).getStatus());
+    }
+
+    @Test
+    void vehicleOrderCarriesVinAndRequiresVehicleEvidenceForDelivery() {
+        var mapper = context.getBean(com.folypay.mall.purchase.mapper.MallFulfillmentProfileMapper.class);
+        var admin = new FulfillmentProfileAdminService(mapper, fulfillmentService);
+        var profile = new com.folypay.mall.purchase.domain.MallFulfillmentProfile();
+        profile.setProfileCode("VEHICLE_GOODS");
+        profile.setProfileType("VEHICLE");
+        profile.setScopeType("GOODS");
+        profile.setScopeId(GOODS);
+        profile.setRequirementsJson("[\"VIN\",\"VEHICLE_IMAGES\",\"EMERGENCY_CONTACT\",\"AUTHORIZATION\",\"CUSTOMER_ACCEPTANCE\"]");
+        var vehicleProfile = admin.createVersion(profile);
+        admin.enable(vehicleProfile.getProfileId());
+
+        PurchaseProcessVo process = arrivedProcess();
+        var create = orderBo("ORDER-VEH", "FULL");
+        create.setVehicleVin("VIN-MEX-0001");
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), create);
+        assertEquals("VIN-MEX-0001", orderMapper.selectById(order.getOrderId()).getVehicleVin());
+        OfflineCollectionRegisterBo register = new OfflineCollectionRegisterBo();
+        register.setRequestId("COLLECT-VEH");
+        register.setChannel("CASH");
+        register.setAmount(new BigDecimal("12000.00"));
+        register.setCurrency("MXN");
+        register.setEvidenceRef("receipt://store/301/cash-veh");
+        CollectionVo pending = collectionService.registerOffline(order.getOrderNo(), register);
+        collectionService.decideCollection(order.getOrderNo(), pending.getCollectionId(),
+            decision("CONFIRM-VEH", true, null));
+        String pickupCode = orderMapper.selectById(order.getOrderId()).getPickupCode();
+        DeliveryRegisterBo delivery = deliveryBo(pickupCode, "DELIVERY-VEH");
+        delivery.setEvidenceRefs(List.of("delivery://store/301/vehicle-1"));
+        delivery.setVehicleVin("VIN-MEX-0001");
+        delivery.setEmergencyContactName("Ana");
+        delivery.setEmergencyContactPhone("+525512345678");
+        delivery.setAuthorizationConfirmed(true);
+        var noVin = deliveryBo(pickupCode, "DELIVERY-VEH-NO-VIN");
+        assertThrows(ServiceException.class, () -> fulfillmentService.register(order.getOrderNo(), noVin));
+        delivery.setAuthorizationConfirmed(false);
+        assertThrows(ServiceException.class, () -> fulfillmentService.register(order.getOrderNo(), delivery));
+        delivery.setAuthorizationConfirmed(true);
+        delivery.setEvidenceRefs(List.of());
+        assertThrows(ServiceException.class, () -> fulfillmentService.register(order.getOrderNo(), delivery));
+        delivery.setEvidenceRefs(List.of("delivery://store/301/vehicle-1"));
+        DeliveryVo registered = fulfillmentService.register(order.getOrderNo(), delivery);
+        assertEquals("VEHICLE", registered.getProfileType());
+        assertEquals("VIN-MEX-0001", orderMapper.selectById(order.getOrderId()).getVehicleVin());
+        assertEquals("CONFIRMED", fulfillmentService.decide(order.getOrderNo(), registered.getDeliveryId(),
+            decision("CONFIRM-VEH-DELIVERY", true, null)).getStatus());
+        assertEquals("WON", processMapper.selectById(process.getProcessId()).getLifecycleStatus());
+    }
+
+    @Test
+    void legacyStoreDeliveryConfirmRejectsPurchaseFlowOrderBeforeAnyEffect() {
+        PurchaseProcessVo process = arrivedProcess();
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-LEGACY", "FULL"));
+        MallOrder stored = orderMapper.selectById(order.getOrderId());
+        var legacyAccess = Mockito.mock(com.folypay.mall.store.service.StoreAccessService.class);
+        var legacyOrders = Mockito.mock(com.folypay.mall.store.service.StoreOrderService.class);
+        when(legacyAccess.require("store:delivery:create")).thenReturn(new StoreSession(EMPLOYEE, STORE, Set.of("*")));
+        when(legacyOrders.requireOrder(order.getOrderNo(), STORE)).thenReturn(stored);
+        var legacyService = new com.folypay.mall.store.service.StoreDeliveryService(
+            legacyAccess, legacyOrders, Mockito.mock(com.folypay.mall.store.service.StoreEvidenceService.class),
+            Mockito.mock(com.folypay.mall.store.mapper.StoreEvidenceMapper.class),
+            Mockito.mock(com.folypay.mall.store.mapper.StoreDeliveryRequestMapper.class),
+            Mockito.mock(com.folypay.mall.store.mapper.StoreOutboxMapper.class),
+            orderMapper, Mockito.mock(MallOrderServiceImpl.class),
+            Mockito.mock(com.folypay.mall.store.service.StoreAuditService.class), List.of(),
+            Mockito.mock(com.folypay.mall.integration.foal.service.FoalOutboxService.class));
+        assertThrows(ServiceException.class, () -> legacyService.confirm(order.getOrderNo(), null));
+        assertEquals("UNPAID", orderMapper.selectById(order.getOrderId()).getStatus());
+        assertEquals(0, count("mall_order_delivery"));
+        assertEquals(0, count("mall_purchase_outbox"));
+    }
+
+    @Test
+    void installmentDeliveryRequiresDownPaymentAcceptedSignedContractAndSchedulesLoanOnce() {
+        PurchaseProcessVo process = arrivedProcess();
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-INST", "INSTALLMENT"));
+        String pickupCode = orderMapper.selectById(order.getOrderId()).getPickupCode();
+        DeliveryRegisterBo delivery = deliveryBo(pickupCode, "DELIVERY-INST");
+        assertThrows(ServiceException.class, () -> fulfillmentService.register(order.getOrderNo(), delivery));
+        jdbc.update("update mall_order set down_payment_status='SUCCESS' where order_id=?", order.getOrderId());
+        PurchaseCancelBo cancelAfterDownPayment = new PurchaseCancelBo();
+        cancelAfterDownPayment.setRequestId("CANCEL-DOWNPAYMENT");
+        assertThrows(ServiceException.class, () -> cancellationService.cancelAttempt(process.getProcessNo(),
+            order.getOrderNo(), cancelAfterDownPayment));
+        assertEquals("PENDING_CREDIT", orderMapper.selectById(order.getOrderId()).getStatus());
+        var credit = new com.folypay.credit.api.domain.RemoteCreditGrantStateVo();
+        credit.setAccepted(false);
+        when(creditService.getCreditGrantState(order.getOrderNo(), CUSTOMER)).thenReturn(credit);
+        assertThrows(ServiceException.class, () -> fulfillmentService.register(order.getOrderNo(), delivery));
+        credit.setAccepted(true);
+        credit.setSigned(true);
+        credit.setContractEffective(true);
+        credit.setContractNo("C-INST-1");
+        credit.setApplyNo("CA-INST-1");
+        DeliveryVo registered = fulfillmentService.register(order.getOrderNo(), delivery);
+        DeliveryVo confirmed = fulfillmentService.decide(order.getOrderNo(), registered.getDeliveryId(),
+            decision("CONFIRM-INST", true, null));
+        assertEquals("CONFIRMED", confirmed.getStatus());
+        assertEquals("DISBURSING", orderMapper.selectById(order.getOrderId()).getStatus());
+        assertEquals(1, count("mall_purchase_outbox where event_type='LOAN_REQUESTED'"));
+        fulfillmentService.decide(order.getOrderNo(), registered.getDeliveryId(),
+            decision("CONFIRM-INST", true, null));
+        assertEquals(1, count("mall_purchase_outbox where event_type='LOAN_REQUESTED'"));
+        MallOrderServiceImpl orderDomain = context.getBean(MallOrderServiceImpl.class);
+        String loanRequestId = orderMapper.selectById(order.getOrderId()).getLoanRequestId();
+        orderDomain.applyLoanResult(order.getOrderNo(), loanRequestId, "ACCEPTED", null, "受理中");
+        lifecycleService.recompute(order.getOrderId(), "LOAN_RESULT", loanRequestId);
+        assertEquals("DISBURSING", orderMapper.selectById(order.getOrderId()).getStatus());
+        assertEquals("ACTIVE", processMapper.selectById(process.getProcessId()).getLifecycleStatus());
+        orderDomain.applyLoanResult(order.getOrderNo(), loanRequestId, "SUCCESS", "BILL-INST-1", "放款成功");
+        lifecycleService.recompute(order.getOrderId(), "LOAN_RESULT", loanRequestId);
+        assertEquals("REPAYING", orderMapper.selectById(order.getOrderId()).getStatus());
+        assertEquals("WON", processMapper.selectById(process.getProcessId()).getLifecycleStatus());
+    }
+
+    @Test
+    void unknownOnlineResultRecoversOnlyOriginalTransactionThenSucceedsOnce() {
+        PurchaseProcessVo process = arrivedProcess();
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-UNKNOWN", "FULL"));
+        var gateway = Mockito.mock(com.folypay.mall.purchase.gateway.MallCollectionGateway.class);
+        when(gateway.providerCode()).thenReturn("TEST_UNKNOWN");
+        when(gateway.supports("CARD")).thenReturn(true);
+        when(gateway.create(Mockito.any())).thenReturn(new com.folypay.mall.purchase.gateway.MallCollectionGateway.Result(
+            "UNKNOWN", null, false, new BigDecimal("12000.00"), "MXN", null, null, null));
+        when(gateway.query(Mockito.anyString(), Mockito.anyString())).thenReturn(
+            new com.folypay.mall.purchase.gateway.MallCollectionGateway.Result("SUCCESS", "CHANNEL-TX-1", true,
+                new BigDecimal("12000.00"), "MXN", new BigDecimal("12000.00"), MallTime.now(), null));
+        var service = Mockito.spy(new PurchaseOnlineCollectionService(context.getBean(MallPurchaseProperties.class),
+            orderMapper, context.getBean(MallCollectionOrderMapper.class),
+            context.getBean(MallCollectionRefundMapper.class), lifecycleService, List.of(gateway)));
+        doReturn(CUSTOMER).when(service).currentUserId();
+        var create = new com.folypay.mall.purchase.domain.bo.OnlineCollectionCreateBo();
+        create.setRequestId("UNKNOWN-1");
+        create.setChannel("CARD");
+        CollectionVo attempt = service.create(order.getOrderNo(), create);
+        assertEquals("UNKNOWN", attempt.getStatus());
+        assertEquals("UNKNOWN", service.create(order.getOrderNo(), create).getStatus());
+        Mockito.verify(gateway, Mockito.times(1)).create(Mockito.any());
+        CollectionVo recovered = service.recover(order.getOrderNo(), attempt.getCollectionId());
+        assertEquals("SUCCESS", recovered.getStatus());
+        assertEquals("SUCCESS", service.recover(order.getOrderNo(), attempt.getCollectionId()).getStatus());
+        Mockito.verify(gateway, Mockito.times(1)).query(Mockito.anyString(), Mockito.anyString());
+        assertEquals(1, count("mall_collection_order"));
+        assertEquals(1, count("mall_collection_order where status='SUCCESS'"));
+    }
+
+    @Test
+    void rejectedLoanAfterDeliveryEntersExceptionWithoutRestoringStockAndKeepsDisposition() {
+        var create = new PurchaseProcessCreateBo();
+        create.setRequestId("PROCESS-LOAN-REJECT");
+        create.setEntryType("BUY_IN_STORE");
+        create.setTargetStoreId(STORE);
+        create.setTargetGoodsId(GOODS);
+        PurchaseProcessVo process = processService.create(create);
+        jdbc.update("update mall_purchase_process set current_stage='AT_STORE',arrived_store_id=?,"
+                + "arrived_at=?,verified_by_employee_id=?,current_employee_id=?,version=version+1 where process_id=?",
+            STORE, LocalDateTime.now(), EMPLOYEE, EMPLOYEE, process.getProcessId());
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-LOAN-REJECT", "INSTALLMENT"));
+        jdbc.update("update mall_order set down_payment_status='SUCCESS' where order_id=?", order.getOrderId());
+        var credit = new com.folypay.credit.api.domain.RemoteCreditGrantStateVo();
+        credit.setAccepted(true);
+        credit.setSigned(true);
+        credit.setContractEffective(true);
+        credit.setContractNo("C-REJECT-1");
+        when(creditService.getCreditGrantState(order.getOrderNo(), CUSTOMER)).thenReturn(credit);
+        String pickupCode = orderMapper.selectById(order.getOrderId()).getPickupCode();
+        DeliveryVo registered = fulfillmentService.register(order.getOrderNo(),
+            deliveryBo(pickupCode, "DELIVERY-LOAN-REJECT"));
+        fulfillmentService.decide(order.getOrderNo(), registered.getDeliveryId(),
+            decision("CONFIRM-LOAN-REJECT", true, null));
+        MallOrderServiceImpl orderDomain = context.getBean(MallOrderServiceImpl.class);
+        String loanRequestId = orderMapper.selectById(order.getOrderId()).getLoanRequestId();
+        orderDomain.applyLoanResult(order.getOrderNo(), loanRequestId, "REJECTED", null, "渠道最终拒绝");
+        lifecycleService.recompute(order.getOrderId(), "LOAN_RESULT", loanRequestId);
+        assertEquals("LOAN_REJECTED", orderMapper.selectById(order.getOrderId()).getStatus());
+        assertEquals("EXCEPTION", processMapper.selectById(process.getProcessId()).getCurrentStage());
+        assertEquals("ACTIVE", processMapper.selectById(process.getProcessId()).getLifecycleStatus());
+        assertEquals("DELIVERED_LOAN_REJECTED", processMapper.selectById(process.getProcessId()).getExceptionCode());
+        assertEquals(9, stock());
+        assertEquals("CONFIRMED", context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class)
+            .selectById(registered.getDeliveryId()).getStatus());
+        lifecycleService.recordExceptionDisposition(process.getProcessNo(), order.getOrderNo(),
+            "RETURN_REFUND", "return://store/301/loan-reject-1", STORE, EMPLOYEE);
+        lifecycleService.recordExceptionDisposition(process.getProcessNo(), order.getOrderNo(),
+            "RETURN_REFUND", "return://store/301/loan-reject-1", STORE, EMPLOYEE);
+        assertEquals(1, count("mall_purchase_process_event where event_type='EXCEPTION_DISPOSITION'"));
+        assertThrows(ServiceException.class, () -> lifecycleService.recordExceptionDisposition(process.getProcessNo(),
+            order.getOrderNo(), "REOPEN", "x", STORE, EMPLOYEE));
+    }
+
+    @Test
+    void realSpringTransactionRollsBackOrderStockOutboxAndOnlyDispatchesAfterCommit() {
+        PurchaseProcessVo process = arrivedProcess();
+        var tx = new org.springframework.transaction.support.TransactionTemplate(
+            context.getBean(org.springframework.transaction.PlatformTransactionManager.class));
+        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(status -> {
+            orderService.create(process.getProcessNo(), orderBo("ORDER-ROLLBACK", "INSTALLMENT"));
+            throw new IllegalStateException("after order local work failed");
+        }));
+        assertEquals(0, count("mall_order"));
+        assertEquals(0, count("mall_order_item"));
+        assertEquals(0, count("mall_purchase_order_request"));
+        assertEquals(0, count("mall_purchase_outbox"));
+        assertEquals(10, stock());
+        assertEquals("AT_STORE", processMapper.selectById(process.getProcessId()).getCurrentStage());
+        Mockito.verify(creditService, Mockito.never()).createCreditDraft(Mockito.any());
+
+        var accepted = new com.folypay.credit.api.domain.RemoteCreditVersionVo();
+        accepted.setApplyNo("CA-TX-1");
+        accepted.setStatus("DRAFT");
+        when(creditService.createCreditDraft(Mockito.any())).thenReturn(accepted);
+        PurchaseOrderVo created = tx.execute(status -> {
+            PurchaseOrderVo result = orderService.create(process.getProcessNo(), orderBo("ORDER-COMMIT", "INSTALLMENT"));
+            Mockito.verify(creditService, Mockito.never()).createCreditDraft(Mockito.any());
+            return result;
+        });
+        assertNotNull(created);
+        Mockito.verify(creditService, Mockito.times(1)).createCreditDraft(Mockito.any());
+        assertEquals(1, count("mall_order"));
+        assertEquals(1, count("mall_purchase_outbox"));
+        assertEquals(9, stock());
+    }
+
+    @Test
+    void concurrentRealTransactionsLeaveOnlyOneOrderAndRollbackLoserStock() throws Exception {
+        PurchaseProcessVo process = arrivedProcess();
+        assertNotNull(org.springframework.test.util.AopTestUtils.getUltimateTargetObject(orderService));
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var ready = new java.util.concurrent.CountDownLatch(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        var errors = new java.util.concurrent.ConcurrentLinkedQueue<Throwable>();
+        try {
+            java.util.function.Supplier<Boolean> command = () -> {
+                try {
+                    orderService.create(process.getProcessNo(),
+                        orderBo(Thread.currentThread().getName().contains("A") ? "ORDER-CONCURRENT-A" : "ORDER-CONCURRENT-B", "FULL"));
+                    return true;
+                } catch (RuntimeException exception) {
+                    errors.add(exception);
+                    return false;
+                }
+            };
+            var f1 = pool.submit(() -> { ready.countDown(); start.await(); return command.get(); });
+            var f2 = pool.submit(() -> { ready.countDown(); start.await(); return command.get(); });
+            ready.await();
+            start.countDown();
+            int success = (f1.get() ? 1 : 0) + (f2.get() ? 1 : 0);
+            assertEquals(1, success, errors.toString());
+            assertEquals(1, count("mall_order"));
+            assertEquals(1, count("mall_purchase_order_request"));
+            assertEquals(9, stock());
+            assertEquals("IN_TRADE", processMapper.selectById(process.getProcessId()).getCurrentStage());
+            assertEquals(0, count("mall_purchase_outbox"));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void storeStatusMovesFromPendingThroughProcessingWaitingConfirmationToCompleted() {
+        PurchaseProcessVo process = arrivedProcess();
+        jdbc.update("update mall_purchase_process set visit_id=71 where process_id=?", process.getProcessId());
+        var statusService = new StorePurchaseStatusService(accessService, processMapper, orderMapper,
+            context.getBean(MallCollectionOrderMapper.class), context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class));
+        assertEquals("PROCESSING", statusService.status(process.getProcessNo()).get("code"));
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-STATUS", "FULL"));
+        assertEquals("PROCESSING", statusService.status(process.getProcessNo()).get("code"));
+        OfflineCollectionRegisterBo register = new OfflineCollectionRegisterBo();
+        register.setRequestId("COLLECT-STATUS");
+        register.setChannel("CASH");
+        register.setAmount(new BigDecimal("12000.00"));
+        register.setCurrency("MXN");
+        register.setEvidenceRef("receipt://store/301/status");
+        CollectionVo pending = collectionService.registerOffline(order.getOrderNo(), register);
+        assertEquals("WAITING_CUSTOMER", statusService.status(process.getProcessNo()).get("code"));
+        collectionService.decideCollection(order.getOrderNo(), pending.getCollectionId(),
+            decision("CONFIRM-STATUS", true, null));
+        assertEquals("PROCESSING", statusService.status(process.getProcessNo()).get("code"));
+        String pickup = orderMapper.selectById(order.getOrderId()).getPickupCode();
+        DeliveryVo delivery = fulfillmentService.register(order.getOrderNo(), deliveryBo(pickup, "DELIVERY-STATUS"));
+        assertEquals("WAITING_CUSTOMER", statusService.status(process.getProcessNo()).get("code"));
+        fulfillmentService.decide(order.getOrderNo(), delivery.getDeliveryId(),
+            decision("CONFIRM-DELIVERY-STATUS", true, null));
+        assertEquals("COMPLETED", statusService.status(process.getProcessNo()).get("code"));
+    }
+
+    @Test
+    void committedPendingOutboxSurvivesLostDispatcherAndRecoversSameCommandAfterRestart() {
+        PurchaseProcessVo process = arrivedProcess();
+        Object target = org.springframework.test.util.AopTestUtils.getTargetObject(orderService);
+        Object original = org.springframework.test.util.ReflectionTestUtils.getField(target, "outboxDispatcher");
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "outboxDispatcher", null);
+        PurchaseOrderVo order;
+        try {
+            // 模拟事务提交后、调用远程投递前进程退出：本地订单和 PENDING Outbox 已提交，但没有 afterCommit 投递。
+            order = orderService.create(process.getProcessNo(), orderBo("ORDER-CRASH", "INSTALLMENT"));
+            assertEquals(1, count("mall_order"));
+            assertEquals(1, count("mall_purchase_outbox where status='PENDING' and attempt_count=0"));
+            var pendingRow = context.getBean(MallPurchaseOutboxMapper.class).lambda()
+                .eq(MallPurchaseOutbox::getStatus, "PENDING").one();
+            assertEquals("PENDING", pendingRow.getStatus());
+            assertFalse(pendingRow.getNextRetryTime().isAfter(MallTime.now()));
+            assertEquals(9, stock());
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(target, "outboxDispatcher", original);
+        }
+        var accepted = new com.folypay.credit.api.domain.RemoteCreditVersionVo();
+        accepted.setApplyNo("CA-RECOVERED");
+        accepted.setStatus("DRAFT");
+        accepted.setMallOrderNo(order.getOrderNo());
+        accepted.setCustomerUserId(CUSTOMER);
+        accepted.setVersion(1);
+        when(creditService.createCreditDraft(Mockito.any())).thenReturn(accepted);
+        int recovered = context.getBean(PurchaseOutboxDispatcher.class).dispatchPending(100);
+        assertEquals(1, recovered);
+        assertEquals("CA-RECOVERED", orderMapper.selectById(order.getOrderId()).getCreditApplyNo());
+        assertEquals(1, count("mall_purchase_outbox where status='SUCCESS'"));
+        Mockito.verify(creditService, Mockito.times(1)).createCreditDraft(Mockito.any());
+        assertEquals(0, context.getBean(PurchaseOutboxDispatcher.class).dispatchPending(100));
+        assertEquals(1, count("mall_order"));
+        assertEquals(1, count("mall_purchase_outbox"));
+    }
+
+    @Test
+    void fullPhoneFlowFromScheduledPassToWonForOfflineAndMockOnline() {
+        var visitService = new StoreVisitService(context.getBean(MallPurchaseProperties.class), accessService,
+            processMapper, context.getBean(com.folypay.mall.purchase.mapper.MallVisitPassMapper.class),
+            context.getBean(com.folypay.mall.purchase.mapper.MallStoreVisitMapper.class),
+            context.getBean(com.folypay.mall.purchase.mapper.MallPurchaseProcessEventMapper.class));
+        for (String mode : List.of("OFFLINE", "ONLINE")) {
+            var create = new PurchaseProcessCreateBo();
+            create.setRequestId("PROCESS-E2E-" + mode);
+            create.setEntryType("APPOINTMENT_VISIT");
+            create.setTargetStoreId(STORE);
+            create.setTargetGoodsId(GOODS);
+            PurchaseProcessVo flow = processService.create(create);
+            com.folypay.mall.purchase.domain.vo.VisitPassVo pass = processService.generateVisitPass(flow.getProcessNo());
+            var verify = new com.folypay.mall.purchase.domain.bo.StoreVisitVerifyBo();
+            verify.setPassCode(pass.getPassCode());
+            verify.setRequestId("VERIFY-E2E-" + mode);
+            visitService.verify(flow.getProcessNo(), verify);
+            assertEquals("AT_STORE", processMapper.selectById(flow.getProcessId()).getCurrentStage());
+            PurchaseOrderVo order = orderService.create(flow.getProcessNo(), orderBo("ORDER-E2E-" + mode, "FULL"));
+            assertEquals(CUSTOMER, orderMapper.selectById(order.getOrderId()).getUserId());
+            if ("OFFLINE".equals(mode)) {
+                OfflineCollectionRegisterBo register = new OfflineCollectionRegisterBo();
+                register.setRequestId("COLLECT-E2E");
+                register.setChannel("CASH");
+                register.setAmount(new BigDecimal("12000.00"));
+                register.setCurrency("MXN");
+                register.setEvidenceRef("receipt://store/301/e2e-offline");
+                CollectionVo pending = collectionService.registerOffline(order.getOrderNo(), register);
+                collectionService.decideCollection(order.getOrderNo(), pending.getCollectionId(),
+                    decision("CONFIRM-E2E-OFFLINE", true, null));
+            } else {
+                var online = new com.folypay.mall.purchase.domain.bo.OnlineCollectionCreateBo();
+                online.setRequestId("ONLINE-E2E");
+                online.setChannel("CARD");
+                CollectionVo attempt = onlineCollectionService.create(order.getOrderNo(), online);
+                onlineCollectionService.mockSuccess(order.getOrderNo(), attempt.getCollectionId());
+            }
+            String pickupCode = orderMapper.selectById(order.getOrderId()).getPickupCode();
+            DeliveryVo delivery = fulfillmentService.register(order.getOrderNo(),
+                deliveryBo(pickupCode, "DELIVERY-E2E-" + mode));
+            fulfillmentService.decide(order.getOrderNo(), delivery.getDeliveryId(),
+                decision("CONFIRM-DELIVERY-E2E-" + mode, true, null));
+            assertEquals("WON", processMapper.selectById(flow.getProcessId()).getLifecycleStatus());
+            assertEquals("COMPLETED", orderMapper.selectById(order.getOrderId()).getStatus());
+            assertEquals(1, deliveryMapperCount(order.getOrderId(), "CONFIRMED"));
+            assertEquals(1, count("mall_collection_order where order_id=" + order.getOrderId() + " and status='SUCCESS'"));
+        }
+        assertEquals(8, stock());
+    }
+
+    private int deliveryMapperCount(Long orderId, String status) {
+        return Math.toIntExact(context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class)
+            .lambda().eq(com.folypay.mall.purchase.domain.MallOrderDelivery::getOrderId, orderId)
+            .eq(com.folypay.mall.purchase.domain.MallOrderDelivery::getStatus, status).count());
     }
 
     @Test
@@ -672,6 +1177,7 @@ class PurchaseOrderAndCollectionH2Test {
     }
 
     @Configuration(proxyBeanMethods = false)
+    @EnableTransactionManagement(proxyTargetClass = true)
     @MapperScan({"com.folypay.mall.purchase.mapper", "com.folypay.mall.mapper"})
     static class TestConfig {
 
@@ -853,6 +1359,16 @@ class PurchaseOrderAndCollectionH2Test {
                                                                 com.folypay.mall.purchase.gateway.MockMallCollectionGateway gateway) {
             return new PurchaseOnlineCollectionService(properties, orderMapper, collectionMapper, refundMapper,
                 lifecycleService, List.of(gateway));
+        }
+
+        @Bean
+        PurchaseOnlineRefundService onlineRefundService(MallOrderMapper orderMapper,
+                                                        MallCollectionOrderMapper collectionMapper,
+                                                        MallCollectionRefundMapper refundMapper,
+                                                        com.folypay.mall.store.service.StoreAccessService accessService,
+                                                        com.folypay.mall.purchase.gateway.MockMallCollectionGateway gateway) {
+            return new PurchaseOnlineRefundService(orderMapper, collectionMapper, refundMapper,
+                List.of(gateway), accessService);
         }
     }
 }

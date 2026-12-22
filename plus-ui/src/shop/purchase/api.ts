@@ -46,6 +46,10 @@ export function recoverOnlineCollection(orderNo: string, collectionId: string | 
   return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/${collectionId}/recover`, method: 'post', data: {} });
 }
 
+export function recoverOnlineRefund(orderNo: string, refundId: string | number): AxiosPromise<Refund> {
+  return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/refunds/${refundId}/recover`, method: 'post', data: {} });
+}
+
 export function getDeliveries(orderNo: string): AxiosPromise<Delivery[]> {
   return shopRequest({ url: `${base}/purchase-deliveries/orders/${encodeURIComponent(orderNo)}`, method: 'get' });
 }

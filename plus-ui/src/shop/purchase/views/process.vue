@@ -40,12 +40,9 @@
 
           <template v-if="order.payType === 'INSTALLMENT' && state.credit[order.orderNo]">
             <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep || '-'" :closable="false" />
-            <el-button v-if="state.credit[order.orderNo].offerId && !state.credit[order.orderNo].accepted" class="shop-tap" type="primary" @click="confirmOffer(order.orderNo)">
-              {{ t('shop.purchase.confirmOffer') }}
+            <el-button class="shop-tap" type="primary" @click="openCredit(order.orderNo)">
+              继续办理分期授信
             </el-button>
-            <p v-if="['IDENTITY','SUBMIT','SIGN','DOWN_PAYMENT'].includes(state.credit[order.orderNo].nextStep || '')">
-              {{ t('shop.purchase.creditNextHint') }}
-            </p>
           </template>
 
           <div v-for="item in state.deliveries[order.orderNo] || []" :key="item.deliveryId" class="purchase-process__row">
@@ -61,10 +58,12 @@
               <el-button class="shop-tap" type="primary" @click="confirmRefund(order.orderNo, item, true)">{{ t('shop.purchase.confirmRefund') }}</el-button>
               <el-button class="shop-tap" @click="confirmRefund(order.orderNo, item, false)">{{ t('shop.purchase.reject') }}</el-button>
             </template>
+            <el-button v-if="item.sourceType === 'ONLINE' && ['REGISTERED','PROCESSING','UNKNOWN'].includes(item.status)" class="shop-tap" @click="recoverRefund(order.orderNo, item)">{{ t('shop.purchase.refreshStatus') }}</el-button>
           </div>
         </section>
 
         <el-button class="shop-tap" plain :loading="loading" @click="load">{{ t('shop.purchase.refresh') }}</el-button>
+        <el-button class="shop-tap" plain @click="openInstallments">我的分期与还款</el-button>
       </template>
     </div>
   </div>
@@ -147,11 +146,23 @@ async function recoverOnline(orderNo: string, item: Collection) {
   await api.recoverOnlineCollection(orderNo, item.collectionId);
   await load();
 }
+async function recoverRefund(orderNo: string, item: Refund) {
+  await api.recoverOnlineRefund(orderNo, item.refundId);
+  await load();
+}
 async function confirmOffer(orderNo: string) {
   const credit = state.credit[orderNo];
   if (!credit?.offerId || !credit.latestVersion) return;
   await api.confirmCreditOffer(orderNo, { requestId: api.purchaseRequestId('offer'), offerId: credit.offerId, offerVersion: credit.latestVersion });
   await load();
+}
+
+function openCredit(orderNo: string) {
+  router.push({ name: 'ShopPurchaseCredit', params: { processNo: route.params.processNo as string, orderNo } });
+}
+
+function openInstallments() {
+  router.push({ name: 'ShopInstallments' });
 }
 
 onMounted(load);
@@ -164,4 +175,5 @@ onMounted(load);
 .purchase-process__code { font-size: 28px; font-weight: 700; letter-spacing: 1px; word-break: break-all; }
 .purchase-process__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .shop-tap { min-height: 44px; }
+.purchase-process :deep(.el-button--primary) { --el-button-bg-color: #2d4ea2; --el-button-border-color: #2d4ea2; --el-button-hover-bg-color: #243e82; --el-button-hover-border-color: #243e82; }
 </style>

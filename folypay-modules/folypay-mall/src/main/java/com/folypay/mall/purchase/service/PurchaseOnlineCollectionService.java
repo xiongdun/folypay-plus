@@ -174,8 +174,8 @@ public class PurchaseOnlineCollectionService {
                         current.getCollectionNo());
                 }
             } catch (DuplicateKeyException exception) {
-                pending(collectionId, CollectionStatusEnum.FAILED.getCode(), "DUPLICATE_SUCCESS_ATTEMPT",
-                    "同一订单出现第二笔渠道成功收款", MallTime.now());
+                pending(collectionId, CollectionStatusEnum.FAILED.getCode(), "同一订单出现第二笔渠道成功收款",
+                    "DUPLICATE_SUCCESS_ATTEMPT", MallTime.now());
                 lifecycleService.markException(current.getOrderId(), "DUPLICATE_COLLECTION_SUCCESS",
                     "ONLINE_COLLECTION_DUPLICATE", current.getCollectionNo());
             }

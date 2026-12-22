@@ -262,6 +262,44 @@ class PurchaseProcessH2IntegrationTest {
     }
 
     @Test
+    void anotherEmployeeCanTakeOverWithoutChangingCustomerAndOtherCustomerCannotRead() {
+        PurchaseProcessVo process = service.create(createBo("REQ-HANDOVER"));
+        VisitPassVo pass = service.generateVisitPass(process.getProcessNo());
+        when(accessService.require("store:visit:verify")).thenReturn(new StoreSession(55L, STORE, Set.of()));
+        visitService.verify(process.getProcessNo(), verifyBo(pass.getPassCode(), "VERIFY-HANDOVER"));
+        when(accessService.require("store:order:create")).thenReturn(new StoreSession(56L, STORE, Set.of()));
+        assertEquals(56L, visitService.takeOver(process.getProcessNo(), "HANDOVER-1"));
+        var current = processMapper().selectById(process.getProcessId());
+        assertEquals(CUSTOMER, current.getCustomerUserId());
+        assertEquals(56L, current.getCurrentEmployeeId());
+        assertEquals(55L, context.getBean(com.folypay.mall.purchase.mapper.MallStoreVisitMapper.class)
+            .selectById(current.getVisitId()).getEmployeeId());
+        assertEquals(1, count("mall_purchase_process_event where event_type='STAFF_HANDOVER'"));
+
+        doReturn(CUSTOMER + 1).when(service).currentUserId();
+        assertThrows(ServiceException.class, () -> service.getMine(process.getProcessNo()));
+        doReturn(CUSTOMER).when(service).currentUserId();
+        when(accessService.require("store:order:create")).thenReturn(new StoreSession(56L, 999L, Set.of()));
+        assertThrows(ServiceException.class, () -> visitService.takeOver(process.getProcessNo(), "HANDOVER-2"));
+    }
+
+    @Test
+    void featureSwitchBlocksNewFlowButKeepsExistingFlowReadableAndReversible() {
+        PurchaseProcessVo existing = service.create(createBo("REQ-SWITCH"));
+        service.generateVisitPass(existing.getProcessNo());
+        purchaseProperties.setEnabled(false);
+        try {
+            assertThrows(ServiceException.class, () -> service.create(createBo("REQ-SWITCH-BLOCKED")));
+            assertThrows(ServiceException.class, () -> service.generateVisitPass(existing.getProcessNo()));
+            assertEquals(existing.getProcessNo(), service.getMine(existing.getProcessNo()).getProcessNo());
+            assertEquals(1, count("mall_purchase_process where create_request_id like 'REQ-SWITCH%'"));
+        } finally {
+            purchaseProperties.setEnabled(true);
+        }
+        assertNotNull(service.generateVisitPass(existing.getProcessNo()).getPassCode());
+    }
+
+    @Test
     void databaseEnforcesProcessRequestAndSingleCollectionSuccess() {
         service.create(createBo("REQ-1"));
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(

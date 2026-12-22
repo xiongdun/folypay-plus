@@ -49,6 +49,8 @@
     "vxe-table": "4.23.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "^26.6.5",
     "@types/nprogress": "0.2.3",
     "@types/qrcode": "^1.5.6",

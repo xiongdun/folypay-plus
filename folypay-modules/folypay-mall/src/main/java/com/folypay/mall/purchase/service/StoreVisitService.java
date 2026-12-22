@@ -26,6 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import com.folypay.mall.core.MallTime;
 
 /**
  * 门店员工核验到店凭证。第一版只允许 STAFF_CODE。
@@ -156,6 +158,55 @@ public class StoreVisitService {
             return toVo(visit, process.getProcessNo());
         }
         return null;
+    }
+
+    /**
+     * 同门店另一名已授权员工接手已到店流程；只改经办员工，不改客户、到店事实或订单。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Long takeOver(String processNo, String requestId) {
+        if (!properties.isEnabled()) {
+            throw new ServiceException("线上线下成交流程暂未开放");
+        }
+        StoreSession session = accessService.require("store:order:create");
+        MallPurchaseProcess process = processMapper.lambda().eq(MallPurchaseProcess::getProcessNo, processNo).one();
+        if (process == null || !PurchaseLifecycleStatusEnum.ACTIVE.getCode().equals(process.getLifecycleStatus())
+            || process.getVisitId() == null || !session.storeId().equals(process.getArrivedStoreId())
+            || !List.of(PurchaseStageEnum.AT_STORE.getCode(), PurchaseStageEnum.IN_TRADE.getCode())
+                .contains(process.getCurrentStage())) {
+            throw new ServiceException("当前门店没有可接手的已到店流程");
+        }
+        if (session.employeeId().equals(process.getCurrentEmployeeId())) {
+            return session.employeeId();
+        }
+        LocalDateTime now = MallTime.now();
+        int updated = processMapper.update(null, Wrappers.<MallPurchaseProcess>lambdaUpdate()
+            .set(MallPurchaseProcess::getCurrentEmployeeId, session.employeeId())
+            .set(MallPurchaseProcess::getUpdateTime, now)
+            .setSql("version = version + 1")
+            .eq(MallPurchaseProcess::getProcessId, process.getProcessId())
+            .eq(MallPurchaseProcess::getVersion, process.getVersion())
+            .eq(MallPurchaseProcess::getLifecycleStatus, PurchaseLifecycleStatusEnum.ACTIVE.getCode()));
+        if (updated != 1) {
+            throw new ServiceException("流程状态已变化，请刷新后重试");
+        }
+        MallPurchaseProcessEvent event = new MallPurchaseProcessEvent();
+        event.setEventId(IdWorker.getId());
+        event.setProcessId(process.getProcessId());
+        event.setEventKey("STAFF_HANDOVER:" + requestId);
+        event.setEventType("STAFF_HANDOVER");
+        event.setFromStage(process.getCurrentStage());
+        event.setToStage(process.getCurrentStage());
+        event.setFromStatus(PurchaseLifecycleStatusEnum.ACTIVE.getCode());
+        event.setToStatus(PurchaseLifecycleStatusEnum.ACTIVE.getCode());
+        event.setActorType("EMPLOYEE");
+        event.setActorId(session.employeeId());
+        event.setEvidenceType("STAFF_HANDOVER");
+        event.setEvidenceId(requestId);
+        event.setOccurredAt(now);
+        event.setCreateTime(now);
+        eventMapper.insert(event);
+        return session.employeeId();
     }
 
     private StoreVisitVo toVo(MallStoreVisit visit, String processNo) {

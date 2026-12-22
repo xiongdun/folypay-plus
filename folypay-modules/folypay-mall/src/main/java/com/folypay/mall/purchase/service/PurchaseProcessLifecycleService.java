@@ -134,6 +134,30 @@ public class PurchaseProcessLifecycleService {
         }
     }
 
+    /**
+     * 已交付后的异常仅允许登记处置事实，不改变收款、交付、库存或合同。
+     */
+    public void recordExceptionDisposition(String processNo, String orderNo, String type, String evidenceRef,
+                                           Long staffStoreId, Long staffId) {
+        if (!List.of("TOP_UP", "RETURN_REFUND").contains(type) || evidenceRef == null || evidenceRef.isBlank()) {
+            throw new ServiceException("异常处置类型或凭证无效");
+        }
+        MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
+        MallPurchaseProcess process = processMapper.lambda().eq(MallPurchaseProcess::getProcessNo, processNo).one();
+        if (order == null || process == null || order.getPurchaseProcessId() == null
+            || !process.getProcessId().equals(order.getPurchaseProcessId())
+            || !staffStoreId.equals(order.getStoreId())
+            || !PurchaseLifecycleStatusEnum.ACTIVE.getCode().equals(process.getLifecycleStatus())
+            || !PurchaseStageEnum.EXCEPTION.getCode().equals(process.getCurrentStage())) {
+            throw new ServiceException("流程不在当前门店的异常待处理状态");
+        }
+        String digest = cn.hutool.crypto.digest.DigestUtil.sha256Hex(String.valueOf(order.getOrderId()) + "|" + type + "|" + evidenceRef);
+        event(process, "DISPOSITION:" + digest, "EXCEPTION_DISPOSITION",
+            PurchaseStageEnum.EXCEPTION.getCode(), PurchaseStageEnum.EXCEPTION.getCode(),
+            PurchaseLifecycleStatusEnum.ACTIVE.getCode(), PurchaseLifecycleStatusEnum.ACTIVE.getCode(),
+            "EMPLOYEE:" + (staffId == null ? "0" : staffId), type + ":" + evidenceRef, MallTime.now());
+    }
+
     private void markWon(MallOrder order, MallPurchaseProcess process, String trigger, String evidenceId) {
         LocalDateTime now = MallTime.now();
         int updated = processMapper.update(null, Wrappers.<MallPurchaseProcess>lambdaUpdate()
