@@ -17,6 +17,13 @@ import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
+import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
@@ -142,6 +149,41 @@ public class MallCreditService {
     public RemoteApplyResult getInstallmentIntake(String orderNo, String creditApplyNo,
                                                    Long customerId, String requestId) {
         return remoteCreditService.getInstallmentIntake(orderNo, creditApplyNo, customerId, requestId);
+    }
+
+    /** 创建版本化授信草稿；只保存资料，最终风控由正式提交触发。 */
+    public RemoteCreditVersionVo createCreditDraft(RemoteCreditDraftCreateBo request) {
+        return remoteCreditService.createCreditDraft(request);
+    }
+
+    /** 保存可编辑草稿的新版本，不覆盖已冻结版本。 */
+    public RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) {
+        return remoteCreditService.saveCreditDraft(request);
+    }
+
+    /** 正式提交并冻结一个版本，只对该版本启动最终风控。 */
+    public RemoteCreditVersionVo submitCreditVersion(RemoteCreditFormalSubmitBo request) {
+        return remoteCreditService.submitCreditVersion(request);
+    }
+
+    /** 按正式提交请求号恢复版本回执。 */
+    public RemoteCreditVersionVo getCreditVersionByRequest(String requestId, Long customerUserId, String mallOrderNo) {
+        return remoteCreditService.getCreditVersionByRequest(requestId, customerUserId, mallOrderNo);
+    }
+
+    /** 查询当前核准方案、客户确认、签署、合同和额度事实。 */
+    public RemoteCreditGrantStateVo getCreditGrantState(String mallOrderNo, Long customerUserId) {
+        return remoteCreditService.getCreditGrantState(mallOrderNo, customerUserId);
+    }
+
+    /** 客户本人确认当前核准方案版本。 */
+    public RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) {
+        return remoteCreditService.confirmCreditOffer(request);
+    }
+
+    /** 客户本人签署已确认的核准方案对应合同。 */
+    public RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) {
+        return remoteCreditService.signCreditOfferContract(request);
     }
 
     /**

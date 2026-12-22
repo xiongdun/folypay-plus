@@ -203,6 +203,11 @@ public class MallOrder extends BaseEntity {
     private LocalDateTime deliverTime;
 
     /**
+     * 线上线下销售流程ID(旧订单为空,不代表业务归属变更)
+     */
+    private Long purchaseProcessId;
+
+    /**
      * 最终放款成功/还款开始时间
      */
     private LocalDateTime repayStartTime;

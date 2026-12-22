@@ -32,6 +32,7 @@ const navigation = [
   { path: STORE_BASE_PATH, label: 'storeWorkbench.nav.overview' },
   { path: `${STORE_BASE_PATH}/orders`, label: 'storeWorkbench.nav.orders' },
   { path: `${STORE_BASE_PATH}/orders/new`, label: 'storeWorkbench.nav.create' },
+  { path: `${STORE_BASE_PATH}/purchase`, label: 'storeWorkbench.nav.purchase' },
   { path: `${STORE_BASE_PATH}/pickups`, label: 'storeWorkbench.nav.pickups' }
 ];
 

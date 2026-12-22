@@ -60,6 +60,9 @@ public class StoreDeliveryService {
     public StoreWorkbenchModels.DeliveryResponse confirm(String orderNo, StoreWorkbenchModels.DeliveryCommand command) {
         StoreSession session = accessService.require("store:delivery:create");
         MallOrder order = orderService.requireOrder(orderNo, session.storeId());
+        if (order.getPurchaseProcessId() != null) {
+            throw new ServiceException("流程订单请使用销售流程交付并等待客户确认");
+        }
         if (command == null || StringUtils.isBlank(command.getDeliveryRequestId())
             || command.getEvidenceVersion() == null || StringUtils.isBlank(command.getConfirmationToken())) {
             throw new ServiceException("交付请求号、证据版本和双确认凭证不能为空");

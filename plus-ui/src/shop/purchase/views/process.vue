@@ -1,0 +1,167 @@
+<template>
+  <div class="shop-page purchase-process">
+    <div class="shop-container purchase-process__container">
+      <h1>{{ t('shop.purchase.title') }}</h1>
+      <el-result v-if="!process" icon="warning" :title="t('shop.purchase.notFound')" />
+      <template v-else>
+        <section class="shop-card purchase-process__summary">
+          <p>{{ t('shop.purchase.processNo') }}: {{ process.processNo }}</p>
+          <el-tag>{{ stageLabel(process.currentStage) }}</el-tag>
+          <p v-if="progress">{{ t('shop.purchase.nextAction') }}: {{ progress.nextAction }}</p>
+          <p v-if="process.exceptionCode" role="alert">{{ process.exceptionCode }}</p>
+        </section>
+
+        <section v-if="pass" class="shop-card purchase-process__pass">
+          <h2>{{ t('shop.purchase.visitPass') }}</h2>
+          <p class="purchase-process__code">{{ pass.passCode }}</p>
+          <p>{{ t('shop.purchase.expires') }}: {{ formatDateTime(pass.expiresAt) }}</p>
+          <p>{{ t('shop.purchase.showStaff') }}</p>
+        </section>
+        <el-button v-if="process.currentStage === 'INTENT' && process.lifecycleStatus === 'ACTIVE'" class="shop-tap" type="primary" @click="newPass">
+          {{ pass ? t('shop.purchase.refreshPass') : t('shop.purchase.createPass') }}
+        </el-button>
+
+        <section v-for="order in orders" :key="order.orderId" class="shop-card purchase-process__order">
+          <h2>{{ t('shop.purchase.order') }} {{ order.orderNo }}</h2>
+          <p>{{ order.payType === 'FULL' ? t('shop.purchase.full') : t('shop.purchase.installment') }} · {{ formatPrice(Number(order.totalAmount)) }}</p>
+          <p>{{ t('shop.purchase.status') }}: {{ order.status }}</p>
+
+          <template v-if="order.payType === 'FULL'">
+            <div v-for="item in state.collections[order.orderNo] || []" :key="item.collectionId" class="purchase-process__row">
+              <span>{{ item.sourceType === 'OFFLINE' ? t('shop.purchase.offline') : t('shop.purchase.online') }} · {{ item.channel }} · {{ item.status }}</span>
+              <template v-if="item.sourceType === 'OFFLINE' && item.status === 'WAIT_CONFIRM'">
+                <el-button class="shop-tap" type="primary" @click="confirmCollection(order.orderNo, item, true)">{{ t('shop.purchase.confirmReceipt') }}</el-button>
+                <el-button class="shop-tap" @click="confirmCollection(order.orderNo, item, false)">{{ t('shop.purchase.reject') }}</el-button>
+              </template>
+              <el-button v-if="item.sourceType === 'ONLINE' && ['CREATED','WAIT_PAY','PROCESSING','UNKNOWN','RECOVERING'].includes(item.status)" class="shop-tap" @click="recoverOnline(order.orderNo, item)">{{ t('shop.purchase.refreshStatus') }}</el-button>
+            </div>
+            <el-button v-if="!hasSuccess(order.orderNo)" class="shop-tap" @click="startOnline(order.orderNo)">{{ t('shop.purchase.payOnline') }}</el-button>
+          </template>
+
+          <template v-if="order.payType === 'INSTALLMENT' && state.credit[order.orderNo]">
+            <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep || '-'" :closable="false" />
+            <el-button v-if="state.credit[order.orderNo].offerId && !state.credit[order.orderNo].accepted" class="shop-tap" type="primary" @click="confirmOffer(order.orderNo)">
+              {{ t('shop.purchase.confirmOffer') }}
+            </el-button>
+            <p v-if="['IDENTITY','SUBMIT','SIGN','DOWN_PAYMENT'].includes(state.credit[order.orderNo].nextStep || '')">
+              {{ t('shop.purchase.creditNextHint') }}
+            </p>
+          </template>
+
+          <div v-for="item in state.deliveries[order.orderNo] || []" :key="item.deliveryId" class="purchase-process__row">
+            <span>{{ t('shop.purchase.delivery') }} · {{ item.recipientName }} · {{ item.status }}</span>
+            <template v-if="item.status === 'WAIT_CUSTOMER_CONFIRM'">
+              <el-button class="shop-tap" type="primary" @click="confirmDelivery(order.orderNo, item, true)">{{ t('shop.purchase.confirmDelivery') }}</el-button>
+              <el-button class="shop-tap" @click="confirmDelivery(order.orderNo, item, false)">{{ t('shop.purchase.reject') }}</el-button>
+            </template>
+          </div>
+          <div v-for="item in state.refunds[order.orderNo] || []" :key="item.refundId" class="purchase-process__row">
+            <span>{{ t('shop.purchase.refund') }} · {{ formatPrice(Number(item.amount)) }} · {{ item.status }}</span>
+            <template v-if="item.status === 'REGISTERED'">
+              <el-button class="shop-tap" type="primary" @click="confirmRefund(order.orderNo, item, true)">{{ t('shop.purchase.confirmRefund') }}</el-button>
+              <el-button class="shop-tap" @click="confirmRefund(order.orderNo, item, false)">{{ t('shop.purchase.reject') }}</el-button>
+            </template>
+          </div>
+        </section>
+
+        <el-button class="shop-tap" plain :loading="loading" @click="load">{{ t('shop.purchase.refresh') }}</el-button>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n';
+import { ElMessage } from 'element-plus';
+import { formatPrice } from '@/shop/utils/format';
+import * as api from '../api';
+import type { Collection, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from '../types';
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const loading = ref(false);
+const process = ref<PurchaseProcess | null>(null);
+const pass = ref<VisitPass | null>(null);
+const progress = ref<PurchaseProgress | null>(null);
+const orders = ref<PurchaseOrder[]>([]);
+const state = reactive<{
+  collections: Record<string, Collection[]>;
+  deliveries: Record<string, Delivery[]>;
+  refunds: Record<string, Refund[]>;
+  credit: Record<string, CreditGrantState>;
+}>({ collections: {}, deliveries: {}, refunds: {}, credit: {} });
+
+const stageLabel = (stage: string) => t(`shop.purchase.stage.${stage}`);
+const formatDateTime = (value: string) => new Date(value).toLocaleString();
+const hasSuccess = (orderNo: string) => (state.collections[orderNo] || []).some(item => item.status === 'SUCCESS');
+
+async function load() {
+  loading.value = true;
+  try {
+    const no = route.params.processNo as string;
+    process.value = (await api.getPurchaseProcess(no)).data;
+    progress.value = (await api.getPurchaseProgress(no)).data;
+    orders.value = (await api.getProcessOrders(no)).data;
+    await Promise.all(orders.value.map(async order => {
+      state.collections[order.orderNo] = (await api.getCollections(order.orderNo)).data;
+      state.deliveries[order.orderNo] = (await api.getDeliveries(order.orderNo)).data;
+      state.refunds[order.orderNo] = (await api.getRefunds(order.orderNo)).data;
+      if (order.payType === 'INSTALLMENT' && order.creditApplyNo) {
+        const credit = (await api.getCreditGrantState(order.orderNo)).data;
+        if (credit) state.credit[order.orderNo] = credit;
+      }
+    }));
+  } catch {
+    ElMessage.error(t('shop.purchase.loadFailed'));
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function newPass() {
+  try {
+    pass.value = (await api.generateVisitPass(process.value!.processNo)).data;
+  } catch {
+    ElMessage.error(t('shop.purchase.operationFailed'));
+  }
+}
+async function confirmCollection(orderNo: string, item: Collection, confirmed: boolean) {
+  await api.decideCollection(orderNo, item.collectionId, { requestId: api.purchaseRequestId('collect'), confirmed, reason: confirmed ? undefined : 'customer-disputed' });
+  await load();
+}
+async function confirmDelivery(orderNo: string, item: Delivery, confirmed: boolean) {
+  await api.decideDelivery(orderNo, item.deliveryId, { requestId: api.purchaseRequestId('delivery'), confirmed, reason: confirmed ? undefined : 'customer-disputed' });
+  await load();
+}
+async function confirmRefund(orderNo: string, item: Refund, confirmed: boolean) {
+  await api.decideRefund(orderNo, item.refundId, { requestId: api.purchaseRequestId('refund'), confirmed, reason: confirmed ? undefined : 'customer-disputed' });
+  await load();
+}
+async function startOnline(orderNo: string) {
+  const res = await api.createOnlineCollection(orderNo, { requestId: api.purchaseRequestId('online'), channel: 'CARD' });
+  if (res.data?.status === 'WAIT_PAY') ElMessage.info(t('shop.purchase.followProvider'));
+  await load();
+}
+async function recoverOnline(orderNo: string, item: Collection) {
+  await api.recoverOnlineCollection(orderNo, item.collectionId);
+  await load();
+}
+async function confirmOffer(orderNo: string) {
+  const credit = state.credit[orderNo];
+  if (!credit?.offerId || !credit.latestVersion) return;
+  await api.confirmCreditOffer(orderNo, { requestId: api.purchaseRequestId('offer'), offerId: credit.offerId, offerVersion: credit.latestVersion });
+  await load();
+}
+
+onMounted(load);
+</script>
+
+<style lang="scss" scoped>
+.purchase-process { padding-top: 12px; }
+.purchase-process__container { display: grid; gap: 14px; }
+.purchase-process__summary, .purchase-process__pass, .purchase-process__order { display: grid; gap: 10px; padding: 16px; border-radius: 12px; }
+.purchase-process__code { font-size: 28px; font-weight: 700; letter-spacing: 1px; word-break: break-all; }
+.purchase-process__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.shop-tap { min-height: 44px; }
+</style>

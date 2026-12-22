@@ -1,6 +1,6 @@
 export default {
   brand: 'FolyPay 门店工作台',
-  nav: { overview: '概览', orders: '订单', create: '代客下单', pickups: '提车', label: '门店工作台导航' },
+  nav: { overview: '概览', orders: '订单', create: '代客下单', purchase: '到店成交', pickups: '提车', label: '门店工作台导航' },
   action: { login: '登录', logout: '退出', switchStore: '切换门店', refresh: '刷新', view: '查看', choose: '选择', confirm: '确认', cancel: '取消', back: '返回', save: '保存', next: '下一步', previous: '上一步', retry: '重试', recover: '查单恢复', revoke: '撤销二维码', regenerate: '重新出码', search: '查询', reset: '重置', submitOrder: '创建订单', upload: '选择图片', language: '语言' },
   auth: { title: '员工登录', username: '员工账号', password: '密码', selectTitle: '选择门店', selectHint: '只有选择有效门店后才会签发完整门店会话。', expired: '会话已过期，请重新登录。', revoked: '当前门店已停用或访问权限已撤销，请重新登录。', contextExpired: '选店上下文已过期，请重新登录。', noStores: '没有可用门店。', loginSuccess: '登录成功', switched: '请选择新门店' },
   overview: { title: '门店概览', total: '订单数', applications: '申请处理中', pickups: '待提车', processing: '交付处理中', delivered: '今日已交付', repaying: '还款中', serverTime: '服务端时间' },

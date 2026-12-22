@@ -34,8 +34,10 @@ import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditApplyService;
+import com.folypay.credit.service.IVersionedCreditGrantService;
 import com.folypay.credit.service.ILoanContractService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,6 +68,9 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     private final ILoanContractService loanContractService;
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
+
+    @Autowired(required = false)
+    private IVersionedCreditGrantService versionedCreditGrantService;
 
     private static final String CANCEL_ACTION_TYPE = "CANCEL_INSTALLMENT_CREDIT";
 
@@ -129,6 +134,9 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     @Transactional(rollbackFor = Exception.class)
     public void approve(CreditApplyBo bo) {
         CreditApply apply = requiredApply(bo.getApplyId());
+        if (versionedCreditGrantService != null && versionedCreditGrantService.handles(apply.getApplyId())) {
+            throw new ServiceException("版本化授信必须由客户接受方案并签署后生效，不能走旧人工授信生效");
+        }
         if (StringUtils.notEquals(GrantBizStatusEnum.APPLYING.getCode(), apply.getBizStatus())) {
             throw new ServiceException("当前申请状态不允许审批,状态:" + apply.getBizStatus());
         }
@@ -192,6 +200,9 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             .eq(CreditApply::getMallOrderNo, request.getMallOrderNo()).one();
         if (apply == null) {
             return cancelReceipt(request.getRequestId(), "授信申请不存在，无需取消", LocalDateTime.now());
+        }
+        if (versionedCreditGrantService != null && versionedCreditGrantService.handles(apply.getApplyId())) {
+            return versionedCreditGrantService.cancelGrant(apply, request);
         }
         if (StringUtils.isNotBlank(apply.getCancelRequestId())) {
             if (StringUtils.notEquals(request.getRequestId(), apply.getCancelRequestId())) {
@@ -268,6 +279,10 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     @Transactional(rollbackFor = Exception.class)
     public void applyRiskResult(Long applyId, RiskResult result) {
         CreditApply apply = requiredApply(applyId);
+        if (versionedCreditGrantService != null && versionedCreditGrantService.handles(applyId)) {
+            versionedCreditGrantService.applyRiskResult(applyId, result);
+            return;
+        }
         if (ProcessStatusEnum.CANCELED.getCode().equals(apply.getProcessStatus())
             || GrantBizStatusEnum.INVALID.getCode().equals(apply.getBizStatus())) {
             return;

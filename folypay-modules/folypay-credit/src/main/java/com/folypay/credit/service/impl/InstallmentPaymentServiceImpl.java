@@ -25,9 +25,11 @@ import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.IVersionedCreditGrantService;
 import com.folypay.credit.service.IInstallmentPaymentService;
 import com.folypay.credit.service.IPaymentApplicationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
@@ -53,6 +55,9 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
     private final CreditPaymentOrderMapper orderMapper;
     private final IBizStatusLogService bizStatusLogService;
 
+    @Autowired(required = false)
+    private IVersionedCreditGrantService versionedCreditGrantService;
+
     @Override
     public RemoteInstallmentPaymentVo start(RemoteInstallmentPaymentBo request) {
         if (request == null || StringUtils.isBlank(request.getPaymentType())
@@ -71,13 +76,13 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
 
     @Override
     public RemoteInstallmentPaymentVo get(String mallOrderNo, Long customerId, String paymentNo) {
-        CreditPaymentOrderVo order = owned(mallOrderNo, customerId, paymentNo);
+        CreditPaymentOrderVo order = owned(mallOrderNo, resolvePaymentCustomerId(mallOrderNo, customerId), paymentNo);
         return toRemote(order);
     }
 
     @Override
     public RemoteInstallmentPaymentVo recover(String mallOrderNo, Long customerId, String paymentNo) {
-        CreditPaymentOrderVo order = owned(mallOrderNo, customerId, paymentNo);
+        CreditPaymentOrderVo order = owned(mallOrderNo, resolvePaymentCustomerId(mallOrderNo, customerId), paymentNo);
         return toRemote(paymentApplicationService.recover(order.getPaymentOrderId()));
     }
 
@@ -88,9 +93,10 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         }
         String type = StringUtils.isBlank(paymentType) ? null
             : paymentType.trim().toUpperCase(java.util.Locale.ROOT);
+        Long paymentCustomerId = resolvePaymentCustomerId(mallOrderNo, customerId);
         return orderMapper.selectList(Wrappers.<CreditPaymentOrder>lambdaQuery()
                 .eq(CreditPaymentOrder::getMallOrderNo, mallOrderNo)
-                .eq(CreditPaymentOrder::getCustomerId, customerId)
+                .eq(CreditPaymentOrder::getCustomerId, paymentCustomerId)
                 .eq(type != null, CreditPaymentOrder::getPaymentType, type)
                 .orderByDesc(CreditPaymentOrder::getPaymentOrderId))
             .stream().map(this::toRemoteEntity).toList();
@@ -99,15 +105,24 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
     private PaymentCreateBo downPayment(RemoteInstallmentPaymentBo request) {
         CreditApply apply = creditApplyMapper.selectOne(Wrappers.<CreditApply>lambdaQuery()
             .eq(CreditApply::getMallOrderNo, request.getMallOrderNo())
-            .eq(CreditApply::getCustomerId, request.getCustomerId()));
+            .eq(CreditApply::getMallUserId, request.getCustomerId()));
+        if (apply == null) {
+            apply = creditApplyMapper.selectOne(Wrappers.<CreditApply>lambdaQuery()
+                .eq(CreditApply::getMallOrderNo, request.getMallOrderNo())
+                .eq(CreditApply::getCustomerId, request.getCustomerId()));
+        }
         if (apply == null) {
             throw new ServiceException("首付订单归属不匹配或授信进件不存在");
         }
+        Long creditCustomerId = apply.getCustomerId();
         CreditContract contract = creditContractMapper.selectOne(Wrappers.<CreditContract>lambdaQuery()
             .eq(CreditContract::getApplyId, apply.getApplyId()));
         if (contract == null || !"EFFECTIVE".equals(contract.getBizStatus())
-            || !Objects.equals(contract.getCustomerId(), request.getCustomerId())) {
+            || !Objects.equals(contract.getCustomerId(), creditCustomerId)) {
             throw new ServiceException("授信合同尚未生效,不能发起首付");
+        }
+        if (versionedCreditGrantService != null) {
+            versionedCreditGrantService.assertDownPaymentAllowed(apply, contract, request);
         }
         BigDecimal expected = apply.getDownPayment();
         String currency = StringUtils.blankToDefault(apply.getCurrency(), "MXN");
@@ -121,7 +136,7 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         payment.setBusinessRequestNo(request.getRequestId());
         payment.setBusinessNo(request.getMallOrderNo());
         payment.setBusinessId(apply.getApplyId());
-        payment.setCustomerId(request.getCustomerId());
+        payment.setCustomerId(creditCustomerId);
         payment.setCreditContractId(contract.getContractId());
         payment.setMallOrderNo(request.getMallOrderNo());
         payment.setAmount(request.getAmount().setScale(2, RoundingMode.UNNECESSARY));
@@ -235,6 +250,16 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
             throw new ServiceException("支付交易不存在或归属不匹配");
         }
         return order;
+    }
+
+    private Long resolvePaymentCustomerId(String mallOrderNo, Long callerCustomerId) {
+        if (StringUtils.isBlank(mallOrderNo) || callerCustomerId == null) {
+            return callerCustomerId;
+        }
+        CreditApply versioned = creditApplyMapper.selectOne(Wrappers.<CreditApply>lambdaQuery()
+            .eq(CreditApply::getMallOrderNo, mallOrderNo)
+            .eq(CreditApply::getMallUserId, callerCustomerId));
+        return versioned == null ? callerCustomerId : versioned.getCustomerId();
     }
 
     private RemoteInstallmentPaymentVo toRemote(CreditPaymentOrderVo source) {

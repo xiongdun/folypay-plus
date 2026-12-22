@@ -1,0 +1,215 @@
+package com.folypay.mall.purchase.service;
+
+import cn.hutool.crypto.digest.DigestUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.satoken.utils.LoginHelper;
+import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditVersionVo;
+import com.folypay.credit.api.domain.apply.ApplyHeader;
+import com.folypay.credit.api.domain.apply.ApplyInfo;
+import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
+import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.mall.config.properties.MallInstallmentProperties;
+import com.folypay.mall.config.properties.MallPurchaseProperties;
+import com.folypay.mall.core.MallTime;
+import com.folypay.mall.credit.MallCreditService;
+import com.folypay.mall.domain.MallGoods;
+import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.MallOrderItem;
+import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
+import com.folypay.mall.enums.PayTypeEnum;
+import com.folypay.mall.mapper.MallGoodsMapper;
+import com.folypay.mall.mapper.MallOrderItemMapper;
+import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.purchase.domain.bo.PurchaseCreditConfirmBo;
+import com.folypay.mall.purchase.domain.bo.PurchaseCreditSignBo;
+import com.folypay.mall.service.impl.InstallmentProfileValidator;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+
+/**
+ * 新成交流程的客户 H5 授信命令入口。只允许客户本人用自己的会话推进。
+ */
+@Service
+@RequiredArgsConstructor
+public class PurchaseCreditJourneyService {
+
+    private final MallPurchaseProperties purchaseProperties;
+    private final MallInstallmentProperties installmentProperties;
+    private final MallOrderMapper orderMapper;
+    private final MallOrderItemMapper itemMapper;
+    private final MallGoodsMapper goodsMapper;
+    private final MallCreditService mallCreditService;
+    private final InstallmentProfileValidator profileValidator;
+
+    /** 查询本人流程分期订单的版本化授信状态。 */
+    public RemoteCreditGrantStateVo state(String orderNo) {
+        MallOrder order = requireOwnedInstallment(orderNo);
+        return mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+    }
+
+    /**
+     * 保存完整可编辑草稿版本，不触发最终风控。
+     */
+    public RemoteCreditVersionVo saveDraft(String orderNo, AppInstallmentSubmitBo bo) {
+        MallOrder order = requireOwnedInstallment(orderNo);
+        RemoteApplyMessage application = prepare(order, bo);
+        RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        if (state == null || state.getLatestVersion() == null) {
+            throw new ServiceException("授信草稿尚未建立，请稍后重试");
+        }
+        RemoteCreditDraftSaveBo request = new RemoteCreditDraftSaveBo();
+        request.setRequestId(bo.getRequestId());
+        request.setCustomerUserId(order.getUserId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(order.getCreditApplyNo());
+        request.setVersion(state.getLatestVersion());
+        request.setApplication(application);
+        return mallCreditService.saveCreditDraft(request);
+    }
+
+    /**
+     * 保存最新正式资料并冻结为该请求对应版本，之后只对该版本启动最终风控。
+     */
+    public RemoteCreditVersionVo submit(String orderNo, AppInstallmentSubmitBo bo) {
+        MallOrder order = requireOwnedInstallment(orderNo);
+        RemoteCreditVersionVo recovered = mallCreditService.getCreditVersionByRequest(bo.getRequestId(),
+            order.getUserId(), order.getOrderNo());
+        if (recovered != null) {
+            return recovered;
+        }
+        RemoteApplyMessage application = prepare(order, bo);
+        RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        if (state == null || state.getLatestVersion() == null) {
+            throw new ServiceException("授信草稿尚未建立，请稍后重试");
+        }
+        if (!"DRAFT".equals(state.getLatestVersionStatus())) {
+            throw new ServiceException("当前授信版本不是可正式提交的草稿");
+        }
+        RemoteCreditDraftSaveBo save = new RemoteCreditDraftSaveBo();
+        save.setRequestId("S:" + DigestUtil.sha256Hex(bo.getRequestId()).substring(0, 40));
+        save.setCustomerUserId(order.getUserId());
+        save.setMallOrderNo(order.getOrderNo());
+        save.setCreditApplyNo(order.getCreditApplyNo());
+        save.setVersion(state.getLatestVersion());
+        save.setApplication(application);
+        RemoteCreditVersionVo saved = mallCreditService.saveCreditDraft(save);
+        if (saved == null || saved.getVersion() == null) {
+            throw new ServiceException("授信草稿保存结果不完整");
+        }
+        RemoteCreditFormalSubmitBo submit = new RemoteCreditFormalSubmitBo();
+        submit.setRequestId(bo.getRequestId());
+        submit.setCustomerUserId(order.getUserId());
+        submit.setMallOrderNo(order.getOrderNo());
+        submit.setCreditApplyNo(order.getCreditApplyNo());
+        submit.setVersion(saved.getVersion());
+        submit.setApplication(application);
+        return mallCreditService.submitCreditVersion(submit);
+    }
+
+    /** 客户本人确认当前有效核准方案版本。 */
+    public RemoteCreditActionVo confirmOffer(String orderNo, PurchaseCreditConfirmBo bo) {
+        MallOrder order = requireOwnedInstallment(orderNo);
+        RemoteCreditOfferConfirmBo request = new RemoteCreditOfferConfirmBo();
+        request.setRequestId(bo.getRequestId());
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(order.getUserId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(order.getCreditApplyNo());
+        request.setOfferId(bo.getOfferId());
+        request.setOfferVersion(bo.getOfferVersion());
+        return mallCreditService.confirmCreditOffer(request);
+    }
+
+    /** 客户本人签署当前方案对应合同，成功后同步真实合同引用。 */
+    public RemoteCreditActionVo signOffer(String orderNo, PurchaseCreditSignBo bo) {
+        MallOrder order = requireOwnedInstallment(orderNo);
+        RemoteCreditOfferSignBo request = new RemoteCreditOfferSignBo();
+        request.setRequestId(bo.getRequestId());
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(order.getUserId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(order.getCreditApplyNo());
+        request.setOfferId(bo.getOfferId());
+        request.setOfferVersion(bo.getOfferVersion());
+        request.setContractId(bo.getContractId());
+        request.setContractVersion(bo.getContractVersion());
+        request.setEvidenceResourceRef(bo.getEvidenceResourceRef());
+        request.setEvidenceSha256(bo.getEvidenceSha256());
+        RemoteCreditActionVo result = mallCreditService.signCreditOfferContract(request);
+        RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        if (state != null && Boolean.TRUE.equals(state.getContractEffective())
+            && StringUtils.isNotBlank(state.getContractNo())) {
+            orderMapper.update(null, Wrappers.<MallOrder>lambdaUpdate()
+                .set(MallOrder::getCreditContractNo, state.getContractNo())
+                .set(com.folypay.mall.domain.MallOrder::getCreditApplyNo, state.getApplyNo())
+                .eq(MallOrder::getOrderId, order.getOrderId()));
+        }
+        return result;
+    }
+
+    private RemoteApplyMessage prepare(MallOrder order, AppInstallmentSubmitBo bo) {
+        if (bo == null || StringUtils.isBlank(bo.getRequestId()) || bo.getApplication() == null
+            || bo.getApplication().getHeader() == null || bo.getApplication().getApplyInfo() == null) {
+            throw new ServiceException("正式资料请求不完整");
+        }
+        RemoteApplyMessage message = bo.getApplication();
+        profileValidator.validate(message);
+        ApplyHeader header = message.getHeader();
+        header.setSeqNo(bo.getRequestId());
+        header.setPartnerReqNo(order.getOrderNo());
+        header.setChannel("MALL_H5");
+        header.setTimestamp(MallTime.now());
+        header.setSign(null);
+        ApplyInfo apply = message.getApplyInfo();
+        apply.setProductId(requiredProductId());
+        apply.setApplyAmount(order.getInstallmentAmount());
+        apply.setCurrency(order.getCurrency());
+        apply.setApplyTerm(order.getInstallmentTerm());
+        apply.setPurpose(StringUtils.blankToDefault(apply.getPurpose(), "分期购买"));
+        apply.setDownPayment(order.getDownPayment());
+        apply.setGoodsPrice(order.getTotalAmount());
+        apply.setMallOrderNo(order.getOrderNo());
+        MallOrderItem item = itemMapper.lambda().eq(MallOrderItem::getOrderId, order.getOrderId())
+            .orderByAsc(MallOrderItem::getOrderItemId).last("limit 1").one();
+        if (item != null) {
+            apply.setGoodsId(item.getGoodsId());
+            MallGoods goods = goodsMapper.selectById(item.getGoodsId());
+            apply.setGoodsName(StringUtils.isNotBlank(item.getGoodsNameEs()) ? item.getGoodsNameEs()
+                : goods == null ? null : goods.getNameEs());
+        }
+        return message;
+    }
+
+    private MallOrder requireOwnedInstallment(String orderNo) {
+        Long customerId = currentUserId();
+        MallOrder order = StringUtils.isBlank(orderNo) ? null
+            : orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
+        if (order == null || !customerId.equals(order.getUserId()) || order.getPurchaseProcessId() == null
+            || !PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
+            || StringUtils.isBlank(order.getCreditApplyNo())) {
+            throw new ServiceException("订单不存在或授信草稿尚未建立");
+        }
+        return order;
+    }
+
+    private Long requiredProductId() {
+        Long productId = installmentProperties.getProductId();
+        if (productId == null || productId <= 0) {
+            throw new ServiceException("未配置有效的分期授信产品ID");
+        }
+        return productId;
+    }
+
+    Long currentUserId() {
+        return LoginHelper.getUserId();
+    }
+}

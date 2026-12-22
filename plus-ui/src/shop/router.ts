@@ -79,6 +79,18 @@ export const shopRoutes: RouteRecordRaw[] = [
         meta: { requiresAuth: true }
       },
       {
+        path: 'purchase/:processNo',
+        name: 'ShopPurchaseProcess',
+        component: () => import('@/shop/purchase/views/process.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
+        path: 'purchase/:processNo/credit/:orderNo',
+        name: 'ShopPurchaseCredit',
+        component: () => import('@/shop/purchase/views/credit.vue'),
+        meta: { requiresAuth: true }
+      },
+      {
         path: 'account',
         name: 'ShopAccount',
         component: () => import('@/shop/views/account.vue'),

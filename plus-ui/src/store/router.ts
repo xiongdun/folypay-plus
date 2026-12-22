@@ -32,6 +32,7 @@ export const storeRoutes: RouteRecordRaw[] = [
       { path: '', name: 'StoreOverview', component: () => import('@/store/views/overview.vue'), meta: { requiresStoreAuth: true } },
       { path: 'orders', name: 'StoreOrders', component: () => import('@/store/views/orders.vue'), meta: { requiresStoreAuth: true } },
       { path: 'orders/new', name: 'StoreOrderCreate', component: () => import('@/store/views/order-create.vue'), meta: { requiresStoreAuth: true } },
+      { path: 'purchase', name: 'StorePurchase', component: () => import('@/store/views/purchase.vue'), meta: { requiresStoreAuth: true } },
       { path: 'pickups', name: 'StorePickups', component: () => import('@/store/views/pickups.vue'), meta: { requiresStoreAuth: true } },
       {
         path: 'orders/:orderNo',

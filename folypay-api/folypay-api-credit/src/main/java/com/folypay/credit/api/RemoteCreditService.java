@@ -2,6 +2,10 @@ package com.folypay.credit.api;
 
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.api.domain.RemoteContractContentVo;
 import com.folypay.credit.api.domain.RemoteCreditLine;
@@ -16,6 +20,9 @@ import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
@@ -99,6 +106,80 @@ public interface RemoteCreditService {
      * @return 当前用信状态；不存在时返回 NOT_FOUND
      */
     RemoteLoanApplyVo getLoanApply(String mallOrderNo, String loanRequestId);
+
+    /**
+     * 为商城订单创建版本化授信草稿。只保存资料，不触发最终风控。
+     *
+     * @param request 商城客户账户、订单与初始申请资料
+     * @return 申请号、首版版本号和内部客户ID
+     */
+    default RemoteCreditVersionVo createCreditDraft(RemoteCreditDraftCreateBo request) {
+        throw new UnsupportedOperationException("Versioned credit draft is not implemented");
+    }
+
+    /**
+     * 保存新的可编辑草稿版本，不覆盖正式冻结版本，不触发最终风控。
+     *
+     * @param request 商城客户、订单、申请号与新版资料
+     * @return 新草稿版本回执
+     */
+    default RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) {
+        throw new UnsupportedOperationException("Versioned credit draft save is not implemented");
+    }
+
+    /**
+     * 正式提交指定草稿版本并冻结；只对当前有效版本启动最终风控。
+     *
+     * @param request 正式请求号、版本、归属和完整资料
+     * @return 冻结受理回执；同请求同内容可幂等恢复
+     */
+    default RemoteCreditVersionVo submitCreditVersion(RemoteCreditFormalSubmitBo request) {
+        throw new UnsupportedOperationException("Versioned credit formal submit is not implemented");
+    }
+
+    /**
+     * 按正式请求号恢复版本化授信提交结果，不重新提交或重新决策。
+     *
+     * @param requestId 正式提交请求号
+     * @param customerUserId 商城登录客户账户ID
+     * @param mallOrderNo 商城订单号
+     * @return 原版本回执；不存在时返回 null
+     */
+    default RemoteCreditVersionVo getCreditVersionByRequest(String requestId, Long customerUserId,
+                                                            String mallOrderNo) {
+        throw new UnsupportedOperationException("Versioned credit version query is not implemented");
+    }
+
+    /**
+     * 查询当前核准方案、版本、客户确认、签署、合同及额度状态。
+     *
+     * @param mallOrderNo 商城订单号
+     * @param customerUserId 商城登录客户账户ID
+     * @return 当前只读状态；申请不存在时返回 null
+     */
+    default RemoteCreditGrantStateVo getCreditGrantState(String mallOrderNo, Long customerUserId) {
+        throw new UnsupportedOperationException("Versioned credit grant state is not implemented");
+    }
+
+    /**
+     * 客户本人确认当前有效核准方案版本。
+     *
+     * @param request 客户会话归属的商城账户、申请、方案和版本
+     * @return 确认回执；重复或并发相同结果幂等
+     */
+    default RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) {
+        throw new UnsupportedOperationException("Versioned credit offer confirmation is not implemented");
+    }
+
+    /**
+     * 客户本人签署已确认方案对应合同；签署成功后合同生效并激活额度。
+     *
+     * @param request 客户归属、方案版本、合同版本和受控签署证据
+     * @return 生效回执；重复签署返回原生效结果
+     */
+    default RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) {
+        throw new UnsupportedOperationException("Versioned credit offer signing is not implemented");
+    }
 
     /** 按既有申请幂等补全正式资料，不创建第二份客户、申请或风险请求。 */
     default RemoteApplyResult submitInstallmentIntake(RemoteInstallmentIntakeBo request) {

@@ -25,6 +25,7 @@ import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.service.IMallOrderService;
 import com.folypay.common.satoken.utils.LoginHelper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Service
 public class MallOrderServiceImpl implements IMallOrderService {
+
+    @Autowired(required = false)
+    private com.folypay.mall.purchase.service.PurchaseProcessLifecycleService purchaseProcessLifecycleService;
 
     /**
      * 取消方:后台
@@ -110,6 +114,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
     @Override
     public Boolean complete(Long orderId) {
         MallOrder order = requireUnpaid(orderId);
+        if (order.getPurchaseProcessId() != null) {
+            throw new ServiceException("流程订单需按收款和交付事实完成，不能直接标记完成");
+        }
         order.setStatus(OrderStatusEnum.COMPLETED.getCode());
         order.setFinishTime(MallTime.now());
         return orderMapper.updateById(order) > 0;
@@ -124,6 +131,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
     @Override
     public Boolean deliver(Long orderId) {
         MallOrder order = requireOrder(orderId);
+        if (order.getPurchaseProcessId() != null) {
+            throw new ServiceException("流程订单请使用销售流程交付入口");
+        }
         if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
             return true;
         }
@@ -246,8 +256,16 @@ public class MallOrderServiceImpl implements IMallOrderService {
             return;
         }
         if (result.getCustomerId() != null && !Objects.equals(result.getCustomerId(), order.getUserId())) {
-            log.warn("首付结果客户归属不一致,orderNo={}", result.getOrderNo());
-            return;
+            boolean versionedOwnerMatched = false;
+            if (order.getPurchaseProcessId() != null) {
+                var creditState = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+                versionedOwnerMatched = creditState != null
+                    && Objects.equals(result.getCustomerId(), creditState.getCreditCustomerId());
+            }
+            if (!versionedOwnerMatched) {
+                log.warn("首付结果客户归属不一致,orderNo={}", result.getOrderNo());
+                return;
+            }
         }
         String current = StringUtils.blankToDefault(order.getDownPaymentStatus(), "NOT_STARTED");
         String incoming = StringUtils.blankToDefault(result.getResult(), "UNKNOWN").toUpperCase(java.util.Locale.ROOT);
@@ -389,6 +407,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
 
     private Boolean doCancel(Long orderId, String cancelBy, String cancelReason) {
         MallOrder order = requireOrder(orderId);
+        if (order.getPurchaseProcessId() != null) {
+            throw new ServiceException("流程订单请使用销售流程取消入口");
+        }
         if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
             registerCreditCancel(order);
             return true;
@@ -456,6 +477,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
                 : result != null && "REJECTED".equals(result.getStatus()) ? "REJECTED" : "PENDING";
             if (!"PENDING".equals(nextStatus)) {
                 markCreditCancelStatus(order, nextStatus);
+            }
+            if ("SUCCESS".equals(nextStatus) && purchaseProcessLifecycleService != null) {
+                purchaseProcessLifecycleService.resumeAfterClosedAttempt(order.getOrderId());
             }
             return "SUCCESS".equals(nextStatus);
         } catch (RuntimeException exception) {
@@ -525,7 +549,7 @@ public class MallOrderServiceImpl implements IMallOrderService {
      * @param quantity 购买数量
      * @return 是否扣减成功
      */
-    boolean deductStock(Long goodsId, int quantity) {
+    public boolean deductStock(Long goodsId, int quantity) {
         return goodsMapper.lambda()
             .setDecrBy(true, MallGoods::getStockQuantity, quantity)
             .eq(MallGoods::getGoodsId, goodsId)
@@ -538,7 +562,7 @@ public class MallOrderServiceImpl implements IMallOrderService {
      *
      * @param orderId 订单ID
      */
-    void restoreStock(Long orderId) {
+    public void restoreStock(Long orderId) {
         List<MallOrderItem> items = orderItemMapper.selectList(QueryBuilder.lambda(MallOrderItem.class)
             .eq(true, MallOrderItem::getOrderId, orderId)
             .build());

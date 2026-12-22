@@ -90,6 +90,10 @@ class FoalChannelMigrationH2Test {
             if (Files.exists(candidate)) {
                 return candidate;
             }
+            candidate = current.resolve("script/sql/legacy").resolve(directory).resolve(name);
+            if (Files.exists(candidate)) {
+                return candidate;
+            }
             current = current.getParent();
         }
         throw new IllegalStateException("FOAL migration script not found: " + name);

@@ -49,6 +49,8 @@ DROP TABLE IF EXISTS `credit_customer_address`;
 DROP TABLE IF EXISTS `credit_customer`;
 DROP TABLE IF EXISTS `credit_contract`;
 DROP TABLE IF EXISTS `credit_apply_payload`;
+DROP TABLE IF EXISTS `credit_approved_offer`;
+DROP TABLE IF EXISTS `credit_apply_version`;
 DROP TABLE IF EXISTS `credit_apply`;
 DROP TABLE IF EXISTS `credit_admin_review`;
 DROP TABLE IF EXISTS `credit_admin_command`;
@@ -209,6 +211,8 @@ CREATE TABLE `credit_apply` (
   `apply_id` BIGINT NOT NULL COMMENT '授信申请ID',
   `apply_no` VARCHAR(64) DEFAULT '' COMMENT '授信申请编号',
   `customer_id` BIGINT NOT NULL COMMENT '客户ID',
+  `mall_user_id` BIGINT DEFAULT NULL COMMENT '商城登录客户账户ID(仅新版本化流程写入)',
+  `versioned_business_key` VARCHAR(64) DEFAULT NULL COMMENT '版本化申请的商城订单稳定键(仅新流程写入)',
   `product_id` BIGINT NOT NULL COMMENT '产品ID',
   `apply_amount` DECIMAL(18,2) DEFAULT 0.00 COMMENT '申请额度',
   `currency` CHAR(3) DEFAULT 'MXN' COMMENT '币种',
@@ -257,7 +261,8 @@ CREATE TABLE `credit_apply` (
   KEY `idx_credit_apply_partner_req` (`partner_req_no`),
   KEY `idx_credit_apply_product` (`product_id`),
   KEY `idx_credit_apply_risk_decision` (`risk_decision_id`),
-  KEY `idx_credit_apply_risk_recovery` (`biz_status`, `process_status`, `apply_no`)
+  KEY `idx_credit_apply_risk_recovery` (`biz_status`, `process_status`, `apply_no`),
+  UNIQUE KEY `uk_credit_apply_version_key` (`versioned_business_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='授信申请表';
 CREATE TABLE `credit_apply_payload` (
   `id` BIGINT NOT NULL COMMENT '主键',
@@ -278,6 +283,77 @@ CREATE TABLE `credit_apply_payload` (
   KEY `idx_credit_apply_payload_apply` (`apply_id`),
   UNIQUE KEY `uk_credit_apply_payload_seq` (`seq_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='进件原始报文快照表';
+CREATE TABLE `credit_apply_version` (
+  `version_id` BIGINT NOT NULL COMMENT '申请版本ID',
+  `apply_id` BIGINT NOT NULL COMMENT '授信申请ID',
+  `version_no` INT NOT NULL COMMENT '版本序号',
+  `status` VARCHAR(32) NOT NULL COMMENT 'DRAFT/FROZEN/OFFERED/REJECTED/BLOCKED/SUPERSEDED/CONFIRMED/SIGNED',
+  `request_id` VARCHAR(128) NOT NULL COMMENT '最近草稿创建/保存请求号',
+  `request_hash` CHAR(64) NOT NULL COMMENT '草稿请求归属与报文SHA-256',
+  `payload_data` LONGTEXT NOT NULL COMMENT '最近草稿或冻结正式报文JSON',
+  `payload_hash` CHAR(64) NOT NULL COMMENT '当前报文SHA-256',
+  `frozen_request_id` VARCHAR(128) DEFAULT NULL COMMENT '正式提交请求号',
+  `frozen_request_hash` CHAR(64) DEFAULT NULL COMMENT '正式提交请求归属与冻结内容SHA-256',
+  `frozen_at` DATETIME(6) DEFAULT NULL COMMENT '正式冻结时间',
+  `risk_request_id` VARCHAR(128) DEFAULT NULL COMMENT '该版本专属最终风控请求号',
+  `risk_decision_id` BIGINT DEFAULT NULL COMMENT '该版本最终风险决策ID',
+  `risk_process_status` VARCHAR(32) DEFAULT NULL COMMENT '该版本风险流程状态',
+  `risk_result` VARCHAR(32) DEFAULT NULL COMMENT '该版本风险业务结果',
+  `risk_final_flag` CHAR(1) NOT NULL DEFAULT 'N' COMMENT '该版本是否最终结论(Y/N)',
+  `risk_reason_summary` VARCHAR(1000) DEFAULT NULL COMMENT '该版本必要风险原因或产品约束摘要',
+  `risk_suggest_amount` DECIMAL(18,2) DEFAULT NULL COMMENT '该版本风险建议额度',
+  `risk_suggest_term` INT DEFAULT NULL COMMENT '该版本风险建议期数',
+  `risk_suggest_rate` DECIMAL(10,6) DEFAULT NULL COMMENT '该版本风险建议利率',
+  `create_dept` BIGINT DEFAULT NULL COMMENT '创建部门',
+  `create_by` BIGINT DEFAULT NULL COMMENT '创建者',
+  `create_time` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  `update_by` BIGINT DEFAULT NULL COMMENT '更新者',
+  `update_time` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '更新时间',
+  PRIMARY KEY (`version_id`),
+  UNIQUE KEY `uk_credit_apply_version_request` (`request_id`),
+  UNIQUE KEY `uk_credit_apply_version_no` (`apply_id`, `version_no`),
+  UNIQUE KEY `uk_credit_apply_version_frozen` (`frozen_request_id`),
+  UNIQUE KEY `uk_credit_apply_version_risk` (`risk_request_id`),
+  KEY `idx_credit_apply_version_apply` (`apply_id`, `version_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='授信申请可编辑草稿、冻结正式版本及版本专属决定';
+CREATE TABLE `credit_approved_offer` (
+  `offer_id` BIGINT NOT NULL COMMENT '核准方案ID',
+  `offer_no` VARCHAR(64) NOT NULL COMMENT '核准方案编号',
+  `apply_id` BIGINT NOT NULL COMMENT '授信申请ID',
+  `version_id` BIGINT NOT NULL COMMENT '来源正式申请版本ID',
+  `version_no` INT NOT NULL COMMENT '来源申请版本序号',
+  `offer_version` INT NOT NULL COMMENT '方案版本',
+  `customer_id` BIGINT NOT NULL COMMENT 'credit内部自然人客户ID',
+  `product_id` BIGINT NOT NULL COMMENT '授信产品ID',
+  `mall_order_no` VARCHAR(64) NOT NULL COMMENT '商城订单编号',
+  `approved_amount` DECIMAL(18,2) NOT NULL COMMENT '核准额度',
+  `term` INT NOT NULL COMMENT '核准期数',
+  `interest_rate` DECIMAL(10,6) NOT NULL COMMENT '核准年利率',
+  `fee_amount` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT '总手续费',
+  `tax_amount` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT '总税费',
+  `total_amount` DECIMAL(18,2) NOT NULL COMMENT '总应还预览金额',
+  `currency` VARCHAR(8) NOT NULL COMMENT '币种',
+  `repayment_preview_json` LONGTEXT DEFAULT NULL COMMENT '还款预览JSON，不写实际还款计划',
+  `status` VARCHAR(24) NOT NULL COMMENT 'ACTIVE/CONFIRMED/SIGNED/EXPIRED/REPLACED/CANCELLED',
+  `valid_until` DATETIME(6) NOT NULL COMMENT '方案有效期',
+  `accepted_request_id` VARCHAR(128) DEFAULT NULL COMMENT '客户确认请求号',
+  `accepted_at` DATETIME(6) DEFAULT NULL COMMENT '客户确认时间',
+  `signed_request_id` VARCHAR(128) DEFAULT NULL COMMENT '客户签署请求号',
+  `signed_at` DATETIME(6) DEFAULT NULL COMMENT '客户签署时间',
+  `contract_id` BIGINT NOT NULL COMMENT '待签/生效授信合同ID',
+  `contract_version` INT NOT NULL COMMENT '合同版本',
+  `replaced_at` DATETIME(6) DEFAULT NULL COMMENT '被替换或取消时间',
+  `create_dept` BIGINT DEFAULT NULL COMMENT '创建部门',
+  `create_by` BIGINT DEFAULT NULL COMMENT '创建者',
+  `create_time` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  `update_by` BIGINT DEFAULT NULL COMMENT '更新者',
+  `update_time` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '更新时间',
+  PRIMARY KEY (`offer_id`),
+  UNIQUE KEY `uk_credit_approved_offer_no` (`offer_no`),
+  UNIQUE KEY `uk_credit_approved_offer_version` (`apply_id`, `offer_version`),
+  KEY `idx_credit_approved_offer_status` (`apply_id`, `status`, `valid_until`),
+  KEY `idx_credit_approved_offer_contract` (`contract_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='版本化核准方案、客户确认、签署及合同额度激活依据';
 CREATE TABLE `credit_contract` (
   `contract_id` BIGINT NOT NULL COMMENT '授信合同ID(credit_contract_id)',
   `contract_no` VARCHAR(64) DEFAULT '' COMMENT '授信合同编号',

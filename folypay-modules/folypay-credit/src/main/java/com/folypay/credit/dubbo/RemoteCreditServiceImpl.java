@@ -5,6 +5,10 @@ import org.apache.dubbo.config.annotation.DubboService;
 import com.folypay.credit.api.RemoteCreditService;
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.api.domain.RemoteContractContentVo;
 import com.folypay.credit.api.domain.RemoteCreditLine;
@@ -22,6 +26,9 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
+import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
@@ -34,6 +41,7 @@ import com.folypay.credit.service.ICreditRiskActionService;
 import com.folypay.credit.service.IIdentityVerificationService;
 import com.folypay.credit.service.IInstallmentJourneyService;
 import com.folypay.credit.service.IInstallmentPaymentService;
+import com.folypay.credit.service.IVersionedCreditGrantService;
 import com.folypay.credit.service.ILoanApplyService;
 import com.folypay.credit.service.ILoanContractService;
 import org.springframework.beans.BeanUtils;
@@ -62,6 +70,9 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
 
     @Autowired(required = false)
     private IInstallmentPaymentService installmentPaymentService;
+
+    @Autowired(required = false)
+    private IVersionedCreditGrantService versionedCreditGrantService;
 
     /**
      * ping
@@ -142,6 +153,42 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     @Override
     public RemoteLoanApplyVo getLoanApply(String mallOrderNo, String loanRequestId) {
         return loanApplyService.getLoanApply(mallOrderNo, loanRequestId);
+    }
+
+    @Override
+    public RemoteCreditVersionVo createCreditDraft(RemoteCreditDraftCreateBo request) {
+        return requiredVersionedGrantService().createDraft(request);
+    }
+
+    @Override
+    public RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) {
+        return requiredVersionedGrantService().saveDraft(request);
+    }
+
+    @Override
+    public RemoteCreditVersionVo submitCreditVersion(RemoteCreditFormalSubmitBo request) {
+        return requiredVersionedGrantService().submitVersion(request);
+    }
+
+    @Override
+    public RemoteCreditVersionVo getCreditVersionByRequest(String requestId, Long customerUserId,
+                                                           String mallOrderNo) {
+        return requiredVersionedGrantService().getVersionByRequest(requestId, customerUserId, mallOrderNo);
+    }
+
+    @Override
+    public RemoteCreditGrantStateVo getCreditGrantState(String mallOrderNo, Long customerUserId) {
+        return requiredVersionedGrantService().getGrantState(mallOrderNo, customerUserId);
+    }
+
+    @Override
+    public RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) {
+        return requiredVersionedGrantService().confirmOffer(request);
+    }
+
+    @Override
+    public RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) {
+        return requiredVersionedGrantService().signOfferContract(request);
     }
 
     @Override
@@ -248,6 +295,13 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
             throw new com.folypay.common.core.exception.ServiceException("分期支付服务尚未装配");
         }
         return installmentPaymentService;
+    }
+
+    private IVersionedCreditGrantService requiredVersionedGrantService() {
+        if (versionedCreditGrantService == null) {
+            throw new com.folypay.common.core.exception.ServiceException("版本化授信服务尚未装配");
+        }
+        return versionedCreditGrantService;
     }
 
 }

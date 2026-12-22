@@ -34,6 +34,12 @@
           <el-button class="shop-btn-buy shop-tap" type="primary" size="large" :disabled="!info.inStock" @click="handleBuy">
             {{ t('shop.goods.buyNow') }}
           </el-button>
+          <el-button class="shop-tap" size="large" :disabled="!info.inStock || starting" @click="startPurchase('APPOINTMENT_VISIT')">
+            {{ t('shop.purchase.appointment') }}
+          </el-button>
+          <el-button class="shop-tap" size="large" :disabled="!info.inStock || starting" @click="startPurchase('BUY_IN_STORE')">
+            {{ t('shop.purchase.buyInStore') }}
+          </el-button>
         </div>
       </div>
 
@@ -55,6 +61,8 @@ import { getGoods } from '@/shop/api';
 import type { AppGoods } from '@/shop/api/types';
 import { useShopStore } from '@/shop/store/shop';
 import { formatPrice } from '@/shop/utils/format';
+import { ElMessage } from 'element-plus';
+import { createPurchaseProcess, purchaseRequestId } from '@/shop/purchase/api';
 
 /**
  * 商品详情:图片轮播、名称、价格、品牌型号、保修、购买按钮
@@ -66,6 +74,7 @@ const router = useRouter();
 const shop = useShopStore();
 
 const info = ref<AppGoods | null>(null);
+const starting = ref(false);
 
 const imageList = computed(() => {
   const list: string[] = [];
@@ -86,6 +95,27 @@ const imageList = computed(() => {
 /** 立即购买:进入下单确认页;未登录时由路由守卫引导到商城登录页并在登录后回到本页 */
 const handleBuy = () => {
   router.push({ name: 'ShopCheckout', params: { goodsId: info.value!.goodsId } });
+};
+
+const startPurchase = async (entryType: 'APPOINTMENT_VISIT' | 'BUY_IN_STORE') => {
+  const storeId = shop.defaultStoreId ?? shop.nearestStore?.storeId;
+  if (!storeId) {
+    ElMessage.warning(t('shop.purchase.selectStore'));
+    await router.push({ name: 'ShopStores' });
+    return;
+  }
+  starting.value = true;
+  try {
+    const res = await createPurchaseProcess({
+      requestId: purchaseRequestId('purchase'),
+      entryType,
+      targetStoreId: storeId,
+      targetGoodsId: info.value!.goodsId
+    });
+    await router.push({ name: 'ShopPurchaseProcess', params: { processNo: res.data.processNo } });
+  } finally {
+    starting.value = false;
+  }
 };
 
 onMounted(async () => {

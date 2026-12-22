@@ -168,31 +168,47 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         request.setVerificationRequestId(bo.getVerificationRequestId());
         request.setMallOrderNo(order.getOrderNo());
         request.setCreditApplyNo(requireCreditApplyNo(order));
-        request.setCustomerId(customerId);
+        Long creditCustomerId = creditCustomerId(order, customerId);
+        request.setCustomerId(creditCustomerId);
         request.setVerificationType(bo.getVerificationType());
         request.setEvidenceResourceRef(bo.getEvidenceResourceRef());
         request.setEvidenceSha256(bo.getEvidenceSha256());
         request.setDocumentHash(bo.getDocumentHash());
         RemoteIdentityVerificationVo result = mallCreditService.startIdentityVerification(request);
-        return verifiedIdentityResult(order, customerId, result);
+        return verifiedIdentityResult(order, creditCustomerId, result);
     }
 
     @Override
     public AppIdentityVerificationVo getIdentity(String orderNo, String verificationRequestId) {
         Long customerId = currentUserId();
         MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        Long creditCustomerId = creditCustomerId(order, customerId);
         RemoteIdentityVerificationVo result = mallCreditService.getIdentityVerification(
-            order.getOrderNo(), requireCreditApplyNo(order), customerId, verificationRequestId);
-        return verifiedIdentityResult(order, customerId, result);
+            order.getOrderNo(), requireCreditApplyNo(order), creditCustomerId, verificationRequestId);
+        return verifiedIdentityResult(order, creditCustomerId, result);
     }
 
     @Override
     public AppIdentityVerificationVo recoverIdentity(String orderNo, String verificationRequestId) {
         Long customerId = currentUserId();
         MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        Long creditCustomerId = creditCustomerId(order, customerId);
         RemoteIdentityVerificationVo result = mallCreditService.recoverIdentityVerification(
-            order.getOrderNo(), requireCreditApplyNo(order), customerId, verificationRequestId);
-        return verifiedIdentityResult(order, customerId, result);
+            order.getOrderNo(), requireCreditApplyNo(order), creditCustomerId, verificationRequestId);
+        return verifiedIdentityResult(order, creditCustomerId, result);
+    }
+
+    /** 版本化申请的身份接口使用 credit 内部客户ID；旧旅程继续使用原商城客户ID。 */
+    private Long creditCustomerId(MallOrder order, Long customerId) {
+        if (order.getPurchaseProcessId() == null) {
+            return customerId;
+        }
+        com.folypay.credit.api.domain.RemoteCreditGrantStateVo state =
+            mallCreditService.getCreditGrantState(order.getOrderNo(), customerId);
+        if (state == null || state.getCreditCustomerId() == null) {
+            throw new ServiceException("版本化授信申请尚未就绪");
+        }
+        return state.getCreditCustomerId();
     }
 
     @Override

@@ -1,0 +1,87 @@
+import type { AxiosPromise } from '@/utils/api-types';
+import { shopRequest } from '@/shop/utils/shopRequest';
+import type { Collection, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
+
+const base = '/mall/app';
+
+export function createPurchaseProcess(data: {
+  requestId: string;
+  entryType: 'APPOINTMENT_VISIT' | 'BUY_IN_STORE';
+  targetStoreId: string | number;
+  targetGoodsId: string | number;
+  intendedPayType?: 'FULL' | 'INSTALLMENT';
+}): AxiosPromise<PurchaseProcess> {
+  return shopRequest({ url: `${base}/purchase-process`, method: 'post', data, headers: { repeatSubmit: false } });
+}
+
+export function getPurchaseProcess(processNo: string): AxiosPromise<PurchaseProcess> {
+  return shopRequest({ url: `${base}/purchase-process/${encodeURIComponent(processNo)}`, method: 'get' });
+}
+
+export function generateVisitPass(processNo: string): AxiosPromise<VisitPass> {
+  return shopRequest({ url: `${base}/purchase-process/${encodeURIComponent(processNo)}/visit-pass`, method: 'post', data: {} });
+}
+
+export function getProcessOrders(processNo: string): AxiosPromise<PurchaseOrder[]> {
+  return shopRequest({ url: `${base}/purchase-process/${encodeURIComponent(processNo)}/orders`, method: 'get' });
+}
+
+export function getPurchaseProgress(processNo: string): AxiosPromise<PurchaseProgress> {
+  return shopRequest({ url: `${base}/purchase-process/${encodeURIComponent(processNo)}/progress`, method: 'get' });
+}
+
+export function getCollections(orderNo: string): AxiosPromise<Collection[]> {
+  return shopRequest({ url: `${base}/purchase-collections/orders/${encodeURIComponent(orderNo)}/collections`, method: 'get' });
+}
+
+export function decideCollection(orderNo: string, collectionId: string | number, data: { requestId: string; confirmed: boolean; reason?: string }): AxiosPromise<Collection> {
+  return shopRequest({ url: `${base}/purchase-collections/orders/${encodeURIComponent(orderNo)}/collections/${collectionId}/decision`, method: 'post', data });
+}
+
+export function createOnlineCollection(orderNo: string, data: { requestId: string; channel: string }): AxiosPromise<Collection> {
+  return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}`, method: 'post', data });
+}
+
+export function recoverOnlineCollection(orderNo: string, collectionId: string | number): AxiosPromise<Collection> {
+  return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/${collectionId}/recover`, method: 'post', data: {} });
+}
+
+export function getDeliveries(orderNo: string): AxiosPromise<Delivery[]> {
+  return shopRequest({ url: `${base}/purchase-deliveries/orders/${encodeURIComponent(orderNo)}`, method: 'get' });
+}
+
+export function decideDelivery(orderNo: string, deliveryId: string | number, data: { requestId: string; confirmed: boolean; reason?: string }): AxiosPromise<Delivery> {
+  return shopRequest({ url: `${base}/purchase-deliveries/orders/${encodeURIComponent(orderNo)}/${deliveryId}/decision`, method: 'post', data });
+}
+
+export function getRefunds(orderNo: string): AxiosPromise<Refund[]> {
+  return shopRequest({ url: `${base}/purchase-collections/orders/${encodeURIComponent(orderNo)}/refunds`, method: 'get' });
+}
+
+export function decideRefund(orderNo: string, refundId: string | number, data: { requestId: string; confirmed: boolean; reason?: string }): AxiosPromise<Refund> {
+  return shopRequest({ url: `${base}/purchase-collections/orders/${encodeURIComponent(orderNo)}/refunds/${refundId}/decision`, method: 'post', data });
+}
+
+export function getCreditGrantState(orderNo: string): AxiosPromise<CreditGrantState> {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/state`, method: 'get' });
+}
+
+export function confirmCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/confirm`, method: 'post', data });
+}
+
+export function saveCreditDraft(orderNo: string, data: { requestId: string; application: unknown }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/draft`, method: 'post', data });
+}
+
+export function submitCreditApplication(orderNo: string, data: { requestId: string; application: unknown }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/submit`, method: 'post', data });
+}
+
+export function signCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number; contractId: number; contractVersion: number; evidenceResourceRef: string; evidenceSha256: string }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/sign`, method: 'post', data });
+}
+
+export function purchaseRequestId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}

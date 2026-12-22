@@ -22,6 +22,7 @@ import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyPayload;
+import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditCustomer;
 import com.folypay.credit.domain.CreditCustomerAddress;
 import com.folypay.credit.domain.CreditCustomerBank;
@@ -37,6 +38,7 @@ import com.folypay.credit.enums.ProcessStatusEnum;
 import com.folypay.credit.liteflow.CreditFlowChainExecutor;
 import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditApplyPayloadMapper;
 import com.folypay.credit.mapper.CreditCustomerAddressMapper;
 import com.folypay.credit.mapper.CreditCustomerBankMapper;
@@ -52,6 +54,7 @@ import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ICustomerInfoService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,6 +91,9 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     private final CreditRiskDecisionService riskDecisionService;
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
+
+    @Autowired(required = false)
+    private CreditApplyVersionMapper creditApplyVersionMapper;
 
     /**
      * 进件受理主流程
@@ -184,6 +190,9 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         if (apply == null) {
             throw new ServiceException("授信申请或客户归属不匹配");
         }
+        if (isVersionedApply(apply.getApplyId())) {
+            throw new ServiceException("版本化授信申请必须使用正式版本提交入口");
+        }
         String payloadJson = jsonMapper.writeValueAsString(request.getPayload());
         String requestHash = DigestUtil.sha256Hex(String.join("|", request.getRequestId(), request.getMallOrderNo(),
             request.getCreditApplyNo(), String.valueOf(request.getCustomerId()), payloadJson));
@@ -242,6 +251,36 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void saveVersionedProfile(RemoteApplyMessage message, CreditApply apply, boolean replace) {
+        if (message == null || apply == null || message.getCustomerInfo() == null) {
+            throw new ServiceException("版本化授信客户资料不完整");
+        }
+        CreditCustomer current = customerMapper.lambda().eq(CreditCustomer::getApplyId, apply.getApplyId()).one();
+        CreditCustomer customer = buildCustomerHead(message, apply.getApplyId(), apply.getCustomerId());
+        if (current == null) {
+            customerMapper.insert(customer);
+        } else {
+            customer.setId(current.getId());
+            customerMapper.updateById(customer);
+        }
+        if (replace) {
+            clearCurrentPartitions(apply.getApplyId());
+        }
+        saveEmployments(message, apply.getApplyId(), apply.getCustomerId());
+        saveAddresses(message, apply.getApplyId(), apply.getCustomerId());
+        saveBanks(message, apply.getApplyId(), apply.getCustomerId());
+        saveDocuments(message, apply.getApplyId(), apply.getCustomerId());
+        saveDevice(message, apply.getApplyId(), apply.getCustomerId());
+        saveBuro(message, apply.getApplyId(), apply.getCustomerId());
+        if (replace) {
+            extraService.replaceExtras(message, apply.getApplyId(), apply.getCustomerId());
+        } else {
+            extraService.saveExtras(message, apply.getApplyId(), apply.getCustomerId());
+        }
+    }
+
+    @Override
     public RemoteApplyResult getInstallmentIntake(String mallOrderNo, String creditApplyNo, Long customerId,
                                                   String requestId) {
         CreditApply apply = applyMapper.lambda().eq(CreditApply::getApplyNo, creditApplyNo)
@@ -276,6 +315,11 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
             .eq(CreditCustomerDevice::getApplyId, applyId));
         buroMapper.delete(Wrappers.lambdaQuery(CreditCustomerBuro.class)
             .eq(CreditCustomerBuro::getApplyId, applyId));
+    }
+
+    private boolean isVersionedApply(Long applyId) {
+        return creditApplyVersionMapper != null && creditApplyVersionMapper.selectCount(
+            Wrappers.<CreditApplyVersion>lambdaQuery().eq(CreditApplyVersion::getApplyId, applyId)) > 0;
     }
 
     private CreditApply buildApply(RemoteApplyMessage message, Long applyId, Long customerId) {

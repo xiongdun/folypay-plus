@@ -17,6 +17,10 @@ public enum GrantBizStatusEnum {
     APPLYING("APPLYING", "申请中"),
     /** 已拒绝 */
     REJECTED("REJECTED", "已拒绝"),
+    /** 已核准，待客户接受当前方案 */
+    APPROVED_PENDING("APPROVED_PENDING", "已核准待接受"),
+    /** 客户已接受，待签署对应合同 */
+    PENDING_SIGN("PENDING_SIGN", "待签署"),
     /** 已生效 */
     EFFECTIVE("EFFECTIVE", "已生效"),
     /** 已到期 */

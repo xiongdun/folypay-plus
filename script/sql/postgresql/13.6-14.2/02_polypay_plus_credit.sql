@@ -50,6 +50,8 @@ DROP TABLE IF EXISTS "credit_customer_address" CASCADE;
 DROP TABLE IF EXISTS "credit_customer" CASCADE;
 DROP TABLE IF EXISTS "credit_contract" CASCADE;
 DROP TABLE IF EXISTS "credit_apply_payload" CASCADE;
+DROP TABLE IF EXISTS "credit_approved_offer" CASCADE;
+DROP TABLE IF EXISTS "credit_apply_version" CASCADE;
 DROP TABLE IF EXISTS "credit_apply" CASCADE;
 DROP TABLE IF EXISTS "credit_admin_review" CASCADE;
 DROP TABLE IF EXISTS "credit_admin_command" CASCADE;
@@ -326,6 +328,8 @@ CREATE TABLE "credit_apply" (
   "apply_id" bigint NOT NULL,
   "apply_no" varchar(64) DEFAULT '',
   "customer_id" bigint NOT NULL,
+  "mall_user_id" bigint DEFAULT NULL,
+  "versioned_business_key" varchar(64) DEFAULT NULL,
   "product_id" bigint NOT NULL,
   "apply_amount" numeric(18,2) DEFAULT 0.00,
   "currency" char(3) DEFAULT 'MXN',
@@ -422,6 +426,82 @@ CREATE INDEX "idx_credit_apply_partner_req" ON "credit_apply" ("partner_req_no")
 CREATE INDEX "idx_credit_apply_product" ON "credit_apply" ("product_id");
 CREATE INDEX "idx_credit_apply_risk_decision" ON "credit_apply" ("risk_decision_id");
 CREATE INDEX "idx_credit_apply_risk_recovery" ON "credit_apply" ("biz_status", "process_status", "apply_no");
+CREATE UNIQUE INDEX "uk_credit_apply_version_key" ON "credit_apply" ("versioned_business_key");
+COMMENT ON COLUMN "credit_apply"."mall_user_id" IS '商城登录客户账户ID(仅新版本化流程写入)';
+COMMENT ON COLUMN "credit_apply"."versioned_business_key" IS '版本化申请的商城订单稳定键(仅新流程写入)';
+CREATE TABLE "credit_apply_version" (
+  "version_id" bigint NOT NULL,
+  "apply_id" bigint NOT NULL,
+  "version_no" integer NOT NULL,
+  "status" varchar(32) NOT NULL,
+  "request_id" varchar(128) NOT NULL,
+  "request_hash" char(64) NOT NULL,
+  "payload_data" text NOT NULL,
+  "payload_hash" char(64) NOT NULL,
+  "frozen_request_id" varchar(128) DEFAULT NULL,
+  "frozen_request_hash" char(64) DEFAULT NULL,
+  "frozen_at" timestamp,
+  "risk_request_id" varchar(128) DEFAULT NULL,
+  "risk_decision_id" bigint DEFAULT NULL,
+  "risk_process_status" varchar(32) DEFAULT NULL,
+  "risk_result" varchar(32) DEFAULT NULL,
+  "risk_final_flag" char(1) DEFAULT 'N',
+  "risk_reason_summary" varchar(1000) DEFAULT NULL,
+  "risk_suggest_amount" numeric(18,2) DEFAULT NULL,
+  "risk_suggest_term" integer DEFAULT NULL,
+  "risk_suggest_rate" numeric(10,6) DEFAULT NULL,
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp,
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp,
+  PRIMARY KEY ("version_id")
+);
+CREATE UNIQUE INDEX "uk_credit_apply_version_request" ON "credit_apply_version" ("request_id");
+CREATE UNIQUE INDEX "uk_credit_apply_version_no" ON "credit_apply_version" ("apply_id", "version_no");
+CREATE UNIQUE INDEX "uk_credit_apply_version_frozen" ON "credit_apply_version" ("frozen_request_id");
+CREATE UNIQUE INDEX "uk_credit_apply_version_risk" ON "credit_apply_version" ("risk_request_id");
+CREATE INDEX "idx_credit_apply_version_apply" ON "credit_apply_version" ("apply_id", "version_no");
+COMMENT ON TABLE "credit_apply_version" IS '授信申请可编辑草稿、冻结正式版本及版本专属决定';
+CREATE TABLE "credit_approved_offer" (
+  "offer_id" bigint NOT NULL,
+  "offer_no" varchar(64) NOT NULL,
+  "apply_id" bigint NOT NULL,
+  "version_id" bigint NOT NULL,
+  "version_no" integer NOT NULL,
+  "offer_version" integer NOT NULL,
+  "customer_id" bigint NOT NULL,
+  "product_id" bigint NOT NULL,
+  "mall_order_no" varchar(64) NOT NULL,
+  "approved_amount" numeric(18,2) NOT NULL,
+  "term" integer NOT NULL,
+  "interest_rate" numeric(10,6) NOT NULL,
+  "fee_amount" numeric(18,2) DEFAULT 0,
+  "tax_amount" numeric(18,2) DEFAULT 0,
+  "total_amount" numeric(18,2) NOT NULL,
+  "currency" varchar(8) NOT NULL,
+  "repayment_preview_json" text,
+  "status" varchar(24) NOT NULL,
+  "valid_until" timestamp NOT NULL,
+  "accepted_request_id" varchar(128) DEFAULT NULL,
+  "accepted_at" timestamp,
+  "signed_request_id" varchar(128) DEFAULT NULL,
+  "signed_at" timestamp,
+  "contract_id" bigint NOT NULL,
+  "contract_version" integer NOT NULL,
+  "replaced_at" timestamp,
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp,
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp,
+  PRIMARY KEY ("offer_id")
+);
+CREATE UNIQUE INDEX "uk_credit_approved_offer_no" ON "credit_approved_offer" ("offer_no");
+CREATE UNIQUE INDEX "uk_credit_approved_offer_version" ON "credit_approved_offer" ("apply_id", "offer_version");
+CREATE INDEX "idx_credit_approved_offer_status" ON "credit_approved_offer" ("apply_id", "status", "valid_until");
+CREATE INDEX "idx_credit_approved_offer_contract" ON "credit_approved_offer" ("contract_id");
+COMMENT ON TABLE "credit_approved_offer" IS '版本化核准方案、客户确认、签署及合同额度激活依据';
 CREATE TABLE "credit_apply_payload" (
   "id" bigint NOT NULL,
   "apply_id" bigint NOT NULL,

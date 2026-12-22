@@ -23,7 +23,7 @@ import java.util.Set;
  * @since 2026/12/19
  */
 @Component
-class InstallmentProfileValidator {
+public class InstallmentProfileValidator {
 
     private static final String MOBILE_PATTERN = "^\\+52[1-9]\\d{9}$";
     private static final String CURP_PATTERN = "^[A-Z]{4}\\d{6}[HM][A-Z]{5}[A-Z0-9]\\d$";
@@ -31,7 +31,7 @@ class InstallmentProfileValidator {
     private static final String INE_PATTERN = "^[A-Z0-9]{10,20}$";
     private static final Set<String> REQUIRED_DOCUMENTS = Set.of("INE_FRONT", "INE_BACK");
 
-    void validate(RemoteApplyMessage message) {
+    public void validate(RemoteApplyMessage message) {
         if (message == null || message.getCustomerInfo() == null) {
             throw invalid("customerInfo", "客户基本资料不能为空");
         }

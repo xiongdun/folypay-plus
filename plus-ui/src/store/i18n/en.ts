@@ -1,6 +1,6 @@
 export default {
   brand: 'FolyPay Store',
-  nav: { overview: 'Overview', orders: 'Orders', create: 'Assisted order', pickups: 'Pickup', label: 'Store workbench navigation' },
+  nav: { overview: 'Overview', orders: 'Orders', create: 'Assisted order', purchase: 'Purchase flow', pickups: 'Pickup', label: 'Store workbench navigation' },
   action: { login: 'Sign in', logout: 'Sign out', switchStore: 'Switch store', refresh: 'Refresh', view: 'View', choose: 'Select', confirm: 'Confirm', cancel: 'Cancel', back: 'Back', save: 'Save', next: 'Continue', previous: 'Previous', retry: 'Retry', recover: 'Query and recover', revoke: 'Revoke code', regenerate: 'Generate new code', search: 'Search', reset: 'Reset', submitOrder: 'Create order', upload: 'Choose image', language: 'Language' },
   auth: { title: 'Employee sign in', username: 'Username', password: 'Password', selectTitle: 'Select a store', selectHint: 'A full store session is issued only after selecting a valid store.', expired: 'Your session expired. Sign in again.', revoked: 'The current store was disabled or access was revoked. Sign in again.', contextExpired: 'Store selection expired. Sign in again.', noStores: 'No enabled stores are available.', loginSuccess: 'Signed in', switched: 'Select the new store' },
   overview: { title: 'Store overview', total: 'Orders', applications: 'Applications in progress', pickups: 'Ready for pickup', processing: 'Deliveries processing', delivered: 'Delivered today', repaying: 'In repayment', serverTime: 'Server time' },

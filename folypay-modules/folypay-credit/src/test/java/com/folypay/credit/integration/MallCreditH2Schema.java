@@ -5,7 +5,11 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.folypay.credit.domain.ApproveLog;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyVersion;
+import com.folypay.credit.domain.CreditApprovedOffer;
 import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditCustomerConsent;
+import com.folypay.credit.domain.CreditInstallmentCommand;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditLineLog;
 import com.folypay.credit.domain.CreditProduct;
@@ -40,7 +44,8 @@ import java.util.List;
 final class MallCreditH2Schema {
 
     private static final List<Class<?>> ENTITY_TYPES = List.of(
-        CreditProduct.class, CreditApply.class, CreditContract.class, CreditLine.class, CreditLineLog.class,
+        CreditProduct.class, CreditApply.class, CreditApplyVersion.class, CreditApprovedOffer.class,
+        CreditInstallmentCommand.class, CreditCustomerConsent.class, CreditContract.class, CreditLine.class, CreditLineLog.class,
         ApproveLog.class, LoanApply.class, LoanContract.class, RepaySchedule.class, RepayApply.class, RepayRecord.class,
         CreditCustomerBank.class, CreditOutboxEvent.class, CreditPaymentOrder.class, CreditPaymentAttempt.class,
         CreditPaymentEvent.class, CreditPaymentReconBatch.class, CreditPaymentReconDiff.class,
@@ -56,7 +61,15 @@ final class MallCreditH2Schema {
         ENTITY_TYPES.forEach(type -> createTable(jdbc, type));
         List<String> constraints = List.of(
             "ALTER TABLE credit_contract ADD CONSTRAINT uk_h2_credit_contract_apply UNIQUE (apply_id)",
+            "ALTER TABLE credit_apply ADD CONSTRAINT uk_h2_credit_apply_version_key UNIQUE (versioned_business_key)",
             "ALTER TABLE credit_line ADD CONSTRAINT uk_h2_credit_line_contract UNIQUE (credit_contract_id)",
+            "ALTER TABLE credit_apply_version ADD CONSTRAINT uk_h2_apply_version_request UNIQUE (request_id)",
+            "ALTER TABLE credit_apply_version ADD CONSTRAINT uk_h2_apply_version_no UNIQUE (apply_id, version_no)",
+            "ALTER TABLE credit_apply_version ADD CONSTRAINT uk_h2_apply_version_frozen UNIQUE (frozen_request_id)",
+            "ALTER TABLE credit_apply_version ADD CONSTRAINT uk_h2_apply_version_risk UNIQUE (risk_request_id)",
+            "ALTER TABLE credit_approved_offer ADD CONSTRAINT uk_h2_offer_no UNIQUE (offer_no)",
+            "ALTER TABLE credit_approved_offer ADD CONSTRAINT uk_h2_offer_version UNIQUE (apply_id, offer_version)",
+            "ALTER TABLE credit_installment_command ADD CONSTRAINT uk_h2_installment_command_request UNIQUE (request_id)",
             "ALTER TABLE loan_apply ADD CONSTRAINT uk_h2_loan_apply_request UNIQUE (loan_request_id)",
             "ALTER TABLE loan_contract ADD CONSTRAINT uk_h2_loan_contract_apply UNIQUE (loan_apply_id)",
             "ALTER TABLE loan_contract ADD CONSTRAINT uk_h2_loan_contract_bill UNIQUE (bill_no)",

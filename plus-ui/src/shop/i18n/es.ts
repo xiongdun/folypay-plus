@@ -1,10 +1,12 @@
 import { installmentEs } from '@/shop/installment/i18n';
+import { purchaseEs } from '@/shop/purchase/i18n';
 
 /**
  * 商城西班牙语(墨西哥)文案
  */
 export default {
   installment: installmentEs,
+  purchase: purchaseEs,
   nav: { home: 'Inicio', categories: 'Categorías', stores: 'Sucursales', account: 'Mi cuenta' },
   common: {
     searchPlaceholder: 'Buscar productos',
