@@ -38,6 +38,7 @@ import com.folypay.credit.service.IVersionedCreditGrantService;
 import com.folypay.credit.service.ILoanContractService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,6 +70,8 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
 
+    // 版本化授信链路经进件、风险决策反向依赖当前服务，延迟注入以打破启动时的循环依赖
+    @Lazy
     @Autowired(required = false)
     private IVersionedCreditGrantService versionedCreditGrantService;
 
