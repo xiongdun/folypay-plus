@@ -7,6 +7,11 @@ docker rm xxx 移除容器
 docker image prune -f  清理悬空/无用镜像（可选）
 docker build -t folypay-gateway:1.0.0 . 构建镜像
 docker build -t folypay-system:1.0.0 .
+docker build -t folypay-auth:1.0.0 .
+docker build -t folypay-risk:1.0.0 .
+docker build -t folypay-credit:1.0.0 .
+docker build -t folypay-resource:1.0.0 .
+docker build -t folypay-mall:1.0.0 .
 docker run -d \
   --name folypay-gateway \
   -p 9200:9200 \
@@ -74,3 +79,7 @@ docker run -d \
 -v /folypay/resource/temp:/folypay/resource/temp \
 --restart always \
 folypay-resource:1.0.0
+
+docker run -d --name folypay-ui -p 9300:80 folypay-ui:1.0.0
+
+mvn clean package -DskipTests

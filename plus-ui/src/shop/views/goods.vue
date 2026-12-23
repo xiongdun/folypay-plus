@@ -63,6 +63,8 @@ import { useShopStore } from '@/shop/store/shop';
 import { formatPrice } from '@/shop/utils/format';
 import { ElMessage } from 'element-plus';
 import { createPurchaseProcess, purchaseRequestId } from '@/shop/purchase/api';
+import { getShopToken } from '@/shop/utils/auth';
+import { SHOP_LOGIN_PATH } from '@/shop/router';
 
 /**
  * 商品详情:图片轮播、名称、价格、品牌型号、保修、购买按钮
@@ -98,6 +100,10 @@ const handleBuy = () => {
 };
 
 const startPurchase = async (entryType: 'APPOINTMENT_VISIT' | 'BUY_IN_STORE') => {
+  if (!getShopToken()) {
+    await router.push({ path: SHOP_LOGIN_PATH, query: { redirect: encodeURIComponent(route.fullPath) } });
+    return;
+  }
   const storeId = shop.defaultStoreId ?? shop.nearestStore?.storeId;
   if (!storeId) {
     ElMessage.warning(t('shop.purchase.selectStore'));

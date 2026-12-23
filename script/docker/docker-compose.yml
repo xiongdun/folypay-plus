@@ -138,7 +138,7 @@ services:
     network_mode: "host"
 
   folypay-monitor:
-    image: folypay/folypay-monitor:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-monitor:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-monitor
     mem_limit: 512m
     environment:
@@ -155,7 +155,7 @@ services:
     network_mode: "host"
 
   folypay-snailjob-server:
-    image: folypay/folypay-snailjob-server:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-snailjob-server:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-snailjob-server
     mem_limit: 512m
     environment:
@@ -170,7 +170,7 @@ services:
     network_mode: "host"
 
   folypay-snailai-server:
-    image: folypay/folypay-snailai-server:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-snailai-server:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-snailai-server
     mem_limit: 512m
     environment:
@@ -191,7 +191,7 @@ services:
     network_mode: "host"
 
   folypay-gateway:
-    image: folypay/folypay-gateway:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-gateway:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-gateway
     mem_limit: 1024m
     environment:
@@ -208,7 +208,7 @@ services:
     network_mode: "host"
 
   folypay-auth:
-    image: folypay/folypay-auth:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-auth:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-auth
     mem_limit: 768m
     environment:
@@ -225,7 +225,7 @@ services:
     network_mode: "host"
 
   folypay-system:
-    image: folypay/folypay-system:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-system:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-system
     mem_limit: 768m
     environment:
@@ -242,7 +242,7 @@ services:
     network_mode: "host"
 
   folypay-gen:
-    image: folypay/folypay-gen:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-gen:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-gen
     mem_limit: 512m
     environment:
@@ -259,7 +259,7 @@ services:
     network_mode: "host"
 
   folypay-job:
-    image: folypay/folypay-job:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-job:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-job
     mem_limit: 1024m
     environment:
@@ -278,7 +278,7 @@ services:
     network_mode: "host"
 
   folypay-resource:
-    image: folypay/folypay-resource:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-resource:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-resource
     mem_limit: 768m
     environment:
@@ -295,7 +295,7 @@ services:
     network_mode: "host"
 
   folypay-workflow:
-    image: folypay/folypay-workflow:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-workflow:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-workflow
     mem_limit: 1024m
     environment:
@@ -312,7 +312,7 @@ services:
     network_mode: "host"
 
   folypay-ai:
-    image: folypay/folypay-ai:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-ai:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-ai
     mem_limit: 768m
     environment:
@@ -332,7 +332,7 @@ services:
     network_mode: "host"
 
   folypay-mall:
-    image: folypay/folypay-mall:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-mall:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-mall
     mem_limit: 768m
     environment:
@@ -349,7 +349,7 @@ services:
     network_mode: "host"
 
   folypay-credit:
-    image: folypay/folypay-credit:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-credit:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-credit
     mem_limit: 768m
     environment:
@@ -366,7 +366,7 @@ services:
     network_mode: "host"
 
   folypay-risk:
-    image: folypay/folypay-risk:6.1.0
+    image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-risk:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-risk
     mem_limit: 768m
     environment:

@@ -61,7 +61,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus/es';
 import ShopLanguageSwitch from '@/shop/components/ShopLanguageSwitch.vue';
 import { getMyPreference, getShopCodeImg, sendSmsCode, shopLogin } from '@/shop/api';
-import { setToken } from '@/utils/auth';
+import { setShopToken } from '@/shop/utils/auth';
 import { useShopStore } from '@/shop/store/shop';
 import { applyShopLanguage } from '@/shop/locale';
 import { safeShopRedirect } from '@/shop/installment/routing';
@@ -149,7 +149,7 @@ const handleLogin = () => {
       if (!res.data?.access_token) {
         return;
       }
-      setToken(res.data.access_token);
+      setShopToken(res.data.access_token);
       await syncPreference();
       ElMessage.success(t('shop.auth.loginSuccess'));
       router.replace(safeShopRedirect(route.query.redirect, SHOP_BASE_PATH));

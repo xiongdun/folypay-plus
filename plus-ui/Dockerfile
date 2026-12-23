@@ -3,7 +3,8 @@ FROM node:22-alpine AS build
 WORKDIR /app
 
 # 先只复制依赖清单，利用镜像层缓存
-COPY package.json pnpm-lock.yaml ./
+# pnpm 10 的 overrides 和 allowBuilds 配在 pnpm-workspace.yaml，需与 lockfile 一起复制
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack enable && pnpm install --frozen-lockfile
 
 # 复制源码并构建生产产物

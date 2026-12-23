@@ -25,13 +25,13 @@ import { useI18n } from 'vue-i18n';
 import { HomeFilled, Location, Menu, User } from '@element-plus/icons-vue';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_LOGIN_PATH } from '@/shop/router';
-import { getToken } from '@/utils/auth';
+import { getShopToken } from '@/shop/utils/auth';
 
 /**
  * 手机布局的底部标签导航:首页、分类、门店、我的
  */
 const { t } = useI18n();
-const accountPath = computed(() => (getToken() ? `${SHOP_BASE_PATH}/account` : SHOP_LOGIN_PATH));
+const accountPath = computed(() => (getShopToken() ? `${SHOP_BASE_PATH}/account` : SHOP_LOGIN_PATH));
 </script>
 
 <style lang="scss" scoped>

@@ -9,7 +9,7 @@ import { useShopStore } from '@/shop/store/shop';
 import { applyShopLanguage } from '@/shop/locale';
 import { DEFAULT_SHOP_LANG, type ShopLang } from '@/shop/constants';
 import { saveMyPreference } from '@/shop/api';
-import { getToken } from '@/utils/auth';
+import { getShopToken } from '@/shop/utils/auth';
 
 /**
  * 商城语言切换:西班牙语、中文、英文。
@@ -26,7 +26,7 @@ const handleChange = async (value: ShopLang) => {
   const target = value || DEFAULT_SHOP_LANG;
   shop.setLanguage(target);
   applyShopLanguage();
-  if (getToken()) {
+  if (getShopToken()) {
     try {
       await saveMyPreference({ lang: target });
     } catch {

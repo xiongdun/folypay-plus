@@ -46,7 +46,7 @@ import { Search } from '@element-plus/icons-vue';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_LOGIN_PATH } from '@/shop/router';
 import ShopLanguageSwitch from '@/shop/components/ShopLanguageSwitch.vue';
-import { getToken } from '@/utils/auth';
+import { getShopToken } from '@/shop/utils/auth';
 
 /**
  * 商城顶部栏:品牌、PC 横向菜单、搜索栏、语言切换、账号入口
@@ -54,7 +54,7 @@ import { getToken } from '@/utils/auth';
 const { t } = useI18n();
 const router = useRouter();
 const keyword = ref('');
-const isLoggedIn = computed(() => !!getToken());
+const isLoggedIn = computed(() => !!getShopToken());
 
 /** 搜索商品:跳到分类页并带上关键字 */
 const handleSearch = () => {

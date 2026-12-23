@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import router from '@/router';
-import { removeToken } from '@/utils/auth';
+import { removeShopToken } from '@/shop/utils/auth';
 import { SHOP_LOGIN_PATH } from '@/shop/router';
 import { useShopStore } from '@/shop/store/shop';
 import * as api from '@/shop/installment/api';
@@ -170,7 +170,7 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     const redirect = safeShopRedirect(router.currentRoute.value.fullPath);
     clearSensitiveState();
     orderNo.value = '';
-    removeToken();
+    removeShopToken();
     router.replace({ path: SHOP_LOGIN_PATH, query: { redirect: encodeURIComponent(redirect) } });
     return true;
   }

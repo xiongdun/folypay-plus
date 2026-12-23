@@ -27,8 +27,8 @@ mybatis-encryptor:
 mall:
   purchase:
     # 新成交流程入口默认关闭；关闭不改变历史订单、旧分期或已发生业务事实
-    enabled: ${MALL_PURCHASE_PROCESS_ENABLED:false}
-    mock-online-enabled: ${MALL_PURCHASE_MOCK_ONLINE_ENABLED:false}
+    enabled: ${MALL_PURCHASE_PROCESS_ENABLED:true}
+    mock-online-enabled: ${MALL_PURCHASE_MOCK_ONLINE_ENABLED:true}
     visit-pass-ttl: ${MALL_VISIT_PASS_TTL:10m}
     enabled-arrival-methods:
       - STAFF_CODE
@@ -36,7 +36,7 @@ mall:
     product-id: ${MALL_INSTALLMENT_PRODUCT_ID:}
     # 仅开放新分期旅程和首次正式提交；默认关闭，在途查询与恢复不受回滚开关影响
     journey:
-      enabled: ${MALL_INSTALLMENT_JOURNEY_ENABLED:false}
+      enabled: ${MALL_INSTALLMENT_JOURNEY_ENABLED:true}
     reconcile-batch-size: ${MALL_LOAN_RECONCILE_BATCH_SIZE:100}
   store:
     # INTERNAL 与 FOAL 员工适配共用 auth 门店会话，auth 不获取渠道密钥

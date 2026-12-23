@@ -1,0 +1,88 @@
+name: Build and publish Docker images
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  workflow_dispatch:
+    inputs:
+      services:
+        description: "只构建指定服务（逗号或空格分隔），留空构建全部 14 个 compose 后端服务"
+        required: false
+        type: string
+      tag:
+        description: "镜像标签，留空则使用 sha-<提交短哈希>"
+        required: false
+        type: string
+      push:
+        description: "是否推送镜像"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CUSTOM_IMAGE_PREFIX: ${{ vars.FOLYPAY_IMAGE_PREFIX }}
+  INPUT_SERVICES: ${{ inputs.services }}
+  INPUT_TAG: ${{ inputs.tag }}
+  INPUT_PUSH: ${{ inputs.push }}
+
+jobs:
+  publish:
+    name: Maven package, build and push images
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java and Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build jars and publish images
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME || github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD || github.token }}
+        run: |
+          set -euo pipefail
+
+          # 默认发布到仓库所属账号的 GHCR；在 Repo → Settings → Variables 配置
+          # FOLYPAY_IMAGE_PREFIX 可改为其他仓库，并在 Secrets 配置 REGISTRY_USERNAME / REGISTRY_PASSWORD。
+          image_prefix="${CUSTOM_IMAGE_PREFIX:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}}"
+          image_tag="${INPUT_TAG:-sha-${GITHUB_SHA::12}}"
+          args=(--image-prefix "$image_prefix" --tag "$image_tag")
+
+          if [[ "${INPUT_PUSH:-true}" != "false" ]]; then
+            args+=(--push)
+          fi
+          if [[ -n "${INPUT_SERVICES// /}" ]]; then
+            args+=(--services "$INPUT_SERVICES")
+          fi
+
+          echo "镜像前缀: $image_prefix"
+          echo "镜像标签: $image_tag"
+          bash script/docker/release.sh "${args[@]}"
+
+      - name: Write job summary
+        if: always()
+        run: |
+          {
+            echo "## Docker 镜像发布"
+            echo
+            echo "- 镜像前缀: \`${CUSTOM_IMAGE_PREFIX:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}}\`"
+            echo "- 镜像标签: \`${INPUT_TAG:-sha-${GITHUB_SHA::12}}\`"
+            echo "- 服务: \`${INPUT_SERVICES:-全部 14 个 compose 后端服务}\`"
+            echo "- 结果: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"

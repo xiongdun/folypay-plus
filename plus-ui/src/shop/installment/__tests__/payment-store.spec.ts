@@ -26,7 +26,7 @@ vi.mock('@/shop/installment/api', () => ({
 }));
 vi.mock('@/router', () => ({ default: { currentRoute: { value: { fullPath: '/shop/installment/ORDER-1/progress' } }, replace: mocks.replace } }));
 vi.mock('@/shop/router', () => ({ SHOP_LOGIN_PATH: '/shop/login' }));
-vi.mock('@/utils/auth', () => ({ removeToken: mocks.removeToken }));
+vi.mock('@/shop/utils/auth', () => ({ removeShopToken: mocks.removeToken }));
 vi.mock('@/shop/store/shop', () => ({ useShopStore: () => ({ apiLang: () => 'es' }) }));
 
 import { useInstallmentStore } from '@/shop/store/installment';
