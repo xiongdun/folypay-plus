@@ -12,7 +12,7 @@ import java.time.Duration;
 @Component
 public class OssIdentityEvidenceStorage implements IdentityEvidenceStorage {
 
-    @DubboReference
+    @DubboReference(timeout = 3000, retries = 0)
     private RemoteIdentityEvidenceService remoteIdentityEvidenceService;
 
     @Override

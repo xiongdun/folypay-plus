@@ -38,6 +38,16 @@ public class CreditApply extends BaseEntity {
     private Long customerId;
 
     /**
+     * 商城登录客户账户ID(版本化新流程的业务归属；旧申请为空)
+     */
+    private Long mallUserId;
+
+    /**
+     * 版本化申请的商城订单稳定键，仅新流程写入；用于一订单一申请，旧申请为空
+     */
+    private String versionedBusinessKey;
+
+    /**
      * 产品ID
      */
     private Long productId;

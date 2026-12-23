@@ -3,6 +3,7 @@ package com.folypay.credit.service;
 import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
+import com.folypay.credit.domain.CreditApply;
 
 /**
  * 授信申请进件受理 服务层
@@ -26,5 +27,14 @@ public interface ICreditIntakeService {
 
     /** 按订单、申请、客户和requestId查询首次正式提交事实。 */
     RemoteApplyResult getInstallmentIntake(String mallOrderNo, String creditApplyNo, Long customerId, String requestId);
+
+    /**
+     * 为版本化草稿保存资料快照，不修改申请版本状态且不触发风控。
+     *
+     * @param message 申请资料
+     * @param apply 已存在的版本化申请
+     * @param replace 是否替换原分类型资料
+     */
+    void saveVersionedProfile(RemoteApplyMessage message, CreditApply apply, boolean replace);
 
 }

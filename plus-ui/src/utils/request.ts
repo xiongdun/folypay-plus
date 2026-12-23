@@ -110,7 +110,9 @@ const service = axios.create({
 service.interceptors.request.use(
   (config: any) => {
     // 对应国际化资源文件后缀
-    config.headers['Content-Language'] = getLanguage();
+    // 门店与公开上传必须使用自己的工作台语言，不能读取后台或客户商城语言。
+    config.headers['Content-Language'] =
+      config.headers?.storeRequest === 'true' && config.headers?.storeLang ? config.headers.storeLang : getLanguage();
 
     const isToken = config.headers?.isToken === false;
     // 是否需要防止数据重复提交
@@ -198,6 +200,7 @@ service.interceptors.response.use(
     const code = res.data.code || HttpStatus.SUCCESS;
     // 获取错误信息
     const msg = res.data.msg || errorCode[code] || errorCode['default'];
+    const storeScoped = res.config?.headers?.storeRequest === 'true';
     // 二进制数据则直接返回
     if (res.request.responseType === 'blob' || res.request.responseType === 'arraybuffer') {
       return res.data;
@@ -242,12 +245,28 @@ service.interceptors.response.use(
 			}
       return Promise.reject('无效的会话，或者会话已过期，请重新登录。');
     } else if (code === HttpStatus.SERVER_ERROR) {
+      if (storeScoped) {
+        const error = createHandledError(msg) as Error & { code?: string };
+        error.code = String(code);
+        return Promise.reject(error);
+      }
       ElMessage({ message: msg, type: 'error' });
       return Promise.reject(createHandledError(msg));
     } else if (code === HttpStatus.WARN) {
+      if (storeScoped) {
+        const error = createHandledError(msg) as Error & { code?: string };
+        error.code = String(code);
+        return Promise.reject(error);
+      }
       ElMessage({ message: msg, type: 'warning' });
       return Promise.reject(createHandledError(msg));
     } else if (code !== HttpStatus.SUCCESS) {
+      if (storeScoped) {
+        const error = createHandledError(msg) as Error & { code?: string; status?: number };
+        error.code = String(code);
+        if (code === 401 || code === 403) error.status = code;
+        return Promise.reject(error);
+      }
       ElNotification.error({ title: msg });
       return Promise.reject(createHandledError(msg));
     } else {
@@ -256,7 +275,12 @@ service.interceptors.response.use(
   },
   async (error: any) => {
     const message = (await extractErrorMessage(error)) || errorCode['default'];
-    ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    if (error?.config?.headers?.storeRequest !== 'true') {
+      ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    }
+    if (error?.response?.status) error.status = error.response.status;
+    const responseCode = error?.response?.data?.code;
+    if (responseCode !== undefined && responseCode !== null) error.code = String(responseCode);
     error.isHandled = true;
     return Promise.reject(error);
   }

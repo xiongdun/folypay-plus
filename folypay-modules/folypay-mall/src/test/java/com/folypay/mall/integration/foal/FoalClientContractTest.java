@@ -64,6 +64,23 @@ class FoalClientContractTest {
         unauthorized.responses.add(new FoalTransport.Response(401, "sensitive upstream body"));
         assertThatThrownBy(() -> client(unauthorized).staffLogin("synthetic-user", "synthetic-password"))
             .isInstanceOfSatisfying(FoalClientException.class, exception ->
+                    assertThat(exception.getCategory()).isEqualTo(FoalClientException.Category.TOKEN_EXPIRED));
+    }
+
+    @Test
+    void staffLoginWithoutUsableTokenOrFutureExpiryIsRejected() {
+        RecordingTransport missingToken = new RecordingTransport();
+        missingToken.responses.add(new FoalTransport.Response(200,
+            "{\"code\":0,\"data\":{\"staffNo\":\"S-1\",\"tokenExpiresAt\":\"2026-01-01T00:10:00Z\",\"stores\":[]}}"));
+        assertThatThrownBy(() -> client(missingToken).staffLogin("synthetic-user", "synthetic-password"))
+            .isInstanceOfSatisfying(FoalClientException.class, exception ->
+                assertThat(exception.getCategory()).isEqualTo(FoalClientException.Category.TOKEN_EXPIRED));
+
+        RecordingTransport missingExpiry = new RecordingTransport();
+        missingExpiry.responses.add(new FoalTransport.Response(200,
+            "{\"code\":0,\"data\":{\"staffNo\":\"S-1\",\"accessToken\":\"sensitive-token\",\"stores\":[]}}"));
+        assertThatThrownBy(() -> client(missingExpiry).staffLogin("synthetic-user", "synthetic-password"))
+            .isInstanceOfSatisfying(FoalClientException.class, exception ->
                 assertThat(exception.getCategory()).isEqualTo(FoalClientException.Category.TOKEN_EXPIRED));
     }
 

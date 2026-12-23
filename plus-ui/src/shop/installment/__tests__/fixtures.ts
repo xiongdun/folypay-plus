@@ -1,5 +1,5 @@
 import { createEmptyApplication } from '../model';
-import type { InstallmentApplicationData, InstallmentJourney, InstallmentVerification, VerificationType } from '../types';
+import type { InstallmentApplicationData, InstallmentJourney, InstallmentPayment, InstallmentVerification, VerificationType } from '../types';
 
 export function makeJourney(overrides: Partial<InstallmentJourney> = {}): InstallmentJourney {
   return {
@@ -32,6 +32,23 @@ export function makeVerification(type: VerificationType = 'OCR', overrides: Part
     status: 'PROCESSING',
     ocrFields: [],
     version: 1,
+    ...overrides
+  };
+}
+
+export function makePayment(overrides: Partial<InstallmentPayment> = {}): InstallmentPayment {
+  return {
+    paymentNo: 'PAY-1',
+    paymentType: 'DOWN_PAYMENT',
+    mallOrderNo: 'ORDER-1',
+    amount: 1000,
+    currency: 'MXN',
+    feeAmount: 50,
+    taxAmount: 8,
+    receivedAmount: 1000,
+    channel: 'SPEI',
+    status: 'WAIT_PAY',
+    finalFlag: 'N',
     ...overrides
   };
 }

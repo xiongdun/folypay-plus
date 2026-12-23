@@ -51,6 +51,13 @@ public class AppInstallmentJourneyVo implements Serializable {
     private LocalDateTime signedTime;
     private String submissionRequestId;
     private String submissionStatus;
+    /** 首付状态与交付状态分离，仅最终渠道成功可作为交付门禁证据。 */
+    private String downPaymentStatus;
+    private java.math.BigDecimal downPaymentAmount;
+    private String downPaymentPaymentNo;
+    private String downPaymentChannel;
+    private LocalDateTime downPaymentPaidTime;
+    private java.math.BigDecimal downPaymentReceiptAmount;
     private Long version;
     private LocalDateTime queriedAt;
 }

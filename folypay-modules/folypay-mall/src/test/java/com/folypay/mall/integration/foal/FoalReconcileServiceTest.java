@@ -81,11 +81,12 @@ class FoalReconcileServiceTest {
             .filter(difference -> "DELIVERY_RECOVERY".equals(difference.getDifferenceType())).findFirst().orElseThrow();
         assertThat(recovery.getStatus()).isEqualTo("AUTO_RECOVERED");
         assertThat(recovery.getRecoveryRequestId()).isEqualTo("DELIVERY-1");
-        verify(handler).confirmExternalDelivery(eq("MALL-ORDER-1"), eq("DELIVERY-1"), startsWith("RECONCILE:"));
+        verify(handler).confirmExternalDelivery(eq("MALL-ORDER-1"), eq("DELIVERY-1"), startsWith("RECONCILE:"),
+            eq("1M8GDM9AXKP042788"));
         verify(requestStore).complete(1L, "FOAL-ORDER-1", "CUSTOMER-1", 40, 0, true);
 
         service.reconcile(BUSINESS_DATE);
-        verify(handler, times(1)).confirmExternalDelivery(any(), any(), any());
+        verify(handler, times(1)).confirmExternalDelivery(any(), any(), any(), any());
         verify(requestStore, times(1)).complete(anyLong(), any(), any(), any(), anyLong(), anyBoolean());
     }
 

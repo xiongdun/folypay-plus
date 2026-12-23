@@ -6,6 +6,7 @@ import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.enums.OrderStatusEnum;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.service.IMallOrderService;
+import com.folypay.mall.integration.foal.service.FoalOutboxService;
 import com.folypay.mall.store.domain.StoreDeliveryRequest;
 import com.folypay.mall.store.domain.StoreEvidence;
 import com.folypay.mall.store.mapper.StoreDeliveryRequestMapper;
@@ -37,13 +38,14 @@ class StoreDeliveryServiceTest {
     @Mock private IMallOrderService mallOrderService;
     @Mock private StoreAuditService auditService;
     @Mock private StoreChannelAdapter channelAdapter;
+    @Mock private FoalOutboxService foalOutboxService;
     private StoreDeliveryService service;
     private MallOrder order;
 
     @BeforeEach
     void setUp() {
         service = new StoreDeliveryService(accessService, orderService, evidenceService, evidenceMapper, deliveryMapper,
-            outboxMapper, orderMapper, mallOrderService, auditService, List.of(channelAdapter));
+            outboxMapper, orderMapper, mallOrderService, auditService, List.of(channelAdapter), foalOutboxService);
         order = new MallOrder();
         order.setOrderId(1L);
         order.setOrderNo("MO1");

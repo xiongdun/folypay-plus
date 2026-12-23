@@ -62,6 +62,9 @@ public class FoalConfigurationValidator implements InitializingBean {
         requireText(properties.getCallback().getApiKey(), "callback.api-key");
         requireText(properties.getCallback().getSignSecret(), "callback.sign-secret");
         positive(properties.getCallback().getTimestampWindow(), "callback.timestamp-window");
+        if (production && !properties.getCallback().isRequireHttps()) {
+            throw invalid("callback.require-https", "生产环境禁止关闭 HTTPS 校验");
+        }
         requireText(properties.getReconcile().getZoneId(), "reconcile.zone-id");
         try {
             ZoneId.of(properties.getReconcile().getZoneId());

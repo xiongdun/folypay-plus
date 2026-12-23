@@ -1,10 +1,12 @@
 import { installmentEn } from '@/shop/installment/i18n';
+import { purchaseEn } from '@/shop/purchase/i18n';
 
 /**
  * 商城英文文案
  */
 export default {
   installment: installmentEn,
+  purchase: purchaseEn,
   nav: { home: 'Home', categories: 'Categories', stores: 'Stores', account: 'My account' },
   common: {
     searchPlaceholder: 'Search products',

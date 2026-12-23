@@ -2,10 +2,12 @@ package com.folypay.credit.notify;
 
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,6 +62,37 @@ public class MallNotifyService {
         bo.setMessage(message);
         outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT,
             apply.getPartnerReqNo(), apply.getLoanRequestId() + ":" + result, bo);
+    }
+
+    /**
+     * 回写首付受理/未知/终态事实。状态和支付单一同入队，旧状态不得被误当作最终成功。
+     */
+    public void notifyDownPaymentResult(CreditPaymentOrder payment) {
+        if (payment == null || StringUtils.isBlank(payment.getMallOrderNo())) {
+            return;
+        }
+        RemoteInstallmentDownPaymentResultBo bo = new RemoteInstallmentDownPaymentResultBo();
+        bo.setOrderNo(payment.getMallOrderNo());
+        bo.setCustomerId(payment.getCustomerId());
+        bo.setPaymentNo(payment.getPaymentNo());
+        bo.setBusinessRequestNo(payment.getBusinessRequestNo());
+        bo.setResult(payment.getStatus());
+        bo.setFinalFlag(payment.getFinalFlag());
+        bo.setAmount(payment.getAmount());
+        bo.setCurrency(payment.getCurrency());
+        bo.setReceivedAmount(payment.getReceivedAmount());
+        bo.setFeeAmount(payment.getFeeAmount());
+        bo.setTaxAmount(payment.getTaxAmount());
+        bo.setChannel(payment.getChannel());
+        bo.setChannelTradeNo(payment.getChannelTradeNo());
+        bo.setReferenceNo(payment.getReferenceNo());
+        bo.setPayUrl(payment.getPayUrl());
+        bo.setPaymentInstruction(payment.getPaymentInstruction());
+        bo.setValidUntil(payment.getValidUntil());
+        bo.setPaidTime(payment.getFinalTime());
+        bo.setMessage(StringUtils.blankToDefault(payment.getFailureMessage(), payment.getFailureCode()));
+        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT,
+            payment.getMallOrderNo(), payment.getPaymentNo() + ":" + payment.getStatus(), bo);
     }
 
 }

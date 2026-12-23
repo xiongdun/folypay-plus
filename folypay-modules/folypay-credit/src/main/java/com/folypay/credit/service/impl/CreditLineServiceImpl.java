@@ -9,6 +9,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.satoken.utils.LoginHelper;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditLineLog;
 import com.folypay.credit.domain.bo.CreditLineBo;
@@ -163,7 +164,7 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         }
         recordLog(line, update, CreditLineChangeTypeEnum.FREEZE, BigDecimal.ZERO, reason, null, null);
         bizStatusLogService.recordTransition("CREDIT_LINE", lineId, String.valueOf(lineId),
-            null, null, line.getBizStatus(), update.getBizStatus(), "LINE_FREEZE", "system", null, null);
+            null, null, line.getBizStatus(), update.getBizStatus(), "LINE_FREEZE", currentOperator(), null, null);
     }
 
     /**
@@ -194,7 +195,7 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         }
         recordLog(line, update, CreditLineChangeTypeEnum.UNFREEZE, BigDecimal.ZERO, reason, null, null);
         bizStatusLogService.recordTransition("CREDIT_LINE", lineId, String.valueOf(lineId),
-            null, null, line.getBizStatus(), update.getBizStatus(), "LINE_UNFREEZE", "system", null, null);
+            null, null, line.getBizStatus(), update.getBizStatus(), "LINE_UNFREEZE", currentOperator(), null, null);
     }
 
     @Override
@@ -243,8 +244,17 @@ public class CreditLineServiceImpl extends ServiceImpl<CreditLineMapper, CreditL
         log.setChangeReason(reason);
         log.setRefType(refType);
         log.setRefNo(refNo);
-        log.setOperator("system");
+        log.setOperator(currentOperator());
         lineLogMapper.insert(log);
+    }
+
+    private String currentOperator() {
+        try {
+            String username = LoginHelper.getUsername();
+            return StringUtils.isBlank(username) ? "system" : username;
+        } catch (RuntimeException exception) {
+            return "system";
+        }
     }
 
 }

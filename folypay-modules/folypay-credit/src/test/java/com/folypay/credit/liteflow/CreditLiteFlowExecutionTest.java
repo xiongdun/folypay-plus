@@ -132,7 +132,7 @@ class CreditLiteFlowExecutionTest {
         disburse.setLoanContract(contract);
         disburse.setProduct(product);
         assertSuccess(CreditFlowChainExecutor.DISBURSE_CHAIN, disburse);
-        assertEquals("DISBURSE-TEST", contract.getDisburseTransNo());
+        org.junit.jupiter.api.Assertions.assertNull(contract.getDisburseTransNo());
         assertInstanceOf(RepayPlanResult.class, disburse.getResult());
         verify(lineService).occupy(any(), any(), any(), any(), any());
 
@@ -143,7 +143,8 @@ class CreditLiteFlowExecutionTest {
         CreditFlowContext deduct = context("REPAY_DEDUCT");
         deduct.setRepayApply(repayApply);
         assertSuccess(CreditFlowChainExecutor.REPAY_DEDUCT_CHAIN, deduct);
-        assertEquals("DEDUCT-TEST", repayApply.getPaymentTransNo());
+        org.junit.jupiter.api.Assertions.assertNull(repayApply.getPaymentTransNo());
+        assertEquals("SPEI", deduct.getVariables().get("payChannel"));
 
         RepaySchedule schedule = schedule();
         CreditFlowContext repay = context("REPAY");

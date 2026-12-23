@@ -147,4 +147,19 @@ public final class StoreWorkbenchModels {
         private Integer evidenceVersion;
         private String recoveryReason;
     }
+
+    @Data
+    public static class AuditEntry {
+        private Long auditId;
+        private Long employeeId;
+        private Long storeId;
+        private String requestId;
+        private String action;
+        private Integer evidenceVersion;
+        private String beforeStatus;
+        private String afterStatus;
+        private String recoveryReason;
+        private String detail;
+        private LocalDateTime createTime;
+    }
 }

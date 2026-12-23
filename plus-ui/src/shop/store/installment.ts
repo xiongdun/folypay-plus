@@ -8,7 +8,13 @@ import * as api from '@/shop/installment/api';
 import { isDraftConflict, isPlanExpired, readInstallmentError } from '@/shop/installment/errors';
 import { applyDraftSection, buildSubmitPayload, createEmptyApplication, serializeDraftSection } from '@/shop/installment/model';
 import { canEditApplication, isJourneyPolling, safeShopRedirect, shouldApplyProjection } from '@/shop/installment/routing';
-import { safeControlledUrl } from '@/shop/installment/presentation';
+import {
+  isPaymentFinalSuccess,
+  isPaymentPolling,
+  isPaymentRecoverable,
+  isVerificationSuccess,
+  safeControlledUrl
+} from '@/shop/installment/presentation';
 import type {
   ConfirmPlanCommand,
   InstallmentActionReceipt,
@@ -17,6 +23,8 @@ import type {
   InstallmentDraftSection,
   InstallmentFileReceipt,
   InstallmentJourney,
+  InstallmentPayment,
+  InstallmentPaymentType,
   InstallmentRepayPlan,
   InstallmentContractContent,
   InstallmentSubmissionReceipt,
@@ -35,6 +43,10 @@ import type { InstallmentFieldErrors } from '@/shop/installment/validation';
 const SECTIONS: InstallmentDraftSection[] = ['PERSONAL', 'ADDRESS', 'EMPLOYMENT', 'CONTACTS', 'BANK', 'DOCUMENTS', 'CONSENTS'];
 const MAX_POLL_ATTEMPTS = 20;
 const POLL_INTERVAL_MS = 3000;
+const MAX_PAYMENT_POLL_ATTEMPTS = 20;
+const PAYMENT_POLL_INTERVAL_MS = 3000;
+const PAYMENT_CHANNELS = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
+const PAYMENT_NO_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 function requestId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
@@ -44,6 +56,14 @@ export interface IdentityEvidence {
   evidenceResourceRef?: string;
   evidenceSha256?: string;
   documentHash?: string;
+}
+
+export interface RepaymentInput {
+  amount: number | string;
+  channel: string;
+  periodNo?: number;
+  billNo?: string;
+  repayApplyId?: number;
 }
 
 export const useInstallmentStore = defineStore('shop-installment', () => {
@@ -69,18 +89,30 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
   const lastSubmission = ref<InstallmentSubmissionReceipt>();
   const repaymentPlan = ref<InstallmentRepayPlan>();
   const supplementRequestIds = ref<Record<string, string>>({});
+  const payments = ref<InstallmentPayment[]>([]);
+  const paymentsLoaded = ref(false);
+  const paymentsStale = ref(false);
+  const paymentLoading = ref(false);
+  const paymentActing = ref(false);
+  const paymentPolling = ref(false);
+  const paymentPollingExhausted = ref(false);
 
   let generation = 0;
   let querySequence = 0;
   let draftSequence = 0;
+  let paymentQuerySequence = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let paymentPollTimer: ReturnType<typeof setTimeout> | undefined;
   let submitPromise: Promise<boolean> | undefined;
   let applicationRequestId = '';
   let planRequestId = '';
   let signRequestId = '';
   let revisionRequestId = '';
   const verificationRequestIds: Partial<Record<VerificationType, string>> = {};
+  const verificationActionUrls: Record<string, string> = {};
   const consentRevokeRequestIds: Record<string, string> = {};
+  let downPaymentRequest: { signature: string; requestId: string } | undefined;
+  let repaymentRequest: { signature: string; requestId: string } | undefined;
 
   const editable = computed(() => canEditApplication(journey.value));
   const signed = computed(() => ['SIGNED', 'COMPLETED'].includes(journey.value?.contractStatus || ''));
@@ -91,8 +123,28 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     polling.value = false;
   }
 
+  function stopPaymentPolling() {
+    if (paymentPollTimer !== undefined) clearTimeout(paymentPollTimer);
+    paymentPollTimer = undefined;
+    paymentPolling.value = false;
+  }
+
+  function resetPaymentState() {
+    stopPaymentPolling();
+    paymentQuerySequence += 1;
+    payments.value = [];
+    paymentsLoaded.value = false;
+    paymentsStale.value = false;
+    paymentLoading.value = false;
+    paymentActing.value = false;
+    paymentPollingExhausted.value = false;
+    downPaymentRequest = undefined;
+    repaymentRequest = undefined;
+  }
+
   function clearSensitiveState() {
     stopPolling();
+    resetPaymentState();
     journey.value = undefined;
     application.value = createEmptyApplication(shop.apiLang());
     draftVersions.value = {};
@@ -109,6 +161,7 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     signRequestId = '';
     revisionRequestId = '';
     for (const key of Object.keys(verificationRequestIds) as VerificationType[]) delete verificationRequestIds[key];
+    for (const key of Object.keys(verificationActionUrls)) delete verificationActionUrls[key];
     for (const key of Object.keys(consentRevokeRequestIds)) delete consentRevokeRequestIds[key];
   }
 
@@ -387,12 +440,17 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     const allowed = journey.value?.allowedActions.includes('START_IDENTITY') || journey.value?.allowedActions.includes('SUBMIT_SUPPLEMENT');
     if (!allowed || acting.value) return false;
     const document = verificationType === 'OCR' ? application.value.documents.find(item => item.docType === 'INE_FRONT') : undefined;
-    const effectiveEvidence: IdentityEvidence = {
-      evidenceResourceRef: evidence.evidenceResourceRef || document?.fileUrl,
-      evidenceSha256: evidence.evidenceSha256 || document?.evidenceSha256,
-      documentHash: evidence.documentHash || document?.documentHash
+    const liveness = journey.value?.verifications.find(item => item.verificationType === 'LIVENESS' && isVerificationSuccess(item));
+    const effectiveEvidence: IdentityEvidence = verificationType === 'LIVENESS' ? {} : {
+      evidenceResourceRef: evidence.evidenceResourceRef
+        || (verificationType === 'OCR' ? document?.fileUrl : liveness?.captureResourceRef),
+      evidenceSha256: evidence.evidenceSha256
+        || (verificationType === 'OCR' ? document?.evidenceSha256 : liveness?.captureSha256),
+      documentHash: evidence.documentHash
+        || document?.documentHash
     };
-    if (verificationType === 'OCR' && (!effectiveEvidence.evidenceResourceRef || !effectiveEvidence.evidenceSha256 || !effectiveEvidence.documentHash)) {
+    if ((verificationType === 'OCR' && (!effectiveEvidence.evidenceResourceRef || !effectiveEvidence.evidenceSha256 || !effectiveEvidence.documentHash))
+      || (verificationType === 'FACE_MATCH' && (!effectiveEvidence.evidenceResourceRef || !effectiveEvidence.evidenceSha256))) {
       errorCode.value = 'IDENTITY_EVIDENCE_REQUIRED';
       return false;
     }
@@ -416,6 +474,7 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     try {
       const response = await action();
       if (!response.data || currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+      if (response.data.actionUrl) verificationActionUrls[response.data.verificationRequestId] = response.data.actionUrl;
       const applied = upsertVerification(response.data);
       await refresh({ drafts: false, background: true });
       if (journey.value && isJourneyPolling(journey.value)) startPolling();
@@ -426,6 +485,15 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     } finally {
       if (currentOrder === orderNo.value && currentGeneration === generation) acting.value = false;
     }
+  }
+
+  /** 一次性取出托管跳转地址；只保存在内存，读取后立即清除。 */
+  function takeVerificationActionUrl(verificationType: VerificationType): string {
+    const current = journey.value?.verifications.find(item => item.verificationType === verificationType);
+    if (!current) return '';
+    const value = verificationActionUrls[current.verificationRequestId] || '';
+    delete verificationActionUrls[current.verificationRequestId];
+    return value;
   }
 
   async function confirmPlan(planId: string, planVersion: number): Promise<boolean> {
@@ -614,6 +682,264 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     }
   }
 
+  function upsertPayment(next: InstallmentPayment | undefined): boolean {
+    if (!next || !next.paymentNo || !PAYMENT_NO_PATTERN.test(next.paymentNo) || next.mallOrderNo !== orderNo.value) return false;
+    if (!['DOWN_PAYMENT', 'REPAYMENT'].includes(next.paymentType || '')) return false;
+    payments.value = [next, ...payments.value.filter(item => item.paymentNo !== next.paymentNo)];
+    return true;
+  }
+
+  async function loadPayments(paymentType?: InstallmentPaymentType): Promise<boolean> {
+    if (!orderNo.value) return false;
+    const currentOrder = orderNo.value;
+    const currentGeneration = generation;
+    const sequence = ++paymentQuerySequence;
+    paymentLoading.value = true;
+    try {
+      const response = await api.getInstallmentPayments(currentOrder, paymentType);
+      if (currentOrder !== orderNo.value || currentGeneration !== generation || sequence !== paymentQuerySequence) return false;
+      const list = Array.isArray(response.data) ? response.data : [];
+      if (list.some(item => !item || item.mallOrderNo !== currentOrder
+        || !PAYMENT_NO_PATTERN.test(item.paymentNo || '') || (paymentType && item.paymentType !== paymentType))) {
+        errorCode.value = 'OWNERSHIP_CONFLICT';
+        paymentsStale.value = true;
+        return false;
+      }
+      const base = paymentType ? payments.value.filter(item => item.paymentType !== paymentType) : [];
+      const merged = new Map<string, InstallmentPayment>();
+      for (const item of base) merged.set(item.paymentNo, item);
+      for (const item of list) merged.set(item.paymentNo, item);
+      payments.value = [...merged.values()];
+      paymentsLoaded.value = true;
+      paymentsStale.value = false;
+      syncPaymentPolling();
+      return true;
+    } catch (error) {
+      if (currentOrder === orderNo.value && currentGeneration === generation) {
+        paymentsStale.value = true;
+        captureError(error);
+      }
+      return false;
+    } finally {
+      if (currentOrder === orderNo.value && currentGeneration === generation && sequence === paymentQuerySequence) paymentLoading.value = false;
+    }
+  }
+
+  async function refreshPayment(paymentNo: string): Promise<boolean> {
+    if (!orderNo.value || !PAYMENT_NO_PATTERN.test(paymentNo)) return false;
+    const currentOrder = orderNo.value;
+    const currentGeneration = generation;
+    errorCode.value = '';
+    try {
+      const response = await api.getInstallmentPayment(currentOrder, paymentNo);
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+      if (!response.data || response.data.paymentNo !== paymentNo || !upsertPayment(response.data)) {
+        errorCode.value = 'OWNERSHIP_CONFLICT';
+        paymentsStale.value = true;
+        return false;
+      }
+      paymentsStale.value = false;
+      syncPaymentPolling();
+      return true;
+    } catch (error) {
+      if (currentOrder === orderNo.value && currentGeneration === generation) {
+        paymentsStale.value = true;
+        captureError(error);
+      }
+      return false;
+    }
+  }
+
+  async function recoverPayment(paymentNo: string): Promise<boolean> {
+    if (!orderNo.value || paymentActing.value || !PAYMENT_NO_PATTERN.test(paymentNo)) return false;
+    const currentOrder = orderNo.value;
+    const currentGeneration = generation;
+    paymentActing.value = true;
+    errorCode.value = '';
+    try {
+      const response = await api.recoverInstallmentPayment(currentOrder, paymentNo);
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+      if (!response.data || response.data.paymentNo !== paymentNo || !upsertPayment(response.data)) {
+        errorCode.value = 'OWNERSHIP_CONFLICT';
+        paymentsStale.value = true;
+        return false;
+      }
+      paymentsStale.value = false;
+      await refresh({ drafts: false, background: true });
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+      if (['REPAYMENT', 'COMPLETED'].includes(journey.value?.currentStep || '')) await loadRepaymentPlan();
+      syncPaymentPolling();
+      return true;
+    } catch (error) {
+      if (currentOrder === orderNo.value && currentGeneration === generation) {
+        paymentsStale.value = true;
+        captureError(error);
+      }
+      return false;
+    } finally {
+      if (currentOrder === orderNo.value && currentGeneration === generation) paymentActing.value = false;
+    }
+  }
+
+  /** 外部支付页返回或浏览器刷新后只按原支付单查单恢复，不重新创建支付。 */
+  async function recoverExternalReturn(preferredPaymentNo?: string): Promise<boolean> {
+    if (!orderNo.value) return false;
+    const preferred = typeof preferredPaymentNo === 'string' && PAYMENT_NO_PATTERN.test(preferredPaymentNo) ? preferredPaymentNo : '';
+    if (preferred) return recoverPayment(preferred);
+    const target = payments.value.find(item => isPaymentRecoverable(item));
+    if (target) return recoverPayment(target.paymentNo);
+    const fallback = journey.value?.downPaymentPaymentNo || '';
+    if (fallback && PAYMENT_NO_PATTERN.test(fallback)) return recoverPayment(fallback);
+    return false;
+  }
+
+  async function startDownPayment(channel: string): Promise<boolean> {
+    if (!orderNo.value || paymentActing.value) return false;
+    if (!journey.value?.allowedActions.includes('PAY_DOWN_PAYMENT')) {
+      errorCode.value = 'PAYMENT_NOT_ALLOWED';
+      return false;
+    }
+    const normalized = (channel || '').trim().toUpperCase();
+    if (!PAYMENT_CHANNELS.includes(normalized)) {
+      errorCode.value = 'PAYMENT_CHANNEL_INVALID';
+      return false;
+    }
+    const signature = `DOWN_PAYMENT|${normalized}`;
+    if (!downPaymentRequest || downPaymentRequest.signature !== signature) {
+      downPaymentRequest = { signature, requestId: requestId('down') };
+    }
+    const command = { requestId: downPaymentRequest.requestId, channel: normalized };
+    const currentOrder = orderNo.value;
+    const currentGeneration = generation;
+    paymentActing.value = true;
+    errorCode.value = '';
+    try {
+      const response = await api.startInstallmentDownPayment(currentOrder, command);
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+      if (!response.data || response.data.paymentType !== 'DOWN_PAYMENT' || !upsertPayment(response.data)) {
+        errorCode.value = 'OWNERSHIP_CONFLICT';
+        return false;
+      }
+      if (isPaymentFinalSuccess(response.data) || ['FAILED', 'EXPIRED'].includes(response.data.status)) downPaymentRequest = undefined;
+      await refresh({ drafts: false, background: true });
+      syncPaymentPolling();
+      return true;
+    } catch (error) {
+      if (currentOrder === orderNo.value && currentGeneration === generation) captureError(error);
+      return false;
+    } finally {
+      if (currentOrder === orderNo.value && currentGeneration === generation) paymentActing.value = false;
+    }
+  }
+
+  async function startRepayment(input: RepaymentInput): Promise<boolean> {
+    if (!orderNo.value || paymentActing.value) return false;
+    if (!journey.value?.allowedActions.includes('START_REPAYMENT')) {
+      errorCode.value = 'PAYMENT_NOT_ALLOWED';
+      return false;
+    }
+    const channel = (input.channel || '').trim().toUpperCase();
+    if (!PAYMENT_CHANNELS.includes(channel)) {
+      errorCode.value = 'PAYMENT_CHANNEL_INVALID';
+      return false;
+    }
+    const rawAmount = Number(input.amount);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0 || Math.abs(Math.round(rawAmount * 100) - rawAmount * 100) > 1e-6) {
+      errorCode.value = 'PAYMENT_AMOUNT_INVALID';
+      return false;
+    }
+    const amount = Math.round(rawAmount * 100) / 100;
+    if (input.periodNo !== undefined && (!Number.isInteger(input.periodNo) || input.periodNo < 1)) {
+      errorCode.value = 'PAYMENT_AMOUNT_INVALID';
+      return false;
+    }
+    const billNo = (input.billNo || '').trim() || journey.value?.billNo || repaymentPlan.value?.billNo || '';
+    if (!billNo) {
+      errorCode.value = 'REPAYMENT_BILL_UNAVAILABLE';
+      return false;
+    }
+    const signature = JSON.stringify(['REPAYMENT', channel, amount.toFixed(2), billNo, input.periodNo ?? null, input.repayApplyId ?? null]);
+    if (!repaymentRequest || repaymentRequest.signature !== signature) {
+      repaymentRequest = { signature, requestId: requestId('repay') };
+    }
+    const command = {
+      requestId: repaymentRequest.requestId,
+      channel,
+      amount,
+      billNo,
+      ...(input.periodNo !== undefined ? { periodNo: input.periodNo } : {}),
+      ...(input.repayApplyId !== undefined ? { repayApplyId: input.repayApplyId } : {})
+    };
+    const currentOrder = orderNo.value;
+    const currentGeneration = generation;
+    paymentActing.value = true;
+    errorCode.value = '';
+    try {
+      const response = await api.startInstallmentRepayment(currentOrder, command);
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+      if (!response.data || response.data.paymentType !== 'REPAYMENT' || !upsertPayment(response.data)) {
+        errorCode.value = 'OWNERSHIP_CONFLICT';
+        return false;
+      }
+      if (isPaymentFinalSuccess(response.data) || ['FAILED', 'EXPIRED'].includes(response.data.status)) repaymentRequest = undefined;
+      await refresh({ drafts: false, background: true });
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+      await loadRepaymentPlan();
+      syncPaymentPolling();
+      return true;
+    } catch (error) {
+      if (currentOrder === orderNo.value && currentGeneration === generation) captureError(error);
+      return false;
+    } finally {
+      if (currentOrder === orderNo.value && currentGeneration === generation) paymentActing.value = false;
+    }
+  }
+
+  function startPaymentPolling() {
+    if (paymentPolling.value || !orderNo.value) return;
+    if (!payments.value.some(item => isPaymentPolling(item.status))) return;
+    paymentPolling.value = true;
+    paymentPollingExhausted.value = false;
+    const currentOrder = orderNo.value;
+    const currentGeneration = generation;
+    let attempts = 0;
+    const tick = async () => {
+      paymentPollTimer = undefined;
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return stopPaymentPolling();
+      attempts += 1;
+      const targets = payments.value.filter(item => isPaymentPolling(item.status)).map(item => item.paymentNo);
+      for (const paymentNo of targets) {
+        if (currentOrder !== orderNo.value || currentGeneration !== generation) return stopPaymentPolling();
+        try {
+          const response = await api.getInstallmentPayment(currentOrder, paymentNo);
+          if (currentOrder !== orderNo.value || currentGeneration !== generation) return stopPaymentPolling();
+          if (response.data) upsertPayment(response.data);
+        } catch (error) {
+          if (currentOrder === orderNo.value && currentGeneration === generation) captureError(error);
+        }
+      }
+      if (currentOrder !== orderNo.value || currentGeneration !== generation) return stopPaymentPolling();
+      if (!payments.value.some(item => isPaymentPolling(item.status))) {
+        stopPaymentPolling();
+        await refresh({ drafts: false, background: true });
+        if (currentOrder === orderNo.value && currentGeneration === generation
+          && ['REPAYMENT', 'COMPLETED'].includes(journey.value?.currentStep || '')) await loadRepaymentPlan();
+        return;
+      }
+      if (attempts >= MAX_PAYMENT_POLL_ATTEMPTS) {
+        paymentPollingExhausted.value = true;
+        return stopPaymentPolling();
+      }
+      paymentPollTimer = setTimeout(tick, PAYMENT_POLL_INTERVAL_MS);
+    };
+    paymentPollTimer = setTimeout(tick, PAYMENT_POLL_INTERVAL_MS);
+  }
+
+  function syncPaymentPolling() {
+    if (payments.value.some(item => isPaymentPolling(item.status))) startPaymentPolling();
+    else stopPaymentPolling();
+  }
+
   function startPolling() {
     if (polling.value || !orderNo.value || !journey.value || !isJourneyPolling(journey.value)) return;
     polling.value = true;
@@ -640,13 +966,16 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     querySequence += 1;
     draftSequence += 1;
     stopPolling();
+    stopPaymentPolling();
   }
 
   return {
     orderNo, journey, application, draftVersions, activeSection, fieldErrors, lastErrorField, loading, saving, submitting, acting, uploading, polling,
     pollingExhausted, draftConflict, planExpired, errorCode, editable, signed, lastActionReceipt, lastSubmission, repaymentPlan, supplementRequestIds,
+    payments, paymentsLoaded, paymentsStale, paymentLoading, paymentActing, paymentPolling, paymentPollingExhausted,
     activate, load, refresh, loadDrafts, recoverDraft, setActiveSection, saveSection, submitApplication, updateDocument, uploadDocument, uploadSignature,
-    grantConsent, revokeConsent, startVerification, recoverVerification, confirmPlan, signContract, reviseContract, uploadSupplement, recoverSupplement, loadRepaymentPlan, getContractContent,
+    grantConsent, revokeConsent, startVerification, takeVerificationActionUrl, recoverVerification, confirmPlan, signContract, reviseContract, uploadSupplement, recoverSupplement, loadRepaymentPlan, getContractContent,
+    loadPayments, refreshPayment, recoverPayment, recoverExternalReturn, startDownPayment, startRepayment, startPaymentPolling, stopPaymentPolling,
     startPolling, stopPolling, clearSensitiveState, dispose
   };
 });

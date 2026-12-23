@@ -14,6 +14,8 @@ import com.folypay.mall.integration.foal.mapper.FoalSyncCheckpointMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -32,25 +34,33 @@ public class FoalMasterDataSyncService {
     private final FoalSyncCheckpointMapper checkpointMapper;
     private final FoalIntegrationProperties properties;
     private final Clock clock;
+    private final JsonMapper jsonMapper;
 
     @Autowired
     public FoalMasterDataSyncService(FoalClient client, FoalExternalMappingMapper mappingMapper,
                                      FoalSyncCheckpointMapper checkpointMapper,
-                                     FoalIntegrationProperties properties) {
-        this(client, mappingMapper, checkpointMapper, properties, Clock.systemUTC());
+                                     FoalIntegrationProperties properties, JsonMapper jsonMapper) {
+        this(client, mappingMapper, checkpointMapper, properties, Clock.systemUTC(), jsonMapper);
     }
 
     public FoalMasterDataSyncService(FoalClient client, FoalExternalMappingMapper mappingMapper,
                                      FoalSyncCheckpointMapper checkpointMapper,
                                      FoalIntegrationProperties properties, Clock clock) {
+        this(client, mappingMapper, checkpointMapper, properties, clock, JsonMapper.builder().build());
+    }
+
+    public FoalMasterDataSyncService(FoalClient client, FoalExternalMappingMapper mappingMapper,
+                                     FoalSyncCheckpointMapper checkpointMapper,
+                                     FoalIntegrationProperties properties, Clock clock, JsonMapper jsonMapper) {
         this.client = client;
         this.mappingMapper = mappingMapper;
         this.checkpointMapper = checkpointMapper;
         this.properties = properties;
         this.clock = clock;
+        this.jsonMapper = jsonMapper;
     }
 
-    @Lock4j(keys = {"#type + ':' + #from + ':' + #to"}, acquireTimeout = 0)
+    @Lock4j(keys = {"#type"})
     public FoalModels.SyncSnapshot synchronize(String type, Instant from, Instant to) {
         if (!TYPES.contains(type) || from == null || to == null || !from.isBefore(to)) {
             throw new ServiceException("FOAL 同步类型或时间范围无效");
@@ -144,10 +154,35 @@ public class FoalMasterDataSyncService {
         mapping.setPayloadHash(hash);
         mapping.setExternalUpdatedTime(item.externalUpdatedAt());
         mapping.setSyncVersion(syncVersion);
+        String internalId = explicitInternalId(type, item.payload());
+        if (internalId != null) {
+            mapping.setInternalId(internalId);
+        }
         if (mapping.getMappingId() == null) {
             mappingMapper.insert(mapping);
         } else {
             mappingMapper.updateById(mapping);
+        }
+    }
+
+    private String explicitInternalId(String type, String payload) {
+        try {
+            JsonNode root = jsonMapper.readTree(payload);
+            if (root == null || !root.isObject()) return null;
+            String[] fields = switch (type) {
+                case "PRODUCT" -> new String[] {"internalId", "mallGoodsId"};
+                case "STORE" -> new String[] {"internalId", "mallStoreId"};
+                default -> new String[] {"internalId"};
+            };
+            for (String field : fields) {
+                JsonNode value = root.get(field);
+                if (value != null && value.isValueNode() && StringUtils.hasText(value.asText())) {
+                    return value.asText().trim();
+                }
+            }
+            return null;
+        } catch (RuntimeException exception) {
+            throw new ServiceException("FOAL主数据显式内部映射字段无法解析");
         }
     }
 

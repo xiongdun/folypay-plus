@@ -11,6 +11,7 @@ import com.folypay.mall.integration.foal.domain.FoalChannelRequest;
 import com.folypay.mall.integration.foal.domain.FoalExternalMapping;
 import com.folypay.mall.integration.foal.mapper.FoalExternalMappingMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 
 /** 渠道建单、查单和交车编排；本地订单、库存与授信仍归既有领域服务。 */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class FoalChannelService {
@@ -28,8 +30,29 @@ public class FoalChannelService {
     private final FoalExternalMappingMapper mappingMapper;
     private final JsonMapper jsonMapper;
 
+    public void requireNewOrdersEnabled() {
+        if (!properties.isNewOrdersEnabled()) {
+            throw new ServiceException("FOAL 新渠道订单入口已关闭");
+        }
+    }
+
+    /** 在本地下单事务内保存原始请求；提交前绝不调用 FOAL。 */
+    public FoalModels.ChannelResult enqueueOrder(FoalModels.CreateOrderCommand command) {
+        requireIdentifiers(command.requestId(), command.internalOrderNo());
+        String json = jsonMapper.writeValueAsString(command);
+        FoalChannelRequest request = requestStore.begin("CREATE_ORDER", command.requestId(),
+            command.internalOrderNo(), null, command.storeNo(), json, FoalSignatures.sha256(json));
+        if (!"SUCCESS".equals(request.getStatus()) && !properties.isNewOrdersEnabled()) {
+            throw new ServiceException("FOAL 新渠道订单入口已关闭");
+        }
+        return result(request, false);
+    }
+
     public FoalModels.ChannelResult createOrder(FoalModels.CreateOrderCommand command) {
         requireIdentifiers(command.requestId(), command.internalOrderNo());
+        if (!properties.isNewOrdersEnabled() && requestStore.find("CREATE_ORDER", command.requestId()) == null) {
+            throw new ServiceException("FOAL 新渠道订单入口已关闭");
+        }
         String json = jsonMapper.writeValueAsString(command);
         FoalChannelRequest request = requestStore.begin("CREATE_ORDER", command.requestId(),
             command.internalOrderNo(), null, command.storeNo(), json, FoalSignatures.sha256(json));
@@ -43,21 +66,7 @@ public class FoalChannelService {
         if (!properties.isNewOrdersEnabled()) {
             throw new ServiceException("FOAL 新渠道订单入口已关闭");
         }
-        requestStore.dispatched(request.getRequestPk());
-        long started = System.nanoTime();
-        try {
-            FoalModels.Order external = client.createOrder(command);
-            requestStore.complete(request.getRequestPk(), external.orderNo(), external.customerNo(),
-                external.channelStatus(), elapsedMs(started), false);
-            saveOrderMapping(external.orderNo(), command.internalOrderNo(), command.requestId());
-            return result(requestStore.find("CREATE_ORDER", command.requestId()), false);
-        } catch (FoalClientException exception) {
-            requestStore.failed(request.getRequestPk(), exception.getCategory().name(), elapsedMs(started));
-            if (exception.getCategory() == FoalClientException.Category.TIMEOUT) {
-                return recover(requestStore.find("CREATE_ORDER", command.requestId()), false);
-            }
-            return result(requestStore.find("CREATE_ORDER", command.requestId()), false);
-        }
+        return attemptCreate(request, command);
     }
 
     public FoalModels.ChannelResult queryOrder(String internalOrderNo) {
@@ -83,15 +92,20 @@ public class FoalChannelService {
         return result(request, false);
     }
 
+    /** 在本地下单事务内保存交车请求；FOAL 只在本事务提交后收到首次调用。 */
+    public FoalModels.ChannelResult enqueueDelivery(FoalModels.DeliveryCommand command) {
+        requireIdentifiers(command.deliveryRequestId(), command.internalOrderNo());
+        FoalChannelRequest create = requireConfirmedCreate(command.internalOrderNo(), command.externalOrderNo());
+        String json = jsonMapper.writeValueAsString(command);
+        FoalChannelRequest request = requestStore.begin("DELIVERY", command.deliveryRequestId(),
+            command.internalOrderNo(), command.externalOrderNo(), create.getStoreNo(),
+            json, FoalSignatures.sha256(json));
+        return result(request, false);
+    }
+
     public FoalModels.ChannelResult deliver(FoalModels.DeliveryCommand command) {
         requireIdentifiers(command.deliveryRequestId(), command.internalOrderNo());
-        FoalChannelRequest create = requestStore.findCreateByInternalOrder(command.internalOrderNo());
-        if (create == null || !"SUCCESS".equals(create.getStatus())) {
-            throw new ServiceException("FOAL 建单尚未确认，不能交车");
-        }
-        if (!create.getExternalOrderNo().equals(command.externalOrderNo())) {
-            throw new ServiceException("FOAL 外部订单归属不匹配");
-        }
+        FoalChannelRequest create = requireConfirmedCreate(command.internalOrderNo(), command.externalOrderNo());
         String json = jsonMapper.writeValueAsString(command);
         FoalChannelRequest request = requestStore.begin("DELIVERY", command.deliveryRequestId(),
             command.internalOrderNo(), command.externalOrderNo(), create.getStoreNo(),
@@ -102,12 +116,39 @@ public class FoalChannelService {
         if (request.getAttemptCount() != null && request.getAttemptCount() > 0) {
             return recover(request, false);
         }
+        return attemptDeliver(request, command);
+    }
+
+    private FoalModels.ChannelResult attemptCreate(FoalChannelRequest request,
+                                                   FoalModels.CreateOrderCommand command) {
+        requestStore.dispatched(request.getRequestPk());
+        long started = System.nanoTime();
+        try {
+            FoalModels.Order external = client.createOrder(command);
+            validateCreateResponse(command, external);
+            requestStore.complete(request.getRequestPk(), external.orderNo(), external.customerNo(),
+                external.channelStatus(), elapsedMs(started), false);
+            saveOrderMapping(external.orderNo(), command.internalOrderNo(), command.requestId());
+            return result(requestStore.find("CREATE_ORDER", command.requestId()), false);
+        } catch (FoalClientException exception) {
+            requestStore.failed(request.getRequestPk(), exception.getCategory().name(), elapsedMs(started));
+            if (exception.getCategory() == FoalClientException.Category.TIMEOUT) {
+                return recover(requestStore.find("CREATE_ORDER", command.requestId()), false);
+            }
+            return result(requestStore.find("CREATE_ORDER", command.requestId()), false);
+        }
+    }
+
+    private FoalModels.ChannelResult attemptDeliver(FoalChannelRequest request,
+                                                    FoalModels.DeliveryCommand command) {
         requestStore.dispatched(request.getRequestPk());
         long started = System.nanoTime();
         try {
             FoalModels.Order external = client.deliver(command);
+            validateDeliveryResponse(command, external, false);
             if (!external.delivered()) {
-                requestStore.failed(request.getRequestPk(), "NOT_DELIVERED", elapsedMs(started));
+                // HTTP 成功仅代表受理，必须保留 PENDING 并通过原请求号查单确认。
+                requestStore.failed(request.getRequestPk(), "DELIVERY_PENDING", elapsedMs(started));
             } else {
                 requestStore.complete(request.getRequestPk(), external.orderNo(), external.customerNo(),
                     external.channelStatus(), elapsedMs(started), false);
@@ -132,23 +173,40 @@ public class FoalChannelService {
             requestStore.failed(request.getRequestPk(), "RECOVERY_EXHAUSTED", 0);
             return result(requestStore.find(request.getOperation(), request.getRequestId()), false);
         }
+        if (request.getAttemptCount() == null || request.getAttemptCount() == 0) {
+            if ("CREATE_ORDER".equals(request.getOperation())) {
+                if (!properties.isNewOrdersEnabled()) {
+                    return result(request, false);
+                }
+                return attemptCreate(request, readPayload(request, FoalModels.CreateOrderCommand.class));
+            }
+            return attemptDeliver(request, readPayload(request, FoalModels.DeliveryCommand.class));
+        }
         requestStore.dispatched(request.getRequestPk());
         long started = System.nanoTime();
         try {
             FoalModels.Order external = client.queryOrder(request.getExternalOrderNo(), request.getRequestId());
             if (external == null) {
-                requestStore.failed(request.getRequestPk(), "TIMEOUT", elapsedMs(started));
+                requestStore.failed(request.getRequestPk(), "QUERY_PENDING", elapsedMs(started));
                 return result(requestStore.find(request.getOperation(), request.getRequestId()), false);
             }
             if ("CREATE_ORDER".equals(request.getOperation())) {
+                FoalModels.CreateOrderCommand createCommand =
+                    readPayload(request, FoalModels.CreateOrderCommand.class);
+                validateCreateResponse(createCommand, external);
                 requestStore.complete(request.getRequestPk(), external.orderNo(), external.customerNo(),
                     external.channelStatus(), elapsedMs(started), true);
                 saveOrderMapping(external.orderNo(), request.getInternalOrderNo(), request.getRequestId());
-            } else if (external.delivered()) {
-                requestStore.complete(request.getRequestPk(), external.orderNo(), external.customerNo(),
-                    external.channelStatus(), elapsedMs(started), true);
             } else {
-                requestStore.failed(request.getRequestPk(), "TIMEOUT", elapsedMs(started));
+                FoalModels.DeliveryCommand deliveryCommand =
+                    readPayload(request, FoalModels.DeliveryCommand.class);
+                validateDeliveryResponse(deliveryCommand, external, true);
+                if (external.delivered()) {
+                    requestStore.complete(request.getRequestPk(), external.orderNo(), external.customerNo(),
+                        external.channelStatus(), elapsedMs(started), true);
+                } else {
+                    requestStore.failed(request.getRequestPk(), "DELIVERY_PENDING", elapsedMs(started));
+                }
             }
             return result(requestStore.find(request.getOperation(), request.getRequestId()), true);
         } catch (FoalClientException exception) {
@@ -161,13 +219,32 @@ public class FoalChannelService {
     public int recoverPending(int batchSize) {
         int recovered = 0;
         for (FoalChannelRequest request : requestStore.pending(batchSize)) {
-            FoalModels.ChannelResult result = recover(request, true);
-            if (result != null && "SUCCESS".equals(result.status())) {
-                recovered++;
+            try {
+                FoalModels.ChannelResult result = recover(request, true);
+                if (result != null && "SUCCESS".equals(result.status())) {
+                    recovered++;
+                }
+            } catch (RuntimeException exception) {
+                log.warn("FOAL恢复单条请求失败,operation={},requestId={},error={}",
+                    request.getOperation(), request.getRequestId(), exception.getClass().getSimpleName());
             }
         }
-        for (FoalChannelRequest request : requestStore.successfulCreates(batchSize)) {
-            saveOrderMapping(request.getExternalOrderNo(), request.getInternalOrderNo(), request.getRequestId());
+        long cursor = 0L;
+        while (true) {
+            List<FoalChannelRequest> creates = requestStore.successfulCreates(batchSize, cursor);
+            for (FoalChannelRequest request : creates) {
+                cursor = Math.max(cursor, request.getRequestPk());
+                try {
+                    saveOrderMapping(request.getExternalOrderNo(), request.getInternalOrderNo(),
+                        request.getRequestId());
+                } catch (RuntimeException exception) {
+                    log.warn("FOAL建单映射补偿失败,requestId={},error={}",
+                        request.getRequestId(), exception.getClass().getSimpleName());
+                }
+            }
+            if (creates.size() < Math.max(1, Math.min(batchSize, 500))) {
+                break;
+            }
         }
         return recovered;
     }
@@ -191,11 +268,63 @@ public class FoalChannelService {
             throw new ServiceException("FOAL 订单映射不存在");
         }
         FoalModels.Vehicle vehicle = client.vehicle(vin);
+        FoalModels.CreateOrderCommand command = readPayload(request, FoalModels.CreateOrderCommand.class);
         if (!StringUtils.hasText(vehicle.vin()) || !vin.equalsIgnoreCase(vehicle.vin())
-            || !request.getExternalOrderNo().equals(vehicle.orderNo())) {
-            throw new ServiceException("FOAL 车辆 VIN 或订单归属不匹配");
+            || !request.getExternalOrderNo().equals(vehicle.orderNo())
+            || !StringUtils.hasText(vehicle.model()) || !vehicle.model().equalsIgnoreCase(command.skuNo())) {
+            throw new ServiceException("FOAL 车辆 VIN、车型或订单归属不匹配");
         }
         return vehicle;
+    }
+
+    private FoalChannelRequest requireConfirmedCreate(String internalOrderNo, String externalOrderNo) {
+        FoalChannelRequest create = requestStore.findCreateByInternalOrder(internalOrderNo);
+        if (create == null || !"SUCCESS".equals(create.getStatus())) {
+            throw new ServiceException("FOAL 建单尚未确认，不能交车");
+        }
+        if (!create.getExternalOrderNo().equals(externalOrderNo)) {
+            throw new ServiceException("FOAL 外部订单归属不匹配");
+        }
+        return create;
+    }
+
+    private void validateCreateResponse(FoalModels.CreateOrderCommand command, FoalModels.Order external) {
+        if (external == null || !StringUtils.hasText(external.orderNo())
+            || !command.requestId().equals(external.requestId())) {
+            throw new ServiceException("FOAL 建单响应缺少匹配的请求号或外部订单号");
+        }
+    }
+
+    private void validateDeliveryResponse(FoalModels.DeliveryCommand command, FoalModels.Order external,
+                                          boolean query) {
+        if (external == null || !StringUtils.hasText(external.orderNo())
+            || !command.externalOrderNo().equals(external.orderNo())) {
+            throw new ServiceException("FOAL 交车响应外部订单归属不匹配");
+        }
+        // FOAL 查单接口未返回请求号时无法证明原请求归属，必须转人工而不能推进用信。
+        if (!command.deliveryRequestId().equals(external.requestId())) {
+            throw new ServiceException("FOAL 交车响应请求号不匹配");
+        }
+        if (query || external.delivered()) {
+            if (!StringUtils.hasText(external.vin())) {
+                throw new ServiceException("FOAL 交车响应缺少车辆 VIN");
+            }
+            boolean matches = command.items() != null && command.items().stream()
+                .map(FoalModels.DeliveryItem::vin)
+                .filter(StringUtils::hasText)
+                .anyMatch(vin -> vin.equalsIgnoreCase(external.vin()));
+            if (!matches) {
+                throw new ServiceException("FOAL 交车响应 VIN 与锁定证据不匹配");
+            }
+        }
+    }
+
+    private <T> T readPayload(FoalChannelRequest request, Class<T> type) {
+        try {
+            return jsonMapper.readValue(request.getRequestPayload(), type);
+        } catch (RuntimeException exception) {
+            throw new ServiceException("FOAL 原始请求报文无法恢复");
+        }
     }
 
     private void saveOrderMapping(String externalOrderNo, String internalOrderNo, String requestId) {

@@ -22,14 +22,14 @@
         THEN(lineCheck, loanRate);
     </chain>
 
-    <!-- 放款链: 账户校验->支付放款->生成还款计划->额度占用 -->
+    <!-- 放款本地入账链: 仅在渠道最终成功后生成还款计划并占用额度；真实渠道调用在支付边界。 -->
     <chain name="disburse_chain">
-        THEN(accountCheck, payment, repayPlan, lineOccupy);
+        THEN(repayPlan, lineOccupy);
     </chain>
 
-    <!-- 扣款链: 还款渠道校验->支付扣款；扣款成功不等于核销 -->
+    <!-- 旧扣款链保留渠道标识读取，不再直接调用模拟支付；扣款成功不等于核销。 -->
     <chain name="repay_deduct_chain">
-        THEN(channel, payment);
+        THEN(channel);
     </chain>
 
     <!-- 核销链: 顺序冲抵->按本金释放额度->全部期次还清时结清 -->

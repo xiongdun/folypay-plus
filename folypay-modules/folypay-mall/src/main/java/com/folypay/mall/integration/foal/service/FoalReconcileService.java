@@ -117,7 +117,7 @@ public class FoalReconcileService {
         }
         try {
             deliveryFactHandler.confirmExternalDelivery(mapping.getInternalId(), delivery.getRequestId(),
-                "RECONCILE:" + difference.getDifferenceId());
+                "RECONCILE:" + difference.getDifferenceId(), external.vin());
             requestStore.complete(delivery.getRequestPk(), external.orderNo(), external.customerNo(),
                 external.channelStatus(), 0, true);
             difference.setStatus("AUTO_RECOVERED");

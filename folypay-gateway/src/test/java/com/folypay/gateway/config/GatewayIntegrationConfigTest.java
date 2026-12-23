@@ -49,13 +49,30 @@ class GatewayIntegrationConfigTest {
         existing.forEach(path -> assertTrue(whitelist.contains("- " + path), "既有白名单被移除: " + path));
 
         String lowerCase = whitelist.toLowerCase();
-        assertFalse(lowerCase.contains("callback"), "不应提前开放通用回调地址");
+        assertFalse(lowerCase.contains("callback/**"), "不应开放通配回调地址");
+        assertFalse(lowerCase.contains("/payment/callback"), "不应开放未实现的通用支付回调");
         assertFalse(lowerCase.contains("/notify"), "不应提前开放通知地址");
         assertTrue(lowerCase.contains("- /mall/integration/foal/events"), "实际 FOAL 事件处理方应开放精确路径");
-        assertEquals(1, lowerCase.lines().filter(line -> line.contains("foal")).count(), "只能开放一个 FOAL 路径");
-        assertFalse(lowerCase.contains("cashier"), "不应提前开放收银台地址");
-        assertFalse(lowerCase.contains("/integration/") && !lowerCase.contains("/mall/integration/foal/events"),
-            "除已处理 FOAL 事件外不应开放通用外部集成地址");
+        assertEquals(1, whitelist.lines().map(String::trim)
+            .filter(line -> line.startsWith("- /") && line.toLowerCase().contains("foal")).count(), "只能开放一个 FOAL 路径");
+        assertTrue(lowerCase.contains("- /credit/integration/identity/kynect/return"),
+            "已实现的ChromaLive回跳处理器应开放精确路径");
+        assertEquals(1, whitelist.lines().map(String::trim)
+            .filter(line -> line.startsWith("- /") && line.toLowerCase().contains("kynect")).count(), "只能开放一个 Kynect 路径");
+        assertTrue(lowerCase.contains("- /credit/integration/payment/cashier/callback"),
+            "已实现的原始报文验签支付回调应只开放精确路径");
+        assertEquals(1, whitelist.lines().map(String::trim)
+            .filter(line -> line.startsWith("- /") && line.toLowerCase().contains("payment")).count(),
+            "只能开放一个支付回调路径");
+        List<String> integrationWhitelist = whitelist.lines().map(String::trim)
+            .filter(line -> line.startsWith("- /") && line.toLowerCase().contains("/integration/")).toList();
+        assertEquals(List.of("- /mall/integration/foal/events", "- /credit/integration/identity/kynect/return",
+                "- /credit/integration/payment/cashier/callback"),
+            integrationWhitelist, "只能开放已有处理器和验签边界的精确外部集成路径");
+        String logFilter = readProjectFile(
+            "folypay-gateway/src/main/java/com/folypay/gateway/filter/GlobalLogFilter.java");
+        assertTrue(logFilter.contains("\"/credit/integration/payment/cashier/callback\""));
+        assertTrue(logFilter.contains("网关不得记录完整 VIN、CLABE、卡信息或支付报文"));
     }
 
     private boolean isExternalizedWithEmptyDefault(String value, String environmentVariable) {

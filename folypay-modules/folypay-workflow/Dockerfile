@@ -7,7 +7,7 @@ RUN mkdir -p /folypay/workflow/logs /folypay/workflow/temp /folypay/skywalking/a
 
 WORKDIR /folypay/workflow
 
-ENV SERVER_PORT=9205 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
+ENV SERVER_PORT=9274 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
 
 EXPOSE ${SERVER_PORT}
 

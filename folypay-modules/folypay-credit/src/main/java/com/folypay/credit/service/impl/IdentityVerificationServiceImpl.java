@@ -211,6 +211,15 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
             request.getVerificationRequestId());
 
         LocalDateTime now = LocalDateTime.now();
+        String documentHash = request.getDocumentHash();
+        if (!"OCR".equals(request.getVerificationType())) {
+            CreditIdentityVerification document = activeOfType(apply.getApplyId(), "OCR");
+            if (document != null && StringUtils.isNotBlank(document.getDocumentHash())) {
+                documentHash = document.getDocumentHash();
+            } else if (StringUtils.isBlank(documentHash)) {
+                throw new ServiceException("当前申请缺少有效证件资料，不能发起后续身份验证");
+            }
+        }
         CreditIdentityVerification verification = new CreditIdentityVerification();
         verification.setVerificationId(IdWorker.getId());
         verification.setVerificationRequestId(request.getVerificationRequestId());
@@ -225,7 +234,7 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         verification.setRequiredFlag(properties.getRequiredVerificationTypes().contains(request.getVerificationType()));
         verification.setValidFlag("Y");
         verification.setActiveKey(apply.getApplyId() + ":" + request.getVerificationType());
-        verification.setDocumentHash(request.getDocumentHash());
+        verification.setDocumentHash(documentHash);
         verification.setEvidenceResourceRef(request.getEvidenceResourceRef());
         verification.setEvidenceSha256(request.getEvidenceSha256());
         verification.setEvidenceRetainUntil(now.plus(properties.getEvidenceRetention()));
@@ -496,12 +505,17 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
             || request.getCustomerId() == null || !TYPES.contains(request.getVerificationType())) {
             throw new ServiceException("身份验证请求要素不完整或类型不合法");
         }
-        validateHash(request.getEvidenceSha256(), "影像哈希");
-        validateHash(request.getDocumentHash(), "证件指纹");
+        if ("OCR".equals(request.getVerificationType())) {
+            validateHash(request.getEvidenceSha256(), "影像哈希");
+            validateHash(request.getDocumentHash(), "证件指纹");
+        }
         String ref = request.getEvidenceResourceRef();
-        if (StringUtils.isBlank(ref) || !ref.matches("oss://credit/identity/[A-Za-z0-9/_\\-.]+")
-            || ref.contains("..")) {
-            throw new ServiceException("身份影像必须为受控common-oss引用");
+        if ("OCR".equals(request.getVerificationType()) || "FACE_MATCH".equals(request.getVerificationType())) {
+            validateHash(request.getEvidenceSha256(), "影像哈希");
+            if (StringUtils.isBlank(ref) || !ref.matches("oss://credit/identity/[A-Za-z0-9/_\\-.]+")
+                || ref.contains("..")) {
+                throw new ServiceException("身份影像必须为受控common-oss引用");
+            }
         }
         if (properties.getEvidenceRetention() == null || properties.getEvidenceRetention().isNegative()
             || properties.getEvidenceRetention().isZero()) {
@@ -551,6 +565,8 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         vo.setExpireTime(verification.getExpireTime());
         vo.setCompletedTime(verification.getCompletedTime());
         vo.setVersion(verification.getVersion());
+        vo.setCaptureResourceRef(verification.getCaptureResourceRef());
+        vo.setCaptureSha256(verification.getCaptureSha256());
         if (StringUtils.isNotBlank(verification.getOcrFieldsJson())) {
             vo.setOcrFields(new ArrayList<>(jsonMapper.readValue(verification.getOcrFieldsJson(),
                 new TypeReference<List<RemoteIdentityOcrFieldVo>>() { })));

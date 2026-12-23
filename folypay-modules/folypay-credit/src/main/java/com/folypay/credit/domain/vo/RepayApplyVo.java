@@ -81,6 +81,9 @@ public class RepayApplyVo implements Serializable {
     /** 支付通道扣款流水号 */
     private String paymentTransNo;
 
+    /** 指定收款期次，空表示按顺序冲销 */
+    private Integer periodNo;
+
     /**
      * 申请时间
      */
@@ -115,5 +118,10 @@ public class RepayApplyVo implements Serializable {
      * 创建时间
      */
     private LocalDateTime createTime;
+
+    /**
+     * 更新时间，映射为管理端读取版本。
+     */
+    private LocalDateTime updateTime;
 
 }

@@ -30,7 +30,7 @@ public class CreditCustomerBehaviorVo implements Serializable {
 
     private String documentType;
 
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String documentNumber;
 
     private String customerName;

@@ -6,7 +6,9 @@
         <StoreLanguageSwitch />
       </div>
       <h1>{{ t('storeWorkbench.auth.title') }}</h1>
-      <p v-if="route.query.reason === 'expired'" class="store-danger" role="alert">{{ t('storeWorkbench.auth.expired') }}</p>
+      <p v-if="route.query.reason === 'expired' || route.query.reason === 'revoked'" class="store-danger" role="alert">
+        {{ route.query.reason === 'revoked' ? t('storeWorkbench.auth.revoked') : t('storeWorkbench.auth.expired') }}
+      </p>
       <p v-if="localError" class="store-danger" role="alert">{{ localError }}</p>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
         <el-form-item :label="t('storeWorkbench.auth.username')" prop="username">

@@ -9,6 +9,7 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
@@ -24,6 +25,7 @@ import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.service.IMallOrderService;
 import com.folypay.common.satoken.utils.LoginHelper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -44,6 +47,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Service
 public class MallOrderServiceImpl implements IMallOrderService {
+
+    @Autowired(required = false)
+    private com.folypay.mall.purchase.service.PurchaseProcessLifecycleService purchaseProcessLifecycleService;
 
     /**
      * 取消方:后台
@@ -108,6 +114,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
     @Override
     public Boolean complete(Long orderId) {
         MallOrder order = requireUnpaid(orderId);
+        if (order.getPurchaseProcessId() != null) {
+            throw new ServiceException("流程订单需按收款和交付事实完成，不能直接标记完成");
+        }
         order.setStatus(OrderStatusEnum.COMPLETED.getCode());
         order.setFinishTime(MallTime.now());
         return orderMapper.updateById(order) > 0;
@@ -122,8 +131,16 @@ public class MallOrderServiceImpl implements IMallOrderService {
     @Override
     public Boolean deliver(Long orderId) {
         MallOrder order = requireOrder(orderId);
+        if (order.getPurchaseProcessId() != null) {
+            throw new ServiceException("流程订单请使用销售流程交付入口");
+        }
         if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
             return true;
+        }
+        if (isInstallment(order) && order.getDownPayment() != null
+            && order.getDownPayment().compareTo(java.math.BigDecimal.ZERO) > 0
+            && !"SUCCESS".equals(order.getDownPaymentStatus())) {
+            throw new ServiceException("首付尚未最终确认,不允许交付或发起用信放款");
         }
         if (OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
             String loanRequestId = StringUtils.blankToDefault(order.getLoanRequestId(), "LR" + order.getOrderNo());
@@ -227,6 +244,89 @@ public class MallOrderServiceImpl implements IMallOrderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void applyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result) {
+        if (result == null || StringUtils.isBlank(result.getOrderNo()) || StringUtils.isBlank(result.getPaymentNo())) {
+            return;
+        }
+        MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, result.getOrderNo()).one();
+        if (order == null || !isInstallment(order)
+            || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            log.warn("首付结果未匹配到可处理分期订单,orderNo={}", result.getOrderNo());
+            return;
+        }
+        if (result.getCustomerId() != null && !Objects.equals(result.getCustomerId(), order.getUserId())) {
+            boolean versionedOwnerMatched = false;
+            if (order.getPurchaseProcessId() != null) {
+                var creditState = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+                versionedOwnerMatched = creditState != null
+                    && Objects.equals(result.getCustomerId(), creditState.getCreditCustomerId());
+            }
+            if (!versionedOwnerMatched) {
+                log.warn("首付结果客户归属不一致,orderNo={}", result.getOrderNo());
+                return;
+            }
+        }
+        String current = StringUtils.blankToDefault(order.getDownPaymentStatus(), "NOT_STARTED");
+        String incoming = StringUtils.blankToDefault(result.getResult(), "UNKNOWN").toUpperCase(java.util.Locale.ROOT);
+        if ("SUCCESS".equals(current)) {
+            return;
+        }
+        boolean samePayment = Objects.equals(order.getDownPaymentPaymentNo(), result.getPaymentNo());
+        if (!samePayment && !"NOT_STARTED".equals(current)
+            && !List.of("FAILED", "EXPIRED").contains(current)) {
+            log.warn("首付结果不属于当前支付尝试,orderNo={},paymentNo={}", result.getOrderNo(), result.getPaymentNo());
+            return;
+        }
+        if (!List.of("NOT_STARTED", "WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING", "SUCCESS", "FAILED", "EXPIRED")
+            .contains(incoming)) {
+            incoming = "UNKNOWN";
+        }
+        if (samePayment && List.of("FAILED", "EXPIRED").contains(current)
+            && List.of("WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING").contains(incoming)) {
+            log.warn("终态后的迟到中间态已忽略,orderNo={},status={}", result.getOrderNo(), incoming);
+            return;
+        }
+        if ("SUCCESS".equals(incoming)) {
+            java.math.BigDecimal fee = result.getFeeAmount() == null ? java.math.BigDecimal.ZERO : result.getFeeAmount();
+            java.math.BigDecimal tax = result.getTaxAmount() == null ? java.math.BigDecimal.ZERO : result.getTaxAmount();
+            java.math.BigDecimal expectedReceived = result.getAmount() == null ? null
+                : result.getAmount().add(fee).add(tax);
+            if (!"INSTALLMENT".equals(order.getPayType())
+                || order.getDownPayment() == null || result.getAmount() == null
+                || order.getDownPayment().compareTo(result.getAmount()) != 0
+                || !Objects.equals(order.getCurrency(), result.getCurrency())
+                || fee.signum() < 0 || tax.signum() < 0
+                || result.getReceivedAmount() != null && expectedReceived != null
+                && result.getReceivedAmount().compareTo(expectedReceived) != 0) {
+                log.warn("首付金额/币种/订单一归属不一致,不推进订单,orderNo={}", result.getOrderNo());
+                return;
+            }
+            orderMapper.update(null,
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                    .set(MallOrder::getDownPaymentStatus, "SUCCESS")
+                    .set(MallOrder::getDownPaymentPaymentNo, result.getPaymentNo())
+                    .set(MallOrder::getDownPaymentChannel, result.getChannel())
+                    .set(MallOrder::getDownPaymentPaidTime, result.getPaidTime() == null
+                        ? MallTime.now() : result.getPaidTime())
+                    .set(MallOrder::getDownPaymentReceiptAmount, result.getReceivedAmount() == null
+                        ? result.getAmount() : result.getReceivedAmount())
+                    .eq(MallOrder::getOrderId, order.getOrderId())
+                    .ne(MallOrder::getDownPaymentStatus, "SUCCESS"));
+            return;
+        }
+        if (List.of("WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING", "FAILED", "EXPIRED").contains(incoming)) {
+            orderMapper.update(null,
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                    .set(MallOrder::getDownPaymentStatus, incoming)
+                    .set(MallOrder::getDownPaymentPaymentNo, result.getPaymentNo())
+                    .set(MallOrder::getDownPaymentChannel, result.getChannel())
+                    .eq(MallOrder::getOrderId, order.getOrderId())
+                    .ne(MallOrder::getDownPaymentStatus, "SUCCESS"));
+        }
+    }
+
+    @Override
     public Boolean reconcileLoan(Long orderId) {
         MallOrder order = requireOrder(orderId);
         if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
@@ -307,6 +407,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
 
     private Boolean doCancel(Long orderId, String cancelBy, String cancelReason) {
         MallOrder order = requireOrder(orderId);
+        if (order.getPurchaseProcessId() != null) {
+            throw new ServiceException("流程订单请使用销售流程取消入口");
+        }
         if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
             registerCreditCancel(order);
             return true;
@@ -375,6 +478,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
             if (!"PENDING".equals(nextStatus)) {
                 markCreditCancelStatus(order, nextStatus);
             }
+            if ("SUCCESS".equals(nextStatus) && purchaseProcessLifecycleService != null) {
+                purchaseProcessLifecycleService.resumeAfterClosedAttempt(order.getOrderId());
+            }
             return "SUCCESS".equals(nextStatus);
         } catch (RuntimeException exception) {
             log.warn("信贷取消关闭结果未知,等待补偿,orderNo={},cancelRequestId={}",
@@ -424,6 +530,10 @@ public class MallOrderServiceImpl implements IMallOrderService {
         return order;
     }
 
+    private boolean isInstallment(MallOrder order) {
+        return "INSTALLMENT".equals(order.getPayType());
+    }
+
     private MallOrder requireOrder(Long orderId) {
         MallOrder order = orderMapper.selectById(orderId);
         if (order == null) {
@@ -439,7 +549,7 @@ public class MallOrderServiceImpl implements IMallOrderService {
      * @param quantity 购买数量
      * @return 是否扣减成功
      */
-    boolean deductStock(Long goodsId, int quantity) {
+    public boolean deductStock(Long goodsId, int quantity) {
         return goodsMapper.lambda()
             .setDecrBy(true, MallGoods::getStockQuantity, quantity)
             .eq(MallGoods::getGoodsId, goodsId)
@@ -452,7 +562,7 @@ public class MallOrderServiceImpl implements IMallOrderService {
      *
      * @param orderId 订单ID
      */
-    void restoreStock(Long orderId) {
+    public void restoreStock(Long orderId) {
         List<MallOrderItem> items = orderItemMapper.selectList(QueryBuilder.lambda(MallOrderItem.class)
             .eq(true, MallOrderItem::getOrderId, orderId)
             .build());

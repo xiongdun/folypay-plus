@@ -31,7 +31,7 @@ public class CreditCustomerGuarantorVo implements Serializable {
 
     private String documentType;
 
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String documentNumber;
 
     private String customerName;
@@ -42,14 +42,14 @@ public class CreditCustomerGuarantorVo implements Serializable {
 
     private String guarantorDocumentType;
 
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String guarantorDocumentNumber;
 
     private String guarantorCustomerName;
 
     private String relationship;
 
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String guarantorMobile;
 
     private BigDecimal monthlyIncome;

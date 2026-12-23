@@ -38,11 +38,20 @@ export function canDeliverEvidence(draft: EvidenceDraft, expectedVin?: string): 
   return evidenceMissingItems(draft).length === 0 && (!expectedVin || normalizeVin(draft.vin) === normalizeVin(expectedVin));
 }
 
-/** 恢复时只接受同一订单且非更低版本的服务端草稿，空本地状态不得覆盖已有证据。 */
-export function restoreEvidenceDraft(server: EvidenceDraft | null | undefined, local?: EvidenceDraft | null): EvidenceDraft | null {
+/**
+ * 恢复时只接受同一订单的草稿，空本地状态不得覆盖已有证据。
+ * 服务端版本更高或显式刷新时采用服务端；同版本保留本地输入，避免切前后台/bfcache 丢失未保存内容。
+ */
+export function restoreEvidenceDraft(
+  server: EvidenceDraft | null | undefined,
+  local?: EvidenceDraft | null,
+  options: { preferServer?: boolean } = {}
+): EvidenceDraft | null {
   if (!server) return local?.orderNo && hasEvidenceContent(local) ? local : null;
   if (!local || local.orderNo !== server.orderNo) return server;
-  if (!hasEvidenceContent(local) || server.version >= local.version) return server;
+  if (options.preferServer) return server;
+  if (!hasEvidenceContent(local)) return server;
+  if (server.version > local.version) return server;
   return local;
 }
 

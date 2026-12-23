@@ -12,6 +12,8 @@ import com.folypay.mall.enums.EnableStatusEnum;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.mapper.MallStoreMapper;
 import com.folypay.mall.store.domain.StoreEmployeeStore;
+import com.folypay.mall.store.domain.StoreEmployee;
+import com.folypay.mall.store.mapper.StoreEmployeeMapper;
 import com.folypay.mall.store.mapper.StoreEmployeeStoreMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,7 @@ public class StoreEmployeeService {
     private final List<StoreChannelAdapter> adapters;
     private final StoreWorkbenchProperties properties;
     private final StoreEmployeeStoreMapper employeeStoreMapper;
+    private final StoreEmployeeMapper employeeMapper;
     private final MallStoreMapper storeMapper;
     private final MallOrderMapper orderMapper;
 
@@ -42,16 +45,19 @@ public class StoreEmployeeService {
         RemoteStoreAccessVo result = new RemoteStoreAccessVo();
         result.setEmployeeId(employeeId);
         result.setStoreId(storeId);
+        StoreEmployee employee = employeeId == null ? null : employeeMapper.selectById(employeeId);
         StoreEmployeeStore mapping = employeeStoreMapper.selectOne(QueryBuilder.lambda(StoreEmployeeStore.class)
             .eq(true, StoreEmployeeStore::getEmployeeId, employeeId)
             .eq(true, StoreEmployeeStore::getStoreId, storeId).build());
         MallStore store = storeMapper.selectById(storeId);
-        boolean allowed = mapping != null && EnableStatusEnum.ENABLE.getCode().equals(mapping.getStatus())
+        boolean allowed = employee != null && EnableStatusEnum.ENABLE.getCode().equals(employee.getStatus())
+            && mapping != null && EnableStatusEnum.ENABLE.getCode().equals(mapping.getStatus())
             && store != null && EnableStatusEnum.ENABLE.getCode().equals(store.getStatus());
         result.setAllowed(allowed);
         if (!allowed) {
             return result;
         }
+        result.setEmployeeName(employee.getEmployeeName());
         result.setStoreName(StringUtils.blankToDefault(store.getNameEs(), store.getNameZh()));
         result.setPermissions(StringUtils.isBlank(mapping.getPermissions()) ? Set.of() : Arrays.stream(
             mapping.getPermissions().split(",")).map(String::trim).filter(StringUtils::isNotBlank)

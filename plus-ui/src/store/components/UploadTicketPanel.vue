@@ -3,10 +3,10 @@
     <h2>{{ t('storeWorkbench.ticket.title') }}</h2>
     <p class="store-muted">{{ t('storeWorkbench.ticket.hint') }}</p>
     <div v-if="ticket" class="ticket-body">
-      <canvas v-if="ticket.ticket && availability === 'AVAILABLE'" ref="canvasRef" class="ticket-canvas" :aria-label="t('storeWorkbench.ticket.title')" />
-      <strong :class="availability === 'AVAILABLE' ? 'store-success' : 'store-danger'">{{ t(`storeWorkbench.ticket.${availability === 'AVAILABLE' ? 'active' : availability.toLowerCase()}`) }}</strong>
-      <span v-if="availability === 'AVAILABLE'">{{ t('storeWorkbench.ticket.countdown', { time: formattedCountdown }) }}</span>
-      <span>Generation: {{ ticket.generation }}</span>
+      <canvas v-if="hasQr" ref="canvasRef" class="ticket-canvas" :aria-label="t('storeWorkbench.ticket.title')" />
+      <strong :class="hasQr ? 'store-success' : 'store-danger'">{{ stateLabel }}</strong>
+      <span v-if="hasQr">{{ t('storeWorkbench.ticket.countdown', { time: formattedCountdown }) }}</span>
+      <span>{{ t('storeWorkbench.ticket.generation') }}: {{ ticket.generation }}</span>
     </div>
     <div class="store-actions">
       <el-button type="primary" class="store-tap" :loading="busy" :disabled="disabled || busy" @click="generate">{{ ticket ? t('storeWorkbench.action.regenerate') : t('storeWorkbench.ticket.generate') }}</el-button>
@@ -22,7 +22,7 @@ import { ElMessage } from 'element-plus/es';
 import { createUploadTicket, getCurrentUploadTicket, revokeUploadTicket } from '@/store/api';
 import type { UploadTicket } from '@/store/api/types';
 import { STORE_UPLOAD_PATH } from '@/store/constants';
-import { ticketAvailability, ticketCountdown } from '@/store/utils/ticket';
+import { shouldPollUploadTicket, ticketAvailability, ticketCountdown, ticketShowsQr } from '@/store/utils/ticket';
 import { useStoreErrors } from '@/store/composables/useStoreErrors';
 
 const props = defineProps<{ orderNo: string; disabled?: boolean }>();
@@ -38,6 +38,11 @@ const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | undefined;
 let lastPoll = 0;
 const availability = computed(() => ticketAvailability(ticket.value, now.value));
+const hasQr = computed(() => ticketShowsQr(ticket.value, now.value));
+const stateLabel = computed(() => {
+  if (availability.value === 'AVAILABLE' && !hasQr.value) return t('storeWorkbench.ticket.regenerateRequired');
+  return t(`storeWorkbench.ticket.${availability.value === 'AVAILABLE' ? 'active' : availability.value.toLowerCase()}`);
+});
 const countdown = computed(() => ticket.value ? ticketCountdown(ticket.value.expiresAt, now.value) : 0);
 const formattedCountdown = computed(() => `${Math.floor(countdown.value / 60)}:${String(countdown.value % 60).padStart(2, '0')}`);
 
@@ -104,7 +109,7 @@ onMounted(async () => {
   await refreshTicket();
   timer = setInterval(() => {
     now.value = Date.now();
-    if (ticket.value && availability.value === 'AVAILABLE' && now.value - lastPoll >= 5000) {
+    if (shouldPollUploadTicket(ticket.value, now.value) && now.value - lastPoll >= 5000) {
       lastPoll = now.value;
       void refreshTicket();
       emit('refresh');

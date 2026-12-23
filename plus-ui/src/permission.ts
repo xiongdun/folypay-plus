@@ -38,7 +38,14 @@ router.beforeEach(async (to, from) => {
       return session.expire(to.fullPath);
     }
     if (to.path === STORE_SELECT_PATH) {
-      if (session.authenticated) return true;
+      if (session.authenticated) {
+        // 已认证时访问选店页等价于切换门店：先注销旧门店会话并清理内存数据，再进入选店。
+        let destination: 'SELECT_STORE' | 'LOGIN' = 'LOGIN';
+        try { destination = await session.switchStore(); } catch { destination = 'LOGIN'; }
+        NProgress.done();
+        if (destination === 'SELECT_STORE') return { path: STORE_SELECT_PATH, query: to.query, replace: true };
+        return { path: STORE_LOGIN_PATH, query: { reason: 'expired' } };
+      }
       if (!session.loginContext || session.contextExpired(session.loginContext)) {
         session.clear();
         NProgress.done();

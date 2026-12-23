@@ -8,7 +8,6 @@ import com.folypay.mall.api.RemoteStoreEmployeeService;
 import com.folypay.mall.api.domain.store.RemoteStoreAccessVo;
 import com.folypay.mall.api.domain.store.RemoteStoreEmployeeAuthVo;
 import com.folypay.mall.api.domain.store.RemoteStoreEmployeeLoginBo;
-import lombok.RequiredArgsConstructor;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.stereotype.Service;
 
@@ -18,14 +17,18 @@ import java.util.List;
 
 /** 门店双阶段认证：mall 验证员工，auth 独立管理临时上下文和令牌。 */
 @Service
-@RequiredArgsConstructor
 public class StoreAuthService {
     static final Duration CONTEXT_TTL = Duration.ofMinutes(5);
 
     @DubboReference
-    private final RemoteStoreEmployeeService remoteStoreEmployeeService;
+    private RemoteStoreEmployeeService remoteStoreEmployeeService;
     private final StoreLoginContextStore contextStore;
     private final StoreTokenIssuer tokenIssuer;
+
+    public StoreAuthService(StoreLoginContextStore contextStore, StoreTokenIssuer tokenIssuer) {
+        this.contextStore = contextStore;
+        this.tokenIssuer = tokenIssuer;
+    }
 
     /** 第一阶段仅返回短期上下文，绝不提前签发可操作订单的令牌。 */
     public StoreAuthModels.LoginResponse login(StoreAuthModels.LoginRequest request) {
@@ -51,6 +54,8 @@ public class StoreAuthService {
         context.setAuthentication(authentication);
         context.setExpireAt(LocalDateTime.now().plus(CONTEXT_TTL));
         contextStore.save(DigestUtil.sha256Hex(rawContext), context, CONTEXT_TTL);
+        remoteStoreEmployeeService.recordAuthAudit(authentication.getEmployeeId(), null,
+            "STORE_LOGIN", "temporary context issued");
 
         StoreAuthModels.LoginResponse response = new StoreAuthModels.LoginResponse();
         response.setLoginContext(rawContext);
@@ -83,6 +88,9 @@ public class StoreAuthService {
         if (access == null || !access.isAllowed()) {
             throw new ServiceException("门店已停用或员工访问权限已撤销");
         }
-        return tokenIssuer.issue(access, request.getClientId());
+        StoreAuthModels.StoreSessionResponse issued = tokenIssuer.issue(access, request.getClientId());
+        remoteStoreEmployeeService.recordAuthAudit(access.getEmployeeId(), access.getStoreId(),
+            "STORE_SELECT", "client=" + (request.getClientId() == null ? "" : request.getClientId()));
+        return issued;
     }
 }

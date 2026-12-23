@@ -9,6 +9,7 @@ import com.folypay.risk.enums.VariableSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -23,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DataSourceGatewayTest {
@@ -159,6 +161,17 @@ class DataSourceGatewayTest {
         VariableSnapshot zero = zeroProvider.fetch(definition, context);
         assertEquals(BigDecimal.ZERO, zero.value());
         assertEquals(MissingReason.NONE, zero.missingReason());
+    }
+
+    @Test
+    void springCreatesGatewayWithRecorderAndWithoutOptionalMetrics() {
+        new ApplicationContextRunner()
+            .withUserConfiguration(DataSourceGateway.class)
+            .withBean(DataSourceCallRecorder.class, () -> logs::add)
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).hasSingleBean(DataSourceGateway.class);
+            });
     }
 
     private static DataSourceResponse response(Object value) {

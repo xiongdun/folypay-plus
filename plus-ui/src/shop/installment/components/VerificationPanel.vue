@@ -47,7 +47,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useInstallmentStore } from '@/shop/store/installment';
 import { getTrustedNativeBridge, NativeCapabilityError, requestBrowserCameraPermission, startNativeLiveness } from '@/shop/installment/native';
-import { canStartVerification, isVerificationSuccess, verificationMessageKey } from '@/shop/installment/presentation';
+import { canStartVerification, isVerificationSuccess, safeIdentityActionUrl, verificationMessageKey } from '@/shop/installment/presentation';
 import type { VerificationStatus, VerificationType } from '@/shop/installment/types';
 
 const { t, te } = useI18n();
@@ -78,27 +78,36 @@ async function start(type: VerificationType) {
     await recover(type);
     return;
   }
-  if (type === 'LIVENESS') {
-    const bridge = getTrustedNativeBridge();
-    if (!bridge?.startLiveness) {
-      const permission = await requestBrowserCameraPermission(navigator.mediaDevices);
-      nativeError.value = permission === 'DENIED' ? t('shop.installment.verification.permissionDenied') : t('shop.installment.verification.nativeUnavailable');
-      return;
-    }
-  }
   // OCR 的 oss:// 引用、SHA-256 与 documentHash 必须来自受控上传；当前接口未提供时 store 会拒绝发起。
   if (!(await store.startVerification(type))) return;
   if (type === 'LIVENESS') {
-    const id = item(type)?.verificationRequestId;
-    if (!id) return;
-    try {
-      await startNativeLiveness(id);
-      await store.refresh({ drafts: false, background: true });
-    } catch (error) {
-      nativeError.value = error instanceof NativeCapabilityError && error.code === 'UNTRUSTED_ORIGIN'
-        ? t('shop.installment.verification.untrustedOrigin')
-        : t('shop.installment.verification.nativeUnavailable');
+    const bridge = getTrustedNativeBridge();
+    const pendingUrl = store.takeVerificationActionUrl(type);
+    const actionUrl = safeIdentityActionUrl(pendingUrl);
+    if (bridge?.startLiveness) {
+      const id = item(type)?.verificationRequestId;
+      if (!id) return;
+      try {
+        await startNativeLiveness(id);
+        await store.refresh({ drafts: false, background: true });
+      } catch (error) {
+        nativeError.value = error instanceof NativeCapabilityError && error.code === 'UNTRUSTED_ORIGIN'
+          ? t('shop.installment.verification.untrustedOrigin')
+          : t('shop.installment.verification.nativeUnavailable');
+      }
+      return;
     }
+    if (pendingUrl && actionUrl) {
+      window.location.assign(actionUrl);
+      return;
+    }
+    if (pendingUrl) {
+      nativeError.value = t('shop.installment.verification.untrustedOrigin');
+      return;
+    }
+    const permission = await requestBrowserCameraPermission(navigator.mediaDevices);
+    nativeError.value = permission === 'DENIED' ? t('shop.installment.verification.permissionDenied') : t('shop.installment.verification.nativeUnavailable');
+    return;
   }
 }
 

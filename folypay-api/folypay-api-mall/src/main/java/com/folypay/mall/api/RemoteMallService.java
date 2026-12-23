@@ -1,7 +1,9 @@
 package com.folypay.mall.api;
 
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 
 /**
  * 商城服务远程接口
@@ -33,5 +35,24 @@ public interface RemoteMallService {
      * @param result 用信结果(订单号/借据编号/成功或失败)
      */
     void notifyLoanResult(RemoteInstallmentLoanResultBo result);
+
+    /**
+     * 首付结果回写(credit -> mall)。只保存首付事实，不因渠道受理把交付置为可交付。
+     *
+     * @param result 首付状态与脱敏证据摘要
+     */
+    default void notifyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result) {
+        throw new UnsupportedOperationException("Down payment result callback is not implemented");
+    }
+
+    /**
+     * 管理端按订单号读取最小分期摘要；不存在返回 null，不返回客户联系方式等敏感字段。
+     *
+     * @param orderNo 商城订单号
+     * @return 只读订单摘要
+     */
+    default RemoteInstallmentOrderSummaryVo getInstallmentOrderSummary(String orderNo) {
+        throw new UnsupportedOperationException("Installment order summary is not implemented");
+    }
 
 }

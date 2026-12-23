@@ -1,10 +1,12 @@
 import { installmentZh } from '@/shop/installment/i18n';
+import { purchaseZh } from '@/shop/purchase/i18n';
 
 /**
  * 商城中文文案
  */
 export default {
   installment: installmentZh,
+  purchase: purchaseZh,
   nav: { home: '首页', categories: '分类', stores: '门店', account: '我的' },
   common: {
     searchPlaceholder: '搜索商品',

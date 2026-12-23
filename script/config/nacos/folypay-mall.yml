@@ -25,6 +25,13 @@ mybatis-encryptor:
 
 # 商城分期配置；实际产品ID由部署环境注入，进件前校验为正数
 mall:
+  purchase:
+    # 新成交流程入口默认关闭；关闭不改变历史订单、旧分期或已发生业务事实
+    enabled: ${MALL_PURCHASE_PROCESS_ENABLED:false}
+    mock-online-enabled: ${MALL_PURCHASE_MOCK_ONLINE_ENABLED:false}
+    visit-pass-ttl: ${MALL_VISIT_PASS_TTL:10m}
+    enabled-arrival-methods:
+      - STAFF_CODE
   installment:
     product-id: ${MALL_INSTALLMENT_PRODUCT_ID:}
     # 仅开放新分期旅程和首次正式提交；默认关闭，在途查询与恢复不受回滚开关影响

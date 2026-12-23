@@ -81,7 +81,7 @@ public class FoalClient {
         if (expiresAt == null) {
             expiresAt = instant(data.get("expiresAt"));
         }
-        if (StringUtils.hasText(token) && expiresAt != null && !expiresAt.isAfter(clock.instant())) {
+        if (!StringUtils.hasText(token) || expiresAt == null || !expiresAt.isAfter(clock.instant())) {
             throw new FoalClientException(FoalClientException.Category.TOKEN_EXPIRED, "FOAL employee token expired");
         }
         List<FoalModels.Store> stores = new ArrayList<>();
@@ -304,7 +304,7 @@ public class FoalClient {
         return URI.create(value.toString());
     }
 
-    private FoalModels.Order order(JsonNode data, String requestId) {
+    private FoalModels.Order order(JsonNode data, String ignoredRequestId) {
         if (data == null || data.isNull()) {
             throw invalidResponse("FOAL order response missing data");
         }
@@ -314,8 +314,7 @@ public class FoalClient {
             updated = instant(data.get("createTime"));
         }
         Integer status = data.has("orderStatus") ? data.get("orderStatus").asInt() : null;
-        return new FoalModels.Order(externalOrderNo, firstText(data, "requestId", "clientRequestId") == null
-            ? requestId : firstText(data, "requestId", "clientRequestId"),
+        return new FoalModels.Order(externalOrderNo, firstText(data, "requestId", "clientRequestId"),
             firstText(data, "customerNo", "userNo"), status, firstText(data, "vin", "carVin"), updated);
     }
 

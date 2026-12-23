@@ -3,7 +3,10 @@ package com.folypay.resource.store;
 import com.folypay.common.core.domain.R;
 import com.folypay.resource.api.domain.store.RemoteStoreEvidenceFile;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,5 +39,17 @@ public class StoreEvidenceFileController {
                                   @RequestParam String mallOrderNo,
                                   @RequestParam String resourceRef) {
         return R.ok(fileService.createTemporaryUrl(uploadSession, mallOrderNo, resourceRef));
+    }
+
+    /** 匿名前缀下按短期授权 key 回显解密后的影像明文，不暴露密文对象地址。 */
+    @GetMapping("/content")
+    public ResponseEntity<byte[]> content(@RequestParam String mallOrderNo, @RequestParam String key) {
+        StoreEvidenceFileService.StoreEvidenceContent content = fileService.readAuthorizedContent(mallOrderNo, key);
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(content.contentType()))
+            .cacheControl(CacheControl.noStore())
+            .header(HttpHeaders.PRAGMA, "no-cache")
+            .header("X-Content-Type-Options", "nosniff")
+            .body(content.content());
     }
 }

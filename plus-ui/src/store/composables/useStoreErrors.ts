@@ -1,6 +1,7 @@
 import { useRoute, useRouter } from 'vue-router';
 import { useStoreSession } from '@/store/stores/session';
 import { useStoreWorkbench } from '@/store/stores/workbench';
+import { isStoreAccessRevoked, storeErrorStatus } from '@/store/utils/errors';
 
 export function useStoreErrors() {
   const router = useRouter();
@@ -9,7 +10,13 @@ export function useStoreErrors() {
   const workbench = useStoreWorkbench();
 
   async function handleStoreError(error: unknown): Promise<boolean> {
-    const status = (error as { status?: number; response?: { status?: number } })?.status ?? (error as { response?: { status?: number } })?.response?.status;
+    if (isStoreAccessRevoked(error)) {
+      const revoked = session.expire(route.fullPath, 'revoked');
+      workbench.clearData();
+      await router.replace(revoked);
+      return true;
+    }
+    const status = storeErrorStatus(error);
     if (status !== 401 && status !== 403) return false;
     const destination = session.expire(route.fullPath);
     workbench.clearData();

@@ -74,10 +74,25 @@ public class InternalStoreChannelAdapter implements StoreChannelAdapter {
     }
 
     @Override
+    public void validateOrderPrerequisites(Long goodsId, Long storeId, Long employeeId) {
+        // 内部订单不依赖外部主数据映射。
+    }
+
+    @Override
+    public void prepareOrder(String orderNo, String requestId) {
+        // 内部订单没有外部渠道请求。
+    }
+
+    @Override
     public StoreChannelResult createOrder(String orderNo, String requestId) {
         StoreChannelResult result = new StoreChannelResult();
         result.setStatus("NOT_REQUIRED");
         return result;
+    }
+
+    @Override
+    public void prepareDelivery(String orderNo, String deliveryRequestId) {
+        // 内部交付没有外部渠道请求。
     }
 
     @Override

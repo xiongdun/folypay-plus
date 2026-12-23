@@ -54,9 +54,10 @@ public class GlobalLogFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // FOAL 回调必须在 mall 使用原始 body 验签，且网关不得记录完整 VIN/事件报文。
+        // FOAL/支付回调必须使用原始 body 验签，网关不得记录完整 VIN、CLABE、卡信息或支付报文。
         return !Boolean.TRUE.equals(customGatewayProperties.getRequestLog())
-            || "/mall/integration/foal/events".equals(request.getRequestURI());
+            || "/mall/integration/foal/events".equals(request.getRequestURI())
+            || "/credit/integration/payment/cashier/callback".equals(request.getRequestURI());
     }
 
     @Override

@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc';
+import { describe, expect, it } from 'vitest';
+
+const source = readFileSync(new URL('../purchase/views/credit.vue', import.meta.url), 'utf8');
+
+describe('versioned purchase credit H5 page', () => {
+  it('compiles as an SFC without parse or template errors', () => {
+    const parsed = parse(source, { filename: 'credit.vue' });
+    expect(parsed.errors).toEqual([]);
+    expect(() => compileScript(parsed.descriptor, { id: 'purchase-credit' })).not.toThrow();
+    const template = compileTemplate({ source: parsed.descriptor.template!.content, filename: 'credit.vue', id: 'purchase-credit' });
+    expect(template.errors).toEqual([]);
+  });
+
+  it('uses new versioned commands for draft, submit, confirm and sign instead of old journey endpoints', () => {
+    expect(source).toContain('purchaseApi.saveCreditDraft');
+    expect(source).toContain('purchaseApi.submitCreditApplication');
+    expect(source).toContain('purchaseApi.confirmCreditOffer');
+    expect(source).toContain('purchaseApi.signCreditOffer');
+    expect(source).toContain('purchaseApi.getPurchaseProgress');
+    expect(source).not.toContain('confirmInstallmentPlan');
+    expect(source).not.toContain('signInstallmentContract');
+  });
+
+  it('recovers original identity request ids and uses controlled liveness capture for face match', () => {
+    expect(source).toContain('getInstallmentIdentity(orderNo, requestId)');
+    expect(source).toContain('captureResourceRef');
+    expect(source).toContain('captureSha256');
+    expect(source).toContain('recoverInstallmentPayment');
+    expect(source).toContain("identityStatus.FACE_MATCH === 'PASS'");
+  });
+});

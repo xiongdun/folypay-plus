@@ -143,6 +143,31 @@ public class MallOrder extends BaseEntity {
     private Integer installmentTerm;
 
     /**
+     * 首付状态(NOT_STARTED/WAIT_PAY/PROCESSING/UNKNOWN/RECOVERING/SUCCESS/FAILED/EXPIRED)
+     */
+    private String downPaymentStatus;
+
+    /**
+     * 最近首付支付单号
+     */
+    private String downPaymentPaymentNo;
+
+    /**
+     * 首付渠道
+     */
+    private String downPaymentChannel;
+
+    /**
+     * 首付渠道最终成功时间
+     */
+    private LocalDateTime downPaymentPaidTime;
+
+    /**
+     * 首付渠道实收金额
+     */
+    private BigDecimal downPaymentReceiptAmount;
+
+    /**
      * 授信申请编号
      */
     private String creditApplyNo;
@@ -176,6 +201,11 @@ public class MallOrder extends BaseEntity {
      * 门店交付确认时间
      */
     private LocalDateTime deliverTime;
+
+    /**
+     * 线上线下销售流程ID(旧订单为空,不代表业务归属变更)
+     */
+    private Long purchaseProcessId;
 
     /**
      * 最终放款成功/还款开始时间

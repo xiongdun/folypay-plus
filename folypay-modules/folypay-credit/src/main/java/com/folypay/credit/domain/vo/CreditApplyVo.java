@@ -64,6 +64,11 @@ public class CreditApplyVo implements Serializable {
     private String purpose;
 
     /**
+     * 商城订单编号（分期场景）。
+     */
+    private String mallOrderNo;
+
+    /**
      * 进件渠道
      */
     private String applyChannel;
@@ -186,5 +191,10 @@ public class CreditApplyVo implements Serializable {
      * 创建时间
      */
     private LocalDateTime createTime;
+
+    /**
+     * 更新时间，映射为管理端读取版本。
+     */
+    private LocalDateTime updateTime;
 
 }

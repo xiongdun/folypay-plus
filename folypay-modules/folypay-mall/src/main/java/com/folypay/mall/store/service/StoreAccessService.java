@@ -7,6 +7,8 @@ import com.folypay.mall.domain.MallStore;
 import com.folypay.mall.enums.EnableStatusEnum;
 import com.folypay.mall.mapper.MallStoreMapper;
 import com.folypay.mall.store.domain.StoreEmployeeStore;
+import com.folypay.mall.store.domain.StoreEmployee;
+import com.folypay.mall.store.mapper.StoreEmployeeMapper;
 import com.folypay.mall.store.mapper.StoreEmployeeStoreMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,15 +21,18 @@ import java.util.Set;
 public class StoreAccessService {
     private final StoreSessionProvider sessionProvider;
     private final StoreEmployeeStoreMapper employeeStoreMapper;
+    private final StoreEmployeeMapper employeeMapper;
     private final MallStoreMapper storeMapper;
 
     public StoreSession require(String permission) {
         StoreSession session = sessionProvider.current();
+        StoreEmployee employee = employeeMapper.selectById(session.employeeId());
         StoreEmployeeStore mapping = employeeStoreMapper.selectOne(QueryBuilder.lambda(StoreEmployeeStore.class)
             .eq(true, StoreEmployeeStore::getEmployeeId, session.employeeId())
             .eq(true, StoreEmployeeStore::getStoreId, session.storeId()).build());
         MallStore store = storeMapper.selectById(session.storeId());
-        if (mapping == null || !EnableStatusEnum.ENABLE.getCode().equals(mapping.getStatus())
+        if (employee == null || !EnableStatusEnum.ENABLE.getCode().equals(employee.getStatus())
+            || mapping == null || !EnableStatusEnum.ENABLE.getCode().equals(mapping.getStatus())
             || store == null || !EnableStatusEnum.ENABLE.getCode().equals(store.getStatus())) {
             throw new ServiceException("门店已停用或员工访问权限已撤销");
         }

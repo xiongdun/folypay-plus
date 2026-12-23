@@ -8,6 +8,8 @@ import type {
   InstallmentFileReceipt,
   InstallmentJourney,
   InstallmentListItem,
+  InstallmentPayment,
+  InstallmentPaymentType,
   InstallmentRepayPlan,
   InstallmentRequest,
   InstallmentSubmissionReceipt,
@@ -16,6 +18,8 @@ import type {
   RevokeConsentCommand,
   SaveDraftCommand,
   SignContractCommand,
+  StartDownPaymentCommand,
+  StartRepaymentCommand,
   SubmitApplicationCommand,
   SubmitSupplementCommand,
   VerificationCommand
@@ -151,5 +155,47 @@ export function getInstallmentContractContent(orderNo: string, contractId: numbe
     url: `${base}/${encodeURIComponent(orderNo)}/contract/${contractId}/${contractVersion}`,
     method: 'get',
     params: { temporary }
+  });
+}
+
+export function startInstallmentDownPayment(orderNo: string, data: StartDownPaymentCommand): InstallmentRequest<InstallmentPayment> {
+  return shopRequest<InstallmentPayment>({
+    url: `${base}/${encodeURIComponent(orderNo)}/down-payment`,
+    method: 'post',
+    data,
+    headers: { repeatSubmit: false }
+  });
+}
+
+export function startInstallmentRepayment(orderNo: string, data: StartRepaymentCommand): InstallmentRequest<InstallmentPayment> {
+  return shopRequest<InstallmentPayment>({
+    url: `${base}/${encodeURIComponent(orderNo)}/repayments`,
+    method: 'post',
+    data,
+    headers: { repeatSubmit: false }
+  });
+}
+
+export function getInstallmentPayments(orderNo: string, paymentType?: InstallmentPaymentType): InstallmentRequest<InstallmentPayment[]> {
+  return shopRequest<InstallmentPayment[]>({
+    url: `${base}/${encodeURIComponent(orderNo)}/payments`,
+    method: 'get',
+    params: paymentType ? { paymentType } : undefined
+  });
+}
+
+export function getInstallmentPayment(orderNo: string, paymentNo: string): InstallmentRequest<InstallmentPayment> {
+  return shopRequest<InstallmentPayment>({
+    url: `${base}/${encodeURIComponent(orderNo)}/payments/${encodeURIComponent(paymentNo)}`,
+    method: 'get'
+  });
+}
+
+export function recoverInstallmentPayment(orderNo: string, paymentNo: string): InstallmentRequest<InstallmentPayment> {
+  return shopRequest<InstallmentPayment>({
+    url: `${base}/${encodeURIComponent(orderNo)}/payments/${encodeURIComponent(paymentNo)}/recover`,
+    method: 'post',
+    data: {},
+    headers: { repeatSubmit: false }
   });
 }

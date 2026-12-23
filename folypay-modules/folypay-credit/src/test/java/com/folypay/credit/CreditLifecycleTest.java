@@ -40,6 +40,9 @@ import com.folypay.credit.service.impl.RepayApplyServiceImpl;
 import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.credit.service.IPaymentApplicationService;
+import com.folypay.credit.domain.vo.CreditPaymentOrderVo;
+import com.folypay.credit.service.impl.RepaymentPostingService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,6 +103,8 @@ class CreditLifecycleTest {
     private CreditFlowChainExecutor flowChainExecutor;
     @Mock
     private IBizStatusLogService bizStatusLogService;
+    @Mock
+    private IPaymentApplicationService paymentApplicationService;
 
     private CreditApplyServiceImpl creditApplyService;
     private CreditLineServiceImpl creditLineService;
@@ -119,10 +124,13 @@ class CreditLifecycleTest {
         loanApplyService = new LoanApplyServiceImpl(loanApplyMapper, loanContractMapper, scheduleMapper,
             productMapper, creditLineService, new RepayPlanEngine(), riskService, riskRequestFactory,
             lineMapper, contractMapper, approveLogService, outboxEventService, mallNotifyService,
-            flowChainExecutor, bizStatusLogService);
-        repayApplyService = new RepayApplyServiceImpl(repayApplyMapper, scheduleMapper, recordMapper,
-            loanContractMapper, creditLineService, new WriteOffEngine(), outboxEventService,
-            flowChainExecutor, bizStatusLogService);
+            flowChainExecutor, bizStatusLogService, paymentApplicationService);
+        // 构造真实核销服务，验证手动核销与统一支付成功复用同一事务实现。
+        RepaymentPostingService repaymentPostingService = new RepaymentPostingService(repayApplyMapper,
+            scheduleMapper, recordMapper, loanContractMapper, flowChainExecutor, bizStatusLogService,
+            outboxEventService);
+        repayApplyService = new RepayApplyServiceImpl(repayApplyMapper, bizStatusLogService,
+            paymentApplicationService, repaymentPostingService);
         org.mockito.Mockito.lenient().when(loanApplyMapper.update(
             org.mockito.ArgumentMatchers.isNull(), any())).thenReturn(1);
         org.mockito.Mockito.lenient().when(flowChainExecutor.execute(
@@ -234,10 +242,16 @@ class CreditLifecycleTest {
         loanBo.setLoanApplyId(2L);
         loanApplyService.approve(loanBo);
         assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), loanApply.getBizStatus());
-        when(lineMapper.updateById(any(CreditLine.class))).thenReturn(1);
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LA001")).thenReturn(null);
+        CreditPaymentOrderVo payment = new CreditPaymentOrderVo();
+        payment.setPaymentOrderId(99L);
+        payment.setStatus("PROCESSING");
+        payment.setLocalPostingStatus("NONE");
+        when(paymentApplicationService.create(any())).thenReturn(payment);
         loanApplyService.disburse(2L);
-        assertEquals(LoanBizStatusEnum.DISBURSED.getCode(), loanApply.getBizStatus());
-        verify(loanContractMapper).insert(any(LoanContract.class));
+        verify(paymentApplicationService).create(any());
+        assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), loanApply.getBizStatus());
+        verify(loanContractMapper, org.mockito.Mockito.never()).insert(any(LoanContract.class));
 
         // 3. 还款核销: 生成流水 + 恢复额度 + 借据结清
         RepayApply repayApply = new RepayApply();

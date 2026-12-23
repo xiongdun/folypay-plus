@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmStoreDelivery, createStoreOrder, getDeliveryPrecheck, getStoreDelivery, getStoreEvidence, getStoreOrder, getStoreTimeline, recoverStoreDelivery } from '@/store/api';
+import { confirmStoreDelivery, createStoreOrder, getDeliveryPrecheck, getStoreDelivery, getStoreEvidence, getStoreOrder, getStoreOrders, getStoreOverview, getStoreTimeline, recoverStoreDelivery } from '@/store/api';
 import { useStoreSession } from '@/store/stores/session';
 import { useStoreWorkbench } from '@/store/stores/workbench';
 import { saveStoreSession } from '@/store/utils/storage';
@@ -134,5 +134,80 @@ describe('代客下单与交付恢复', () => {
     expect(store.order.currentStep).toBe('DISBURSEMENT');
     expect(store.order.version).toBe(30);
     expect(store.order.delivery?.deliveryRequestId).toBe('D-ORIGINAL');
+  });
+
+  it('建单失败后表单内容变化使用新请求号和新内容，相同内容仍复用原请求号', async () => {
+    const store = useStoreWorkbench();
+    createOrder.mockRejectedValueOnce(new Error('business rejected'));
+    await expect(store.createAssistedOrder(createCommand)).rejects.toThrow('business rejected');
+    const firstRequestId = createOrder.mock.calls[0][0].requestId;
+    createOrder.mockResolvedValueOnce({ data: order({ orderNo: 'ORDER-2' }) } as any);
+    const changed = { ...createCommand, customerName: 'Corrected' };
+    const receipt = await store.createAssistedOrder(changed);
+    expect(receipt.orderNo).toBe('ORDER-2');
+    const second = createOrder.mock.calls[1][0];
+    expect(second.requestId).not.toBe(firstRequestId);
+    expect(second.customerName).toBe('Corrected');
+  });
+
+  it('FAILED 交付重新 precheck 后用新请求号重试，不复用失败请求号', async () => {
+    const store = useStoreWorkbench();
+    store.order = order({ delivery: { orderNo: 'ORDER-1', deliveryRequestId: 'D-FAILED', status: 'FAILED', evidenceVersion: 1 } });
+    localStorage.setItem('folypay.store.cache.delivery:10:ORDER-1', 'D-FAILED');
+    precheck.mockResolvedValue({ data: { orderNo: 'ORDER-1', canDeliver: true, missingItems: [], blockers: [], evidenceVersion: 2, confirmationToken: 'new-token' } } as any);
+    expect(await store.prepareDelivery()).toBe(true);
+    expect(store.openDeliveryConfirmation(true)).toBe(true);
+    confirm.mockImplementation(async (_orderNo, command) => ({ data: { orderNo: 'ORDER-1', deliveryRequestId: command.deliveryRequestId, status: 'PROCESSING' } }) as any);
+    const result = await store.confirmDelivery();
+    expect(result?.status).toBe('PROCESSING');
+    const command = confirm.mock.calls[0][1];
+    expect(command.deliveryRequestId).not.toBe('D-FAILED');
+    expect(command.evidenceVersion).toBe(2);
+    expect(command.confirmationToken).toBe('new-token');
+    expect(localStorage.getItem('folypay.store.cache.delivery:10:ORDER-1')).toBe(command.deliveryRequestId);
+  });
+
+  it('UNKNOWN 查单确认交付记录不存在时标记 deliveryMissing，并可原请求号重新 precheck 重试', async () => {
+    const store = useStoreWorkbench();
+    store.order = order({ delivery: { orderNo: 'ORDER-1', deliveryRequestId: 'D-UNKNOWN', status: 'UNKNOWN' } });
+    getDelivery.mockRejectedValue(new Error('交付请求不存在'));
+    expect(await store.recoverDelivery()).toBeNull();
+    expect(store.deliveryMissing).toBe(true);
+    precheck.mockResolvedValue({ data: { orderNo: 'ORDER-1', canDeliver: true, missingItems: [], blockers: [], evidenceVersion: 2, confirmationToken: 'retry-token' } } as any);
+    expect(await store.prepareDelivery()).toBe(true);
+    expect(store.deliveryMissing).toBe(false);
+    expect(store.openDeliveryConfirmation(true)).toBe(true);
+    confirm.mockImplementation(async (_orderNo, command) => ({ data: { orderNo: 'ORDER-1', deliveryRequestId: command.deliveryRequestId, status: 'PROCESSING' } }) as any);
+    const result = await store.confirmDelivery();
+    expect(confirm.mock.calls[0][1].deliveryRequestId).toBe('D-UNKNOWN');
+    expect(result?.status).toBe('PROCESSING');
+    expect(store.deliveryMissing).toBe(false);
+  });
+
+  it('概览加载未完成时仍能加载详情，不再因共享 busy 静默丢弃', async () => {
+    const store = useStoreWorkbench();
+    let resolveOverview!: (value: any) => void;
+    vi.mocked(getStoreOverview).mockImplementation(() => new Promise(done => { resolveOverview = done; }) as any);
+    vi.mocked(getStoreOrder).mockResolvedValue({ data: order({ loanRequestId: undefined }) } as any);
+    vi.mocked(getStoreTimeline).mockResolvedValue({ data: { orderNo: 'ORDER-1', currentStatus: 'PENDING_CREDIT', currentRank: 10, entries: [] } } as any);
+    vi.mocked(getStoreEvidence).mockResolvedValue({ data: order().evidence } as any);
+    precheck.mockResolvedValue({ data: { orderNo: 'ORDER-1', canDeliver: false, missingItems: [], blockers: [], evidenceVersion: 0 } } as any);
+    const overviewPromise = store.loadOverview();
+    expect(await store.loadOrder('ORDER-1')).toBe(true);
+    expect(store.order?.orderNo).toBe('ORDER-1');
+    resolveOverview({ data: { totalOrders: 3, pendingCredit: 1, readyToDeliver: 1, disbursing: 1, repaying: 0 } });
+    expect(await overviewPromise).toBe(true);
+    expect(store.overview?.totalOrders).toBe(3);
+    expect(store.busy).toBe(false);
+  });
+
+  it('session.clear 统一清理 workbench 内存数据（切店/退出/过期共用）', () => {
+    const store = useStoreWorkbench();
+    store.order = order();
+    store.orders = [order({ orderNo: 'ORDER-1' })];
+    vi.mocked(getStoreOrders).mockResolvedValue({ data: [] } as any);
+    useStoreSession().clear();
+    expect(store.order).toBeNull();
+    expect(store.orders).toEqual([]);
   });
 });

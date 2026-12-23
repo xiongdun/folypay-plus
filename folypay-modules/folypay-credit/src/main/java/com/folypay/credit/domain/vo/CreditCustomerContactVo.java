@@ -30,7 +30,7 @@ public class CreditCustomerContactVo implements Serializable {
 
     private String documentType;
 
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String documentNumber;
 
     private String customerName;
@@ -45,10 +45,10 @@ public class CreditCustomerContactVo implements Serializable {
 
     private String relationship;
 
-    @Sensitive(strategy = SensitiveStrategy.PHONE, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.PHONE, perms = "credit:customer:sensitive")
     private String mobile;
 
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String alternatePhone;
 
     private Integer yearsKnown;

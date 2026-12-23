@@ -28,20 +28,20 @@ public class CreditCustomerBankVo implements Serializable {
     private Long customerId;
     private String documentType;
 
-    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.ID_CARD, perms = "credit:customer:sensitive")
     private String documentNumber;
 
-    @Sensitive(strategy = SensitiveStrategy.CHINESE_NAME, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.CHINESE_NAME, perms = "credit:customer:sensitive")
     private String customerName;
 
-    @Sensitive(strategy = SensitiveStrategy.BANK_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.BANK_CARD, perms = "credit:customer:sensitive")
     private String clabe;
 
     private String bankCode;
     private String bankName;
     private String accountType;
 
-    @Sensitive(strategy = SensitiveStrategy.BANK_CARD, perms = "credit:customer:edit")
+    @Sensitive(strategy = SensitiveStrategy.BANK_CARD, perms = "credit:customer:sensitive")
     private String debitCardNo;
 
     private LocalDateTime createTime;

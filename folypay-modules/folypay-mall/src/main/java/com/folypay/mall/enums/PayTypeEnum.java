@@ -15,6 +15,8 @@ public enum PayTypeEnum {
 
     /** 到店付款(现金) */
     CASH_ON_PICKUP("CASH_ON_PICKUP", "到店付款"),
+    /** 全款(线上或线下收款由独立收款事实记录) */
+    FULL("FULL", "全款"),
     /** 分期(授信后分期还款) */
     INSTALLMENT("INSTALLMENT", "分期");
 

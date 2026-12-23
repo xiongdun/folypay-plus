@@ -62,4 +62,19 @@ public interface ICreditProductService {
      */
     void offShelf(Long productId);
 
+    /**
+     * 产品上架（带乐观版本）：校验配置完整性，仅草稿/下架可上架。
+     */
+    void onShelf(Long productId, String expectedVersion);
+
+    /**
+     * 产品下架（带乐观版本）：保留历史合同、借据和审计，仅停止用于新申请。
+     */
+    void offShelf(Long productId, String expectedVersion);
+
+    /**
+     * 产品归档（带乐观版本）：仅下架或草稿可归档，不删除业务历史。
+     */
+    void archive(Long productId, String expectedVersion);
+
 }

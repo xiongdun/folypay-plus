@@ -108,11 +108,19 @@ public class CreditCustomerServiceImpl extends ServiceImpl<CreditCustomerMapper,
      */
     @Override
     public void updateCustomer(CreditCustomerBo bo) {
+        CreditCustomer existing = bo.getId() == null ? null : customerMapper.selectById(bo.getId());
+        if (existing == null) {
+            throw new ServiceException("客户档案不存在");
+        }
         if (!checkCurpUnique(bo)) {
             throw new ServiceException("修改客户失败,CURP已存在");
         }
         validateClabe(bo.getClabe());
         CreditCustomer customer = MapstructUtils.convert(bo, CreditCustomer.class);
+        // 客户流程/业务状态只能走 KYC 与进件领域动作，通用编辑不得越过状态机。
+        customer.setProcessStatus(existing.getProcessStatus());
+        customer.setBizStatus(existing.getBizStatus());
+        customer.setKycCompletedTime(existing.getKycCompletedTime());
         customerMapper.updateById(customer);
     }
 

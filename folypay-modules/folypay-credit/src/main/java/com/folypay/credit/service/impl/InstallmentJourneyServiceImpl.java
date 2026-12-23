@@ -36,6 +36,7 @@ import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationMapper;
@@ -52,6 +53,7 @@ import com.folypay.risk.api.domain.RemoteRiskSupplementEvidence;
 import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
 import com.folypay.risk.api.domain.RemoteRiskSupplementSubmitBo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -87,6 +89,9 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
     private final JsonMapper jsonMapper;
     private final RiskService riskService;
     private final PlatformTransactionManager transactionManager;
+
+    @Autowired(required = false)
+    private CreditApplyVersionMapper creditApplyVersionMapper;
 
     @Override
     public RemoteCreditJourneyVo getJourney(String mallOrderNo, Long customerId) {
@@ -150,6 +155,7 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
     public RemoteCreditActionVo confirmPlan(RemoteInstallmentPlanConfirmBo request) {
         validatePlan(request);
         CreditApply apply = requireApply(request.getMallOrderNo(), request.getCreditApplyNo(), request.getCustomerId());
+        requireLegacyJourney(apply.getApplyId());
         String requestHash = DigestUtil.sha256Hex(String.join("|", request.getConfirmationRequestId(),
             request.getMallOrderNo(), request.getCreditApplyNo(), String.valueOf(request.getCustomerId()),
             request.getPlanId(), String.valueOf(request.getPlanVersion())));
@@ -214,6 +220,7 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
     public RemoteCreditActionVo signContract(RemoteInstallmentContractSignBo request) {
         validateSign(request);
         CreditApply apply = requireApply(request.getMallOrderNo(), request.getCreditApplyNo(), request.getCustomerId());
+        requireLegacyJourney(apply.getApplyId());
         String requestHash = DigestUtil.sha256Hex(String.join("|", request.getSignRequestId(), request.getMallOrderNo(),
             request.getCreditApplyNo(), String.valueOf(request.getCustomerId()), String.valueOf(request.getContractId()),
             String.valueOf(request.getContractVersion()), request.getEvidenceResourceRef(), request.getEvidenceSha256()));
@@ -811,6 +818,14 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
             throw new ServiceException("授信申请或客户归属不匹配");
         }
         return apply;
+    }
+
+    private void requireLegacyJourney(Long applyId) {
+        if (creditApplyVersionMapper != null && creditApplyVersionMapper.selectCount(
+            com.baomidou.mybatisplus.core.toolkit.Wrappers.<com.folypay.credit.domain.CreditApplyVersion>lambdaQuery()
+                .eq(com.folypay.credit.domain.CreditApplyVersion::getApplyId, applyId)) > 0) {
+            throw new ServiceException("版本化授信必须使用新版方案确认或合同签署入口");
+        }
     }
 
     private void requireOwnedCommand(CreditInstallmentCommand command, CreditApply apply) {

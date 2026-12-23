@@ -11,6 +11,7 @@ import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractSignBo;
 import com.folypay.mall.domain.bo.AppInstallmentDraftSaveBo;
 import com.folypay.mall.domain.bo.AppInstallmentPlanConfirmBo;
+import com.folypay.mall.domain.bo.AppInstallmentPaymentBo;
 import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
 import com.folypay.mall.domain.bo.AppInstallmentSupplementSubmitBo;
 import com.folypay.mall.domain.vo.AppContractContentVo;
@@ -19,6 +20,7 @@ import com.folypay.mall.domain.vo.AppInstallmentActionVo;
 import com.folypay.mall.domain.vo.AppInstallmentDraftVo;
 import com.folypay.mall.domain.vo.AppInstallmentJourneyVo;
 import com.folypay.mall.domain.vo.AppInstallmentListItemVo;
+import com.folypay.mall.domain.vo.AppInstallmentPaymentVo;
 import com.folypay.mall.domain.vo.AppInstallmentSubmissionVo;
 import com.folypay.mall.domain.vo.AppRepayPlanVo;
 import com.folypay.mall.service.IAppInstallmentDraftService;
@@ -170,6 +172,46 @@ public class AppInstallmentJourneyController extends BaseController {
     @GetMapping("/{orderNo}/repayment-plan")
     public R<AppRepayPlanVo> repaymentPlan(@PathVariable @NotBlank @Size(max = 32) String orderNo) {
         return R.ok(journeyService.getRepaymentPlan(orderNo));
+    }
+
+    /** 发起首付交易，返回支付页/SPEI指令/OXXO参考号或处理中状态；不直接视为成功。 */
+    @PostMapping("/{orderNo}/down-payment")
+    public R<AppInstallmentPaymentVo> startDownPayment(
+        @PathVariable @NotBlank @Size(max = 32) String orderNo,
+        @Validated @RequestBody AppInstallmentPaymentBo bo) {
+        return R.ok(journeyService.startDownPayment(orderNo, bo));
+    }
+
+    /** 为已放款借据发起独立还款交易，指定期次/部分或提前结清由服务端校验金额边界。 */
+    @PostMapping("/{orderNo}/repayments")
+    public R<AppInstallmentPaymentVo> startRepayment(
+        @PathVariable @NotBlank @Size(max = 32) String orderNo,
+        @Validated @RequestBody AppInstallmentPaymentBo bo) {
+        return R.ok(journeyService.startRepayment(orderNo, bo));
+    }
+
+    /** 查询本人订单的支付状态，不主动发起资金请求。 */
+    @GetMapping("/{orderNo}/payments")
+    public R<List<AppInstallmentPaymentVo>> payments(
+        @PathVariable @NotBlank @Size(max = 32) String orderNo,
+        @RequestParam(required = false) @Size(max = 32) String paymentType) {
+        return R.ok(journeyService.listPayments(orderNo, paymentType));
+    }
+
+    /** 查询单笔支付的服务端状态，外部支付页返回后应以查询/恢复结果为准。 */
+    @GetMapping("/{orderNo}/payments/{paymentNo}")
+    public R<AppInstallmentPaymentVo> payment(
+        @PathVariable @NotBlank @Size(max = 32) String orderNo,
+        @PathVariable @NotBlank @Size(max = 64) String paymentNo) {
+        return R.ok(journeyService.getPayment(orderNo, paymentNo));
+    }
+
+    /** 外部处理中/未知结果只按原支付单查单恢复，不重发首付或还款。 */
+    @PostMapping("/{orderNo}/payments/{paymentNo}/recover")
+    public R<AppInstallmentPaymentVo> recoverPayment(
+        @PathVariable @NotBlank @Size(max = 32) String orderNo,
+        @PathVariable @NotBlank @Size(max = 64) String paymentNo) {
+        return R.ok(journeyService.recoverPayment(orderNo, paymentNo));
     }
 
     /** 查询本人合同受控引用;仅在temporary=true时请求短期HTTPS下载地址。 */

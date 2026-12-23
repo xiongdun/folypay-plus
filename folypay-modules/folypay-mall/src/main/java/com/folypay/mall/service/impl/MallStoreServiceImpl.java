@@ -149,7 +149,7 @@ public class MallStoreServiceImpl implements IMallStoreService {
      * @param ivaRate 后台填写的增值税率
      * @return 生效的增值税率
      */
-    static BigDecimal resolveIvaRate(BigDecimal ivaRate) {
+    public static BigDecimal resolveIvaRate(BigDecimal ivaRate) {
         return ivaRate == null ? DEFAULT_IVA_RATE : ivaRate;
     }
 

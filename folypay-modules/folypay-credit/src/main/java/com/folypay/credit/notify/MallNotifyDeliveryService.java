@@ -6,6 +6,7 @@ import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
 import com.folypay.mall.api.RemoteMallService;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +30,7 @@ public class MallNotifyDeliveryService {
     private final ICreditOutboxEventService outboxService;
     private final JsonMapper jsonMapper;
 
-    @DubboReference(check = false)
+    @DubboReference(check = false, timeout = 3000, retries = 0)
     private RemoteMallService remoteMallService;
 
     /**
@@ -61,6 +62,10 @@ public class MallNotifyDeliveryService {
         } else if (CreditOutboxEventServiceImpl.MALL_LOAN_RESULT.equals(event.getEventType())) {
             RemoteInstallmentLoanResultBo bo = jsonMapper.readValue(event.getPayloadData(), RemoteInstallmentLoanResultBo.class);
             remoteMallService.notifyLoanResult(bo);
+        } else if (CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT.equals(event.getEventType())) {
+            RemoteInstallmentDownPaymentResultBo bo = jsonMapper.readValue(event.getPayloadData(),
+                RemoteInstallmentDownPaymentResultBo.class);
+            remoteMallService.notifyDownPaymentResult(bo);
         } else {
             throw new IllegalStateException("未知商城回写事件类型:" + event.getEventType());
         }

@@ -120,6 +120,8 @@ class StoreWorkbenchMigrationH2Test {
         for (int i = 0; i < 6; i++) {
             Path candidate = current.resolve("script/sql").resolve(directory).resolve(name);
             if (Files.exists(candidate)) return candidate;
+            candidate = current.resolve("script/sql/legacy").resolve(directory).resolve(name);
+            if (Files.exists(candidate)) return candidate;
             current = current.getParent();
         }
         throw new IllegalStateException("找不到门店迁移脚本 " + name);

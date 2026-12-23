@@ -14,6 +14,7 @@ public enum InstallmentJourneyStepEnum {
     SUPPLEMENT,
     PLAN,
     CONTRACT,
+    DOWN_PAYMENT,
     DELIVERY,
     DISBURSEMENT,
     REPAYMENT,

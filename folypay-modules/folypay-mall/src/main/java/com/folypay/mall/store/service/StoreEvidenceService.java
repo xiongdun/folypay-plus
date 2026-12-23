@@ -33,6 +33,7 @@ public class StoreEvidenceService {
     private final StoreWorkbenchProperties properties;
     private final StoreAuditService auditService;
     private final JsonMapper jsonMapper;
+    private final java.util.List<StoreChannelAdapter> channelAdapters;
 
     public StoreWorkbenchModels.EvidenceResponse getEvidence(String orderNo) {
         StoreSession session = accessService.require("store:evidence:list");
@@ -55,7 +56,11 @@ public class StoreEvidenceService {
     @Transactional(rollbackFor = Exception.class)
     public StoreWorkbenchModels.EvidenceResponse saveUploadEvidence(MallOrder order,
                                                                      StoreWorkbenchModels.EvidenceRequest request) {
-        return toResponse(order, save(order, request, false));
+        StoreEvidence saved = save(order, request, false);
+        auditService.record(new StoreSession(null, order.getStoreId(), Set.of()), order.getOrderId(), null,
+            "EVIDENCE_SAVE_UPLOAD", saved.getVersion(), saved.getPreviousVersion() == null ? null : "DRAFT",
+            saved.getStatus(), null, "bound public upload session");
+        return toResponse(order, saved);
     }
 
     public StoreWorkbenchModels.EvidenceResponse publicEvidence(MallOrder order) {
@@ -90,7 +95,7 @@ public class StoreEvidenceService {
         if (StringUtils.isBlank(order.getCreditContractNo())) {
             blockers.add("CREDIT_CONTRACT_NOT_SIGNED");
         }
-        if (order.getDownPayment() == null || order.getDownPayment().signum() < 0) {
+        if (order.getDownPayment() == null || order.getDownPayment().signum() <= 0) {
             blockers.add("DOWN_PAYMENT_NOT_CONFIRMED");
         }
         if (evidence == null) {
@@ -106,6 +111,13 @@ public class StoreEvidenceService {
             if (StringUtils.isBlank(evidence.getEmergencyContactName())
                 || StringUtils.isBlank(evidence.getEmergencyContactPhone())) missing.add("EMERGENCY_CONTACT");
             if (!Boolean.TRUE.equals(evidence.getAuthorizationConfirmed())) missing.add("CUSTOMER_AUTHORIZATION");
+            if (missing.isEmpty()) {
+                try {
+                    validateVehicle(order, evidence);
+                } catch (RuntimeException exception) {
+                    missing.add("FOAL_VEHICLE_VERIFICATION_FAILED");
+                }
+            }
         }
         StoreWorkbenchModels.PrecheckResponse response = new StoreWorkbenchModels.PrecheckResponse();
         response.setCanDeliver(missing.isEmpty() && blockers.isEmpty());
@@ -125,7 +137,7 @@ public class StoreEvidenceService {
     public void assertDeliverable(MallOrder order, StoreEvidence evidence) {
         if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())
             || StringUtils.isBlank(order.getCreditContractNo()) || order.getDownPayment() == null
-            || order.getDownPayment().signum() < 0) {
+            || order.getDownPayment().signum() <= 0) {
             throw new ServiceException("订单授信、合同或首付状态不满足交付条件");
         }
         Map<String, String> images = images(evidence);
@@ -138,6 +150,7 @@ public class StoreEvidenceService {
             || !Boolean.TRUE.equals(evidence.getAuthorizationConfirmed())) {
             throw new ServiceException("车辆、紧急联系人、授权或必需影像不完整");
         }
+        validateVehicle(order, evidence);
     }
 
     private StoreEvidence save(MallOrder order, StoreWorkbenchModels.EvidenceRequest request, boolean correction) {
@@ -179,8 +192,10 @@ public class StoreEvidenceService {
         if (request.getImages() != null) {
             request.getImages().forEach((type, ref) -> {
                 if (!IMAGE_TYPES.contains(type) || StringUtils.isBlank(ref)) return;
-                String prefix = "oss://store/evidence/" + order.getOrderNo() + "/";
-                if (!ref.startsWith(prefix)) throw new ServiceException("影像不属于当前订单受控存储区");
+                String prefix = "oss://store/evidence/" + order.getOrderNo() + "/" + type + "/";
+                if (!ref.startsWith(prefix) || !ref.matches("oss://store/evidence/[A-Za-z0-9_-]+/[A-Z]+/[0-9a-f]{32}\\.enc")) {
+                    throw new ServiceException("影像不属于当前订单或证据类型受控存储区");
+                }
                 merged.put(type, ref);
             });
         }
@@ -220,5 +235,14 @@ public class StoreEvidenceService {
 
     private String choose(String incoming, String existing) {
         return StringUtils.isNotBlank(incoming) ? incoming.trim() : existing;
+    }
+
+    private void validateVehicle(MallOrder order, StoreEvidence evidence) {
+        if (!"FOAL".equals(order.getSource())) return;
+        StoreChannelAdapter adapter = channelAdapters.stream().filter(item -> "FOAL".equals(item.channel()))
+            .findFirst().orElseThrow(() -> new ServiceException("FOAL渠道适配未启用"));
+        if (!adapter.validateVehicle(order.getOrderNo(), evidence.getVin())) {
+            throw new ServiceException("FOAL 车辆信息与订单不匹配");
+        }
     }
 }
