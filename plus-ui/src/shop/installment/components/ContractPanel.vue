@@ -12,7 +12,7 @@
     <dl class="contract-panel__identity">
       <div><dt>{{ t('shop.installment.applicationNo') }}</dt><dd>{{ store.journey?.creditApplyNo || '-' }}</dd></div>
       <div><dt>{{ t('shop.installment.contract.title') }}</dt><dd>{{ store.journey?.contractId || '-' }} · v{{ store.journey?.contractVersion || '-' }}</dd></div>
-      <div><dt>{{ t('shop.installment.progress.status') }}</dt><dd>{{ store.journey?.contractStatus || '-' }}</dd></div>
+      <div><dt>{{ t('shop.installment.progress.status') }}</dt><dd>{{ codeLabel('installmentContractStatus', store.journey?.contractStatus) }}</dd></div>
       <div v-if="store.journey?.signedTime"><dt>{{ t('shop.installment.contract.signed') }}</dt><dd>{{ formatDateTime(store.journey.signedTime) }}</dd></div>
     </dl>
 
@@ -48,8 +48,10 @@ import { useInstallmentStore } from '@/shop/store/installment';
 import { formatDateTime } from '@/shop/utils/format';
 import { prepareInstallmentImage, InstallmentImageError } from '@/shop/installment/media';
 import type { InstallmentFileReceipt } from '@/shop/installment/types';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 const { t, te } = useI18n();
+const { codeLabel } = useShopLabels();
 const route = useRoute();
 const store = useInstallmentStore();
 const signature = ref<InstallmentFileReceipt>();

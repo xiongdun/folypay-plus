@@ -275,11 +275,15 @@ service.interceptors.response.use(
   },
   async (error: any) => {
     const message = (await extractErrorMessage(error)) || errorCode['default'];
-    if (error?.config?.headers?.storeRequest !== 'true') {
+    const responseCode = error?.response?.data?.code;
+    // 商城会话失效由 shopRequest 统一提示并跳转商城登录页，不能把网关原始 token 消息弹给用户。
+    const skipShopAuthToast =
+      error?.config?.headers?.skipAuthRedirect === 'true' &&
+      (error?.response?.status === 401 || responseCode === 401 || responseCode === '401');
+    if (error?.config?.headers?.storeRequest !== 'true' && !skipShopAuthToast) {
       ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
     }
     if (error?.response?.status) error.status = error.response.status;
-    const responseCode = error?.response?.data?.code;
     if (responseCode !== undefined && responseCode !== null) error.code = String(responseCode);
     error.isHandled = true;
     return Promise.reject(error);

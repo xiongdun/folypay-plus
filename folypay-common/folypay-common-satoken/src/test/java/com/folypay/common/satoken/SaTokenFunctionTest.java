@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -59,9 +60,13 @@ class SaTokenFunctionTest {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/profile");
 
         NotLoginException timeout = NotLoginException.newInstance("login", NotLoginException.TOKEN_TIMEOUT, "timeout", "token");
+        NotLoginException freeze = NotLoginException.newInstance("login", NotLoginException.TOKEN_FREEZE, "token 已被冻结", "secret-token");
         NotLoginException replaced = NotLoginException.newInstance("login", NotLoginException.BE_REPLACED, "replaced", "token");
 
         assertEquals("登录已过期，请重新登录", ((R<?>) handler.handleNotLoginException(timeout, request).getBody()).getMsg());
+        assertEquals("登录已过期，请重新登录", ((R<?>) handler.handleNotLoginException(freeze, request).getBody()).getMsg());
+        assertEquals("登录已过期，请重新登录", SaTokenExceptionHandler.notLoginMessage(freeze));
+        assertFalse(SaTokenExceptionHandler.notLoginMessage(freeze).contains("secret-token"));
         assertEquals("当前账号已在其他设备登录，您已被强制下线", ((R<?>) handler.handleNotLoginException(replaced, request).getBody()).getMsg());
     }
 

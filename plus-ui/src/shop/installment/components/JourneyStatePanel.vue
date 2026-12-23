@@ -8,8 +8,8 @@
       :closable="false"
       show-icon
     />
-    <p v-if="store.journey?.submissionRequestId">requestId: {{ store.journey.submissionRequestId }}</p>
-    <p v-if="store.journey?.submissionStatus">{{ store.journey.submissionStatus }}</p>
+    <p v-if="store.journey?.submissionRequestId">{{ t('shop.installment.labels.progress.requestId') }}: {{ store.journey.submissionRequestId }}</p>
+    <p v-if="store.journey?.submissionStatus">{{ codeLabel('installmentSubmissionStatus', store.journey.submissionStatus) }}</p>
     <el-button class="shop-tap" plain :loading="store.loading" @click="refresh">{{ t('shop.installment.refresh') }}</el-button>
   </section>
 </template>
@@ -18,9 +18,11 @@
 import { useI18n } from 'vue-i18n';
 import { useInstallmentStore } from '@/shop/store/installment';
 import type { InstallmentStep } from '@/shop/installment/types';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 defineProps<{ step: InstallmentStep }>();
 const { t } = useI18n();
+const { codeLabel } = useShopLabels();
 const store = useInstallmentStore();
 async function refresh() {
   store.stopPolling();

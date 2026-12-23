@@ -100,6 +100,17 @@ run() {
     fi
 }
 
+# 这些校验只允许 ASCII；显式使用 C locale，避免服务器 locale 的字符排序规则让 [A-Z] 匹配到小写字母。
+is_valid_tag() {
+    local LC_ALL=C
+    [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]]
+}
+
+is_lowercase_image_prefix() {
+    local LC_ALL=C
+    [[ "$1" != *[A-Z]* ]]
+}
+
 trap 'echo "release.sh 执行失败，请查看上面的日志（第 $LINENO 行）。" >&2' ERR
 
 REQUESTED_SERVICES=""
@@ -168,11 +179,11 @@ if [[ -z "$TAG" ]]; then
     TAG="$MAVEN_REVISION"
 fi
 
-[[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || die "非法的镜像标签: $TAG"
+is_valid_tag "$TAG" || die "非法的镜像标签: $TAG"
 IMAGE_PREFIX="${IMAGE_PREFIX%/}"
 [[ -n "$IMAGE_PREFIX" ]] || die "镜像前缀不能为空"
 [[ "$IMAGE_PREFIX" != *"://"* && "$IMAGE_PREFIX" != /* && "$IMAGE_PREFIX" != *" "* ]] || die "非法的镜像前缀: $IMAGE_PREFIX"
-[[ "$IMAGE_PREFIX" != *[A-Z]* ]] || die "镜像前缀必须全部小写: $IMAGE_PREFIX"
+is_lowercase_image_prefix "$IMAGE_PREFIX" || die "镜像前缀必须全部小写: $IMAGE_PREFIX"
 
 SELECTED=()
 if [[ -n "${REQUESTED_SERVICES// /}" ]]; then

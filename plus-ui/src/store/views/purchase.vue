@@ -1,71 +1,71 @@
 <template>
   <div class="purchase-workbench">
-    <h1>到店成交流程</h1>
-    <el-alert type="info" :closable="false" title="第一版由员工核验客户到店码并发起订单；客户在自己的 H5 确认收款、接受商品和完成授信。" />
+    <h1>{{ t('storeWorkbench.purchase.title') }}</h1>
+    <el-alert type="info" :closable="false" :title="t('storeWorkbench.purchase.intro')" />
     <el-tag class="purchase-workbench__status" role="status" aria-live="polite" :type="statusTagType">{{ statusLabel }}</el-tag>
-    <el-button v-if="processNo" class="store-tap" plain :loading="busy" @click="refreshStatus">刷新办理状态</el-button>
+    <el-button v-if="processNo" class="store-tap" plain :loading="busy" @click="refreshStatus">{{ t('storeWorkbench.purchase.refreshStatus') }}</el-button>
 
     <section class="shop-card">
-      <h2>1. 核验客户到店</h2>
-      <el-form label-width="100px">
-        <el-form-item label="流程编号"><el-input v-model="processNo" /></el-form-item>
-        <el-form-item label="客户到店码"><el-input v-model="passCode" /></el-form-item>
-        <el-button type="primary" class="store-tap" :loading="busy" @click="verify">核验并开始接待</el-button>
+      <h2>{{ t('storeWorkbench.purchase.verifySection') }}</h2>
+      <el-form label-width="auto">
+        <el-form-item :label="t('storeWorkbench.purchase.processNo')"><el-input v-model="processNo" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.passCode')"><el-input v-model="passCode" /></el-form-item>
+        <el-button type="primary" class="store-tap" :loading="busy" @click="verify">{{ t('storeWorkbench.purchase.verify') }}</el-button>
       </el-form>
     </section>
 
     <section v-if="verified" class="shop-card">
-      <h2>2. 发起订单</h2>
-      <el-form label-width="100px">
-        <el-form-item label="商品ID"><el-input-number v-model="order.goodsId" :min="1" /></el-form-item>
-        <el-form-item label="数量"><el-input-number v-model="order.quantity" :min="1" /></el-form-item>
-        <el-form-item label="付款方式">
-          <el-select v-model="order.payType"><el-option label="全款" value="FULL" /><el-option label="分期" value="INSTALLMENT" /></el-select>
+      <h2>{{ t('storeWorkbench.purchase.createSection') }}</h2>
+      <el-form label-width="auto">
+        <el-form-item :label="t('storeWorkbench.order.goodsId')"><el-input-number v-model="order.goodsId" :min="1" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.order.quantity')"><el-input-number v-model="order.quantity" :min="1" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.payType')">
+          <el-select v-model="order.payType"><el-option :label="t('storeWorkbench.purchase.fullPayment')" value="FULL" /><el-option :label="t('storeWorkbench.purchase.installment')" value="INSTALLMENT" /></el-select>
         </el-form-item>
         <template v-if="order.payType === 'INSTALLMENT'">
-          <el-form-item label="首付"><el-input v-model="order.downPayment" /></el-form-item>
-          <el-form-item label="期数"><el-input-number v-model="order.installmentTerm" :min="1" /></el-form-item>
-          <el-form-item label="证件类型"><el-input v-model="order.documentType" /></el-form-item>
-          <el-form-item label="证件号"><el-input v-model="order.documentNumber" /></el-form-item>
+          <el-form-item :label="t('storeWorkbench.order.downPayment')"><el-input v-model="order.downPayment" /></el-form-item>
+          <el-form-item :label="t('storeWorkbench.order.installmentTerm')"><el-input-number v-model="order.installmentTerm" :min="1" /></el-form-item>
+          <el-form-item :label="t('storeWorkbench.order.documentType')"><el-input v-model="order.documentType" /></el-form-item>
+          <el-form-item :label="t('storeWorkbench.order.documentNumber')"><el-input v-model="order.documentNumber" /></el-form-item>
         </template>
-        <el-form-item label="联系人"><el-input v-model="order.contactName" /></el-form-item>
-        <el-form-item label="联系电话"><el-input v-model="order.contactPhone" /></el-form-item>
-        <el-button type="primary" class="store-tap" :loading="busy" :disabled="Boolean(orderNo)" @click="submitOrder">创建订单</el-button>
+        <el-form-item :label="t('storeWorkbench.purchase.contactName')"><el-input v-model="order.contactName" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.contactPhone')"><el-input v-model="order.contactPhone" /></el-form-item>
+        <el-button type="primary" class="store-tap" :loading="busy" :disabled="Boolean(orderNo)" @click="submitOrder">{{ t('storeWorkbench.action.submitOrder') }}</el-button>
       </el-form>
-      <el-alert v-if="orderNo" type="success" :title="`订单：${orderNo}`" :closable="false" />
+      <el-alert v-if="orderNo" type="success" :title="t('storeWorkbench.purchase.orderCreated', { orderNo })" :closable="false" />
     </section>
 
     <section v-if="orderNo" class="shop-card">
-      <h2>3. 全款线下收款登记</h2>
-      <el-form label-width="100px">
-        <el-form-item label="实收金额"><el-input v-model="collection.amount" /></el-form-item>
-        <el-form-item label="币种"><el-input v-model="collection.currency" /></el-form-item>
-        <el-form-item label="渠道"><el-select v-model="collection.channel"><el-option label="现金" value="CASH" /><el-option label="门店POS" value="EXTERNAL_POS" /></el-select></el-form-item>
-        <el-form-item label="凭证引用"><el-input v-model="collection.evidenceRef" /></el-form-item>
-        <el-button class="store-tap" :loading="busy" @click="registerCollection">登记收款，等待客户确认</el-button>
-      </el-form>
-    </section>
-
-    <section v-if="orderNo" class="shop-card">
-      <h2>4. 线上全款退款登记</h2>
-      <el-form label-width="110px">
-        <el-form-item label="原线上收款ID"><el-input v-model="onlineRefund.collectionId" /></el-form-item>
-        <el-form-item label="退款金额"><el-input v-model="onlineRefund.amount" /></el-form-item>
-        <el-form-item label="币种"><el-input v-model="onlineRefund.currency" /></el-form-item>
-        <el-form-item label="退款渠道"><el-input v-model="onlineRefund.channel" /></el-form-item>
-        <el-form-item label="退款凭证引用"><el-input v-model="onlineRefund.evidenceRef" /></el-form-item>
-        <el-button class="store-tap" :loading="busy" @click="registerOnlineRefund">登记线上退款，以渠道最终结果为准</el-button>
+      <h2>{{ t('storeWorkbench.purchase.collectSection') }}</h2>
+      <el-form label-width="auto">
+        <el-form-item :label="t('storeWorkbench.purchase.amountReceived')"><el-input v-model="collection.amount" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.currency')"><el-input v-model="collection.currency" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.paymentChannel')"><el-select v-model="collection.channel"><el-option :label="t('storeWorkbench.purchase.channel.CASH')" value="CASH" /><el-option :label="t('storeWorkbench.purchase.channel.EXTERNAL_POS')" value="EXTERNAL_POS" /></el-select></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.evidenceRef')"><el-input v-model="collection.evidenceRef" /></el-form-item>
+        <el-button class="store-tap" :loading="busy" @click="registerCollection">{{ t('storeWorkbench.purchase.registerCollection') }}</el-button>
       </el-form>
     </section>
 
     <section v-if="orderNo" class="shop-card">
-      <h2>5. 登记交付材料</h2>
-      <el-form label-width="100px">
-        <el-form-item label="订单取货码"><el-input v-model="delivery.pickupCode" /></el-form-item>
-        <el-form-item label="领取人"><el-input v-model="delivery.recipientName" /></el-form-item>
-        <el-form-item label="IMEI/序列号"><el-input v-model="delivery.identifiers" placeholder="多个用逗号分隔" /></el-form-item>
-        <el-form-item label="证据引用"><el-input v-model="delivery.evidence" placeholder="单个受控引用" /></el-form-item>
-        <el-button type="primary" class="store-tap" :loading="busy" @click="registerDelivery">登记交付，等待客户确认</el-button>
+      <h2>{{ t('storeWorkbench.purchase.refundSection') }}</h2>
+      <el-form label-width="auto">
+        <el-form-item :label="t('storeWorkbench.purchase.originalCollectionId')"><el-input v-model="onlineRefund.collectionId" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.refundAmount')"><el-input v-model="onlineRefund.amount" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.currency')"><el-input v-model="onlineRefund.currency" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.refundChannel')"><el-input v-model="onlineRefund.channel" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.refundEvidenceRef')"><el-input v-model="onlineRefund.evidenceRef" /></el-form-item>
+        <el-button class="store-tap" :loading="busy" @click="registerOnlineRefund">{{ t('storeWorkbench.purchase.registerRefund') }}</el-button>
+      </el-form>
+    </section>
+
+    <section v-if="orderNo" class="shop-card">
+      <h2>{{ t('storeWorkbench.purchase.deliverySection') }}</h2>
+      <el-form label-width="auto">
+        <el-form-item :label="t('storeWorkbench.purchase.pickupCode')"><el-input v-model="delivery.pickupCode" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.recipientName')"><el-input v-model="delivery.recipientName" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.serialNumbers')"><el-input v-model="delivery.identifiers" :placeholder="t('storeWorkbench.purchase.serialNumbersPlaceholder')" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.purchase.evidenceRef')"><el-input v-model="delivery.evidence" :placeholder="t('storeWorkbench.purchase.evidenceRefPlaceholder')" /></el-form-item>
+        <el-button type="primary" class="store-tap" :loading="busy" @click="registerDelivery">{{ t('storeWorkbench.purchase.registerDelivery') }}</el-button>
       </el-form>
     </section>
     <el-alert v-if="message" :title="message" :closable="false" />
@@ -74,8 +74,10 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
+import { useI18n } from 'vue-i18n';
 import { flowRequestId, createFlowOrder, getFlowStatus, registerFlowDelivery, registerFlowOfflineCollection, registerFlowOnlineRefund, verifyPurchaseVisit } from '@/store/api/purchase';
 
+const { t, te } = useI18n();
 const processNo = ref('');
 const passCode = ref('');
 const verified = ref(false);
@@ -89,7 +91,10 @@ const onlineRefund = reactive({ collectionId: '', amount: '', currency: 'MXN', c
 const resumeKey = 'store-purchase-resume';
 const requestIdKey = 'store-purchase-request-ids';
 const statusCode = ref('PENDING');
-const statusLabel = computed(() => statusCode.value === 'EXCEPTION' ? '异常待处理' : ({ PENDING: '待办理', PROCESSING: '处理中', WAITING_CUSTOMER: '待客户确认', COMPLETED: '完成' } as Record<string, string>)[statusCode.value] || '待办理');
+const statusLabel = computed(() => {
+  const key = `storeWorkbench.purchase.status.${statusCode.value}`;
+  return te(key) ? t(key) : statusCode.value;
+});
 const statusTagType = computed<'info' | 'warning' | 'danger' | 'success'>(() => ({ PENDING: 'info', PROCESSING: 'warning', WAITING_CUSTOMER: 'warning', COMPLETED: 'success', EXCEPTION: 'danger' } as Record<string, 'info' | 'warning' | 'danger' | 'success'>)[statusCode.value] || 'info');
 
 onMounted(() => {
@@ -125,7 +130,7 @@ async function refreshStatus() {
 
 async function run(action: () => Promise<void>) {
   busy.value = true;
-  try { await action(); } catch (error: any) { statusCode.value = 'EXCEPTION'; ElMessage.error(error?.message || '操作失败'); } finally { busy.value = false; }
+  try { await action(); } catch (error: any) { statusCode.value = 'EXCEPTION'; ElMessage.error(error?.message || t('storeWorkbench.purchase.operationFailed')); } finally { busy.value = false; }
 }
 function verify() { return run(async () => {
   await verifyPurchaseVisit(processNo.value, { passCode: passCode.value, requestId: stableRequestId('visit', 'visit') });
@@ -133,7 +138,7 @@ function verify() { return run(async () => {
   verified.value = true;
   saveResume();
   await refreshStatus();
-  message.value = '已核验到店，可以发起订单。';
+  message.value = t('storeWorkbench.purchase.verified');
 }); }
 function submitOrder() { return run(async () => {
   const item = { goodsId: order.goodsId, quantity: order.quantity };
@@ -142,12 +147,12 @@ function submitOrder() { return run(async () => {
   orderNo.value = res.data.orderNo;
   saveResume();
   await refreshStatus();
-  message.value = '订单已创建，请客户在自己的 H5 查看和继续。';
+  message.value = t('storeWorkbench.purchase.orderCreatedHint');
 }); }
 function registerCollection() { return run(async () => {
   await registerFlowOfflineCollection(orderNo.value, { ...collection, requestId: stableRequestId('collect', 'collect') });
   clearRequestId('collect');
-  message.value = '已登记实收，等待客户 H5 确认。';
+  message.value = t('storeWorkbench.purchase.collectionRegistered');
   await refreshStatus();
 }); }
 function registerDelivery() { return run(async () => {
@@ -157,17 +162,17 @@ function registerDelivery() { return run(async () => {
     evidenceRefs: delivery.evidence ? [delivery.evidence] : []
   });
   clearRequestId('delivery');
-  message.value = '交付材料已登记，等待客户 H5 确认收到商品。';
+  message.value = t('storeWorkbench.purchase.deliveryRegistered');
   await refreshStatus();
 }); }
 function registerOnlineRefund() { return run(async () => {
-  if (!onlineRefund.collectionId) { ElMessage.warning('请输入原线上收款ID'); return; }
+  if (!onlineRefund.collectionId) { ElMessage.warning(t('storeWorkbench.purchase.collectionIdRequired')); return; }
   await registerFlowOnlineRefund(orderNo.value, onlineRefund.collectionId, {
     amount: onlineRefund.amount, currency: onlineRefund.currency, channel: onlineRefund.channel,
     evidenceRef: onlineRefund.evidenceRef, requestId: stableRequestId('online-refund', 'online-refund')
   });
   clearRequestId('online-refund');
-  message.value = '线上退款已登记，最终结果以渠道查询为准。';
+  message.value = t('storeWorkbench.purchase.refundRegistered');
   await refreshStatus();
 }); }
 </script>

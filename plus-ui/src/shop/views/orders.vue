@@ -9,7 +9,7 @@
           {{ t('shop.common.viewAll') }}
         </button>
         <button v-for="item in statusList" :key="item.value" class="orders__tab shop-tap" :class="{ 'is-active': status === item.value }" @click="changeStatus(item.value)">
-          {{ item.label }}
+          {{ t(item.label) }}
         </button>
       </div>
 
@@ -17,7 +17,7 @@
         <div v-for="order in orders" :key="order.orderId" class="orders__item shop-card" @click="goDetail(order)">
           <div class="orders__item-head">
             <span class="orders__no">{{ order.orderNo }}</span>
-            <span class="orders__status" :class="`is-${order.status.toLowerCase()}`">{{ statusText(order.status) }}</span>
+            <span class="orders__status" :class="`is-${order.status.toLowerCase()}`">{{ orderStatusLabel(order.status) }}</span>
           </div>
           <div class="orders__items">
             <img v-for="item in order.items.slice(0, 4)" :key="item.orderItemId" :src="item.imageUrl" :alt="item.goodsNameEs" />
@@ -54,11 +54,13 @@ import type { AppOrder } from '@/shop/api/types';
 import { formatPrice } from '@/shop/utils/format';
 import { orderName } from '@/shop/utils/names';
 import { SHOP_BASE_PATH } from '@/shop/constants';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 /**
  * 我的订单:按状态筛选、分页加载、取消待付款订单;只显示登录客户本人的订单
  */
 const { t } = useI18n();
+const { orderStatusLabel } = useShopLabels();
 const router = useRouter();
 
 const PAGE_SIZE = 10;
@@ -75,7 +77,6 @@ const total = ref(0);
 const loading = ref(false);
 const hasMore = computed(() => orders.value.length < total.value);
 
-const statusText = (value: string) => t(`shop.order.${value.toLowerCase()}` as 'shop.order.unpaid');
 const goDetail = (order: AppOrder) => {
   router.push({ name: 'ShopOrderDetail', params: { orderId: order.orderId } });
 };

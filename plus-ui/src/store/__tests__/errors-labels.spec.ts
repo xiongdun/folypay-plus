@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isDeliveryNotFound, isStoreAccessRevoked, isUploadSessionInvalid, storeErrorStatus } from '@/store/utils/errors';
 import {
   STORE_BLOCKER_CODES,
+  STORE_DELIVERY_STATUS_CODES,
   STORE_MISSING_CODES,
   STORE_STATUS_CODES,
   STORE_STEP_CODES,
@@ -46,7 +47,8 @@ describe('门店状态/缺失项三语映射完整性', () => {
     ['status', STORE_STATUS_CODES],
     ['step', STORE_STEP_CODES],
     ['missing', STORE_MISSING_CODES],
-    ['blocker', STORE_BLOCKER_CODES]
+    ['blocker', STORE_BLOCKER_CODES],
+    ['deliveryStatus', STORE_DELIVERY_STATUS_CODES]
   ] as const;
 
   it.each([['zh', zh], ['en', en], ['es', es]] as const)('%s 覆盖所有展示码', (_name, messages) => {

@@ -1,4 +1,12 @@
 export const installmentEs = {
+  labels: {
+    progress: { requestId: 'ID de solicitud', loanRequestId: 'ID de solicitud de desembolso' },
+    scheduleStatus: { NOT_DUE: 'Aún no vence', DUE: 'Por pagar', PARTIAL: 'Pago parcial', PAID: 'Pagado', OVERDUE: 'Vencido', SETTLED: 'Liquidado', UNPAID: 'Sin pagar', CANCELLED: 'Cancelado' },
+    submissionStatus: { PENDING: 'Registrado localmente, pendiente de recepción', ACCEPTED: 'Solicitud recibida', PROCESSING: 'En proceso', REJECTED: 'Rechazado', UNKNOWN: 'Resultado desconocido; consulta con el mismo folio' },
+    contractStatus: { SIGNING: 'Firma en proceso', SIGNED: 'Firmado', DISBURSED: 'Desembolsado', REVISION_PENDING: 'Revisión pendiente', FAILED: 'Firma fallida', TECHNICAL_FAILURE: 'No se pudo confirmar la firma', PROCESSING: 'En proceso', PENDING: 'Pendiente' },
+    supplementStatus: { PENDING: 'Pendiente de asignación', CLAIMED: 'Asignada', IN_REVIEW: 'En revisión', WAITING_SUPPLEMENT: 'Esperando documentos', PENDING_SECOND_REVIEW: 'Pendiente de segunda revisión', APPROVED: 'Aprobada', REJECTED: 'Rechazada', CLOSED: 'Cerrada', TIMEOUT: 'Vencida' },
+    actionStatus: { SUCCESS: 'Completado', REJECTED: 'Rechazado', PROCESSING: 'En proceso', FAILED: 'Fallido', REVISION_PENDING: 'Revisión pendiente', UNKNOWN: 'Resultado desconocido' }
+  },
   title: 'Solicitud a plazos', listTitle: 'Mis plazos', viewJourney: 'Ver solicitud a plazos', orderNo: 'Pedido', applicationNo: 'Solicitud',
   backAccount: 'Volver a mi cuenta', refresh: 'Actualizar', retry: 'Reintentar', loading: 'Consultando el estado...', saved: 'Borrador guardado',
   saveDraft: 'Guardar borrador', submit: 'Enviar solicitud', next: 'Continuar', previous: 'Anterior', empty: 'Aún no tienes solicitudes a plazos',
@@ -73,6 +81,14 @@ export const installmentEs = {
 };
 
 export const installmentEn = {
+  labels: {
+    progress: { requestId: 'Request ID', loanRequestId: 'Disbursement request ID' },
+    scheduleStatus: { NOT_DUE: 'Not due yet', DUE: 'Due', PARTIAL: 'Partially paid', PAID: 'Paid', OVERDUE: 'Overdue', SETTLED: 'Settled', UNPAID: 'Unpaid', CANCELLED: 'Cancelled' },
+    submissionStatus: { PENDING: 'Recorded locally, awaiting acceptance', ACCEPTED: 'Application received', PROCESSING: 'Processing', REJECTED: 'Rejected', UNKNOWN: 'Result unknown; recover with the same request ID' },
+    contractStatus: { SIGNING: 'Signing in progress', SIGNED: 'Signed', DISBURSED: 'Disbursed', REVISION_PENDING: 'Revision pending', FAILED: 'Signing failed', TECHNICAL_FAILURE: 'Signing could not be confirmed', PROCESSING: 'Processing', PENDING: 'Pending' },
+    supplementStatus: { PENDING: 'Awaiting assignment', CLAIMED: 'Claimed', IN_REVIEW: 'In review', WAITING_SUPPLEMENT: 'Awaiting documents', PENDING_SECOND_REVIEW: 'Awaiting second review', APPROVED: 'Approved', REJECTED: 'Rejected', CLOSED: 'Closed', TIMEOUT: 'Expired' },
+    actionStatus: { SUCCESS: 'Completed', REJECTED: 'Rejected', PROCESSING: 'Processing', FAILED: 'Failed', REVISION_PENDING: 'Revision pending', UNKNOWN: 'Result unknown' }
+  },
   title: 'Installment application', listTitle: 'My installments', viewJourney: 'View installment application', orderNo: 'Order', applicationNo: 'Application',
   backAccount: 'Back to my account', refresh: 'Refresh', retry: 'Retry', loading: 'Checking status...', saved: 'Draft saved', saveDraft: 'Save draft', submit: 'Submit application',
   next: 'Continue', previous: 'Previous', empty: 'You have no installment applications yet',
@@ -139,6 +155,14 @@ export const installmentEn = {
 };
 
 export const installmentZh = {
+  labels: {
+    progress: { requestId: '请求号', loanRequestId: '放款申请号' },
+    scheduleStatus: { NOT_DUE: '未到期', DUE: '待还款', PARTIAL: '部分还款', PAID: '已还清', OVERDUE: '逾期', SETTLED: '已结清', UNPAID: '未还款', CANCELLED: '已取消' },
+    submissionStatus: { PENDING: '已登记，等待受理', ACCEPTED: '已受理', PROCESSING: '处理中', REJECTED: '已拒绝', UNKNOWN: '结果未知，请按原请求号恢复' },
+    contractStatus: { SIGNING: '签约处理中', SIGNED: '已签署', DISBURSED: '已放款', REVISION_PENDING: '待修订', FAILED: '签约失败', TECHNICAL_FAILURE: '无法确认签约结果', PROCESSING: '处理中', PENDING: '待处理' },
+    supplementStatus: { PENDING: '待领取', CLAIMED: '已领取', IN_REVIEW: '复审中', WAITING_SUPPLEMENT: '等待补件', PENDING_SECOND_REVIEW: '待双人复核', APPROVED: '已通过', REJECTED: '已拒绝', CLOSED: '已关闭', TIMEOUT: '已超时' },
+    actionStatus: { SUCCESS: '成功', REJECTED: '已拒绝', PROCESSING: '处理中', FAILED: '失败', REVISION_PENDING: '待修订', UNKNOWN: '结果未知' }
+  },
   title: '分期申请', listTitle: '我的分期', viewJourney: '查看分期申请', orderNo: '订单号', applicationNo: '申请编号', backAccount: '返回我的账户', refresh: '刷新', retry: '重试', loading: '正在查询状态...',
   saved: '草稿已保存', saveDraft: '保存草稿', submit: '正式提交申请', next: '下一步', previous: '上一步', empty: '暂无分期申请',
   step: { draft: '资料', identity: '核身', risk: '风险评估', plan: '分期方案', contract: '合同', down_payment: '首付', delivery: '交付', submitting: '提交中', supplement: '补件', disbursement: '放款', repayment: '还款', completed: '已完成', rejected: '已拒绝', cancelled: '已取消', unknown: '暂不可用' },

@@ -194,8 +194,10 @@ import {
 } from '@/shop/installment/presentation';
 import type { InstallmentPayment, RepaymentScheduleItem } from '@/shop/installment/types';
 import { formatDate, formatDateTime, formatPrice } from '@/shop/utils/format';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 const { t, te } = useI18n();
+const { codeLabel } = useShopLabels();
 const route = useRoute();
 const store = useInstallmentStore();
 const channels = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
@@ -313,7 +315,7 @@ function payUrlOf(payment: InstallmentPayment): string {
 }
 
 function periodLabel(item: RepaymentScheduleItem): string {
-  return `#${item.period} · ${formatDate(item.dueDate)} · ${formatPrice(item.remainAmount)} · ${item.bizStatus}`;
+  return `#${item.period} · ${formatDate(item.dueDate)} · ${formatPrice(item.remainAmount)} · ${codeLabel('installmentScheduleStatus', item.bizStatus)}`;
 }
 
 function onPeriodChange(value: number | undefined) {

@@ -8,6 +8,7 @@ import com.folypay.common.core.constant.HttpStatus;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.json.utils.JsonUtils;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.satoken.handler.SaTokenExceptionHandler;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -35,7 +36,7 @@ public class GatewayExceptionHandler {
     @ExceptionHandler(NotLoginException.class)
     public void handleNotLogin(HttpServletRequest request, HttpServletResponse response, NotLoginException ex) throws IOException {
         log.warn("[网关认证失败]请求路径:{},异常信息:{}", request.getRequestURI(), ex.getMessage());
-        writeJson(response, HttpStatus.UNAUTHORIZED, ex.getMessage());
+        writeJson(response, HttpStatus.UNAUTHORIZED, SaTokenExceptionHandler.notLoginMessage(ex));
     }
 
     /**

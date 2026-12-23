@@ -17,7 +17,7 @@
       <article v-for="requirement in supplements" :key="requirement.itemCode" class="risk-panel__supplement">
         <h3>{{ requirement.itemCode }}</h3>
         <p v-if="requirement.dueTime">{{ t('shop.installment.risk.due') }}: {{ formatDateTime(requirement.dueTime) }}</p>
-        <p v-if="requirement.status">{{ requirement.status }}</p>
+        <p v-if="requirement.status">{{ codeLabel('installmentSupplementStatus', requirement.status) }}</p>
         <p v-if="requirement.expired || requirement.status === 'TIMEOUT'" class="risk-panel__error" role="alert">{{ t('shop.installment.status.EXPIRED') }}</p>
         <template v-else-if="pendingId(requirement.itemCode)">
           <p role="status">{{ receiptStatus(requirement.itemCode) }}</p>
@@ -63,8 +63,10 @@ import { riskDecisionOf } from '@/shop/installment/routing';
 import { formatDateTime } from '@/shop/utils/format';
 import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media';
 import type { InstallmentSupplement } from '@/shop/installment/types';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 const { t, te } = useI18n();
+const { codeLabel } = useShopLabels();
 const store = useInstallmentStore();
 const uploadError = ref('');
 const files = ref<Record<string, File>>({});
@@ -84,7 +86,9 @@ const canSubmit = (itemCode: string) => !store.uploading && !store.acting && (!!
 function receiptStatus(itemCode: string): string {
   const id = pendingId(itemCode);
   if (store.lastActionReceipt?.actionRequestId === id) {
-    return [store.lastActionReceipt.status, store.lastActionReceipt.reviewStatus].filter(Boolean).join(' · ');
+    const status = codeLabel('installmentActionStatus', store.lastActionReceipt.status);
+    const reviewStatus = store.lastActionReceipt.reviewStatus;
+    return reviewStatus ? `${status} · ${codeLabel('installmentStatus', reviewStatus)}` : status;
   }
   return t('shop.installment.risk.processing');
 }

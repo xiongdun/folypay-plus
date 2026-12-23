@@ -1,4 +1,4 @@
-export type StoreLabelGroup = 'status' | 'step' | 'missing' | 'blocker';
+export type StoreLabelGroup = 'status' | 'step' | 'missing' | 'blocker' | 'deliveryStatus';
 
 export const STORE_STATUS_CODES = [
   'PENDING_CREDIT',
@@ -32,6 +32,8 @@ export const STORE_MISSING_CODES = [
 ] as const;
 
 export const STORE_BLOCKER_CODES = ['ORDER_NOT_CREDIT_APPROVED', 'CREDIT_CONTRACT_NOT_SIGNED', 'DOWN_PAYMENT_NOT_CONFIRMED'] as const;
+
+export const STORE_DELIVERY_STATUS_CODES = ['PENDING', 'ACCEPTED', 'CONFIRMED', 'PROCESSING', 'SUCCESS', 'FAILED', 'UNKNOWN'] as const;
 
 export function storeLabelKey(group: StoreLabelGroup, code: string): string {
   return `storeWorkbench.${group}.${code}`;

@@ -18,10 +18,10 @@
         <el-form-item :label="t('shop.auth.confirmPassword')" prop="confirmPassword">
           <el-input v-model="form.confirmPassword" type="password" size="large" show-password autocomplete="new-password" @keyup.enter="handleRegister" />
         </el-form-item>
-        <el-form-item v-if="captchaEnabled" label="Captcha" prop="code">
+        <el-form-item v-if="captchaEnabled" :label="t('shop.auth.captcha')" prop="code">
           <div class="shop-auth__captcha">
             <el-input v-model="form.code" size="large" @keyup.enter="handleRegister" />
-            <img :src="codeUrl" class="shop-auth__captcha-img shop-tap" alt="captcha" @click="loadCaptcha" />
+            <img :src="codeUrl" class="shop-auth__captcha-img shop-tap" :alt="t('shop.auth.captcha')" @click="loadCaptcha" />
           </div>
         </el-form-item>
 
@@ -77,7 +77,7 @@ const rules = computed(() => ({
       trigger: 'blur'
     }
   ],
-  code: [{ required: captchaEnabled.value, message: 'Captcha', trigger: 'blur' }]
+  code: [{ required: captchaEnabled.value, message: t('shop.auth.captcha'), trigger: 'blur' }]
 }));
 
 const loadCaptcha = async () => {
