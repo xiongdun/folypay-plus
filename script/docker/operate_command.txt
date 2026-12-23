@@ -1,24 +1,24 @@
 docker ps 正在运行的
 docker ps -a 所有的
 docker images 查看镜像
-docker rmi folypay-gateway:1.0.0
+docker rmi folypay-gateway:6.1.0
 docker stop 容器id
 docker rm xxx 移除容器
 docker image prune -f  清理悬空/无用镜像（可选）
-docker build -t folypay-gateway:1.0.0 . 构建镜像
-docker build -t folypay-system:1.0.0 .
-docker build -t folypay-auth:1.0.0 .
-docker build -t folypay-risk:1.0.0 .
-docker build -t folypay-credit:1.0.0 .
-docker build -t folypay-resource:1.0.0 .
-docker build -t folypay-mall:1.0.0 .
+docker build -t folypay-gateway:6.1.0 . 构建镜像
+docker build -t folypay-system:6.1.0 .
+docker build -t folypay-auth:6.1.0 .
+docker build -t folypay-risk:6.1.0 .
+docker build -t folypay-credit:6.1.0 .
+docker build -t folypay-resource:6.1.0 .
+docker build -t folypay-mall:6.1.0 .
 docker run -d \
   --name folypay-gateway \
   -p 9200:9200 \
   -v /folypay/gateway/logs:/folypay/gateway/logs \
   -v /folypay/gateway/temp:/folypay/gateway/temp \
   --restart always \
-  folypay-gateway:1.0.0
+  folypay-gateway:6.1.0
 
 ⑥ 风险中台层：左半是风险数据集市（实时数据集市、离线数据集市、集市管理平台、数据服务），右半是风险平台（变量中心、运营监控、管理中心、策略中心）。一句话：数据进集市 → 加工成变量 → 配成策略 → 跑进规则 → 监控效果 → 回流迭代。
 
@@ -30,7 +30,7 @@ docker run -d \
   -v /folypay/system/logs:/folypay/system/logs \
   -v /folypay/system/temp:/folypay/system/temp \
   --restart always \
-  folypay-system:1.0.0
+  folypay/folypay-system:6.1.0
 
 docker run -d \
   --name folypay-auth \
@@ -38,7 +38,7 @@ docker run -d \
   -v /folypay/auth/logs:/folypay/auth/logs \
   -v /folypay/auth/temp:/folypay/auth/temp \
   --restart always \
-  folypay-auth:1.0.0
+  folypay/folypay-auth:6.1.0
 
 docker run -d \
   --name folypay-gateway \
@@ -46,7 +46,7 @@ docker run -d \
   -v /folypay/gateway/logs:/folypay/gateway/logs \
   -v /folypay/gateway/temp:/folypay/gateway/temp \
   --restart always \
-  folypay-gateway:1.0.0
+  folypay/folypay-gateway:6.1.0
 
 docker run -d \
   --name folypay-risk \
@@ -54,7 +54,7 @@ docker run -d \
   -v /folypay/risk/logs:/folypay/risk/logs \
   -v /folypay/risk/temp:/folypay/risk/temp \
   --restart always \
-  folypay-risk:1.0.0
+  folypay/folypay-risk:6.1.0
 
 docker run -d \
   --name folypay-mall \
@@ -62,7 +62,7 @@ docker run -d \
   -v /folypay/mall/logs:/folypay/mall/logs \
   -v /folypay/mall/temp:/folypay/mall/temp \
   --restart always \
-  folypay-mall:1.0.0
+  folypay/folypay-mall:6.1.0
 
 docker run -d \
 --name folypay-credit \
@@ -70,7 +70,7 @@ docker run -d \
 -v /folypay/credit/logs:/folypay/credit/logs \
 -v /folypay/credit/temp:/folypay/credit/temp \
 --restart always \
-folypay-credit:1.0.0
+folypay/folypay-credit:6.1.0
 
 docker run -d \
 --name folypay-resource \
@@ -78,8 +78,8 @@ docker run -d \
 -v /folypay/resource/logs:/folypay/resource/logs \
 -v /folypay/resource/temp:/folypay/resource/temp \
 --restart always \
-folypay-resource:1.0.0
+folypay/folypay-resource:6.1.0
 
-docker run -d --name folypay-ui -p 9300:80 folypay-ui:1.0.0
+docker run -d --name folypay-ui -p 9300:80 folypay-ui:6.1.0
 
 mvn clean package -DskipTests

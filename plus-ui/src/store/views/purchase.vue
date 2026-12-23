@@ -17,7 +17,12 @@
     <section v-if="verified" class="shop-card">
       <h2>{{ t('storeWorkbench.purchase.createSection') }}</h2>
       <el-form label-width="auto">
-        <el-form-item :label="t('storeWorkbench.order.goodsId')"><el-input-number v-model="order.goodsId" :min="1" /></el-form-item>
+        <el-form-item :label="t('storeWorkbench.order.goodsId')">
+          <el-select v-model="order.goodsId" filterable :placeholder="goodsOptions.length ? '请选择在售商品' : '暂无可售商品'" class="w-full">
+            <el-option v-for="item in goodsOptions" :key="item.goodsId" :value="item.goodsId"
+                       :label="`${item.nameZh || item.nameEs || item.brand || item.goodsCode || item.goodsId} · ${item.price ?? '-'} MXN · 库存 ${item.stockQuantity ?? 0}`" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('storeWorkbench.order.quantity')"><el-input-number v-model="order.quantity" :min="1" /></el-form-item>
         <el-form-item :label="t('storeWorkbench.purchase.payType')">
           <el-select v-model="order.payType"><el-option :label="t('storeWorkbench.purchase.fullPayment')" value="FULL" /><el-option :label="t('storeWorkbench.purchase.installment')" value="INSTALLMENT" /></el-select>
@@ -75,7 +80,7 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { flowRequestId, createFlowOrder, getFlowStatus, registerFlowDelivery, registerFlowOfflineCollection, registerFlowOnlineRefund, verifyPurchaseVisit } from '@/store/api/purchase';
+import { flowRequestId, createFlowOrder, getFlowStatus, listFlowGoods, registerFlowDelivery, registerFlowOfflineCollection, registerFlowOnlineRefund, verifyPurchaseVisit, type StoreGoodsOption } from '@/store/api/purchase';
 
 const { t, te } = useI18n();
 const processNo = ref('');
@@ -84,7 +89,8 @@ const verified = ref(false);
 const orderNo = ref('');
 const busy = ref(false);
 const message = ref('');
-const order = reactive({ goodsId: 1, quantity: 1, payType: 'FULL', downPayment: '', installmentTerm: 12, documentType: 'INE', documentNumber: '', contactName: '', contactPhone: '' });
+const goodsOptions = ref<StoreGoodsOption[]>([]);
+const order = reactive({ goodsId: '' as string | number, quantity: 1, payType: 'FULL', downPayment: '', installmentTerm: 12, documentType: 'INE', documentNumber: '', contactName: '', contactPhone: '' });
 const collection = reactive({ amount: '', currency: 'MXN', channel: 'CASH', evidenceRef: '' });
 const delivery = reactive({ pickupCode: '', recipientName: '', identifiers: '', evidence: '' });
 const onlineRefund = reactive({ collectionId: '', amount: '', currency: 'MXN', channel: 'CARD', evidenceRef: '' });
@@ -105,7 +111,12 @@ onMounted(() => {
     verified.value = Boolean(saved.verified && processNo.value);
   } catch { sessionStorage.removeItem(resumeKey); }
   if (processNo.value && verified.value) refreshStatus();
+  loadGoods();
 });
+async function loadGoods() {
+  try { goodsOptions.value = (await listFlowGoods()).data; }
+  catch { ElMessage.error('在售商品加载失败，请刷新重试'); }
+}
 function saveResume() {
   sessionStorage.setItem(resumeKey, JSON.stringify({ processNo: processNo.value, verified: verified.value, orderNo: orderNo.value }));
 }
@@ -141,6 +152,7 @@ function verify() { return run(async () => {
   message.value = t('storeWorkbench.purchase.verified');
 }); }
 function submitOrder() { return run(async () => {
+  if (!order.goodsId) { ElMessage.warning('请选择在售商品'); return; }
   const item = { goodsId: order.goodsId, quantity: order.quantity };
   const res = await createFlowOrder(processNo.value, { ...order, downPayment: order.payType === 'INSTALLMENT' ? order.downPayment : undefined, requestId: stableRequestId('order', 'order'), items: [item] });
   clearRequestId('order');
