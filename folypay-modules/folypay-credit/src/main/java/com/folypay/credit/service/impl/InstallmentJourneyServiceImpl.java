@@ -96,14 +96,31 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
     @Override
     public RemoteCreditJourneyVo getJourney(String mallOrderNo, Long customerId) {
         CreditApply apply = applyMapper.lambda().eq(CreditApply::getMallOrderNo, mallOrderNo)
-            .eq(CreditApply::getCustomerId, customerId).one();
+            .eq(CreditApply::getMallUserId, customerId).one();
+        if (apply == null) {
+            apply = applyMapper.lambda().eq(CreditApply::getMallOrderNo, mallOrderNo)
+                .eq(CreditApply::getCustomerId, customerId).one();
+        }
         if (apply == null) {
             return null;
+        }
+        if (apply.getMallUserId() != null) {
+            RemoteCreditJourneyVo journey = new RemoteCreditJourneyVo();
+            journey.setMallOrderNo(apply.getMallOrderNo());
+            journey.setCreditApplyNo(apply.getApplyNo());
+            journey.setCustomerId(apply.getMallUserId());
+            journey.setCreditCustomerId(apply.getCustomerId());
+            journey.setProcessStatus(apply.getProcessStatus());
+            journey.setBizStatus(apply.getBizStatus());
+            journey.setRiskStatus(apply.getRiskResult() != null ? apply.getRiskResult() : apply.getRiskProcessStatus());
+            journey.setQueryTime(LocalDateTime.now());
+            return journey;
         }
         RemoteCreditJourneyVo journey = new RemoteCreditJourneyVo();
         journey.setMallOrderNo(apply.getMallOrderNo());
         journey.setCreditApplyNo(apply.getApplyNo());
         journey.setCustomerId(apply.getCustomerId());
+        journey.setCreditCustomerId(apply.getCustomerId());
         journey.setProcessStatus(apply.getProcessStatus());
         journey.setBizStatus(apply.getBizStatus());
         journey.setRiskStatus(apply.getRiskResult() != null ? apply.getRiskResult() : apply.getRiskProcessStatus());

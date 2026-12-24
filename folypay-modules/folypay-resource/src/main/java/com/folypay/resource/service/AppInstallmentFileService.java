@@ -74,13 +74,14 @@ public class AppInstallmentFileService {
             throw new ServiceException("未配置客户影像加密密钥");
         }
         String evidenceSha256 = DigestUtil.sha256Hex(content);
+        Long storageCustomerId = journey.getCreditCustomerId() != null ? journey.getCreditCustomerId() : customerId;
         String actualDocumentHash = StringUtils.isNotBlank(documentHash) ? documentHash
-            : DigestUtil.sha256Hex(mallOrderNo + "|" + customerId + "|" + evidenceSha256);
+            : DigestUtil.sha256Hex(mallOrderNo + "|" + storageCustomerId + "|" + evidenceSha256);
         if (!actualDocumentHash.matches("(?i)[0-9a-f]{64}")) {
             throw new ServiceException("证件指纹必须为SHA-256");
         }
         String area = AREA_BY_TYPE.getOrDefault(evidenceType, "identity");
-        String key = "credit/" + area + "/" + customerId + "/" + mallOrderNo + "/"
+        String key = "credit/" + area + "/" + storageCustomerId + "/" + mallOrderNo + "/"
             + IdUtil.fastSimpleUUID() + ".enc";
         store(key, encrypt(content));
         RemoteInstallmentFile result = new RemoteInstallmentFile();

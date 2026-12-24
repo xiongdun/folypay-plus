@@ -61,6 +61,15 @@ class AppInstallmentFileServiceTest {
     }
 
     @Test
+    void versionedJourneyStoresEvidenceUnderCreditCustomerNamespace() {
+        journey.setCreditCustomerId(900L);
+        RemoteInstallmentFile result = service.upload(new MockMultipartFile("file", png()), "MO1", 100L,
+            "DOCUMENT_FRONT", null);
+
+        assertTrue(result.getEvidenceResourceRef().startsWith("oss://credit/identity/900/MO1/"));
+    }
+
+    @Test
     void supplementEvidenceUsesDedicatedControlledPrefix() {
         RemoteCreditJourneyVo journey = new RemoteCreditJourneyVo();
         journey.setMallOrderNo("MO1");
