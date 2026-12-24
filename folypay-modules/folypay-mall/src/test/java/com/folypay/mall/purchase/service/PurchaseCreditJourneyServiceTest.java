@@ -134,9 +134,6 @@ class PurchaseCreditJourneyServiceTest {
         when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
         when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
         when(itemQuery.one()).thenReturn(null);
-        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
-        state.setLatestVersion(1);
-        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(state);
         AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
         bo.setRequestId("DRAFT-1");
         RemoteApplyMessage message = new RemoteApplyMessage();
@@ -150,6 +147,7 @@ class PurchaseCreditJourneyServiceTest {
         service.saveDraft("MP1", bo);
 
         verify(profileValidator, never()).validate(any());
+        verify(mallCreditService, never()).getCreditGrantState("MP1", 7L);
         org.mockito.ArgumentCaptor<RemoteCreditDraftSaveBo> captor =
             org.mockito.ArgumentCaptor.forClass(RemoteCreditDraftSaveBo.class);
         verify(mallCreditService).saveCreditDraft(captor.capture());

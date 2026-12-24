@@ -236,7 +236,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             supersedeDraft(latest);
         }
         int versionNo = latest == null ? 1 : latest.getVersionNo() + 1;
-        intakeService.saveVersionedProfile(request.getApplication(), apply, true);
+        // 草稿的完整内容以 credit_apply_version.payload_data 为准；规范化客户资料表只在正式提交时刷新，
+        // 避免每次保存部分草稿都清空并重插全部地址、证件、联系人等子表，导致 Dubbo 消费端超时。
         CreditApplyVersion version = new CreditApplyVersion();
         Long versionId = IdWorker.getId();
         version.setVersionId(versionId);

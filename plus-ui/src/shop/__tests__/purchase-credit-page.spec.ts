@@ -42,4 +42,13 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('ElMessage.error');
     expect(source).toContain('scrollToTop');
   });
+
+  it('blocks duplicate save/submit requests while the previous request is in flight', () => {
+    expect(source).toContain('const saving = ref(false);');
+    expect(source).toContain('const submitting = ref(false);');
+    expect(source).toContain('if (saving.value || submitting.value) return;');
+    expect(source).toContain(':loading="saving"');
+    expect(source).toContain(':disabled="submitting"');
+    expect(source).toContain(':loading="submitting"');
+  });
 });

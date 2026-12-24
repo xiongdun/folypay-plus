@@ -59,8 +59,8 @@
             </div>
             <el-checkbox v-model="consent" class="credit-consent">{{ t('shop.purchase.credit.consent') }}</el-checkbox>
             <div class="purchase-credit__actions">
-              <el-button class="shop-tap" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
-              <el-button class="shop-tap" type="primary" @click="submit">{{ t('shop.installment.submit') }}</el-button>
+              <el-button class="shop-tap" :loading="saving" :disabled="submitting" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
+              <el-button class="shop-tap" type="primary" :loading="submitting" :disabled="saving" @click="submit">{{ t('shop.installment.submit') }}</el-button>
             </div>
           </el-form>
         </section>
@@ -170,6 +170,8 @@ const app = reactive<any>(createEmptyApplication('es'));
 const consent = ref(false);
 const state = ref<CreditGrantState | null>(null);
 const loading = ref(false);
+const saving = ref(false);
+const submitting = ref(false);
 const message = ref('');
 const messageType = ref<'success' | 'warning' | 'error' | 'info'>('info');
 const uploaded = reactive<Record<string, any>>({});
@@ -311,6 +313,8 @@ function prepare() {
   return true;
 }
 async function saveDraft() {
+  if (saving.value || submitting.value) return;
+  saving.value = true;
   try {
     app.consents = consent.value ? [{ consentType: 'CREDIT_PRIVACY', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: new Date().toISOString() }] : [];
     const payload = cleanDraftValue(buildSubmitPayload(app, 'draft'));
@@ -326,10 +330,14 @@ async function saveDraft() {
   } catch (e: any) {
     showAndToast(t('shop.purchase.credit.saveFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
     scrollToTop();
+  } finally {
+    saving.value = false;
   }
 }
 async function submit() {
+  if (saving.value || submitting.value) return;
   if (!prepare()) return;
+  submitting.value = true;
   try {
     const requestId = purchaseApi.purchaseRequestId('submit');
     await purchaseApi.submitCreditApplication(orderNo, { requestId, application: buildSubmitPayload(app, requestId) });
@@ -338,6 +346,8 @@ async function submit() {
   } catch (e: any) {
     showAndToast(t('shop.purchase.credit.submitFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
     scrollToTop();
+  } finally {
+    submitting.value = false;
   }
 }
 async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {

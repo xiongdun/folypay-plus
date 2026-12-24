@@ -74,13 +74,20 @@ public class PurchaseCreditJourneyService {
     public RemoteCreditVersionVo saveDraft(String orderNo, AppInstallmentSubmitBo bo) {
         MallOrder order = requireOwnedOrder(orderNo);
         RemoteApplyMessage application = prepare(order, bo, false);
-        RemoteCreditGrantStateVo state = requireCreditState(order);
+        // 正常流程页面进入时已通过 state() 回填 creditApplyNo；只有缺失时才查一次授信状态。
+        // saveCreditDraft 本身会在 credit 侧按请求号幂等并递增版本，不应在每次保存草稿前再串行 RPC 查状态。
+        RemoteCreditGrantStateVo state = null;
+        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+            state = requireCreditState(order);
+        }
         RemoteCreditDraftSaveBo request = new RemoteCreditDraftSaveBo();
         request.setRequestId(bo.getRequestId());
         request.setCustomerUserId(order.getUserId());
         request.setMallOrderNo(order.getOrderNo());
         request.setCreditApplyNo(order.getCreditApplyNo());
-        request.setVersion(state.getLatestVersion());
+        if (state != null) {
+            request.setVersion(state.getLatestVersion());
+        }
         request.setApplication(application);
         return mallCreditService.saveCreditDraft(request);
     }
