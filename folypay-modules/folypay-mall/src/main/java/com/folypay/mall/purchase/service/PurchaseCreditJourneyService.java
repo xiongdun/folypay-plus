@@ -49,17 +49,26 @@ public class PurchaseCreditJourneyService {
     private final InstallmentProfileValidator profileValidator;
     private final PurchaseOutboxDispatcher outboxDispatcher;
 
-    /** 查询本人流程分期订单的版本化授信状态，草稿尚未建立时按订单恢复一次并返回等待态。 */
+    /** 查询本人流程分期订单的版本化授信状态，草稿尚未建立时按订单恢复一次并回填补齐申请编号。 */
     public RemoteCreditGrantStateVo state(String orderNo) {
         MallOrder order = requireOwnedOrder(orderNo);
-        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+        RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        if (state == null && StringUtils.isBlank(order.getCreditApplyNo())) {
             outboxDispatcher.recoverCreditDraft(order.getOrderId());
             order = orderMapper.selectById(order.getOrderId());
-            if (order == null || StringUtils.isBlank(order.getCreditApplyNo())) {
+            if (order == null) {
                 return null;
             }
+            state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
         }
-        return mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        if (state != null && StringUtils.isBlank(order.getCreditApplyNo())
+            && StringUtils.isNotBlank(state.getApplyNo())) {
+            orderMapper.update(null, Wrappers.<MallOrder>lambdaUpdate()
+                .set(MallOrder::getCreditApplyNo, state.getApplyNo())
+                .eq(MallOrder::getOrderId, order.getOrderId())
+                .isNull(MallOrder::getCreditApplyNo));
+        }
+        return state;
     }
 
     /**

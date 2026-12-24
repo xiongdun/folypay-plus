@@ -38,11 +38,14 @@
             <el-button v-if="!hasSuccess(order.orderNo)" class="shop-tap" @click="startOnline(order.orderNo)">{{ t('shop.purchase.payOnline') }}</el-button>
           </template>
 
-          <template v-if="order.payType === 'INSTALLMENT' && state.credit[order.orderNo]">
-            <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep ? codeLabel('purchaseCreditNextStep', state.credit[order.orderNo].nextStep) : '-'" :closable="false" />
-            <el-button class="shop-tap" type="primary" @click="openCredit(order.orderNo)">
-              {{ t('shop.purchase.continueCredit') }}
-            </el-button>
+          <template v-if="order.payType === 'INSTALLMENT'">
+            <template v-if="state.credit[order.orderNo]">
+              <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep ? codeLabel('purchaseCreditNextStep', state.credit[order.orderNo].nextStep) : '-'" :closable="false" />
+              <el-button class="shop-tap" type="primary" @click="openCredit(order.orderNo)">
+                {{ t('shop.purchase.continueCredit') }}
+              </el-button>
+            </template>
+            <el-alert v-else :title="t('shop.purchase.credit.waiting')" :description="t('shop.purchase.credit.draftPending')" :closable="false" />
           </template>
 
           <div v-for="item in state.deliveries[order.orderNo] || []" :key="item.deliveryId" class="purchase-process__row">
@@ -108,9 +111,13 @@ async function load() {
       state.collections[order.orderNo] = (await api.getCollections(order.orderNo)).data;
       state.deliveries[order.orderNo] = (await api.getDeliveries(order.orderNo)).data;
       state.refunds[order.orderNo] = (await api.getRefunds(order.orderNo)).data;
-      if (order.payType === 'INSTALLMENT' && order.creditApplyNo) {
-        const credit = (await api.getCreditGrantState(order.orderNo)).data;
-        if (credit) state.credit[order.orderNo] = credit;
+      if (order.payType === 'INSTALLMENT') {
+        try {
+          const credit = (await api.getCreditGrantState(order.orderNo)).data;
+          if (credit) state.credit[order.orderNo] = credit;
+        } catch {
+          delete state.credit[order.orderNo];
+        }
       }
     }));
   } catch {

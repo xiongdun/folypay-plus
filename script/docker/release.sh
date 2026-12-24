@@ -3,7 +3,7 @@
 # 在安装了 Docker 的服务器上，一条命令完成 Maven 打包、镜像构建和可选发布：
 #   bash script/docker/release.sh
 #   bash script/docker/release.sh --push --tag "$(git rev-parse --short HEAD)"
-#   bash script/docker/release.sh --services folypay-auth,folypay-mall --up
+#   bash script/docker/release.sh --services folypay-auth,folypay-mall,folypay-credit --up
 #
 set -Eeuo pipefail
 

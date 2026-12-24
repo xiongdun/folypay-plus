@@ -71,13 +71,13 @@ class PurchaseCreditJourneyServiceTest {
         RemoteCreditGrantStateVo creditState = new RemoteCreditGrantStateVo();
         creditState.setApplyNo("CA1");
         creditState.setLatestVersion(1);
-        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(creditState);
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(null, creditState);
 
         RemoteCreditGrantStateVo result = service.state("MP1");
 
         assertSame(creditState, result);
         verify(outboxDispatcher).recoverCreditDraft(101L);
-        verify(mallCreditService).getCreditGrantState("MP1", 7L);
+        verify(mallCreditService, Mockito.times(2)).getCreditGrantState("MP1", 7L);
     }
 
     @Test
@@ -89,7 +89,24 @@ class PurchaseCreditJourneyServiceTest {
         assertNull(service.state("MP1"));
 
         verify(outboxDispatcher).recoverCreditDraft(101L);
-        verify(mallCreditService, never()).getCreditGrantState(any(), any());
+        verify(mallCreditService, Mockito.times(2)).getCreditGrantState("MP1", 7L);
+    }
+
+    @Test
+    void stateHealsMissingOrderApplyNoWhenCreditDraftAlreadyExists() {
+        when(orderQuery.one()).thenReturn(order(null));
+        RemoteCreditGrantStateVo creditState = new RemoteCreditGrantStateVo();
+        creditState.setApplyNo("CA1");
+        creditState.setLatestVersion(1);
+        creditState.setNextStep("IDENTITY");
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(creditState);
+        when(orderMapper.update(org.mockito.ArgumentMatchers.isNull(), Mockito.any())).thenReturn(1);
+
+        RemoteCreditGrantStateVo result = service.state("MP1");
+
+        assertSame(creditState, result);
+        verify(outboxDispatcher, never()).recoverCreditDraft(any());
+        verify(orderMapper).update(org.mockito.ArgumentMatchers.isNull(), Mockito.any());
     }
 
     @Test

@@ -96,3 +96,39 @@ test('授信草稿尚未建立时展示等待态并允许刷新', async ({ page 
   await expect(page.getByRole('button', { name: '刷新' })).toBeVisible();
   await expect(page.getByText(/加载失败/)).toHaveCount(0);
 });
+
+test('流程详情在订单尚无授信编号时也会查询授信状态并提供继续入口', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  let stateCalls = 0;
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = [];
+    if (path === '/mall/app/purchase-process/P1') {
+      data = {
+        processNo: 'P1', customerUserId: 7, entryType: 'BUY_IN_STORE', targetStoreId: 301, targetGoodsId: 9001,
+        lifecycleStatus: 'ACTIVE', currentStage: 'IN_TRADE', version: 1
+      };
+    } else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'SUBMIT_APPLICATION', allowedActions: [], creditNextStep: 'SUBMIT', orders: [] };
+    } else if (path === '/mall/app/purchase-process/P1/orders') {
+      data = [{ orderId: 101, orderNo: MP_ORDER, processNo: 'P1', payType: 'INSTALLMENT', status: 'PENDING_CREDIT', totalAmount: 9499, downPayment: 2000, installmentAmount: 7499, installmentTerm: 12 }];
+    } else if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) {
+      stateCalls += 1;
+      data = creditState();
+    } else if (path.startsWith('/mall/app/purchase-collections/orders/') || path.startsWith('/mall/app/purchase-deliveries/orders/')) {
+      data = [];
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto('/shop/purchase/P1');
+  await expect(page.getByRole('button', { name: '继续办理分期授信' })).toBeVisible();
+  expect(stateCalls).toBe(1);
+  await page.getByRole('button', { name: '继续办理分期授信' }).click();
+  await expect(page).toHaveURL(new RegExp(`/shop/purchase/P1/credit/${MP_ORDER}$`));
+  await expect(page.getByRole('heading', { name: '分期授信申请' })).toBeVisible();
+});
