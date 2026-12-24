@@ -110,15 +110,24 @@ onMounted(() => {
     if (typeof saved.orderNo === 'string') orderNo.value = saved.orderNo;
     verified.value = Boolean(saved.verified && processNo.value);
   } catch { sessionStorage.removeItem(resumeKey); }
-  if (processNo.value && verified.value) refreshStatus();
+  if (processNo.value) refreshStatus();
   loadGoods();
+});
+watch(processNo, (value, previous) => {
+  if (previous && value.trim() !== previous.trim()) {
+    verified.value = false;
+    orderNo.value = '';
+    message.value = '';
+    statusCode.value = 'PENDING';
+    saveResume();
+  }
 });
 async function loadGoods() {
   try { goodsOptions.value = (await listFlowGoods()).data; }
   catch { ElMessage.error('在售商品加载失败，请刷新重试'); }
 }
 function saveResume() {
-  sessionStorage.setItem(resumeKey, JSON.stringify({ processNo: processNo.value, verified: verified.value, orderNo: orderNo.value }));
+  sessionStorage.setItem(resumeKey, JSON.stringify({ processNo: processNo.value.trim(), verified: verified.value, orderNo: orderNo.value }));
 }
 function stableRequestId(key: string, prefix: string): string {
   let ids: Record<string, string> = {};
@@ -134,9 +143,18 @@ function clearRequestId(key: string) {
   } catch { sessionStorage.removeItem(requestIdKey); }
 }
 async function refreshStatus() {
-  if (!processNo.value) return;
-  try { statusCode.value = (await getFlowStatus(processNo.value)).data.code; }
-  catch { statusCode.value = 'EXCEPTION'; }
+  const current = processNo.value.trim();
+  if (!current) return;
+  try {
+    const status = (await getFlowStatus(current)).data;
+    if (!status || processNo.value.trim() !== current) return;
+    statusCode.value = status.code || 'PENDING';
+    if (status.code) {
+      verified.value = status.code !== 'PENDING';
+      if (Object.prototype.hasOwnProperty.call(status, 'orderNo')) orderNo.value = status.orderNo || '';
+      saveResume();
+    }
+  } catch { statusCode.value = 'EXCEPTION'; }
 }
 
 async function run(action: () => Promise<void>) {
@@ -144,8 +162,10 @@ async function run(action: () => Promise<void>) {
   try { await action(); } catch (error: any) { statusCode.value = 'EXCEPTION'; ElMessage.error(error?.message || t('storeWorkbench.purchase.operationFailed')); } finally { busy.value = false; }
 }
 function verify() { return run(async () => {
-  await verifyPurchaseVisit(processNo.value, { passCode: passCode.value, requestId: stableRequestId('visit', 'visit') });
-  clearRequestId('visit');
+  const target = processNo.value.trim();
+  processNo.value = target;
+  await verifyPurchaseVisit(target, { passCode: passCode.value.trim(), requestId: stableRequestId(`visit:${target}`, 'visit') });
+  clearRequestId(`visit:${target}`);
   verified.value = true;
   saveResume();
   await refreshStatus();
@@ -153,27 +173,28 @@ function verify() { return run(async () => {
 }); }
 function submitOrder() { return run(async () => {
   if (!order.goodsId) { ElMessage.warning('请选择在售商品'); return; }
+  const currentProcess = processNo.value.trim();
   const item = { goodsId: order.goodsId, quantity: order.quantity };
-  const res = await createFlowOrder(processNo.value, { ...order, downPayment: order.payType === 'INSTALLMENT' ? order.downPayment : undefined, requestId: stableRequestId('order', 'order'), items: [item] });
-  clearRequestId('order');
+  const res = await createFlowOrder(currentProcess, { ...order, downPayment: order.payType === 'INSTALLMENT' ? order.downPayment : undefined, requestId: stableRequestId(`order:${currentProcess}`, 'order'), items: [item] });
+  clearRequestId(`order:${currentProcess}`);
   orderNo.value = res.data.orderNo;
   saveResume();
   await refreshStatus();
   message.value = t('storeWorkbench.purchase.orderCreatedHint');
 }); }
 function registerCollection() { return run(async () => {
-  await registerFlowOfflineCollection(orderNo.value, { ...collection, requestId: stableRequestId('collect', 'collect') });
-  clearRequestId('collect');
+  await registerFlowOfflineCollection(orderNo.value, { ...collection, requestId: stableRequestId(`collect:${orderNo.value}`, 'collect') });
+  clearRequestId(`collect:${orderNo.value}`);
   message.value = t('storeWorkbench.purchase.collectionRegistered');
   await refreshStatus();
 }); }
 function registerDelivery() { return run(async () => {
-  await registerFlowDelivery(processNo.value, orderNo.value, {
-    requestId: stableRequestId('delivery', 'delivery'), pickupCode: delivery.pickupCode, recipientName: delivery.recipientName,
+  await registerFlowDelivery(processNo.value.trim(), orderNo.value, {
+    requestId: stableRequestId(`delivery:${orderNo.value}`, 'delivery'), pickupCode: delivery.pickupCode, recipientName: delivery.recipientName,
     itemIdentifiers: delivery.identifiers.split(',').map(v => v.trim()).filter(Boolean),
     evidenceRefs: delivery.evidence ? [delivery.evidence] : []
   });
-  clearRequestId('delivery');
+  clearRequestId(`delivery:${orderNo.value}`);
   message.value = t('storeWorkbench.purchase.deliveryRegistered');
   await refreshStatus();
 }); }
@@ -181,9 +202,9 @@ function registerOnlineRefund() { return run(async () => {
   if (!onlineRefund.collectionId) { ElMessage.warning(t('storeWorkbench.purchase.collectionIdRequired')); return; }
   await registerFlowOnlineRefund(orderNo.value, onlineRefund.collectionId, {
     amount: onlineRefund.amount, currency: onlineRefund.currency, channel: onlineRefund.channel,
-    evidenceRef: onlineRefund.evidenceRef, requestId: stableRequestId('online-refund', 'online-refund')
+    evidenceRef: onlineRefund.evidenceRef, requestId: stableRequestId(`online-refund:${orderNo.value}`, 'online-refund')
   });
-  clearRequestId('online-refund');
+  clearRequestId(`online-refund:${orderNo.value}`);
   message.value = t('storeWorkbench.purchase.refundRegistered');
   await refreshStatus();
 }); }

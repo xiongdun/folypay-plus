@@ -61,8 +61,7 @@ public class PurchaseOutboxDispatcher {
             try {
                 dispatchOne(outboxId);
             } catch (RuntimeException exception) {
-                log.warn("商城流程Outbox提交后首次投递未完成,outboxId={},error={}", outboxId,
-                    exception.getClass().getSimpleName());
+                log.warn("商城流程Outbox提交后首次投递未完成,outboxId={},error={}", outboxId, errorText(exception));
             }
         };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -91,11 +90,69 @@ public class PurchaseOutboxDispatcher {
                 dispatchOne(outbox.getOutboxId());
                 processed++;
             } catch (RuntimeException exception) {
-                log.warn("商城流程Outbox补偿未完成,outboxId={},error={}", outbox.getOutboxId(),
-                    exception.getClass().getSimpleName());
+                log.warn("商城流程Outbox补偿未完成,outboxId={},error={}", outbox.getOutboxId(), errorText(exception));
             }
         }
         return processed;
+    }
+
+    /**
+     * 客户打开授信页时按订单恢复未完成的授信草稿命令，沿用原请求号避免重复建档。
+     */
+    public boolean recoverCreditDraft(Long orderId) {
+        if (orderId == null) {
+            return false;
+        }
+        MallPurchaseOutbox outbox = outboxMapper.lambda()
+            .eq(MallPurchaseOutbox::getAggregateType, "ORDER")
+            .eq(MallPurchaseOutbox::getAggregateId, orderId)
+            .eq(MallPurchaseOutbox::getEventType, "CREDIT_DRAFT_REQUESTED")
+            .orderByDesc(MallPurchaseOutbox::getOutboxId)
+            .last("limit 1").one();
+        if (outbox == null || "SUCCESS".equals(outbox.getStatus())) {
+            return false;
+        }
+        LocalDateTime now = MallTime.now();
+        if ("PENDING".equals(outbox.getStatus())) {
+            if (outbox.getNextRetryTime() != null && outbox.getNextRetryTime().isAfter(now)) {
+                return false;
+            }
+        } else if ("DEAD".equals(outbox.getStatus())) {
+            int reset = outboxMapper.update(null, Wrappers.<MallPurchaseOutbox>lambdaUpdate()
+                .set(MallPurchaseOutbox::getStatus, "PENDING")
+                .set(MallPurchaseOutbox::getAttemptCount, 0)
+                .set(MallPurchaseOutbox::getNextRetryTime, now)
+                .set(MallPurchaseOutbox::getUpdateTime, now)
+                .setSql("version = version + 1")
+                .eq(MallPurchaseOutbox::getOutboxId, outbox.getOutboxId())
+                .eq(MallPurchaseOutbox::getStatus, "DEAD"));
+            if (reset != 1) {
+                return false;
+            }
+        } else if ("PROCESSING".equals(outbox.getStatus())
+            && outbox.getUpdateTime() != null && outbox.getUpdateTime().isBefore(now.minusMinutes(2))) {
+            int reset = outboxMapper.update(null, Wrappers.<MallPurchaseOutbox>lambdaUpdate()
+                .set(MallPurchaseOutbox::getStatus, "PENDING")
+                .set(MallPurchaseOutbox::getNextRetryTime, now)
+                .set(MallPurchaseOutbox::getUpdateTime, now)
+                .setSql("version = version + 1")
+                .eq(MallPurchaseOutbox::getOutboxId, outbox.getOutboxId())
+                .eq(MallPurchaseOutbox::getStatus, "PROCESSING")
+                .eq(MallPurchaseOutbox::getVersion, outbox.getVersion()));
+            if (reset != 1) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+        try {
+            dispatchOne(outbox.getOutboxId());
+            return true;
+        } catch (RuntimeException exception) {
+            log.warn("商城流程Outbox按订单恢复未完成,orderId={},outboxId={},error={}", orderId,
+                outbox.getOutboxId(), errorText(exception));
+            return false;
+        }
     }
 
     /**
@@ -169,7 +226,7 @@ public class PurchaseOutboxDispatcher {
         header.setChannel("MALL");
         message.setHeader(header);
         ApplyInfo applyInfo = new ApplyInfo();
-        applyInfo.setProductId(requiredProductId());
+        applyInfo.setProductId(installmentProperties.requireProductId());
         applyInfo.setApplyAmount(order.getInstallmentAmount());
         applyInfo.setCurrency(order.getCurrency());
         applyInfo.setApplyTerm(order.getInstallmentTerm());
@@ -205,14 +262,6 @@ public class PurchaseOutboxDispatcher {
         }
     }
 
-    private Long requiredProductId() {
-        Long productId = installmentProperties.getProductId();
-        if (productId == null || productId <= 0) {
-            throw new ServiceException("未配置有效的分期授信产品ID");
-        }
-        return productId;
-    }
-
     private void finish(Long outboxId, String error) {
         outboxMapper.update(null, Wrappers.<MallPurchaseOutbox>lambdaUpdate()
             .set(MallPurchaseOutbox::getStatus, "SUCCESS")
@@ -224,7 +273,7 @@ public class PurchaseOutboxDispatcher {
     }
 
     private void retryOrDead(Long outboxId, int attempt, RuntimeException exception) {
-        String error = StringUtils.blankToDefault(exception.getMessage(), exception.getClass().getSimpleName());
+        String error = errorText(exception);
         if (error.length() > 500) {
             error = error.substring(0, 500);
         }
@@ -253,5 +302,9 @@ public class PurchaseOutboxDispatcher {
 
     private String stringValue(Object value) {
         return value == null ? null : value.toString();
+    }
+
+    private String errorText(RuntimeException exception) {
+        return StringUtils.blankToDefault(exception.getMessage(), exception.getClass().getSimpleName());
     }
 }

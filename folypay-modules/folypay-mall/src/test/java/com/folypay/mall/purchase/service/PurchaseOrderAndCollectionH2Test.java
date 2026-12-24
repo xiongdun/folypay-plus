@@ -426,6 +426,68 @@ class PurchaseOrderAndCollectionH2Test {
     }
 
     @Test
+    void creditDraftRecoveryRetriesDuePendingCommandForOpenOrder() {
+        PurchaseProcessVo process = arrivedProcess();
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class)))
+            .thenThrow(new ServiceException("credit暂不可用"));
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT"));
+        Long outboxId = context.getBean(MallPurchaseOutboxMapper.class).lambda()
+            .eq(MallPurchaseOutbox::getAggregateId, order.getOrderId()).one().getOutboxId();
+        assertFalse(outboxDispatcher.recoverCreditDraft(order.getOrderId()));
+
+        jdbc.update("update mall_purchase_outbox set next_retry_time = ? where outbox_id = ?",
+            LocalDateTime.of(2000, 1, 1, 0, 0), outboxId);
+        RemoteCreditVersionVo accepted = new RemoteCreditVersionVo();
+        accepted.setApplyNo("CA-RECOVERED");
+        accepted.setMallOrderNo(order.getOrderNo());
+        accepted.setCustomerUserId(CUSTOMER);
+        accepted.setVersion(1);
+        accepted.setStatus("DRAFT");
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class))).thenReturn(accepted);
+
+        assertTrue(outboxDispatcher.recoverCreditDraft(order.getOrderId()));
+        assertEquals("CA-RECOVERED", orderMapper.selectById(order.getOrderId()).getCreditApplyNo());
+        assertEquals(1, count("mall_purchase_outbox where status='SUCCESS'"));
+        assertEquals(0, count("mall_purchase_outbox where status='DEAD'"));
+    }
+
+    @Test
+    void creditDraftRecoveryResetsDeadCommandForManualRefresh() {
+        PurchaseProcessVo process = arrivedProcess();
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class)))
+            .thenThrow(new ServiceException("credit暂不可用"));
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT"));
+        Long outboxId = context.getBean(MallPurchaseOutboxMapper.class).lambda()
+            .eq(MallPurchaseOutbox::getAggregateId, order.getOrderId()).one().getOutboxId();
+        jdbc.update("update mall_purchase_outbox set status='DEAD', attempt_count=20 where outbox_id = ?", outboxId);
+        RemoteCreditVersionVo accepted = new RemoteCreditVersionVo();
+        accepted.setApplyNo("CA-DEAD-RECOVERED");
+        accepted.setMallOrderNo(order.getOrderNo());
+        accepted.setCustomerUserId(CUSTOMER);
+        accepted.setVersion(1);
+        accepted.setStatus("DRAFT");
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class))).thenReturn(accepted);
+
+        assertTrue(outboxDispatcher.recoverCreditDraft(order.getOrderId()));
+        assertEquals("CA-DEAD-RECOVERED", orderMapper.selectById(order.getOrderId()).getCreditApplyNo());
+        assertEquals(1, count("mall_purchase_outbox where status='SUCCESS'"));
+    }
+
+    @Test
+    void installmentOrderCreationRejectsMissingProductConfiguration() {
+        PurchaseProcessVo process = arrivedProcess();
+        MallInstallmentProperties properties = context.getBean(MallInstallmentProperties.class);
+        properties.setProductId(null);
+
+        ServiceException error = assertThrows(ServiceException.class,
+            () -> orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT")));
+
+        assertTrue(error.getMessage().contains("mall.installment.product-id"));
+        assertEquals(0, count("mall_order"));
+        assertEquals(10, stock());
+    }
+
+    @Test
     void unifiedProgressFollowsFactsAndReturnsNextCustomerAction() {
         PurchaseProcessCreateBo create = new PurchaseProcessCreateBo();
         create.setRequestId("PROCESS-PROGRESS");
@@ -906,6 +968,25 @@ class PurchaseOrderAndCollectionH2Test {
         fulfillmentService.decide(order.getOrderNo(), delivery.getDeliveryId(),
             decision("CONFIRM-DELIVERY-STATUS", true, null));
         assertEquals("COMPLETED", statusService.status(process.getProcessNo()).get("code"));
+    }
+
+    @Test
+    void storeStatusReturnsOnlyActiveOrderAndClearsCancelledOrderNumber() {
+        PurchaseProcessVo process = arrivedProcess();
+        jdbc.update("update mall_purchase_process set visit_id=72 where process_id=?", process.getProcessId());
+        var statusService = new StorePurchaseStatusService(accessService, processMapper, orderMapper,
+            context.getBean(MallCollectionOrderMapper.class), context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class));
+        PurchaseOrderVo first = orderService.create(process.getProcessNo(), orderBo("ORDER-ACTIVE-1", "FULL"));
+        assertEquals(first.getOrderNo(), statusService.status(process.getProcessNo()).get("orderNo"));
+
+        PurchaseCancelBo cancel = new PurchaseCancelBo();
+        cancel.setRequestId("CANCEL-ACTIVE-1");
+        cancel.setReason("重新下单");
+        cancellationService.cancelAttempt(process.getProcessNo(), first.getOrderNo(), cancel);
+        assertNull(statusService.status(process.getProcessNo()).get("orderNo"));
+
+        PurchaseOrderVo second = orderService.create(process.getProcessNo(), orderBo("ORDER-ACTIVE-2", "FULL"));
+        assertEquals(second.getOrderNo(), statusService.status(process.getProcessNo()).get("orderNo"));
     }
 
     @Test

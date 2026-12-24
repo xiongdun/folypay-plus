@@ -27,7 +27,7 @@ function creditState() {
   };
 }
 
-async function installApi(page: import('@playwright/test').Page, journey: Record<string, unknown> | null) {
+async function installApi(page: import('@playwright/test').Page, journey: Record<string, unknown> | null, state: unknown = creditState()) {
   await page.addInitScript(() => {
     localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
     localStorage.setItem('shopLanguage', 'zh_CN');
@@ -38,7 +38,7 @@ async function installApi(page: import('@playwright/test').Page, journey: Record
     let data: unknown = {};
     if (path === '/mall/app/installment/list') data = { rows: [listItem()], total: 1 };
     else if (path === `/mall/app/installment/${MP_ORDER}/journey` && journey) data = journey;
-    else if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) data = creditState();
+    else if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) data = state;
     else if (path === '/mall/app/purchase-process/P1/progress') {
       data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'SUBMIT_APPLICATION', allowedActions: [], creditNextStep: 'SUBMIT', orders: [] };
     }
@@ -84,4 +84,15 @@ test('旧旅程链接打开流程订单时自动跳转到版本化授信页', as
   await expect(page.getByRole('heading', { name: '分期授信申请' })).toBeVisible();
   await expect(page.getByText('无法恢复申请')).toHaveCount(0);
   await expect(page.getByText('服务端尚未提供安全继续所需的金额或资源')).toHaveCount(0);
+});
+
+test('授信草稿尚未建立时展示等待态并允许刷新', async ({ page }) => {
+  await installApi(page, null, null);
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+
+  await expect(page.getByRole('heading', { name: '分期授信申请' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '等待处理' })).toBeVisible();
+  await expect(page.getByText('授信申请正在生成中，请稍后刷新重试。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '刷新' })).toBeVisible();
+  await expect(page.getByText(/加载失败/)).toHaveCount(0);
 });

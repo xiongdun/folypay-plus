@@ -189,7 +189,7 @@ public class AppInstallmentSubmissionServiceImpl implements IAppInstallmentSubmi
 
         ApplyInfo apply = payload.getApplyInfo();
         apply.setProductId(original != null && original.getApplyInfo() != null
-            ? original.getApplyInfo().getProductId() : requiredProductId());
+            ? original.getApplyInfo().getProductId() : installmentProperties.requireProductId());
         apply.setApplyAmount(order.getInstallmentAmount());
         apply.setCurrency(order.getCurrency());
         apply.setApplyTerm(order.getInstallmentTerm());
@@ -269,14 +269,6 @@ public class AppInstallmentSubmissionServiceImpl implements IAppInstallmentSubmi
             throw new ServiceException("creditApplyNo: 订单缺少原授信申请编号");
         }
         return order.getCreditApplyNo();
-    }
-
-    private Long requiredProductId() {
-        Long productId = installmentProperties.getProductId();
-        if (productId == null || productId <= 0) {
-            throw new ServiceException("未配置有效的分期授信产品ID: mall.installment.product-id");
-        }
-        return productId;
     }
 
     private void markUnknown(MallInstallmentSubmission submission, String message) {

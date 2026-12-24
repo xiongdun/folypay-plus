@@ -94,6 +94,7 @@
       <template v-else>
         <section class="shop-card">
           <h2>{{ state?.nextStep ? codeLabel('purchaseCreditNextStep', state.nextStep) : t('shop.purchase.credit.waiting') }}</h2>
+          <p v-if="!state?.latestVersion">{{ t('shop.purchase.credit.draftPending') }}</p>
           <p v-if="state?.riskResult || state?.latestVersionStatus">
             <span v-if="state?.riskResult">{{ codeLabel('purchaseRiskResult', state.riskResult) }}</span>
             <span v-if="state?.riskResult && state?.latestVersionStatus"> · </span>
@@ -149,11 +150,13 @@ const step = computed(() => {
 async function load() {
   loading.value = true;
   try {
-    state.value = (await purchaseApi.getCreditGrantState(orderNo)).data;
+    const credit = (await purchaseApi.getCreditGrantState(orderNo)).data;
+    state.value = credit || null;
     const p = (await purchaseApi.getPurchaseProgress(processNo)).data;
-    if (p.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
-    if (state.value.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
-    if (state.value.nextStep === 'IDENTITY') await refreshIdentities();
+    if (state.value && p?.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
+    if (state.value?.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
+    if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
+    message.value = '';
   } catch (e: any) {
     show(t('shop.purchase.credit.loadFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
   } finally { loading.value = false; }

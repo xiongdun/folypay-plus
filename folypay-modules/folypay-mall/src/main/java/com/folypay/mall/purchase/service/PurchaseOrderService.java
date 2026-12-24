@@ -108,8 +108,11 @@ public class PurchaseOrderService {
             || !session.employeeId().equals(process.getCurrentEmployeeId())) {
             throw new ServiceException("当前流程状态不允许发起订单");
         }
-        if (installment && !installmentProperties.getJourney().isEnabled()) {
-            throw new ServiceException("分期新单暂未开放");
+        if (installment) {
+            if (!installmentProperties.getJourney().isEnabled()) {
+                throw new ServiceException("分期新单暂未开放");
+            }
+            installmentProperties.requireProductId();
         }
         validateBasics(bo, installment);
         MallStore store = storeMapper.selectById(session.storeId());

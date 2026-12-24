@@ -30,4 +30,9 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('recoverInstallmentPayment');
     expect(source).toContain("identityStatus.FACE_MATCH === 'PASS'");
   });
+
+  it('shows a waiting state instead of a load error while the credit draft is pending', () => {
+    expect(source).toContain('state.value = credit || null');
+    expect(source).toContain("shop.purchase.credit.draftPending");
+  });
 });

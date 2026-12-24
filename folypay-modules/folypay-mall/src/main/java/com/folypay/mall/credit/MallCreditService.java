@@ -30,7 +30,6 @@ import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
-import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.domain.MallOrder;
@@ -73,7 +72,7 @@ public class MallCreditService {
         message.setHeader(header);
 
         ApplyInfo applyInfo = new ApplyInfo();
-        applyInfo.setProductId(requiredProductId());
+        applyInfo.setProductId(installmentProperties.requireProductId());
         applyInfo.setApplyAmount(order.getInstallmentAmount());
         applyInfo.setCurrency(order.getCurrency());
         applyInfo.setApplyTerm(order.getInstallmentTerm());
@@ -95,14 +94,6 @@ public class MallCreditService {
 
         RemoteApplyResult result = remoteCreditService.applyCredit(message);
         return result != null ? result.getApplyNo() : null;
-    }
-
-    private Long requiredProductId() {
-        Long productId = installmentProperties.getProductId();
-        if (productId == null || productId <= 0) {
-            throw new ServiceException("未配置有效的分期授信产品ID: mall.installment.product-id");
-        }
-        return productId;
     }
 
     /**

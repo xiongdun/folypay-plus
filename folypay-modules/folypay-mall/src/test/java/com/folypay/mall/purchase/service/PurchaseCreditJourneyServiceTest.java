@@ -1,0 +1,121 @@
+package com.folypay.mall.purchase.service;
+
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.mall.config.properties.MallInstallmentProperties;
+import com.folypay.mall.config.properties.MallPurchaseProperties;
+import com.folypay.mall.credit.MallCreditService;
+import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.vo.MallOrderVo;
+import com.folypay.mall.enums.PayTypeEnum;
+import com.folypay.mall.mapper.MallGoodsMapper;
+import com.folypay.mall.mapper.MallOrderItemMapper;
+import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.service.impl.InstallmentProfileValidator;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class PurchaseCreditJourneyServiceTest {
+
+    @Mock
+    private MallPurchaseProperties purchaseProperties;
+    @Mock
+    private MallOrderMapper orderMapper;
+    @Mock
+    private MallOrderItemMapper itemMapper;
+    @Mock
+    private MallGoodsMapper goodsMapper;
+    @Mock
+    private MallCreditService mallCreditService;
+    @Mock
+    private InstallmentProfileValidator profileValidator;
+    @Mock
+    private PurchaseOutboxDispatcher outboxDispatcher;
+    @Mock
+    private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderQuery;
+
+    private MallInstallmentProperties installmentProperties;
+    private PurchaseCreditJourneyService service;
+
+    @BeforeEach
+    void setUp() {
+        installmentProperties = new MallInstallmentProperties();
+        installmentProperties.setProductId(100L);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MallOrder.class);
+        service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProperties, installmentProperties,
+            orderMapper, itemMapper, goodsMapper, mallCreditService, profileValidator, outboxDispatcher));
+        lenient().doReturn(7L).when(service).currentUserId();
+        lenient().when(orderMapper.lambda()).thenReturn(orderQuery);
+        lenient().when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
+    }
+
+    @Test
+    void stateRecoversMissingDraftAndReturnsLatestCreditState() {
+        MallOrder pending = order(null);
+        MallOrder recovered = order("CA1");
+        when(orderQuery.one()).thenReturn(pending);
+        when(outboxDispatcher.recoverCreditDraft(101L)).thenReturn(true);
+        when(orderMapper.selectById(101L)).thenReturn(recovered);
+        RemoteCreditGrantStateVo creditState = new RemoteCreditGrantStateVo();
+        creditState.setApplyNo("CA1");
+        creditState.setLatestVersion(1);
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(creditState);
+
+        RemoteCreditGrantStateVo result = service.state("MP1");
+
+        assertSame(creditState, result);
+        verify(outboxDispatcher).recoverCreditDraft(101L);
+        verify(mallCreditService).getCreditGrantState("MP1", 7L);
+    }
+
+    @Test
+    void stateReturnsWaitingNullWhenDraftRecoveryStillNotReady() {
+        when(orderQuery.one()).thenReturn(order(null));
+        when(outboxDispatcher.recoverCreditDraft(101L)).thenReturn(false);
+        when(orderMapper.selectById(101L)).thenReturn(order(null));
+
+        assertNull(service.state("MP1"));
+
+        verify(outboxDispatcher).recoverCreditDraft(101L);
+        verify(mallCreditService, never()).getCreditGrantState(any(), any());
+    }
+
+    @Test
+    void stateRejectsOtherCustomersBeforeDraftRecovery() {
+        MallOrder other = order(null);
+        other.setUserId(8L);
+        when(orderQuery.one()).thenReturn(other);
+
+        assertThrows(ServiceException.class, () -> service.state("MP1"));
+
+        verify(outboxDispatcher, never()).recoverCreditDraft(any());
+        verify(mallCreditService, never()).getCreditGrantState(any(), any());
+    }
+
+    private MallOrder order(String creditApplyNo) {
+        MallOrder order = new MallOrder();
+        order.setOrderId(101L);
+        order.setOrderNo("MP1");
+        order.setUserId(7L);
+        order.setPurchaseProcessId(201L);
+        order.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        order.setCreditApplyNo(creditApplyNo);
+        return order;
+    }
+}

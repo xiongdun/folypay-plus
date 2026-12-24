@@ -428,7 +428,7 @@ CREATE TABLE `credit_customer` (
   `kyc_completed_time` DATETIME(6) COMMENT '当前申请全部必需身份验证通过的完成时间',
   PRIMARY KEY (`id`),
   KEY `idx_credit_customer_apply` (`apply_id`),
-  UNIQUE KEY `uk_credit_customer_curp` (`curp`),
+  KEY `idx_credit_customer_curp` (`curp`),
   KEY `idx_credit_customer_customer` (`customer_id`),
   KEY `idx_credit_customer_no` (`customer_no`),
   KEY `idx_credit_customer_mobile` (`mobile`),

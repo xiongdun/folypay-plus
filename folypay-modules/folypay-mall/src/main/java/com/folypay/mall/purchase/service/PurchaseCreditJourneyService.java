@@ -49,10 +49,18 @@ public class PurchaseCreditJourneyService {
     private final MallGoodsMapper goodsMapper;
     private final MallCreditService mallCreditService;
     private final InstallmentProfileValidator profileValidator;
+    private final PurchaseOutboxDispatcher outboxDispatcher;
 
-    /** 查询本人流程分期订单的版本化授信状态。 */
+    /** 查询本人流程分期订单的版本化授信状态，草稿尚未建立时按订单恢复一次并返回等待态。 */
     public RemoteCreditGrantStateVo state(String orderNo) {
-        MallOrder order = requireOwnedInstallment(orderNo);
+        MallOrder order = requireOwnedOrder(orderNo);
+        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+            outboxDispatcher.recoverCreditDraft(order.getOrderId());
+            order = orderMapper.selectById(order.getOrderId());
+            if (order == null || StringUtils.isBlank(order.getCreditApplyNo())) {
+                return null;
+            }
+        }
         return mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
     }
 
@@ -60,7 +68,7 @@ public class PurchaseCreditJourneyService {
      * 保存完整可编辑草稿版本，不触发最终风控。
      */
     public RemoteCreditVersionVo saveDraft(String orderNo, AppInstallmentSubmitBo bo) {
-        MallOrder order = requireOwnedInstallment(orderNo);
+        MallOrder order = requireOwnedCreditOrder(orderNo);
         RemoteApplyMessage application = prepare(order, bo);
         RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
         if (state == null || state.getLatestVersion() == null) {
@@ -80,7 +88,7 @@ public class PurchaseCreditJourneyService {
      * 保存最新正式资料并冻结为该请求对应版本，之后只对该版本启动最终风控。
      */
     public RemoteCreditVersionVo submit(String orderNo, AppInstallmentSubmitBo bo) {
-        MallOrder order = requireOwnedInstallment(orderNo);
+        MallOrder order = requireOwnedCreditOrder(orderNo);
         RemoteCreditVersionVo recovered = mallCreditService.getCreditVersionByRequest(bo.getRequestId(),
             order.getUserId(), order.getOrderNo());
         if (recovered != null) {
@@ -117,7 +125,7 @@ public class PurchaseCreditJourneyService {
 
     /** 客户本人确认当前有效核准方案版本。 */
     public RemoteCreditActionVo confirmOffer(String orderNo, PurchaseCreditConfirmBo bo) {
-        MallOrder order = requireOwnedInstallment(orderNo);
+        MallOrder order = requireOwnedCreditOrder(orderNo);
         RemoteCreditOfferConfirmBo request = new RemoteCreditOfferConfirmBo();
         request.setRequestId(bo.getRequestId());
         request.setActorType("CUSTOMER");
@@ -131,7 +139,7 @@ public class PurchaseCreditJourneyService {
 
     /** 客户本人签署当前方案对应合同，成功后同步真实合同引用。 */
     public RemoteCreditActionVo signOffer(String orderNo, PurchaseCreditSignBo bo) {
-        MallOrder order = requireOwnedInstallment(orderNo);
+        MallOrder order = requireOwnedCreditOrder(orderNo);
         RemoteCreditOfferSignBo request = new RemoteCreditOfferSignBo();
         request.setRequestId(bo.getRequestId());
         request.setActorType("CUSTOMER");
@@ -170,7 +178,7 @@ public class PurchaseCreditJourneyService {
         header.setTimestamp(MallTime.now());
         header.setSign(null);
         ApplyInfo apply = message.getApplyInfo();
-        apply.setProductId(requiredProductId());
+        apply.setProductId(installmentProperties.requireProductId());
         apply.setApplyAmount(order.getInstallmentAmount());
         apply.setCurrency(order.getCurrency());
         apply.setApplyTerm(order.getInstallmentTerm());
@@ -189,24 +197,23 @@ public class PurchaseCreditJourneyService {
         return message;
     }
 
-    private MallOrder requireOwnedInstallment(String orderNo) {
+    private MallOrder requireOwnedOrder(String orderNo) {
         Long customerId = currentUserId();
         MallOrder order = StringUtils.isBlank(orderNo) ? null
             : orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
         if (order == null || !customerId.equals(order.getUserId()) || order.getPurchaseProcessId() == null
-            || !PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
-            || StringUtils.isBlank(order.getCreditApplyNo())) {
-            throw new ServiceException("订单不存在或授信草稿尚未建立");
+            || !PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())) {
+            throw new ServiceException("订单不存在或无权访问");
         }
         return order;
     }
 
-    private Long requiredProductId() {
-        Long productId = installmentProperties.getProductId();
-        if (productId == null || productId <= 0) {
-            throw new ServiceException("未配置有效的分期授信产品ID");
+    private MallOrder requireOwnedCreditOrder(String orderNo) {
+        MallOrder order = requireOwnedOrder(orderNo);
+        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+            throw new ServiceException("授信草稿尚未建立，请稍后重试");
         }
-        return productId;
+        return order;
     }
 
     Long currentUserId() {
