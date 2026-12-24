@@ -15,7 +15,6 @@ import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
-import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.config.properties.MallPurchaseProperties;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
@@ -43,7 +42,6 @@ import java.time.LocalDateTime;
 public class PurchaseCreditJourneyService {
 
     private final MallPurchaseProperties purchaseProperties;
-    private final MallInstallmentProperties installmentProperties;
     private final MallOrderMapper orderMapper;
     private final MallOrderItemMapper itemMapper;
     private final MallGoodsMapper goodsMapper;
@@ -178,7 +176,6 @@ public class PurchaseCreditJourneyService {
         header.setTimestamp(MallTime.now());
         header.setSign(null);
         ApplyInfo apply = message.getApplyInfo();
-        apply.setProductId(installmentProperties.requireProductId());
         apply.setApplyAmount(order.getInstallmentAmount());
         apply.setCurrency(order.getCurrency());
         apply.setApplyTerm(order.getInstallmentTerm());

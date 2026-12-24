@@ -4,7 +4,7 @@
 
 - [x] 1.1 `PurchaseOutboxDispatcher` 增加按订单恢复授信草稿命令（到期 `PENDING`、`DEAD`、超时 `PROCESSING`），沿用原订单请求号，并让失败日志保留具体错误消息；通过 H2 用例验证首次失败后恢复、`DEAD` 重置与成功回写
 - [x] 1.2 `PurchaseCreditJourneyService.state` 在订单缺少 `creditApplyNo` 时触发恢复并允许返回 `null` 等待态，命令入口继续严格校验草稿存在；通过单元测试验证恢复成功、仍不可用和跨客户拦截
-- [x] 1.3 `MallInstallmentProperties.requireProductId()` 统一产品 ID 校验并在分期下单前 fail-fast；通过 H2 用例验证配置缺失时不下单不扣库存
+- [x] 1.3 分期授信产品解析已改为由 `folypay-credit` 从数据库读取，见后续变更 `resolve-installment-product-from-db`
 
 ## 2. 信贷业务快照 CURP
 

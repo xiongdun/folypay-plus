@@ -51,6 +51,7 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -474,17 +475,18 @@ class PurchaseOrderAndCollectionH2Test {
     }
 
     @Test
-    void installmentOrderCreationRejectsMissingProductConfiguration() {
+    void installmentOrderCreationDoesNotRequireLocalProductConfiguration() {
         PurchaseProcessVo process = arrivedProcess();
-        MallInstallmentProperties properties = context.getBean(MallInstallmentProperties.class);
-        properties.setProductId(null);
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class)))
+            .thenThrow(new ServiceException("未找到可用的消费分期授信产品"));
 
-        ServiceException error = assertThrows(ServiceException.class,
-            () -> orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT")));
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT"));
 
-        assertTrue(error.getMessage().contains("mall.installment.product-id"));
-        assertEquals(0, count("mall_order"));
-        assertEquals(10, stock());
+        assertEquals("PENDING_CREDIT", order.getStatus());
+        assertEquals(1, count("mall_purchase_outbox where event_type='CREDIT_DRAFT_REQUESTED' and status='PENDING'"));
+        ArgumentCaptor<RemoteCreditDraftCreateBo> captor = ArgumentCaptor.forClass(RemoteCreditDraftCreateBo.class);
+        Mockito.verify(creditService).createCreditDraft(captor.capture());
+        assertNull(captor.getValue().getApplication().getApplyInfo().getProductId());
     }
 
     @Test
@@ -1350,7 +1352,6 @@ class PurchaseOrderAndCollectionH2Test {
         @Bean
         MallInstallmentProperties installmentProperties() {
             MallInstallmentProperties properties = new MallInstallmentProperties();
-            properties.setProductId(100L);
             properties.getJourney().setEnabled(true);
             return properties;
         }
@@ -1452,12 +1453,11 @@ class PurchaseOrderAndCollectionH2Test {
         PurchaseOutboxDispatcher outboxDispatcher(MallPurchaseOutboxMapper outboxMapper, MallOrderMapper orderMapper,
                                                   MallOrderItemMapper itemMapper, MallGoodsMapper goodsMapper,
                                                   MallCreditService creditService,
-                                                  MallInstallmentProperties installmentProperties,
                                                   MallOrderServiceImpl orderDomain,
                                                   PurchaseProcessLifecycleService lifecycleService,
                                                   JsonMapper jsonMapper) {
             return new PurchaseOutboxDispatcher(outboxMapper, orderMapper, itemMapper, goodsMapper, creditService,
-                installmentProperties, orderDomain, lifecycleService, jsonMapper);
+                orderDomain, lifecycleService, jsonMapper);
         }
 
         @Bean

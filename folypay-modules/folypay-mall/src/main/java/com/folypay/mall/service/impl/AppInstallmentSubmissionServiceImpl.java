@@ -189,7 +189,7 @@ public class AppInstallmentSubmissionServiceImpl implements IAppInstallmentSubmi
 
         ApplyInfo apply = payload.getApplyInfo();
         apply.setProductId(original != null && original.getApplyInfo() != null
-            ? original.getApplyInfo().getProductId() : installmentProperties.requireProductId());
+            ? original.getApplyInfo().getProductId() : null);
         apply.setApplyAmount(order.getInstallmentAmount());
         apply.setCurrency(order.getCurrency());
         apply.setApplyTerm(order.getInstallmentTerm());

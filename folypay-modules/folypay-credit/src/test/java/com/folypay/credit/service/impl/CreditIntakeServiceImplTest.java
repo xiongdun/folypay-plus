@@ -4,6 +4,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import com.folypay.credit.api.domain.apply.*;
+import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.domain.*;
 import com.folypay.credit.domain.vo.CreditApplyPayloadVo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
@@ -81,6 +82,8 @@ class CreditIntakeServiceImplTest {
     @Mock
     private IBizStatusLogService bizStatusLogService;
     @Mock
+    private InstallmentProductResolver installmentProductResolver;
+    @Mock
     private LambdaCrudChainWrapper<CreditApply, CreditApplyVo> applyWrapper;
     @Mock
     private LambdaCrudChainWrapper<CreditCustomer, CreditCustomerVo> customerWrapper;
@@ -94,7 +97,8 @@ class CreditIntakeServiceImplTest {
         service = new CreditIntakeServiceImpl(
             customerInfoService, applyMapper, customerMapper, payloadMapper, installmentIntakeMapper,
             employmentMapper, addressMapper, bankMapper, documentMapper, deviceMapper, buroMapper,
-            new JsonMapper(), extraService, outboxService, riskDecisionService, flowChainExecutor, bizStatusLogService);
+            new JsonMapper(), extraService, outboxService, riskDecisionService, flowChainExecutor,
+            bizStatusLogService, installmentProductResolver);
     }
 
     private RemoteApplyMessage buildMessage() {
@@ -231,6 +235,26 @@ class CreditIntakeServiceImplTest {
     }
 
     @Test
+    void testApplyCredit_ResolvesInstallmentProductFromDatabaseWhenMissing() {
+        mockPayloadChain(null);
+        stubCustomer();
+        stubOutbox();
+        RemoteApplyMessage msg = buildMessage();
+        msg.getApplyInfo().setProductId(null);
+        msg.getApplyInfo().setCurrency("MXN");
+        msg.getApplyInfo().setApplyTerm(12);
+        CreditProduct product = new CreditProduct();
+        product.setProductId(501L);
+        when(installmentProductResolver.resolve("MXN", new BigDecimal("5000"), 12)).thenReturn(product);
+
+        service.applyCredit(msg);
+
+        ArgumentCaptor<CreditApply> captor = ArgumentCaptor.forClass(CreditApply.class);
+        verify(applyMapper).insert(captor.capture());
+        assertEquals(501L, captor.getValue().getProductId());
+    }
+
+    @Test
     void testApplyCredit_ImmediateRiskFailureDoesNotRollbackIntake() {
         mockPayloadChain(null);
         stubCustomer();
@@ -294,6 +318,9 @@ class CreditIntakeServiceImplTest {
         assertEquals("DUPLICATE", recovered.getStatus());
         assertEquals(1L, first.getApplyId());
         assertEquals("FORMAL-1", first.getRequestId());
+        ArgumentCaptor<CreditApply> applyCaptor = ArgumentCaptor.forClass(CreditApply.class);
+        verify(applyMapper, times(1)).updateById(applyCaptor.capture());
+        assertEquals(77L, applyCaptor.getValue().getProductId());
         verify(extraService, times(1)).replaceExtras(request.getPayload(), 1L, 100L);
         verify(installmentIntakeMapper, times(1)).insert(any(CreditInstallmentIntake.class));
         verify(customerInfoService, never()).reuseOrCreate(any());
@@ -317,6 +344,7 @@ class CreditIntakeServiceImplTest {
         apply.setApplyNo("CA1");
         apply.setMallOrderNo("MO1");
         apply.setCustomerId(100L);
+        apply.setProductId(77L);
         apply.setBizStatus(status);
         apply.setProcessStatus("PENDING");
         return apply;

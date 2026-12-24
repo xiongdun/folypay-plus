@@ -9,7 +9,6 @@
   - `PROCESSING`：仅当更新时间超过 2 分钟视为僵死并重置，正常在途时不并发投递；
   - `SUCCESS`：不再投递。
 - 恢复失败时吞掉本次远端异常并保留 Outbox 的 `last_error`，`state` 返回 `null` 表示「草稿生成中」，由 H5 展示等待文案与刷新按钮；订单不存在、跨客户或非分期流程订单仍按无权访问拒绝。保存草稿、提交、确认、签约等命令继续严格要求 `creditApplyNo` 非空。
-- 订单创建阶段增加 `mall.installment.product-id` 正数校验，避免配置缺失时批量生成无法推进的订单。配置读取统一收口到 `MallInstallmentProperties.requireProductId()`，替换分散的私有校验方法。
 
 ## 授信业务快照与 CURP
 

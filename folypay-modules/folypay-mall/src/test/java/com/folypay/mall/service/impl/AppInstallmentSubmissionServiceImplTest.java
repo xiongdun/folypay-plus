@@ -60,7 +60,6 @@ class AppInstallmentSubmissionServiceImplTest {
     @BeforeEach
     void setUp() {
         installmentProperties = new MallInstallmentProperties();
-        installmentProperties.setProductId(22L);
         installmentProperties.getJourney().setEnabled(true);
         submissionService = Mockito.spy(new AppInstallmentSubmissionServiceImpl(orderAccess, submissionMapper,
             orderItemMapper, goodsMapper, mallCreditService, installmentProperties, profileValidator,
@@ -100,7 +99,7 @@ class AppInstallmentSubmissionServiceImplTest {
         assertEquals("CA1", request.getCreditApplyNo());
         assertEquals(7L, request.getCustomerId());
         assertEquals("MO1", request.getPayload().getApplyInfo().getMallOrderNo());
-        assertEquals(22L, request.getPayload().getApplyInfo().getProductId());
+        assertNull(request.getPayload().getApplyInfo().getProductId());
         assertEquals(0, new BigDecimal("8000").compareTo(request.getPayload().getApplyInfo().getApplyAmount()));
         assertEquals(3L, request.getPayload().getApplyInfo().getGoodsId());
         assertEquals("REQ1", request.getPayload().getHeader().getSeqNo());
@@ -233,7 +232,7 @@ class AppInstallmentSubmissionServiceImplTest {
         RemoteApplyMessage message = new RemoteApplyMessage();
         message.setHeader(new ApplyHeader());
         ApplyInfo apply = new ApplyInfo();
-        // productId/applyAmount由服务端配置与订单补齐,客户无需也不能伪造。
+        // productId由信贷域从数据库解析并固化,客户无需也不能伪造。
         apply.setMallOrderNo("OTHER");
         message.setApplyInfo(apply);
         CustomerBasicInfo customer = new CustomerBasicInfo();

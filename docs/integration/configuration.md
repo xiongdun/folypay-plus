@@ -34,7 +34,7 @@
 | 业务项 | 配置键 | 环境变量 | 启用与验证要求 |
 |---|---|---|---|
 | 公网回调基址 | `integration.public-gateway-base-url` | `INTEGRATION_PUBLIC_GATEWAY_BASE_URL` | 必须是当前环境公网 HTTPS 基址，不包含具体回调路径 |
-| 分期授信产品 | `mall.installment.product-id` | `MALL_INSTALLMENT_PRODUCT_ID` | 发起分期进件前必须是非空正数，不允许默认 `0` |
+| 分期授信产品 | 无（由 `folypay-credit` 从 `credit_product` 表解析） | 无 | 不通过 Nacos 配置产品 ID；信贷产品库需存在上架且适用金额/期限的 `INSTALLMENT` 产品，近上架者优先 |
 | 内部风控客户端 | `risk.client.mode` | 由部署环境覆盖 | 默认 `dubbo`；仅非生产可显式 `mock`，生产 Mock 必须被拒绝 |
 | FOAL | `mall.integration.foal.*` | `FOAL_ENABLED`、`FOAL_BASE_URL`、`FOAL_CLIENT_ID`、`FOAL_CLIENT_SECRET`、`FOAL_OAUTH2_CLIENT_ID`、`FOAL_OAUTH2_CLIENT_SECRET`、`FOAL_CONNECT_TIMEOUT`、`FOAL_READ_TIMEOUT` | 当前只登记可选契约；后续门店或 FOAL 兼容变更实现并验证后启用 |
 | 外部 RiskEngine | `risk.integration.risk-engine.*` | `RISK_ENGINE_BASE_URL`、`RISK_ENGINE_APP_KEY`、`RISK_ENGINE_APP_SECRET` 及超时变量 | 当前为可选外部适配，不改变内部 Dubbo 风控主链 |

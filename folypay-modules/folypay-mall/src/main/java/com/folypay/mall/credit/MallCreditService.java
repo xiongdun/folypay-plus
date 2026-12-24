@@ -31,7 +31,6 @@ import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.common.core.utils.StringUtils;
-import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.bo.AppOrderCreateBo;
 import com.folypay.mall.domain.vo.MallGoodsVo;
@@ -50,8 +49,6 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class MallCreditService {
-
-    private final MallInstallmentProperties installmentProperties;
 
     @DubboReference(check = false)
     private RemoteCreditService remoteCreditService;
@@ -72,7 +69,6 @@ public class MallCreditService {
         message.setHeader(header);
 
         ApplyInfo applyInfo = new ApplyInfo();
-        applyInfo.setProductId(installmentProperties.requireProductId());
         applyInfo.setApplyAmount(order.getInstallmentAmount());
         applyInfo.setCurrency(order.getCurrency());
         applyInfo.setApplyTerm(order.getInstallmentTerm());

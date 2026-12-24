@@ -20,6 +20,7 @@ import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
+import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
@@ -110,6 +111,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final CreditContractMapper contractMapper;
     private final CreditLineMapper lineMapper;
     private final CreditProductMapper productMapper;
+    private final InstallmentProductResolver installmentProductResolver;
     private final CreditInstallmentCommandMapper commandMapper;
     private final CreditCustomerConsentMapper consentMapper;
     private final CreditOutboxEventMapper outboxMapper;
@@ -135,14 +137,15 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public RemoteCreditVersionVo createDraft(RemoteCreditDraftCreateBo request) {
         validateDraftCreate(request);
         normalizeApplication(request.getApplication(), request.getMallOrderNo());
-        String payloadJson = json(request.getApplication());
-        String payloadHash = sha256(payloadJson);
+        ApplyInfo applyInfo = request.getApplication().getApplyInfo();
         CreditApplyVersion duplicate = versionMapper.lambda()
             .eq(CreditApplyVersion::getRequestId, request.getRequestId()).one();
         if (duplicate != null) {
             CreditApply existingApply = requireOwnedApplyById(duplicate.getApplyId(), request.getCustomerUserId(),
                 request.getMallOrderNo());
-            if (!Objects.equals(duplicate.getPayloadHash(), payloadHash)) {
+            applyInfo.setProductId(existingApply.getProductId());
+            String duplicatePayloadJson = json(request.getApplication());
+            if (!Objects.equals(duplicate.getPayloadHash(), sha256(duplicatePayloadJson))) {
                 throw new ServiceException("相同草稿请求号不能提交不同内容");
             }
             return toVersionVo(existingApply, duplicate, true);
@@ -152,6 +155,11 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         if (existing != null) {
             throw new ServiceException("该商城订单已存在版本化授信申请，请继续原申请或保存新草稿");
         }
+        CreditProduct product = installmentProductResolver.resolve(applyInfo.getCurrency(),
+            applyInfo.getApplyAmount(), applyInfo.getApplyTerm());
+        applyInfo.setProductId(product.getProductId());
+        String payloadJson = json(request.getApplication());
+        String payloadHash = sha256(payloadJson);
         CustomerInfo customer = customerInfoService.reuseOrCreate(request.getApplication().getCustomerInfo());
         LocalDateTime now = LocalDateTime.now();
         CreditApply apply = new CreditApply();
@@ -202,6 +210,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public RemoteCreditVersionVo saveDraft(RemoteCreditDraftSaveBo request) {
         validateDraftSave(request);
         normalizeApplication(request.getApplication(), request.getMallOrderNo());
+        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
+            request.getCustomerUserId());
+        request.getApplication().getApplyInfo().setProductId(apply.getProductId());
         String payloadJson = json(request.getApplication());
         String payloadHash = sha256(payloadJson);
         CreditApplyVersion duplicate = versionMapper.lambda()
@@ -214,8 +225,6 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             }
             return toVersionVo(existingApply, duplicate, true);
         }
-        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
-            request.getCustomerUserId());
         CreditApprovedOffer signedOffer = offerMapper.lambda().eq(CreditApprovedOffer::getApplyId, apply.getApplyId())
             .eq(CreditApprovedOffer::getStatus, OFFER_SIGNED).one();
         if (signedOffer != null) {
@@ -251,6 +260,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public RemoteCreditVersionVo submitVersion(RemoteCreditFormalSubmitBo request) {
         validateFormalSubmit(request);
         normalizeApplication(request.getApplication(), request.getMallOrderNo());
+        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
+            request.getCustomerUserId());
+        request.getApplication().getApplyInfo().setProductId(apply.getProductId());
         String payloadJson = json(request.getApplication());
         String payloadHash = sha256(payloadJson);
         String submitHash = formalHash(request, payloadHash);
@@ -266,8 +278,6 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             }
             return toVersionVo(dupApply, duplicate, true);
         }
-        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
-            request.getCustomerUserId());
         CreditApplyVersion version = requireVersion(apply.getApplyId(), request.getVersion());
         if (!DRAFT.equals(version.getStatus())) {
             throw new ServiceException("当前版本不是可正式提交的草稿，状态:" + version.getStatus());
@@ -1187,8 +1197,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     }
 
     private void validateApplication(RemoteApplyMessage message) {
-        if (message.getHeader() == null || message.getCustomerInfo() == null || message.getApplyInfo() == null
-            || message.getApplyInfo().getProductId() == null || message.getApplyInfo().getProductId() <= 0) {
+        if (message.getHeader() == null || message.getCustomerInfo() == null || message.getApplyInfo() == null) {
             throw new ServiceException("授信申请报文头、客户或申请要素不完整");
         }
         ApplyInfo info = message.getApplyInfo();

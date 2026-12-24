@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
-import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.config.properties.MallPurchaseProperties;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallOrder;
@@ -50,15 +49,12 @@ class PurchaseCreditJourneyServiceTest {
     @Mock
     private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderQuery;
 
-    private MallInstallmentProperties installmentProperties;
     private PurchaseCreditJourneyService service;
 
     @BeforeEach
     void setUp() {
-        installmentProperties = new MallInstallmentProperties();
-        installmentProperties.setProductId(100L);
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MallOrder.class);
-        service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProperties, installmentProperties,
+        service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProperties,
             orderMapper, itemMapper, goodsMapper, mallCreditService, profileValidator, outboxDispatcher));
         lenient().doReturn(7L).when(service).currentUserId();
         lenient().when(orderMapper.lambda()).thenReturn(orderQuery);
