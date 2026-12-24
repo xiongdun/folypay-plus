@@ -31,6 +31,11 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain("identityStatus.FACE_MATCH === 'PASS'");
   });
 
+  it('lets liveness and face match buttons reach the backend before local evidence exists', () => {
+    expect(source).toContain('if (proof.ref && proof.sha)');
+    expect(source).not.toContain('return show(type === \'FACE_MATCH\'');
+  });
+
   it('shows a waiting state instead of a load error while the credit draft is pending', () => {
     expect(source).toContain('state.value = credit || null');
     expect(source).toContain("shop.purchase.credit.draftPending");

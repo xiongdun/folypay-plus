@@ -25,14 +25,18 @@ import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.RemoteSupplementEvidence;
+import com.folypay.credit.api.domain.apply.ConsentInfo;
+import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.config.properties.CreditBehaviorProperties;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
 import com.folypay.credit.core.identity.IdentityEvidenceStorage;
+import com.folypay.credit.core.identity.IdentityMockSwitch;
 import com.folypay.credit.core.identity.IdentityProviderResult;
 import com.folypay.credit.core.identity.IdentityVerificationProvider;
+import com.folypay.credit.core.impl.MockIdentityVerificationProvider;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditCustomer;
@@ -115,6 +119,7 @@ class IdentityVerificationServiceImplH2Test {
     private CreditIdentityVerificationMapper verificationMapper;
     private CreditIdentityVerificationResultMapper resultMapper;
     private CreditIdentityProperties properties;
+    private IdentityMockSwitch identityMockSwitch;
     private StubProvider provider;
     private StubEvidenceStorage evidenceStorage;
     private FailingIdentityVerificationService service;
@@ -146,10 +151,11 @@ class IdentityVerificationServiceImplH2Test {
         properties.setEvidenceUrlTtl(Duration.ofMinutes(5));
         properties.setEvidenceRetention(Duration.ofDays(30));
         provider = new StubProvider();
+        identityMockSwitch = Mockito.mock(IdentityMockSwitch.class);
         evidenceStorage = new StubEvidenceStorage();
-        service = new FailingIdentityVerificationService(applyMapper, customerMapper, consentMapper, verificationMapper, resultMapper,
-            properties, List.of(provider), evidenceStorage, new JsonMapper(),
-            context.getBean(PlatformTransactionManager.class));
+        service = new FailingIdentityVerificationService(applyMapper, customerMapper, consentMapper, verificationMapper,
+            resultMapper, properties, identityMockSwitch, List.of(provider, new MockIdentityVerificationProvider()),
+            evidenceStorage, new JsonMapper(), context.getBean(PlatformTransactionManager.class));
         contractMapper = context.getBean(CreditContractMapper.class);
         commandMapper = context.getBean(CreditInstallmentCommandMapper.class);
         productMapper = context.getBean(CreditProductMapper.class);
@@ -877,6 +883,76 @@ class IdentityVerificationServiceImplH2Test {
     }
 
     @Test
+    void replacedDraftConsentUnblocksOcrAgainstRealMapper() {
+        CreditConsentServiceImpl consents = new CreditConsentServiceImpl(
+            consentMapper, new CreditBehaviorProperties());
+        consents.revokeActiveConsents(1L, "IDENTITY_VERIFICATION");
+        assertNotNull(consentMapper.selectById(5001L).getRevokedTime());
+
+        ConsentInfo consent = new ConsentInfo();
+        consent.setConsentType("IDENTITY_VERIFICATION");
+        consent.setNoticeVersion("v1");
+        consent.setConsentMethod("EXPRESS");
+        consent.setEvidence("web-checkbox:v1:replacement");
+        CustomerBasicInfo basic = new CustomerBasicInfo();
+        basic.setDocumentType("INE");
+        basic.setDocumentNumber("DOC-1");
+        basic.setCustomerName("Ana");
+        consents.saveConsents(List.of(consent), 1L, 100L, basic);
+
+        whenResult("OCR", "PASS", "0.93");
+        RemoteIdentityVerificationVo started = service.start(
+            request("REQ-AFTER-REPLACEMENT", "MO1", "CA1", "OCR", DOC_HASH));
+
+        assertEquals("PENDING_REVIEW", started.getStatus());
+        assertEquals(1, provider.startCount.get());
+    }
+
+    @Test
+    void sysConfigMockSwitchDrivesAllThreeVerificationsToSuccessWithoutRealProvider() {
+        Mockito.when(identityMockSwitch.enabled()).thenReturn(true);
+
+        RemoteIdentityVerificationVo ocr = service.start(
+            request("REQ-MOCK-OCR", "MO1", "CA1", "OCR", DOC_HASH));
+        assertEquals("MOCK", ocr.getProvider());
+        assertEquals("PASS", ocr.getStatus());
+        assertTrue(ocr.getOcrFields().stream().anyMatch(field -> "MOCK_DOCUMENT".equals(field.getFieldValue())));
+
+        RemoteIdentityVerificationBo livenessRequest = request(
+            "REQ-MOCK-LIVENESS", "MO1", "CA1", "LIVENESS", null);
+        livenessRequest.setEvidenceResourceRef(null);
+        livenessRequest.setEvidenceSha256(null);
+        RemoteIdentityVerificationVo liveness = service.start(livenessRequest);
+        assertEquals("MOCK", liveness.getProvider());
+        assertEquals("PASS", liveness.getStatus());
+        assertTrue(liveness.getCaptureResourceRef().matches("^oss://credit/identity/mock/100/liveness-capture$"));
+        assertTrue(liveness.getCaptureSha256().matches("^[0-9a-f]{64}$"));
+
+        RemoteIdentityVerificationBo faceRequest = request(
+            "REQ-MOCK-FACE", "MO1", "CA1", "FACE_MATCH", null);
+        faceRequest.setEvidenceResourceRef(liveness.getCaptureResourceRef());
+        faceRequest.setEvidenceSha256(liveness.getCaptureSha256());
+        RemoteIdentityVerificationVo face = service.start(faceRequest);
+        assertEquals("MOCK", face.getProvider());
+        assertEquals("PASS", face.getStatus());
+
+        assertEquals("PASS", service.currentKycStatus(1L));
+        assertEquals(0, provider.startCount.get());
+    }
+
+    @Test
+    void legacyProviderPropertyCannotBypassSystemConfigMockSwitch() {
+        properties.setProvider("mock");
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.start(
+            request("REQ-MOCK-DISABLED", "MO1", "CA1", "OCR", DOC_HASH)));
+
+        assertEquals("身份验证Mock未在系统参数中开启", error.getMessage());
+        assertEquals(0, provider.startCount.get());
+        assertEquals(0, verificationMapper.selectCount(null));
+    }
+
+    @Test
     void missingProviderConfigurationRejectsBeforeCreatingRequest() {
         properties.setProvider(null);
         assertThrows(ServiceException.class,
@@ -1066,11 +1142,12 @@ class IdentityVerificationServiceImplH2Test {
                                            CreditCustomerConsentMapper consentMapper,
                                            CreditIdentityVerificationMapper verificationMapper,
                                            CreditIdentityVerificationResultMapper resultMapper,
-                                           CreditIdentityProperties properties, List<IdentityVerificationProvider> providers,
+                                           CreditIdentityProperties properties, IdentityMockSwitch identityMockSwitch,
+                                           List<IdentityVerificationProvider> providers,
                                            IdentityEvidenceStorage evidenceStorage, JsonMapper jsonMapper,
                                            PlatformTransactionManager transactionManager) {
-            super(applyMapper, customerMapper, consentMapper, verificationMapper, resultMapper, properties, providers,
-                evidenceStorage, jsonMapper, transactionManager);
+            super(applyMapper, customerMapper, consentMapper, verificationMapper, resultMapper, properties,
+                identityMockSwitch, providers, evidenceStorage, jsonMapper, transactionManager);
         }
 
         void failKycAtCall(int call) {

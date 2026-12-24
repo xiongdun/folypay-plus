@@ -10,6 +10,7 @@ import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
 import com.folypay.credit.core.identity.IdentityEvidenceStorage;
+import com.folypay.credit.core.identity.IdentityMockSwitch;
 import com.folypay.credit.core.identity.IdentityProviderResult;
 import com.folypay.credit.core.identity.IdentityVerificationProvider;
 import com.folypay.credit.domain.CreditApply;
@@ -58,6 +59,7 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
     private final CreditIdentityVerificationMapper verificationMapper;
     private final CreditIdentityVerificationResultMapper resultMapper;
     private final CreditIdentityProperties properties;
+    private final IdentityMockSwitch identityMockSwitch;
     private final List<IdentityVerificationProvider> providers;
     private final IdentityEvidenceStorage evidenceStorage;
     private final JsonMapper jsonMapper;
@@ -65,11 +67,18 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
 
     @Override
     public RemoteIdentityVerificationVo start(RemoteIdentityVerificationBo request) {
-        validateRequest(request);
+        boolean mockEnabled = request != null && identityMockSwitch.enabled();
+        validateRequest(request, mockEnabled);
         CreditApply apply = requireApply(request.getMallOrderNo(), request.getCreditApplyNo(), request.getCustomerId());
         requireLatestConsent(apply.getApplyId());
-        IdentityVerificationProvider provider = resolveProvider(properties.getProvider());
         String requestHash = requestHash(request);
+        CreditIdentityVerification ownedExisting = findOwnedRequest(request.getMallOrderNo(), request.getCreditApplyNo(),
+            request.getCustomerId(), request.getVerificationRequestId());
+        if (ownedExisting != null) {
+            requireSameRequest(ownedExisting, requestHash);
+            return toVo(ownedExisting, true);
+        }
+        IdentityVerificationProvider provider = resolveStartProvider(mockEnabled);
         StartOutcome outcome;
         try {
             outcome = transaction().execute(status -> createAttempt(request, apply, provider, requestHash));
@@ -347,8 +356,15 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
                 providerStatus = "REJECT";
                 result.setFailureCode("OCR_FIELD_MISSING");
             } else if ("PASS".equals(providerStatus)) {
-                providerStatus = "PENDING_REVIEW";
-                verification.setManualReviewStatus("PENDING");
+                if ("MOCK".equalsIgnoreCase(verification.getProvider()) && result.isProviderDecided()) {
+                    verification.setManualReviewStatus("PASS");
+                    verification.setManualReviewer("MOCK");
+                    verification.setManualReviewTime(LocalDateTime.now());
+                    verification.setManualReviewReason("MOCK_PROVIDER_AUTO_APPROVED");
+                } else {
+                    providerStatus = "PENDING_REVIEW";
+                    verification.setManualReviewStatus("PENDING");
+                }
             }
         }
         result.setStatus(providerStatus);
@@ -457,6 +473,16 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         return selected.get(0);
     }
 
+    private IdentityVerificationProvider resolveStartProvider(boolean mockEnabled) {
+        if (mockEnabled) {
+            return resolveProvider("MOCK");
+        }
+        if ("MOCK".equalsIgnoreCase(properties.getProvider())) {
+            throw new ServiceException("身份验证Mock未在系统参数中开启");
+        }
+        return resolveProvider(properties.getProvider());
+    }
+
     private void requireLatestConsent(Long applyId) {
         CreditCustomerConsent consent = consentMapper.lambda().eq(CreditCustomerConsent::getApplyId, applyId)
             .eq(CreditCustomerConsent::getConsentType, properties.getRequiredConsentType())
@@ -499,7 +525,7 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         }
     }
 
-    private void validateRequest(RemoteIdentityVerificationBo request) {
+    private void validateRequest(RemoteIdentityVerificationBo request, boolean mockEnabled) {
         if (request == null || StringUtils.isBlank(request.getVerificationRequestId())
             || StringUtils.isBlank(request.getMallOrderNo()) || StringUtils.isBlank(request.getCreditApplyNo())
             || request.getCustomerId() == null || !TYPES.contains(request.getVerificationType())) {
@@ -510,7 +536,8 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
             validateHash(request.getDocumentHash(), "证件指纹");
         }
         String ref = request.getEvidenceResourceRef();
-        if ("OCR".equals(request.getVerificationType()) || "FACE_MATCH".equals(request.getVerificationType())) {
+        if ("OCR".equals(request.getVerificationType())
+            || ("FACE_MATCH".equals(request.getVerificationType()) && !mockEnabled)) {
             validateHash(request.getEvidenceSha256(), "影像哈希");
             if (StringUtils.isBlank(ref) || !ref.matches("oss://credit/identity/[A-Za-z0-9/_\\-.]+")
                 || ref.contains("..")) {

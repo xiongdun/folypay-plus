@@ -55,6 +55,7 @@ import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.ICreditConsentService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICustomerInfoService;
 import com.folypay.credit.service.IIdentityVerificationService;
@@ -116,6 +117,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final InstallmentProductResolver installmentProductResolver;
     private final CreditInstallmentCommandMapper commandMapper;
     private final CreditCustomerConsentMapper consentMapper;
+    private final ICreditConsentService consentService;
     private final CreditOutboxEventMapper outboxMapper;
     private final ICustomerInfoService customerInfoService;
     private final ICreditIntakeService intakeService;
@@ -233,6 +235,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             throw new ServiceException("合同已生效，不能继续保存普通授信草稿");
         }
         validateCommercialTerms(apply, request.getApplication());
+        syncDraftIdentityConsent(apply, request.getApplication());
         CreditApplyVersion latest = latestVersion(apply.getApplyId());
         if (latest != null && DRAFT.equals(latest.getStatus())) {
             supersedeDraft(latest);
@@ -1106,19 +1109,39 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
     }
 
+    /** 草稿保存时同步当前明示授权，使授权前置的 OCR 可以读取同一条权威记录。 */
+    private void syncDraftIdentityConsent(CreditApply apply, RemoteApplyMessage application) {
+        String requiredType = identityProperties.getRequiredConsentType();
+        consentService.revokeActiveConsents(apply.getApplyId(), requiredType);
+        if (application.getConsents() == null) {
+            return;
+        }
+        for (ConsentInfo consent : application.getConsents()) {
+            if (satisfiesRequiredConsent(consent)) {
+                consentService.saveConsents(List.of(consent), apply.getApplyId(), apply.getCustomerId(),
+                    application.getCustomerInfo());
+                return;
+            }
+        }
+    }
+
     /** 正式提交请求必须携带当前配置要求的有效授权，随后由资料落库一并持久化。 */
     private void requireSubmittedConsent(RemoteApplyMessage application) {
-        String requiredType = identityProperties.getRequiredConsentType();
         List<ConsentInfo> consents = application == null ? null : application.getConsents();
         boolean granted = consents != null && consents.stream().anyMatch(consent -> consent != null
-            && StringUtils.equals(requiredType, consent.getConsentType())
-            && StringUtils.isNotBlank(consent.getNoticeVersion())
-            && consent.getConsentTime() != null
-            && StringUtils.isNotBlank(consent.getEvidence())
-            && ConsentMethodEnum.satisfies(consent.getConsentMethod(), ConsentMethodEnum.EXPRESS.getCode()));
+            && satisfiesRequiredConsent(consent));
         if (!granted) {
             throw new ServiceException("授信所需授权不存在、已撤回或证据无效");
         }
+    }
+
+    private boolean satisfiesRequiredConsent(ConsentInfo consent) {
+        String requiredType = identityProperties.getRequiredConsentType();
+        return StringUtils.isNotBlank(requiredType) && StringUtils.equals(requiredType, consent.getConsentType())
+            && StringUtils.isNotBlank(consent.getNoticeVersion())
+            && consent.getConsentTime() != null
+            && StringUtils.isNotBlank(consent.getEvidence())
+            && ConsentMethodEnum.satisfies(consent.getConsentMethod(), ConsentMethodEnum.EXPRESS.getCode());
     }
 
     private void requireCustomerActor(String actorType) {

@@ -395,10 +395,9 @@ async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
       Object.assign(payload, { evidenceResourceRef: front.evidenceResourceRef, evidenceSha256: front.evidenceSha256, documentHash: front.documentHash });
     } else {
       const proof = type === 'FACE_MATCH' ? evidence.FACE_MATCH : evidence[type];
-      if (!proof.ref || !proof.sha) {
-        return show(type === 'FACE_MATCH' ? t('shop.purchase.credit.finishLivenessFirst') : t('shop.purchase.credit.missingLivenessEvidence'), 'warning');
+      if (proof.ref && proof.sha) {
+        Object.assign(payload, { evidenceResourceRef: proof.ref, evidenceSha256: proof.sha });
       }
-      Object.assign(payload, { evidenceResourceRef: proof.ref, evidenceSha256: proof.sha });
     }
     localStorage.setItem(identityKey(type), requestId);
     const result = (await startInstallmentIdentity(orderNo, payload)).data;

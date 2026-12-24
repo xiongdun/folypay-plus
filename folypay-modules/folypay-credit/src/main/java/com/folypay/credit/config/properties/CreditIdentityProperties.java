@@ -15,7 +15,7 @@ import java.util.List;
 @ConfigurationProperties(prefix = "credit.identity")
 public class CreditIdentityProperties {
 
-    /** 不提供默认供应商；非生产只可显式配置mock。 */
+    /** 真实供应商标识；非生产Mock由sys_config动态开关选择，不读取此配置。 */
     private String provider;
     private List<String> requiredVerificationTypes = new ArrayList<>(List.of("OCR", "LIVENESS", "FACE_MATCH"));
     private String requiredConsentType = "IDENTITY_VERIFICATION";
@@ -25,16 +25,7 @@ public class CreditIdentityProperties {
     private String thresholdVersion;
     private Duration evidenceUrlTtl = Duration.ofMinutes(5);
     private Duration evidenceRetention = Duration.ofDays(30);
-    private Mock mock = new Mock();
     private Kynect kynect = new Kynect();
-
-    /** 仅由非生产显式Mock读取。 */
-    @Data
-    public static class Mock {
-        /** 默认处理中，避免未配置结果时模拟通过。 */
-        private String result = "PROCESSING";
-        private BigDecimal score = new BigDecimal("0.80");
-    }
 
     /** Kynect / ChromaLive 显式配置；凭据只允许由环境变量注入。 */
     @Data

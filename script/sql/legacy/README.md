@@ -3,7 +3,7 @@
 本目录仅保留历史基线、增量、升级和回滚脚本，**不要从这里执行初始化**。
 全新建库/重置请使用 `script/sql/README.md` 中的三个方言重建入口。
 
-共归档 69 个 SQL 文件。分类统计：MySQL 有效来源（已合并） 27 个；Oracle 方言参考（已被最终重建脚本整合） 3 个；PostgreSQL 方言参考（已被最终重建脚本整合） 19 个；data-migration 1 个；rollback 18 个；upgrade-only 1 个
+共归档 71 个 SQL 文件。分类统计：MySQL 有效来源（已合并） 28 个；Oracle 方言参考（已被最终重建脚本整合） 3 个；PostgreSQL 方言参考（已被最终重建脚本整合） 19 个；data-migration 1 个；rollback 19 个；upgrade-only 1 个
 
 | 原文件 | 分类 | 去向 / 说明 |
 |---|---|---|
@@ -47,6 +47,8 @@
 | `ry-credit-dict.sql` | MySQL 有效来源（已合并） | system（含业务菜单/字典/客户端；未加入测试记录） |
 | `ry-credit-identity-verification-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
 | `ry-credit-identity-verification.sql` | MySQL 有效来源（已合并） | credit（含已基线吸收字段的去重） |
+| `ry-credit-identity-mock-switch-rollback.sql` | rollback | 仅回滚身份验证Mock动态开关，不进入任何重建脚本 |
+| `ry-credit-identity-mock-switch.sql` | MySQL 有效来源（已合并） | system（既有环境补写`sys_config`默认关闭开关；全新初始化已并入三方言重建脚本） |
 | `ry-credit-installment-cancel.sql` | MySQL 有效来源（已合并） | credit（含已基线吸收字段的去重） |
 | `ry-credit-installment-supplement-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
 | `ry-credit-installment-supplement.sql` | MySQL 有效来源（已合并） | credit（含已基线吸收字段的去重） |

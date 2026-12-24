@@ -1,10 +1,12 @@
 package com.folypay.credit;
 
 import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.config.properties.CreditBehaviorProperties;
 import com.folypay.credit.domain.CreditCustomerConsent;
+import com.folypay.credit.domain.vo.CreditCustomerConsentVo;
 import com.folypay.credit.enums.ConsentMethodEnum;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.service.impl.CreditConsentServiceImpl;
@@ -34,6 +36,9 @@ class CreditConsentServiceImplTest {
 
     @Mock
     private CreditCustomerConsentMapper consentMapper;
+
+    @Mock
+    private LambdaCrudChainWrapper<CreditCustomerConsent, CreditCustomerConsentVo> consentWrapper;
 
     @Spy
     private CreditBehaviorProperties behaviorProperties = new CreditBehaviorProperties();
@@ -90,6 +95,25 @@ class CreditConsentServiceImplTest {
         // 再次撤回不重复更新
         consentService.revokeConsent(9L);
         verify(consentMapper, times(1)).updateById(consent);
+    }
+
+    @Test
+    void testRevokeActiveConsentsOnlyTouchesRequestedApplyAndType() {
+        CreditCustomerConsent first = new CreditCustomerConsent();
+        first.setId(21L);
+        CreditCustomerConsent second = new CreditCustomerConsent();
+        second.setId(22L);
+        when(consentMapper.lambda()).thenReturn(consentWrapper);
+        when(consentWrapper.eq(any(), any())).thenReturn(consentWrapper);
+        when(consentWrapper.isNull(any())).thenReturn(consentWrapper);
+        when(consentWrapper.list()).thenReturn(List.of(first, second));
+
+        consentService.revokeActiveConsents(1L, "IDENTITY_VERIFICATION");
+
+        assertNotNull(first.getRevokedTime());
+        assertNotNull(second.getRevokedTime());
+        verify(consentMapper).updateById(first);
+        verify(consentMapper).updateById(second);
     }
 
     private CreditCustomerConsent stored(String method, String evidence) {

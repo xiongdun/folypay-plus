@@ -215,19 +215,22 @@ public interface RemoteCreditService {
     }
 
     /** 以稳定请求号发起身份验证；重复请求返回当前状态，不改变供应商验证单。 */
-    default RemoteIdentityVerificationVo startIdentityVerification(RemoteIdentityVerificationBo request) {
+    default RemoteIdentityVerificationVo startIdentityVerification(RemoteIdentityVerificationBo request)
+        throws ServiceException {
         throw new UnsupportedOperationException("Identity verification is not implemented");
     }
 
     /** 按原请求号查询并校验订单、申请和客户归属，不主动调用供应商。 */
     default RemoteIdentityVerificationVo getIdentityVerification(String mallOrderNo, String creditApplyNo,
-                                                                 Long customerId, String verificationRequestId) {
+                                                                 Long customerId, String verificationRequestId)
+        throws ServiceException {
         throw new UnsupportedOperationException("Identity verification is not implemented");
     }
 
     /** 按原请求号向所选供应商查单并恢复本地结果，不重新发起验证。 */
     default RemoteIdentityVerificationVo recoverIdentityVerification(String mallOrderNo, String creditApplyNo,
-                                                                     Long customerId, String verificationRequestId) {
+                                                                     Long customerId, String verificationRequestId)
+        throws ServiceException {
         throw new UnsupportedOperationException("Identity verification is not implemented");
     }
 

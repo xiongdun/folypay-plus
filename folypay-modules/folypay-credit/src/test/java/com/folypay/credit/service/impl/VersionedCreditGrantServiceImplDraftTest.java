@@ -3,12 +3,14 @@ package com.folypay.credit.service.impl;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
+import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
 import com.folypay.credit.core.InstallmentProductResolver;
@@ -17,6 +19,7 @@ import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
+import com.folypay.credit.domain.CreditApprovedOffer;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
@@ -30,6 +33,7 @@ import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.ICreditConsentService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICustomerInfoService;
 import com.folypay.credit.service.IIdentityVerificationService;
@@ -43,6 +47,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -76,6 +82,8 @@ class VersionedCreditGrantServiceImplDraftTest {
     @Mock
     private CreditCustomerConsentMapper consentMapper;
     @Mock
+    private ICreditConsentService consentService;
+    @Mock
     private CreditOutboxEventMapper outboxMapper;
     @Mock
     private ICustomerInfoService customerInfoService;
@@ -97,14 +105,16 @@ class VersionedCreditGrantServiceImplDraftTest {
     private LambdaCrudChainWrapper<CreditApplyVersion, CreditApplyVersion> versionWrapper;
     @Mock
     private LambdaCrudChainWrapper<CreditApply, CreditApplyVo> applyWrapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditApprovedOffer, CreditApprovedOffer> offerWrapper;
 
     private VersionedCreditGrantServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new VersionedCreditGrantServiceImpl(applyMapper, versionMapper, offerMapper, contractMapper,
-            lineMapper, productMapper, installmentProductResolver, commandMapper, consentMapper, outboxMapper,
-            customerInfoService, intakeService, identityService, new CreditIdentityProperties(),
+            lineMapper, productMapper, installmentProductResolver, commandMapper, consentMapper, consentService,
+            outboxMapper, customerInfoService, intakeService, identityService, new CreditIdentityProperties(),
             suggestionValidator, repayPlanEngine, requestFactory, riskDecisionProvider, bizStatusLogService,
             new JsonMapper());
         when(versionMapper.lambda()).thenReturn(versionWrapper);
@@ -185,10 +195,41 @@ class VersionedCreditGrantServiceImplDraftTest {
         verify(intakeService, never()).saveVersionedProfile(any(), any(), any(Boolean.class));
     }
 
+    @Test
+    void saveDraftPersistsExplicitIdentityConsentForOcrBeforeFormalSubmit() {
+        CreditApply apply = ownedApply();
+        stubSaveDraftLookups(apply);
+        RemoteCreditDraftSaveBo request = draftSaveRequest();
+        ConsentInfo consent = explicitIdentityConsent();
+        request.getApplication().setConsents(List.of(consent));
+
+        RemoteCreditVersionVo saved = service.saveDraft(request);
+
+        assertNotNull(saved.getVersion());
+        verify(consentService).revokeActiveConsents(900L, "IDENTITY_VERIFICATION");
+        verify(consentService).saveConsents(List.of(consent), 900L, 100L,
+            request.getApplication().getCustomerInfo());
+        verify(intakeService, never()).saveVersionedProfile(any(), any(), any(Boolean.class));
+    }
+
+    @Test
+    void saveDraftRevokesExistingIdentityConsentWhenCheckboxIsCleared() {
+        CreditApply apply = ownedApply();
+        stubSaveDraftLookups(apply);
+        RemoteCreditDraftSaveBo request = draftSaveRequest();
+        request.getApplication().setConsents(List.of());
+
+        service.saveDraft(request);
+
+        verify(consentService).revokeActiveConsents(900L, "IDENTITY_VERIFICATION");
+        verify(consentService, never()).saveConsents(any(), any(), any(), any());
+    }
+
     private CreditApply ownedApply() {
         CreditApply apply = new CreditApply();
         apply.setApplyId(900L);
         apply.setApplyNo("CA900");
+        apply.setCustomerId(100L);
         apply.setMallUserId(7L);
         apply.setMallOrderNo("MP1");
         apply.setProductId(500L);
@@ -197,6 +238,33 @@ class VersionedCreditGrantServiceImplDraftTest {
         apply.setApplyTerm(12);
         apply.setCurrency("MXN");
         return apply;
+    }
+
+    private void stubSaveDraftLookups(CreditApply apply) {
+        when(applyWrapper.one()).thenReturn(apply);
+        when(offerMapper.lambda()).thenReturn(offerWrapper);
+        when(offerWrapper.eq(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.one()).thenReturn(null);
+    }
+
+    private RemoteCreditDraftSaveBo draftSaveRequest() {
+        RemoteCreditDraftSaveBo request = new RemoteCreditDraftSaveBo();
+        request.setRequestId("DRAFT-SAVE-1");
+        request.setCustomerUserId(7L);
+        request.setMallOrderNo("MP1");
+        request.setCreditApplyNo("CA900");
+        request.setApplication(request(500L).getApplication());
+        return request;
+    }
+
+    private ConsentInfo explicitIdentityConsent() {
+        ConsentInfo consent = new ConsentInfo();
+        consent.setConsentType("IDENTITY_VERIFICATION");
+        consent.setNoticeVersion("v1");
+        consent.setConsentMethod("EXPRESS");
+        consent.setConsentTime(LocalDateTime.of(2026, 12, 24, 10, 0));
+        consent.setEvidence("web-checkbox:v1:evidence");
+        return consent;
     }
 
     private RemoteCreditDraftCreateBo request(Long productId) {

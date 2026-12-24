@@ -92,6 +92,23 @@ public class CreditConsentServiceImpl implements ICreditConsentService {
             .eq(CreditCustomerConsent::getApplyId, applyId));
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void revokeActiveConsents(Long applyId, String consentType) {
+        List<CreditCustomerConsent> active = consentMapper.lambda()
+            .eq(CreditCustomerConsent::getApplyId, applyId)
+            .eq(CreditCustomerConsent::getConsentType, consentType)
+            .isNull(CreditCustomerConsent::getRevokedTime).list();
+        if (active == null || active.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (CreditCustomerConsent consent : active) {
+            consent.setRevokedTime(now);
+            consentMapper.updateById(consent);
+        }
+    }
+
     /**
      * require valid consent
      *
