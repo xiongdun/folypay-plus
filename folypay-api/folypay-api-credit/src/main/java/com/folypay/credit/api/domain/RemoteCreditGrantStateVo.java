@@ -44,4 +44,6 @@ public class RemoteCreditGrantStateVo implements Serializable {
     private BigDecimal lineAvailableAmount;
     /** IDENTITY/CONFIRM/SIGN/DOWN_PAYMENT/DELIVERY，仅作导航提示。 */
     private String nextStep;
+    /** 正式提交前必须有效的授权类型，由信贷侧配置提供。 */
+    private String requiredConsentType;
 }

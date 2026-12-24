@@ -43,4 +43,14 @@ public class DocumentInfo implements Serializable {
      */
     private String antiFakeResult;
 
+    /**
+     * 上传回执的影像 SHA-256，仅随版本化草稿保存以恢复后续身份验证证据。
+     */
+    private String evidenceSha256;
+
+    /**
+     * 上传回执的证件版本指纹，仅随版本化草稿保存以恢复后续 OCR 请求。
+     */
+    private String documentHash;
+
 }

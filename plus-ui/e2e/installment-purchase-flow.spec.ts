@@ -161,6 +161,89 @@ test('部分填写后保存草稿可成功并显示提示', async ({ page }) => 
   expect(draftBody?.application?.customerInfo?.customerName).toBe('Partial Name');
   await expect(page.getByText(/请补全资料/)).toHaveCount(0);
 });
+test('返回授信页时回显服务端已保存的草稿资料', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) {
+      data = { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'DRAFT', nextStep: 'IDENTITY', requiredConsentType: 'IDENTITY_VERIFICATION' };
+    } else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'COMPLETE_IDENTITY', allowedActions: [], creditNextStep: 'IDENTITY', orders: [] };
+    } else if (path === `/mall/app/purchase-credit/${MP_ORDER}/draft` && request.method() === 'GET') {
+      data = {
+        applyNo: 'CA1', version: 3, status: 'DRAFT',
+        application: {
+          customerInfo: { customerName: 'Sofía Restaurada', mobile: '+525512345678' },
+          addresses: [{ state: 'CDMX', postalCode: '03100' }],
+          contacts: [{ firstName: 'Juan Prueba' }],
+          documents: []
+        }
+      };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+
+  await expect(page.locator('.purchase-credit input').first()).toHaveValue('Sofía Restaurada');
+  await expect(page.locator('.purchase-credit input').nth(1)).toHaveValue('+525512345678');
+  await expect(page.getByRole('button', { name: '保存并验证身份' })).toBeVisible();
+});
+test('完成身份验证后正式提交会携带当前要求的授权类型和证据', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  let submitBody: Record<string, any> | null = null;
+  const savedApplication = {
+    customerInfo: {
+      customerName: 'Sofía Prueba', mobile: '+525512345678', curp: 'HERS900101MDFRMF05', rfc: 'HERS900101AB1',
+      ine: 'DEMO900101001', documentNumber: 'DEMO900101001', birthday: '1990-01-01', email: 'sofia.prueba@example.invalid'
+    },
+    addresses: [{ state: 'CDMX', municipality: 'Benito Juárez', colonia: 'Del Valle', street: 'Calle Prueba', numExterior: '123', postalCode: '03100' }],
+    employments: [{ employmentType: 'formal', occupation: 'Ingeniera de software' }],
+    finances: [{ financeType: 'INCOME', amount: 18000 }],
+    contacts: [{ contactRole: 'PERSONAL_REFERENCE', firstName: 'Juan Pérez López', relationship: 'Amigo', mobile: '+525587654321', informed: true }],
+    banks: [{ clabe: '002000000001234569', bankCode: '002' }],
+    documents: [
+      { docType: 'INE_FRONT', fileUrl: 'oss://credit/identity/test/front.png', evidenceSha256: 'a'.repeat(64), documentHash: 'b'.repeat(64) },
+      { docType: 'INE_BACK', fileUrl: 'oss://credit/identity/test/back.png', evidenceSha256: 'c'.repeat(64), documentHash: 'b'.repeat(64) }
+    ],
+    consents: [{ consentType: 'IDENTITY_VERIFICATION', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: '2026-12-24T10:00:00Z', evidence: 'previous-evidence' }]
+  };
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) {
+      data = { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'DRAFT', nextStep: 'SUBMIT', requiredConsentType: 'IDENTITY_VERIFICATION' };
+    } else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'SUBMIT_APPLICATION', allowedActions: [], creditNextStep: 'SUBMIT', orders: [] };
+    } else if (path === `/mall/app/purchase-credit/${MP_ORDER}/draft` && request.method() === 'GET') {
+      data = { applyNo: 'CA1', version: 3, status: 'DRAFT', application: savedApplication };
+    } else if (path === `/mall/app/purchase-credit/${MP_ORDER}/submit`) {
+      submitBody = JSON.parse(request.postData() || '{}');
+      data = { applyNo: 'CA1', version: 3, status: 'FROZEN' };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+  await page.getByRole('button', { name: '正式提交申请' }).click();
+
+  await expect(page.getByText('资料已正式提交，等待风控').first()).toBeVisible();
+  expect(submitBody?.application?.consents).toHaveLength(1);
+  expect(submitBody?.application?.consents?.[0]).toMatchObject({
+    consentType: 'IDENTITY_VERIFICATION', noticeVersion: 'v1', consentMethod: 'EXPRESS'
+  });
+  expect(submitBody?.application?.consents?.[0]?.evidence).toMatch(/^web-checkbox:v1:/);
+  expect(submitBody?.application?.documents?.[0]).toMatchObject({ evidenceSha256: 'a'.repeat(64), documentHash: 'b'.repeat(64) });
+});
 test('证件上传区域使用统一卡片样式并展示预览', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');

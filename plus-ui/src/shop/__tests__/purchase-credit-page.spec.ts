@@ -36,6 +36,21 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain("shop.purchase.credit.draftPending");
   });
 
+  it('restores the latest saved credit draft when returning to the page', () => {
+    expect(source).toContain('purchaseApi.getCreditDraft(orderNo)');
+    expect(source).toContain('restoreInstallmentApplication(application');
+    expect(source).toContain("onMounted(() => load({ restoreDraft: true }))");
+    expect(source).toContain('consent.value = restored.consents.length > 0');
+  });
+
+  it('saves and moves to identity verification before freezing a version', () => {
+    expect(source).toContain("if (state.value?.nextStep !== 'SUBMIT')");
+    expect(source).toContain('await saveDraft();');
+    expect(source).toContain('state.value?.requiredConsentType');
+    expect(source).toContain('evidence: `web-checkbox:v1:${consentTime}`');
+    expect(source).toContain("state?.nextStep === 'SUBMIT' ? t('shop.installment.submit') : t('shop.purchase.credit.saveAndVerify')");
+  });
+
   it('saves partial drafts without full submit validation and shows visible feedback', () => {
     expect(source).toContain('cleanDraftValue(buildSubmitPayload(app, \'draft\'))');
     expect(source).toContain("shop.purchase.credit.draftSavedPartial");

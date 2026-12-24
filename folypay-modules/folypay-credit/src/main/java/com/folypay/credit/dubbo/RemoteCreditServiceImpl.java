@@ -7,6 +7,7 @@ import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
@@ -163,6 +164,11 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     @Override
     public RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) {
         return requiredVersionedGrantService().saveDraft(request);
+    }
+
+    @Override
+    public RemoteCreditDraftVo getLatestCreditDraft(String mallOrderNo, Long customerUserId, String creditApplyNo) {
+        return requiredVersionedGrantService().getLatestDraft(mallOrderNo, customerUserId, creditApplyNo);
     }
 
     @Override

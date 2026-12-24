@@ -81,6 +81,15 @@ export interface CreditGrantState {
   contractVersion?: number;
   contractEffective?: boolean;
   nextStep?: string;
+  requiredConsentType?: string;
+}
+
+export interface CreditDraft {
+  applyNo?: string;
+  mallOrderNo?: string;
+  version?: number;
+  status?: string;
+  application?: Record<string, unknown>;
 }
 
 export interface PurchaseProgress {

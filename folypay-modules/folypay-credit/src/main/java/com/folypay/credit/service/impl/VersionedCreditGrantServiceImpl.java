@@ -9,6 +9,7 @@ import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
@@ -18,6 +19,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanVo;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
+import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
 import com.folypay.credit.core.InstallmentProductResolver;
@@ -284,7 +286,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             throw new ServiceException("当前版本不是可正式提交的草稿，状态:" + version.getStatus());
         }
         validateCommercialTerms(apply, request.getApplication());
-        requireKycAndConsent(apply);
+        requireKyc(apply);
+        requireSubmittedConsent(request.getApplication());
         CreditApprovedOffer signedOffer = offerMapper.lambda().eq(CreditApprovedOffer::getApplyId, apply.getApplyId())
             .eq(CreditApprovedOffer::getStatus, OFFER_SIGNED).one();
         if (signedOffer != null) {
@@ -313,6 +316,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         version = versionMapper.selectById(version.getVersionId());
         supersedeOtherVersions(apply.getApplyId(), version.getVersionNo());
         intakeService.saveVersionedProfile(request.getApplication(), apply, true);
+        requireKycAndConsent(apply);
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
         apply.setRiskDecisionId(null);
@@ -386,6 +390,29 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     }
 
     @Override
+    public RemoteCreditDraftVo getLatestDraft(String mallOrderNo, Long customerUserId, String creditApplyNo) {
+        if (StringUtils.isBlank(mallOrderNo) || customerUserId == null || StringUtils.isBlank(creditApplyNo)) {
+            throw new ServiceException("授信草稿查询的订单、客户和申请不能为空");
+        }
+        CreditApply apply = requireOwnedApply(creditApplyNo, mallOrderNo, customerUserId);
+        CreditApplyVersion latest = latestVersion(apply.getApplyId());
+        if (latest == null || !DRAFT.equals(latest.getStatus()) || StringUtils.isBlank(latest.getPayloadData())) {
+            return null;
+        }
+        RemoteCreditDraftVo draft = new RemoteCreditDraftVo();
+        draft.setApplyNo(apply.getApplyNo());
+        draft.setMallOrderNo(apply.getMallOrderNo());
+        draft.setVersion(latest.getVersionNo());
+        draft.setStatus(latest.getStatus());
+        try {
+            draft.setApplication(jsonMapper.readValue(latest.getPayloadData(), RemoteApplyMessage.class));
+        } catch (RuntimeException exception) {
+            throw new ServiceException("授信草稿内容无法读取，请重新保存草稿");
+        }
+        return draft;
+    }
+
+    @Override
     public RemoteCreditGrantStateVo getGrantState(String mallOrderNo, Long customerUserId) {
         if (StringUtils.isBlank(mallOrderNo) || customerUserId == null) {
             throw new ServiceException("授信状态查询的商城订单和客户不能为空");
@@ -442,6 +469,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             }
         }
         state.setNextStep(resolveNextStep(apply, latest, offer, state));
+        state.setRequiredConsentType(identityProperties.getRequiredConsentType());
         return state;
     }
 
@@ -1060,9 +1088,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     }
 
     private void requireKycAndConsent(CreditApply apply) {
-        if (!"PASS".equals(identityService.currentKycStatus(apply.getApplyId()))) {
-            throw new ServiceException("客户尚未完成要求的身份验证");
-        }
+        requireKyc(apply);
         List<CreditCustomerConsent> consents = consentMapper.lambda()
             .eq(CreditCustomerConsent::getApplyId, apply.getApplyId())
             .eq(CreditCustomerConsent::getConsentType, identityProperties.getRequiredConsentType())
@@ -1070,6 +1096,27 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         CreditCustomerConsent consent = consents == null || consents.isEmpty() ? null : consents.getFirst();
         if (consent == null || consent.getRevokedTime() != null || StringUtils.isBlank(consent.getEvidence())
             || !ConsentMethodEnum.satisfies(consent.getConsentMethod(), ConsentMethodEnum.EXPRESS.getCode())) {
+            throw new ServiceException("授信所需授权不存在、已撤回或证据无效");
+        }
+    }
+
+    private void requireKyc(CreditApply apply) {
+        if (!"PASS".equals(identityService.currentKycStatus(apply.getApplyId()))) {
+            throw new ServiceException("客户尚未完成要求的身份验证");
+        }
+    }
+
+    /** 正式提交请求必须携带当前配置要求的有效授权，随后由资料落库一并持久化。 */
+    private void requireSubmittedConsent(RemoteApplyMessage application) {
+        String requiredType = identityProperties.getRequiredConsentType();
+        List<ConsentInfo> consents = application == null ? null : application.getConsents();
+        boolean granted = consents != null && consents.stream().anyMatch(consent -> consent != null
+            && StringUtils.equals(requiredType, consent.getConsentType())
+            && StringUtils.isNotBlank(consent.getNoticeVersion())
+            && consent.getConsentTime() != null
+            && StringUtils.isNotBlank(consent.getEvidence())
+            && ConsentMethodEnum.satisfies(consent.getConsentMethod(), ConsentMethodEnum.EXPRESS.getCode()));
+        if (!granted) {
             throw new ServiceException("授信所需授权不存在、已撤回或证据无效");
         }
     }

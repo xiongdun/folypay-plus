@@ -6,6 +6,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.satoken.utils.LoginHelper;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
@@ -92,6 +93,18 @@ public class PurchaseCreditJourneyService {
         return mallCreditService.saveCreditDraft(request);
     }
 
+    /** 查询本人订单最新的可编辑草稿，申请尚未建立时按原命令恢复一次。 */
+    public RemoteCreditDraftVo getDraft(String orderNo) {
+        MallOrder order = requireOwnedOrder(orderNo);
+        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+            requireCreditState(order);
+        }
+        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+            throw new ServiceException("授信草稿尚未建立，请稍后重试");
+        }
+        return mallCreditService.getLatestCreditDraft(order.getOrderNo(), order.getUserId(), order.getCreditApplyNo());
+    }
+
     /**
      * 保存最新正式资料并冻结为该请求对应版本，之后只对该版本启动最终风控。
      */
@@ -106,6 +119,9 @@ public class PurchaseCreditJourneyService {
         RemoteCreditGrantStateVo state = requireCreditState(order);
         if (!"DRAFT".equals(state.getLatestVersionStatus())) {
             throw new ServiceException("当前授信版本不是可正式提交的草稿");
+        }
+        if (!"SUBMIT".equals(state.getNextStep())) {
+            throw new ServiceException("请先完成身份验证，再正式提交授信申请");
         }
         RemoteCreditDraftSaveBo save = new RemoteCreditDraftSaveBo();
         save.setRequestId("S:" + DigestUtil.sha256Hex(bo.getRequestId()).substring(0, 40));

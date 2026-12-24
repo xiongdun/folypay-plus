@@ -19,6 +19,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
@@ -150,6 +151,11 @@ public class MallCreditService {
     /** 保存可编辑草稿的新版本，不覆盖已冻结版本。 */
     public RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) {
         return remoteCreditService.saveCreditDraft(request);
+    }
+
+    /** 查询最新的可编辑草稿，供客户返回页面时恢复资料。 */
+    public RemoteCreditDraftVo getLatestCreditDraft(String orderNo, Long customerUserId, String creditApplyNo) {
+        return remoteCreditService.getLatestCreditDraft(orderNo, customerUserId, creditApplyNo);
     }
 
     /** 正式提交并冻结一个版本，只对该版本启动最终风控。 */

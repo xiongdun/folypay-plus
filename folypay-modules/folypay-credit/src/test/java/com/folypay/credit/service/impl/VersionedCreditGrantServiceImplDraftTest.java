@@ -1,7 +1,10 @@
 package com.folypay.credit.service.impl;
 
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
+import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
@@ -43,7 +46,11 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -106,6 +113,8 @@ class VersionedCreditGrantServiceImplDraftTest {
         when(applyMapper.lambda()).thenReturn(applyWrapper);
         when(applyWrapper.eq(any(), any())).thenReturn(applyWrapper);
         when(applyWrapper.one()).thenReturn(null);
+        lenient().when(versionWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(versionWrapper);
+        lenient().when(versionWrapper.last(anyString())).thenReturn(versionWrapper);
     }
 
     @Test
@@ -129,6 +138,65 @@ class VersionedCreditGrantServiceImplDraftTest {
         assertNotNull(versionCaptor.getValue().getPayloadHash());
         assertEquals(1, versionCaptor.getValue().getVersionNo());
         assertEquals("MP1", result.getMallOrderNo());
+    }
+
+    @Test
+    void getLatestDraftRestoresSavedVersionPayload() {
+        CreditApply apply = ownedApply();
+        RemoteApplyMessage message = request(null).getApplication();
+        message.getApplyInfo().setProductId(500L);
+        message.getCustomerInfo().setCustomerName("Sofía Prueba");
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionNo(3);
+        version.setStatus("DRAFT");
+        version.setPayloadData(new JsonMapper().writeValueAsString(message));
+        when(applyWrapper.one()).thenReturn(apply);
+        when(versionWrapper.one()).thenReturn(version);
+
+        RemoteCreditDraftVo draft = service.getLatestDraft("MP1", 7L, "CA900");
+
+        assertEquals("CA900", draft.getApplyNo());
+        assertEquals(3, draft.getVersion());
+        assertEquals("Sofía Prueba", draft.getApplication().getCustomerInfo().getCustomerName());
+    }
+
+    @Test
+    void submitRejectsMissingRequiredConsentBeforeFreezingVersion() {
+        CreditApply apply = ownedApply();
+        RemoteCreditFormalSubmitBo submit = new RemoteCreditFormalSubmitBo();
+        submit.setRequestId("SUBMIT-1");
+        submit.setCustomerUserId(7L);
+        submit.setMallOrderNo("MP1");
+        submit.setCreditApplyNo("CA900");
+        submit.setVersion(2);
+        RemoteApplyMessage message = request(null).getApplication();
+        message.getApplyInfo().setProductId(500L);
+        submit.setApplication(message);
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionNo(2);
+        version.setStatus("DRAFT");
+        when(applyWrapper.one()).thenReturn(apply);
+        when(versionWrapper.one()).thenReturn(null, version);
+        when(identityService.currentKycStatus(900L)).thenReturn("PASS");
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.submitVersion(submit));
+
+        assertEquals("授信所需授权不存在、已撤回或证据无效", error.getMessage());
+        verify(intakeService, never()).saveVersionedProfile(any(), any(), any(Boolean.class));
+    }
+
+    private CreditApply ownedApply() {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(900L);
+        apply.setApplyNo("CA900");
+        apply.setMallUserId(7L);
+        apply.setMallOrderNo("MP1");
+        apply.setProductId(500L);
+        apply.setApplyAmount(new BigDecimal("8000"));
+        apply.setDownPayment(new BigDecimal("2000"));
+        apply.setApplyTerm(12);
+        apply.setCurrency("MXN");
+        return apply;
     }
 
     private RemoteCreditDraftCreateBo request(Long productId) {

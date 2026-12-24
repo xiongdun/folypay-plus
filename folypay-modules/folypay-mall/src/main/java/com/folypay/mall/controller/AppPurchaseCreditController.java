@@ -4,6 +4,7 @@ import com.folypay.common.core.domain.R;
 import com.folypay.common.web.core.BaseController;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditConfirmBo;
@@ -30,6 +31,11 @@ public class AppPurchaseCreditController extends BaseController {
     @GetMapping("/{orderNo}/state")
     public R<RemoteCreditGrantStateVo> state(@PathVariable String orderNo) {
         return R.ok(creditJourneyService.state(orderNo));
+    }
+
+    @GetMapping("/{orderNo}/draft")
+    public R<RemoteCreditDraftVo> draft(@PathVariable String orderNo) {
+        return R.ok(creditJourneyService.getDraft(orderNo));
     }
 
     @PostMapping("/{orderNo}/draft")

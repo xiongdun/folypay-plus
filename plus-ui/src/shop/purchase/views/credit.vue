@@ -60,7 +60,7 @@
             <el-checkbox v-model="consent" class="credit-consent">{{ t('shop.purchase.credit.consent') }}</el-checkbox>
             <div class="purchase-credit__actions">
               <el-button class="shop-tap" :loading="saving" :disabled="submitting" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
-              <el-button class="shop-tap" type="primary" :loading="submitting" :disabled="saving" @click="submit">{{ t('shop.installment.submit') }}</el-button>
+              <el-button class="shop-tap" type="primary" :loading="submitting" :disabled="saving" @click="submit">{{ state?.nextStep === 'SUBMIT' ? t('shop.installment.submit') : t('shop.purchase.credit.saveAndVerify') }}</el-button>
             </div>
           </el-form>
         </section>
@@ -92,7 +92,7 @@
             <el-button class="shop-tap" @click="identity('LIVENESS')">{{ t('shop.purchase.credit.submitLiveness') }}</el-button>
             <el-button class="shop-tap" @click="identity('FACE_MATCH')">{{ t('shop.purchase.credit.submitFaceMatch') }}</el-button>
           </el-form>
-          <el-button class="shop-tap" @click="load">{{ t('shop.installment.refresh') }}</el-button>
+          <el-button class="shop-tap" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
         </section>
       </template>
 
@@ -142,7 +142,7 @@
             <span v-if="state?.riskResult && state?.latestVersionStatus"> · </span>
             <span v-if="state?.latestVersionStatus">{{ codeLabel('purchaseVersionStatus', state.latestVersionStatus) }}</span>
           </p>
-          <el-button class="shop-tap" @click="load">{{ t('shop.installment.refresh') }}</el-button>
+          <el-button class="shop-tap" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
         </section>
       </template>
     </div>
@@ -154,7 +154,7 @@ import { ElMessage } from 'element-plus';
 import { EditPen, Postcard } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
 import UploadTile from '../components/UploadTile.vue';
-import { createEmptyApplication, buildSubmitPayload } from '@/shop/installment/model';
+import { createEmptyApplication, buildSubmitPayload, restoreInstallmentApplication } from '@/shop/installment/model';
 import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment } from '@/shop/installment/api';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
@@ -196,19 +196,38 @@ const step = computed(() => {
   return 'WAIT';
 });
 
-async function load() {
+async function load(options: { restoreDraft?: boolean } = {}) {
   loading.value = true;
   try {
     const credit = (await purchaseApi.getCreditGrantState(orderNo)).data;
     state.value = credit || null;
     const p = (await purchaseApi.getPurchaseProgress(processNo)).data;
     if (state.value && p?.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
+    if (options.restoreDraft && state.value?.latestVersionStatus === 'DRAFT' && state.value.latestVersion) {
+      const draft = (await purchaseApi.getCreditDraft(orderNo)).data;
+      if (draft?.application) restoreDraftApplication(draft.application);
+    }
     if (state.value?.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
     if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
     message.value = '';
   } catch (e: any) {
     show(t('shop.purchase.credit.loadFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
   } finally { loading.value = false; }
+}
+function restoreDraftApplication(application: Record<string, unknown>) {
+  const restored = restoreInstallmentApplication(application, 'es');
+  Object.assign(app, restored);
+  for (const key of Object.keys(uploaded)) delete uploaded[key];
+  for (const document of restored.documents) {
+    if (document.evidenceSha256 && document.documentHash) {
+      uploaded[document.docType] = {
+        evidenceResourceRef: document.fileUrl,
+        evidenceSha256: document.evidenceSha256,
+        documentHash: document.documentHash
+      };
+    }
+  }
+  consent.value = restored.consents.length > 0;
 }
 function identityKey(type: string) { return `purchase-credit:identity:${orderNo}:${type}`; }
 async function refreshIdentities() {
@@ -303,7 +322,7 @@ async function uploadSignature(file: File) {
   finally { uploading.SIGNATURE = false; }
 }
 function prepare() {
-  app.consents = consent.value ? [{ consentType: 'CREDIT_PRIVACY', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: new Date().toISOString() }] : [];
+  syncSubmittedConsent();
   const errors = validateInstallmentApplication(app);
   if (Object.keys(errors).length) {
     showAndToast(validationErrorMessage(errors), 'error');
@@ -312,11 +331,22 @@ function prepare() {
   }
   return true;
 }
+function syncSubmittedConsent() {
+  const consentTime = new Date().toISOString();
+  const consentType = state.value?.requiredConsentType || 'IDENTITY_VERIFICATION';
+  app.consents = consent.value ? [{
+    consentType,
+    noticeVersion: 'v1',
+    consentMethod: 'EXPRESS',
+    consentTime,
+    evidence: `web-checkbox:v1:${consentTime}`
+  }] : [];
+}
 async function saveDraft() {
   if (saving.value || submitting.value) return;
   saving.value = true;
   try {
-    app.consents = consent.value ? [{ consentType: 'CREDIT_PRIVACY', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: new Date().toISOString() }] : [];
+    syncSubmittedConsent();
     const payload = cleanDraftValue(buildSubmitPayload(app, 'draft'));
     await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: payload });
     const errors = validateInstallmentApplication(app);
@@ -337,6 +367,11 @@ async function saveDraft() {
 async function submit() {
   if (saving.value || submitting.value) return;
   if (!prepare()) return;
+  // 未完成身份验证时，服务端会拒绝冻结版本；先保存完整草稿并引导到身份验证步骤。
+  if (state.value?.nextStep !== 'SUBMIT') {
+    await saveDraft();
+    return;
+  }
   submitting.value = true;
   try {
     const requestId = purchaseApi.purchaseRequestId('submit');
@@ -400,7 +435,7 @@ async function recoverPayment() {
     payment.value = (await recoverInstallmentPayment(orderNo, payment.value.paymentNo)).data;
   } catch { show(t('shop.purchase.credit.recoverFailed'), 'error'); }
 }
-onMounted(load);
+onMounted(() => load({ restoreDraft: true }));
 onBeforeUnmount(() => {
   Object.values(previews).forEach(url => URL.revokeObjectURL(url));
 });

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
@@ -191,6 +192,54 @@ class PurchaseCreditJourneyServiceTest {
         assertEquals("CA1", captor.getValue().getCreditApplyNo());
         assertEquals("CA1", order.getCreditApplyNo());
         verify(orderMapper).update(org.mockito.ArgumentMatchers.isNull(), Mockito.any());
+    }
+
+    @Test
+    void getDraftReturnsLatestEditableCreditDraftForOwnedOrder() {
+        when(orderQuery.one()).thenReturn(order("CA1"));
+        RemoteCreditDraftVo draft = new RemoteCreditDraftVo();
+        draft.setApplyNo("CA1");
+        draft.setVersion(3);
+        when(mallCreditService.getLatestCreditDraft("MP1", 7L, "CA1")).thenReturn(draft);
+
+        assertSame(draft, service.getDraft("MP1"));
+
+        verify(mallCreditService).getLatestCreditDraft("MP1", 7L, "CA1");
+    }
+
+    @Test
+    void submitRejectsIdentityPendingBeforeSavingOrFreezingCreditDraft() {
+        MallOrder order = order("CA1");
+        order.setTotalAmount(new java.math.BigDecimal("10000"));
+        order.setDownPayment(new java.math.BigDecimal("2000"));
+        order.setInstallmentAmount(new java.math.BigDecimal("8000"));
+        order.setInstallmentTerm(12);
+        order.setCurrency("MXN");
+        when(orderQuery.one()).thenReturn(order);
+        when(itemMapper.lambda()).thenReturn(itemQuery);
+        when(itemQuery.eq(any(), any())).thenReturn(itemQuery);
+        when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
+        when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
+        when(itemQuery.one()).thenReturn(null);
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setApplyNo("CA1");
+        state.setLatestVersion(2);
+        state.setLatestVersionStatus("DRAFT");
+        state.setNextStep("IDENTITY");
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(state);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("SUBMIT-1");
+        RemoteApplyMessage message = new RemoteApplyMessage();
+        message.setHeader(new ApplyHeader());
+        message.setApplyInfo(new ApplyInfo());
+        message.setCustomerInfo(new CustomerBasicInfo());
+        bo.setApplication(message);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.submit("MP1", bo));
+
+        assertEquals("请先完成身份验证，再正式提交授信申请", error.getMessage());
+        verify(mallCreditService, never()).saveCreditDraft(any());
+        verify(mallCreditService, never()).submitCreditVersion(any());
     }
 
     @Test
