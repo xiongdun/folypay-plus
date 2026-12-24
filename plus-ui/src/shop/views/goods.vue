@@ -63,6 +63,7 @@ import { useShopStore } from '@/shop/store/shop';
 import { formatPrice } from '@/shop/utils/format';
 import { ElMessage } from 'element-plus';
 import { createPurchaseProcess, purchaseRequestId } from '@/shop/purchase/api';
+import { parsePurchaseEntry, type PurchaseEntryType } from '@/shop/purchase/entry';
 import { getShopToken } from '@/shop/utils/auth';
 import { SHOP_LOGIN_PATH } from '@/shop/router';
 
@@ -99,15 +100,15 @@ const handleBuy = () => {
   router.push({ name: 'ShopCheckout', params: { goodsId: info.value!.goodsId } });
 };
 
-const startPurchase = async (entryType: 'APPOINTMENT_VISIT' | 'BUY_IN_STORE') => {
+const startPurchase = async (entryType: PurchaseEntryType) => {
   if (!getShopToken()) {
-    await router.push({ path: SHOP_LOGIN_PATH, query: { redirect: encodeURIComponent(route.fullPath) } });
+    await router.push({ path: SHOP_LOGIN_PATH, query: { redirect: encodeURIComponent(route.path), entry: entryType } });
     return;
   }
-  const storeId = shop.defaultStoreId ?? shop.nearestStore?.storeId;
+  const storeId = shop.currentStoreId;
   if (!storeId) {
     ElMessage.warning(t('shop.purchase.selectStore'));
-    await router.push({ name: 'ShopStores' });
+    await router.push({ name: 'ShopStores', query: { redirect: route.path, entry: entryType } });
     return;
   }
   starting.value = true;
@@ -127,6 +128,14 @@ const startPurchase = async (entryType: 'APPOINTMENT_VISIT' | 'BUY_IN_STORE') =>
 onMounted(async () => {
   const res = await getGoods(route.params.goodsId as string, shop.apiLang());
   info.value = res.data;
+  // 从门店页选择或登录返回后继续原入口;先清除参数，避免刷新重复建单
+  const pendingEntry = parsePurchaseEntry(route.query.entry);
+  if (pendingEntry) {
+    await router.replace({ path: route.path, query: {} });
+    if (info.value?.inStock) {
+      await startPurchase(pendingEntry);
+    }
+  }
 });
 </script>
 

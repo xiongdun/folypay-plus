@@ -39,7 +39,7 @@ import ProgressPanel from '../components/ProgressPanel.vue';
 import PaymentPanel from '../components/PaymentPanel.vue';
 import JourneyStatePanel from '../components/JourneyStatePanel.vue';
 import { useInstallmentStore } from '@/shop/store/installment';
-import { canonicalInstallmentPath, routeStepOf } from '@/shop/installment/routing';
+import { canonicalInstallmentPath, installmentEntryTarget, routeStepOf } from '@/shop/installment/routing';
 import { isPaymentRecoverable } from '@/shop/installment/presentation';
 
 const { t } = useI18n();
@@ -56,7 +56,18 @@ function currentOrder(): string {
   return typeof route.params.orderNo === 'string' ? route.params.orderNo : '';
 }
 
+/** 旧旅程收到流程订单时，按服务端给出的关联流程信息跳转到版本化授信页或流程详情页 */
+function purchaseFlowTarget() {
+  const journey = store.journey;
+  return journey?.processNo ? installmentEntryTarget(journey) : null;
+}
+
 async function synchronizeRoute() {
+  const purchaseTarget = purchaseFlowTarget();
+  if (purchaseTarget) {
+    await router.replace(purchaseTarget);
+    return;
+  }
   const journey = store.journey;
   if (!journey || currentOrder() !== journey.mallOrderNo) return;
   const step = routeStepOf(journey.currentStep);
@@ -111,6 +122,10 @@ async function load() {
   try {
     store.activate(order);
     ready.value = await store.load();
+    if (purchaseFlowTarget()) {
+      await synchronizeRoute();
+      return;
+    }
     if (ready.value) {
       await loadPaymentsForStep({ force: true, recoverExternal: hasPaymentReturnQuery(), paymentNo: paymentReturnNo() });
     }
@@ -125,6 +140,10 @@ async function refresh() {
   try {
     store.stopPolling();
     ready.value = await store.refresh({ drafts: store.journey?.currentStep === 'DRAFT' });
+    if (purchaseFlowTarget()) {
+      await synchronizeRoute();
+      return;
+    }
     if (ready.value) {
       await loadPaymentsForStep({ force: true, recoverExternal: hasPaymentReturnQuery(), paymentNo: paymentReturnNo() });
     }

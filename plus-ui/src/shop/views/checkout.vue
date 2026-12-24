@@ -196,8 +196,8 @@ onMounted(async () => {
   // 只列出启用且支持自提的门店
   const storesRes = await getStores({ lang: shop.apiLang() });
   pickupStores.value = (storesRes.data || []).filter(item => item.supportPickup !== '0');
-  // 默认选中最近门店或常用门店
-  const preferred = shop.nearestStore?.storeId ?? shop.defaultStoreId;
+  // 默认选中最新的目标门店:门店页已选门店、账号常用门店或定位最近门店
+  const preferred = shop.currentStoreId;
   storeId.value = pickupStores.value.some(item => String(item.storeId) === String(preferred))
     ? preferred
     : pickupStores.value[0]?.storeId;

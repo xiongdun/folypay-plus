@@ -65,6 +65,7 @@ import { setShopToken } from '@/shop/utils/auth';
 import { useShopStore } from '@/shop/store/shop';
 import { applyShopLanguage } from '@/shop/locale';
 import { safeShopRedirect } from '@/shop/installment/routing';
+import { parsePurchaseEntry } from '@/shop/purchase/entry';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_REGISTER_PATH } from '@/shop/router';
 import '@/shop/styles/theme.scss';
@@ -152,7 +153,9 @@ const handleLogin = () => {
       setShopToken(res.data.access_token);
       await syncPreference();
       ElMessage.success(t('shop.auth.loginSuccess'));
-      router.replace(safeShopRedirect(route.query.redirect, SHOP_BASE_PATH));
+      const target = safeShopRedirect(route.query.redirect, SHOP_BASE_PATH);
+      const entry = parsePurchaseEntry(route.query.entry);
+      router.replace(entry ? { path: target, query: { entry } } : target);
     } catch {
       // 错误提示由请求封装统一处理
       if (captchaEnabled.value) {

@@ -77,6 +77,9 @@ const defaultStoreId = computed({
   get: () => shop.defaultStoreId ?? undefined,
   set: (value: string | number | undefined) => {
     shop.defaultStoreId = value ?? null;
+    if (shop.selectedStore && String(shop.selectedStore.storeId) !== String(value)) {
+      shop.setSelectedStore(null);
+    }
   }
 });
 const isLoggedIn = computed(() => !!getShopToken());
@@ -103,6 +106,7 @@ const handleLogout = async () => {
   }
   removeShopToken();
   shop.defaultStoreId = null;
+  shop.setSelectedStore(null);
   ElMessage.success(t('shop.auth.logout'));
   router.replace(SHOP_BASE_PATH);
 };

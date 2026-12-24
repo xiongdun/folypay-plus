@@ -44,7 +44,10 @@ export default {
     filter: 'Search',
     locationDenied: 'We could not get your location. You can search by city or postal code.',
     locating: 'Getting your location...',
-    noStores: 'No stores available'
+    noStores: 'No stores available',
+    select: 'Set as my store',
+    selected: 'My store',
+    selectedMsg: 'Selected {name}'
   },
   auth: {
     loginTitle: 'Sign in',

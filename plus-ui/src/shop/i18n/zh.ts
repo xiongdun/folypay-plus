@@ -44,7 +44,10 @@ export default {
     filter: '查询',
     locationDenied: '未能获取您的位置，可以按城市或邮编查找门店。',
     locating: '正在获取位置...',
-    noStores: '暂无可用门店'
+    noStores: '暂无可用门店',
+    select: '设为目标门店',
+    selected: '已选门店',
+    selectedMsg: '已选择 {name}'
   },
   auth: {
     loginTitle: '登录',

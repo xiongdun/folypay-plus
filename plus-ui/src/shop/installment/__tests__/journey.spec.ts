@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { canonicalInstallmentPath, hasFinalRiskResult, isJourneyPolling, riskDecisionOf, safeShopRedirect, shouldApplyProjection } from '../routing';
+import { canonicalInstallmentPath, hasFinalRiskResult, installmentEntryTarget, isJourneyPolling, riskDecisionOf, safeShopRedirect, shouldApplyProjection } from '../routing';
 import { canShowRepayment, formatAnnualInterestRate, isPaymentConfirmed, isPlanAmountConsistent, isVerificationSuccess, verificationMessageKey } from '../presentation';
+import { installmentEn, installmentEs, installmentZh } from '../i18n';
 import type { InstallmentPlan, InstallmentStep, RiskDecision } from '../types';
 import { makeJourney, makeVerification } from './fixtures';
+
+const read = (relativePath: string) => readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
 
 describe('服务端旅程状态与恢复语义', () => {
   it.each([
@@ -70,5 +75,49 @@ describe('服务端旅程状态与恢复语义', () => {
     expect(isPlanAmountConsistent(plan)).toBe(true);
     expect(isPlanAmountConsistent({ ...plan, totalAmount: 999 })).toBe(false);
     expect(isPlanAmountConsistent({ ...plan, repaymentPreview: [] })).toBe(false);
+  });
+});
+
+describe('流程订单在 H5 分期入口的分流', () => {
+  it('普通商城分期订单继续进入旧旅程', () => {
+    expect(installmentEntryTarget({ mallOrderNo: 'MO1', processNo: null, orderStatus: 'PENDING_CREDIT' }))
+      .toEqual({ name: 'ShopInstallmentEntry', params: { orderNo: 'MO1' } });
+  });
+
+  it.each([
+    ['PENDING_CREDIT', 'NOT_STARTED'],
+    ['PENDING_CREDIT', 'WAIT_PAY'],
+    ['CREDIT_APPROVED', 'FAILED']
+  ])('流程订单订单状态为 %s 且首付状态为 %s 时进入版本化授信页', (orderStatus, downPaymentStatus) => {
+    expect(installmentEntryTarget({ mallOrderNo: 'MP1', processNo: 'P1', orderStatus, downPaymentStatus }))
+      .toEqual({ name: 'ShopPurchaseCredit', params: { processNo: 'P1', orderNo: 'MP1' } });
+  });
+
+  it('流程订单首付完成或进入后续终态后进入流程详情页', () => {
+    for (const orderStatus of ['COMPLETED', 'DISBURSING', 'REPAYING', 'LOAN_REJECTED', 'CANCELLED', 'CREDIT_REJECTED']) {
+      expect(installmentEntryTarget({ mallOrderNo: 'MP1', processNo: 'P1', orderStatus, downPaymentStatus: 'NOT_STARTED' }))
+        .toEqual({ name: 'ShopPurchaseProcess', params: { processNo: 'P1' } });
+    }
+    expect(installmentEntryTarget({ mallOrderNo: 'MP1', processNo: 'P1', orderStatus: 'PENDING_CREDIT', downPaymentStatus: 'SUCCESS' }))
+      .toEqual({ name: 'ShopPurchaseProcess', params: { processNo: 'P1' } });
+  });
+
+  it('列表与旧旅程页面共用分流函数,旧旅程识别流程订单后自动跳转', () => {
+    const list = read('../views/list.vue');
+    expect(list).toContain('router.push(installmentEntryTarget(item))');
+    expect(list).toContain('@click="open(item)"');
+    const journey = read('../views/journey.vue');
+    expect(journey).toContain('installmentEntryTarget(journey)');
+    expect(journey).toContain('if (purchaseFlowTarget())');
+  });
+
+  it('不可恢复提示使用通用重试文案而非资源缺失错误', () => {
+    const panel = read('../components/JourneyStatePanel.vue');
+    expect(panel).toContain("t('shop.installment.errors.JOURNEY_RETRY_REQUIRED')");
+    expect(panel).not.toContain('CONTRACT_UNAVAILABLE');
+    for (const messages of [installmentZh, installmentEn, installmentEs]) {
+      expect(messages.errors.JOURNEY_RETRY_REQUIRED.length).toBeGreaterThan(0);
+      expect(messages.errors.JOURNEY_RETRY_REQUIRED).not.toBe(messages.errors.CONTRACT_UNAVAILABLE);
+    }
   });
 });

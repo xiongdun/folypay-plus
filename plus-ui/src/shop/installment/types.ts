@@ -302,10 +302,13 @@ export interface StartRepaymentCommand {
 
 export interface InstallmentListItem {
   mallOrderNo: string;
+  /** 关联销售流程编号;非空表示版本化授信流程订单 */
+  processNo?: string | null;
   creditApplyNo?: string;
   loanRequestId?: string;
   billNo?: string;
   orderStatus: string;
+  downPaymentStatus?: string | null;
   totalAmount: number;
   downPayment?: number;
   installmentAmount?: number;
@@ -335,6 +338,8 @@ export interface InstallmentSubmissionReceipt {
 /** 与 AppInstallmentJourneyVo 一一对应，不包含影像正文、供应商原始报文或客户身份字段。 */
 export interface InstallmentJourney {
   mallOrderNo: string;
+  /** 关联销售流程编号;非空时旧旅程应跳转到版本化授信或流程详情入口 */
+  processNo?: string | null;
   creditApplyNo?: string;
   loanRequestId?: string;
   billNo?: string;
@@ -343,7 +348,7 @@ export interface InstallmentJourney {
   bizStatus: string;
   riskStatus: string;
   kycStatus: string;
-  creditAvailability: 'AVAILABLE' | 'DEGRADED';
+  creditAvailability: 'AVAILABLE' | 'DEGRADED' | 'PURCHASE_FLOW';
   currentStep: InstallmentStep;
   allowedActions: InstallmentAction[];
   requiredVerificationTypes: VerificationType[];

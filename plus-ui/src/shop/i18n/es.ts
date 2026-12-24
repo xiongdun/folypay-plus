@@ -44,7 +44,10 @@ export default {
     filter: 'Buscar',
     locationDenied: 'No pudimos obtener tu ubicación. Puedes buscar por ciudad o código postal.',
     locating: 'Obteniendo tu ubicación...',
-    noStores: 'No hay sucursales disponibles'
+    noStores: 'No hay sucursales disponibles',
+    select: 'Elegir esta sucursal',
+    selected: 'Mi sucursal',
+    selectedMsg: 'Seleccionaste {name}'
   },
   auth: {
     loginTitle: 'Iniciar sesión',

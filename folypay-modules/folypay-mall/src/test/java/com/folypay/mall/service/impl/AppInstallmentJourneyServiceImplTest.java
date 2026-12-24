@@ -44,6 +44,8 @@ import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.mapper.MallInstallmentDraftMapper;
 import com.folypay.mall.mapper.MallInstallmentSubmissionMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.purchase.domain.MallPurchaseProcess;
+import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -78,6 +80,8 @@ class AppInstallmentJourneyServiceImplTest {
     private MallInstallmentDraftMapper draftMapper;
     @Mock
     private MallOrderMapper orderMapper;
+    @Mock
+    private MallPurchaseProcessMapper processMapper;
     @Mock
     private MallCreditService mallCreditService;
     @Spy
@@ -620,6 +624,51 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("MO1", item.getMallOrderNo());
         assertEquals("DISBURSING", item.getOrderStatus());
         assertEquals("LR1", item.getLoanRequestId());
+        assertNull(item.getProcessNo());
+    }
+
+    @Test
+    void myInstallmentPageExposesPurchaseProcessNoAndDownPaymentStatus() {
+        MallOrder order = order(OrderStatusEnum.CREDIT_APPROVED.getCode());
+        order.setOrderNo("MP2136031195010490369");
+        order.setPurchaseProcessId(99L);
+        order.setDownPaymentStatus("SUCCESS");
+        Page<MallOrder> page = new Page<>(1, 10);
+        page.setRecords(List.of(order));
+        page.setTotal(1);
+        when(orderMapper.selectPage(any(), any())).thenReturn(page);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectByIds(any())).thenReturn(List.of(process));
+
+        PageResult<AppInstallmentListItemVo> result = journeyService.queryMyPage(new PageQuery());
+
+        AppInstallmentListItemVo item = result.getRows().iterator().next();
+        assertEquals("P1", item.getProcessNo());
+        assertEquals("SUCCESS", item.getDownPaymentStatus());
+    }
+
+    @Test
+    void purchaseFlowJourneyIdentifiesProcessWithoutCallingLegacyCredit() {
+        MallOrder order = order(OrderStatusEnum.PENDING_CREDIT.getCode());
+        order.setOrderNo("MP2136031195010490369");
+        order.setPurchaseProcessId(99L);
+        order.setDownPaymentStatus("NOT_STARTED");
+        when(orderAccess.requireOwnedInstallment("MP2136031195010490369", 7L)).thenReturn(order);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectById(99L)).thenReturn(process);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MP2136031195010490369");
+
+        assertEquals("P1", result.getProcessNo());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("UNKNOWN", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().isEmpty());
+        assertEquals("NOT_STARTED", result.getDownPaymentStatus());
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
     }
 
     private MallOrder order(String status) {

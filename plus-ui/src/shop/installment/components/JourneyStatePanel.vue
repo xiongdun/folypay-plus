@@ -4,7 +4,7 @@
     <el-alert
       :type="step === 'UNKNOWN' ? 'error' : step === 'CANCELLED' ? 'info' : 'warning'"
       :title="step === 'UNKNOWN' ? t('shop.installment.errors.LOAD_FAILED') : step === 'SUBMITTING' ? t('shop.installment.risk.processing') : t(`shop.installment.step.${step.toLowerCase()}`)"
-      :description="step === 'UNKNOWN' ? t('shop.installment.errors.CONTRACT_UNAVAILABLE') : undefined"
+      :description="step === 'UNKNOWN' ? t('shop.installment.errors.JOURNEY_RETRY_REQUIRED') : undefined"
       :closable="false"
       show-icon
     />
