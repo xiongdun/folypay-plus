@@ -4,6 +4,7 @@
 #   bash script/docker/release.sh
 #   bash script/docker/release.sh --push --tag "$(git rev-parse --short HEAD)"
 #   bash script/docker/release.sh --services folypay-auth,folypay-mall,folypay-credit --up
+# bash script/docker/release.sh --services folypay-credit --up
 #
 set -Eeuo pipefail
 
@@ -64,11 +65,12 @@ usage() {
                           例如 registry.example.com/folypay
       --push              构建完成后推送镜像。可先 docker login，或设置
                           REGISTRY_USERNAME 与 REGISTRY_PASSWORD 环境变量由脚本登录
-      --up                构建完成后用 docker run 重建所选容器：映射端口、挂载
-                          /folypay/<服务>/logs 与 temp、--restart always
+      --up                构建完成后自动发现并清理占用本次服务镜像的旧容器（stop/rm），
+                          回收旧镜像（rmi），再用 docker run 重建所选容器：映射端口、
+                          挂载 /folypay/<服务>/logs 与 temp、--restart always
       --skip-maven        跳过 Maven，直接用已有的 target/*.jar 构建镜像
       --run-tests         执行单元测试（默认 -DskipTests，与手动打包命令一致）
-      --dry-run           只打印将要执行的命令，不实际构建
+      --dry-run           只打印将要执行的命令（含 --up 时的清理步骤），不实际构建
   -h, --help              显示本帮助
 
 环境变量:
@@ -108,6 +110,101 @@ is_valid_tag() {
 is_lowercase_image_prefix() {
     local LC_ALL=C
     [[ "$1" != *[A-Z]* ]]
+}
+
+# 去掉 digest/tag 与 registry/命名空间，得到镜像仓库 basename，例如
+# harbor.example.com/folypay/folypay-auth:6.1.0 -> folypay-auth
+image_repo_basename() {
+    local ref="${1%%@*}"
+    local last="${ref##*/}"
+    printf '%s' "${last%%:*}"
+}
+
+declare -A OLD_IMAGE_ID=()
+declare -A OLD_CONTAINER_IDS=()
+
+snapshot_service_state() {
+    local svc="$1"
+    local image="$2"
+    local old_id=""
+    local container_ids=""
+
+    if command -v docker >/dev/null 2>&1; then
+        old_id="$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)"
+        local -a matched_ids=()
+        local id names image_ref name
+        while IFS='|' read -r id names image_ref; do
+            [[ -z "$id" ]] && continue
+            local matched=0
+            local -a container_names=()
+            IFS=',' read -r -a container_names <<< "$names"
+            for name in "${container_names[@]}"; do
+                if [[ "$name" == "$svc" ]]; then
+                    matched=1
+                    break
+                fi
+            done
+            if (( matched == 0 )) && [[ "$(image_repo_basename "$image_ref")" == "$svc" ]]; then
+                matched=1
+            fi
+            if (( matched == 1 )); then
+                matched_ids+=("$id")
+            fi
+        done < <(docker ps -a --format '{{.ID}}|{{.Names}}|{{.Image}}' 2>/dev/null || true)
+        if (( ${#matched_ids[@]} > 0 )); then
+            container_ids="$(IFS=' '; printf '%s' "${matched_ids[*]}")"
+        fi
+    fi
+
+    OLD_IMAGE_ID["$svc"]="$old_id"
+    OLD_CONTAINER_IDS["$svc"]="$container_ids"
+}
+
+cleanup_service_containers() {
+    local svc="$1"
+    local image="$2"
+    local ids_str="${OLD_CONTAINER_IDS[$svc]:-}"
+    local old_id="${OLD_IMAGE_ID[$svc]:-}"
+    local -a ids=()
+
+    if [[ -n "$ids_str" ]]; then
+        read -r -a ids <<< "$ids_str"
+        if (( DRY_RUN == 0 )); then
+            local -a existing_ids=()
+            for id in "${ids[@]}"; do
+                if docker container inspect "$id" >/dev/null 2>&1; then
+                    existing_ids+=("$id")
+                fi
+            done
+            if (( ${#existing_ids[@]} > 0 )); then
+                ids=("${existing_ids[@]}")
+            else
+                ids=()
+            fi
+        fi
+        if (( ${#ids[@]} > 0 )); then
+            echo "==> 停止并移除旧容器: ${ids[*]}"
+            run docker stop -t 10 "${ids[@]}"
+            run docker rm "${ids[@]}"
+        fi
+    fi
+
+    if [[ -z "$old_id" ]]; then
+        return 0
+    fi
+    if (( DRY_RUN == 1 )); then
+        echo "+ docker rmi $old_id  # 仅当新旧镜像 ID 不同"
+        return 0
+    fi
+    local new_id=""
+    new_id="$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)"
+    if [[ -n "$new_id" && "$new_id" == "$old_id" ]]; then
+        echo "==> 新旧镜像 ID 相同，跳过回收旧镜像 $old_id"
+        return 0
+    fi
+    if ! docker rmi "$old_id"; then
+        echo "注意: 回收旧镜像 $old_id 失败（可能仍被其它容器引用），已跳过。" >&2
+    fi
 }
 
 trap 'echo "release.sh 执行失败，请查看上面的日志（第 $LINENO 行）。" >&2' ERR
@@ -206,6 +303,15 @@ for svc in "${SELECTED[@]}"; do
     BUILD_MODULES+=("$rel")
 done
 
+SERVICE_IMAGES=()
+for svc in "${SELECTED[@]}"; do
+    if [[ -n "$IMAGE_PREFIX" ]]; then
+        SERVICE_IMAGES+=("$IMAGE_PREFIX/$svc:$TAG")
+    else
+        SERVICE_IMAGES+=("$svc:$TAG")
+    fi
+done
+
 if (( DRY_RUN == 0 )); then
     command -v docker >/dev/null 2>&1 || die "未找到 docker 命令"
 fi
@@ -255,7 +361,15 @@ else
 fi
 
 IMAGES=()
-for svc in "${SELECTED[@]}"; do
+if (( DO_UP == 1 )); then
+    for idx in "${!SELECTED[@]}"; do
+        svc="${SELECTED[$idx]}"
+        snapshot_service_state "$svc" "${SERVICE_IMAGES[$idx]}"
+    done
+fi
+
+for idx in "${!SELECTED[@]}"; do
+    svc="${SELECTED[$idx]}"
     rel="${SERVICE_DIR[$svc]}"
     CONTEXT_DIR="$ROOT_DIR/$rel"
     [[ -f "$CONTEXT_DIR/Dockerfile" ]] || die "找不到 Dockerfile: $rel/Dockerfile"
@@ -263,11 +377,7 @@ for svc in "${SELECTED[@]}"; do
         [[ -f "$CONTEXT_DIR/target/$svc.jar" ]] \
             || die "找不到构建产物 $rel/target/$svc.jar；请先完成 Maven 打包，或去掉 --skip-maven 重试"
     fi
-    if [[ -n "$IMAGE_PREFIX" ]]; then
-        IMAGE="$IMAGE_PREFIX/$svc:$TAG"
-    else
-        IMAGE="$svc:$TAG"
-    fi
+    IMAGE="${SERVICE_IMAGES[$idx]}"
     echo "==> 构建镜像 $IMAGE"
     run docker build --file "$CONTEXT_DIR/Dockerfile" --tag "$IMAGE" "$CONTEXT_DIR"
     IMAGES+=("$IMAGE")
@@ -374,7 +484,7 @@ deploy_service() {
             ;;
     esac
     args+=(--restart always "$image")
-    if (( DRY_RUN == 1 )) || docker container inspect "$svc" >/dev/null 2>&1; then
+    if (( DRY_RUN == 0 )) && docker container inspect "$svc" >/dev/null 2>&1; then
         run docker rm -f "$svc"
     fi
     run "${args[@]}"
@@ -385,6 +495,7 @@ if (( DO_UP == 1 )); then
         svc="${SELECTED[$idx]}"
         image="${IMAGES[$idx]}"
         echo "==> 重建容器 $svc"
+        cleanup_service_containers "$svc" "$image"
         deploy_service "$svc" "$image"
     done
 fi

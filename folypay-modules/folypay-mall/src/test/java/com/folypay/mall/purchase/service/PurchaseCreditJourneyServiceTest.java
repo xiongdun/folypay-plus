@@ -160,6 +160,42 @@ class PurchaseCreditJourneyServiceTest {
     }
 
     @Test
+    void saveDraftBackfillsBlankOrderApplyNoFromCreditState() {
+        MallOrder order = order("");
+        order.setTotalAmount(new java.math.BigDecimal("10000"));
+        order.setDownPayment(new java.math.BigDecimal("2000"));
+        order.setInstallmentAmount(new java.math.BigDecimal("8000"));
+        order.setInstallmentTerm(12);
+        order.setCurrency("MXN");
+        when(orderQuery.one()).thenReturn(order);
+        when(itemMapper.lambda()).thenReturn(itemQuery);
+        when(itemQuery.eq(any(), any())).thenReturn(itemQuery);
+        when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
+        when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
+        when(itemQuery.one()).thenReturn(null);
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setApplyNo("CA1");
+        state.setLatestVersion(1);
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(state);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("DRAFT-2");
+        RemoteApplyMessage message = new RemoteApplyMessage();
+        message.setHeader(new ApplyHeader());
+        message.setApplyInfo(new ApplyInfo());
+        message.setCustomerInfo(new CustomerBasicInfo());
+        bo.setApplication(message);
+
+        service.saveDraft("MP1", bo);
+
+        org.mockito.ArgumentCaptor<RemoteCreditDraftSaveBo> captor =
+            org.mockito.ArgumentCaptor.forClass(RemoteCreditDraftSaveBo.class);
+        verify(mallCreditService).saveCreditDraft(captor.capture());
+        assertEquals("CA1", captor.getValue().getCreditApplyNo());
+        assertEquals("CA1", order.getCreditApplyNo());
+        verify(orderMapper).update(org.mockito.ArgumentMatchers.isNull(), Mockito.any());
+    }
+
+    @Test
     void stateRejectsOtherCustomersBeforeDraftRecovery() {
         MallOrder other = order(null);
         other.setUserId(8L);

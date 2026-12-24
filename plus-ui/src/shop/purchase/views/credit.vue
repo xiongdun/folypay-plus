@@ -35,9 +35,29 @@
             <el-form-item :label="t('shop.installment.form.clabe')"><el-input v-model="app.banks[0].clabe" /></el-form-item>
             <el-form-item :label="t('shop.installment.form.bankCode')"><el-input v-model="app.banks[0].bankCode" /></el-form-item>
             <h2>5. {{ t('shop.purchase.credit.sectionDocsAuths') }}</h2>
-            <input type="file" accept="image/*" :aria-label="t('shop.installment.form.ineFront')" @change="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')" />
-            <input type="file" accept="image/*" :aria-label="t('shop.installment.form.ineBack')" @change="uploadDoc($event, 'INE_BACK', 'DOCUMENT_BACK')" />
-            <el-checkbox v-model="consent">{{ t('shop.purchase.credit.consent') }}</el-checkbox>
+            <div class="credit-uploads">
+              <UploadTile
+                :label="t('shop.installment.form.ineFront')"
+                :hint="t('shop.purchase.credit.uploadHint')"
+                :icon="Postcard"
+                :uploaded="!!uploaded.INE_FRONT"
+                :busy="!!uploading.INE_FRONT"
+                :preview="previews.INE_FRONT"
+                :file-name="fileNames.INE_FRONT"
+                @select="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')"
+              />
+              <UploadTile
+                :label="t('shop.installment.form.ineBack')"
+                :hint="t('shop.purchase.credit.uploadHint')"
+                :icon="Postcard"
+                :uploaded="!!uploaded.INE_BACK"
+                :busy="!!uploading.INE_BACK"
+                :preview="previews.INE_BACK"
+                :file-name="fileNames.INE_BACK"
+                @select="uploadDoc($event, 'INE_BACK', 'DOCUMENT_BACK')"
+              />
+            </div>
+            <el-checkbox v-model="consent" class="credit-consent">{{ t('shop.purchase.credit.consent') }}</el-checkbox>
             <div class="purchase-credit__actions">
               <el-button class="shop-tap" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
               <el-button class="shop-tap" type="primary" @click="submit">{{ t('shop.installment.submit') }}</el-button>
@@ -50,7 +70,18 @@
         <section class="shop-card">
           <h2>{{ t('shop.installment.verification.title') }}</h2>
           <p>{{ t('shop.purchase.credit.identityHint') }}</p>
-          <input type="file" accept="image/*" :aria-label="t('shop.installment.form.ineFront')" @change="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')" />
+          <div class="credit-uploads credit-uploads--single">
+            <UploadTile
+              :label="t('shop.installment.form.ineFront')"
+              :hint="t('shop.purchase.credit.uploadHint')"
+              :icon="Postcard"
+              :uploaded="!!uploaded.INE_FRONT"
+              :busy="!!uploading.INE_FRONT"
+              :preview="previews.INE_FRONT"
+              :file-name="fileNames.INE_FRONT"
+              @select="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')"
+            />
+          </div>
           <el-button class="shop-tap" @click="identity('OCR')">{{ t('shop.purchase.credit.runOcr') }}</el-button>
           <p>
             {{ t('shop.installment.verification.ocr') }}: {{ identityStatus.OCR ? codeLabel('installmentStatus', identityStatus.OCR) : t('shop.installment.verification.notStarted') }};
@@ -77,7 +108,18 @@
         <section class="shop-card">
           <h2>{{ t('shop.installment.contract.title') }}</h2>
           <p>{{ t('shop.purchase.credit.contractMeta', { id: state?.contractId || '-', version: state?.contractVersion || '-' }) }}</p>
-          <input type="file" :aria-label="t('shop.installment.contract.selectSignature')" @change="uploadSignature" />
+          <div class="credit-uploads credit-uploads--single">
+            <UploadTile
+              :label="t('shop.installment.contract.selectSignature')"
+              :hint="t('shop.purchase.credit.uploadHint')"
+              :icon="EditPen"
+              :uploaded="!!signature"
+              :busy="!!uploading.SIGNATURE"
+              :preview="previews.SIGNATURE"
+              :file-name="fileNames.SIGNATURE"
+              @select="uploadSignature"
+            />
+          </div>
           <el-button class="shop-tap" type="primary" @click="sign">{{ t('shop.purchase.credit.signWithEvidence') }}</el-button>
         </section>
       </template>
@@ -109,7 +151,9 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
+import { EditPen, Postcard } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
+import UploadTile from '../components/UploadTile.vue';
 import { createEmptyApplication, buildSubmitPayload } from '@/shop/installment/model';
 import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment } from '@/shop/installment/api';
@@ -129,6 +173,9 @@ const loading = ref(false);
 const message = ref('');
 const messageType = ref<'success' | 'warning' | 'error' | 'info'>('info');
 const uploaded = reactive<Record<string, any>>({});
+const uploading = reactive<Record<string, boolean>>({});
+const previews = reactive<Record<string, string>>({});
+const fileNames = reactive<Record<string, string>>({});
 const signature = ref<any>(null);
 const payment = ref<any>(null);
 const mode = ref<'FORM' | 'IDENTITY'>('FORM');
@@ -227,24 +274,31 @@ function cleanDraftValue(value: any): any {
   }
   return value;
 }
-async function uploadDoc(event: Event, docType: string, evidenceType: any) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
+function setUploadPreview(key: string, file: File) {
+  if (previews[key]) URL.revokeObjectURL(previews[key]);
+  previews[key] = URL.createObjectURL(file);
+  fileNames[key] = file.name;
+}
+async function uploadDoc(file: File, docType: string, evidenceType: any) {
+  uploading[docType] = true;
   try {
     const receipt = (await uploadInstallmentFile(file, orderNo, evidenceType)).data;
     uploaded[docType] = receipt;
+    setUploadPreview(docType, file);
     app.documents = [...app.documents.filter((d: any) => d.docType !== docType),
       { docType, fileUrl: receipt.evidenceResourceRef, evidenceSha256: receipt.evidenceSha256, documentHash: receipt.documentHash }];
     showAndToast(t('shop.purchase.credit.fileUploaded'), 'success');
   } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailed', { message: e?.message || '' }), 'error'); }
+  finally { uploading[docType] = false; }
 }
-async function uploadSignature(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
+async function uploadSignature(file: File) {
+  uploading.SIGNATURE = true;
   try {
     signature.value = (await uploadInstallmentFile(file, orderNo, 'SIGNATURE')).data;
+    setUploadPreview('SIGNATURE', file);
     showAndToast(t('shop.purchase.credit.signatureUploaded'), 'success');
   } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailedShort'), 'error'); }
+  finally { uploading.SIGNATURE = false; }
 }
 function prepare() {
   app.consents = consent.value ? [{ consentType: 'CREDIT_PRIVACY', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: new Date().toISOString() }] : [];
@@ -337,6 +391,9 @@ async function recoverPayment() {
   } catch { show(t('shop.purchase.credit.recoverFailed'), 'error'); }
 }
 onMounted(load);
+onBeforeUnmount(() => {
+  Object.values(previews).forEach(url => URL.revokeObjectURL(url));
+});
 </script>
 
 <style lang="scss" scoped>
@@ -344,5 +401,10 @@ onMounted(load);
 .purchase-credit__body { display: grid; gap: 14px; }
 .purchase-credit .shop-card { padding: 16px; background: var(--shop-color-card); border-radius: 12px; }
 .purchase-credit__actions { display: flex; gap: 10px; margin-top: 16px; }
+.credit-uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.credit-uploads--single { grid-template-columns: minmax(0, 1fr); }
+.credit-consent { height: auto; align-items: flex-start; white-space: normal; }
+.credit-consent :deep(.el-checkbox__input) { margin-top: 2px; }
+.credit-consent :deep(.el-checkbox__label) { line-height: 1.5; white-space: normal; }
 .shop-tap { min-height: 44px; }
 </style>

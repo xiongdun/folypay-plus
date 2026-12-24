@@ -63,10 +63,7 @@ public class PurchaseCreditJourneyService {
         }
         if (state != null && StringUtils.isBlank(order.getCreditApplyNo())
             && StringUtils.isNotBlank(state.getApplyNo())) {
-            orderMapper.update(null, Wrappers.<MallOrder>lambdaUpdate()
-                .set(MallOrder::getCreditApplyNo, state.getApplyNo())
-                .eq(MallOrder::getOrderId, order.getOrderId())
-                .isNull(MallOrder::getCreditApplyNo));
+            backfillCreditApplyNo(order, state.getApplyNo());
         }
         return state;
     }
@@ -75,12 +72,9 @@ public class PurchaseCreditJourneyService {
      * 保存完整可编辑草稿版本，不触发最终风控。
      */
     public RemoteCreditVersionVo saveDraft(String orderNo, AppInstallmentSubmitBo bo) {
-        MallOrder order = requireOwnedCreditOrder(orderNo);
+        MallOrder order = requireOwnedOrder(orderNo);
         RemoteApplyMessage application = prepare(order, bo, false);
-        RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
-        if (state == null || state.getLatestVersion() == null) {
-            throw new ServiceException("授信草稿尚未建立，请稍后重试");
-        }
+        RemoteCreditGrantStateVo state = requireCreditState(order);
         RemoteCreditDraftSaveBo request = new RemoteCreditDraftSaveBo();
         request.setRequestId(bo.getRequestId());
         request.setCustomerUserId(order.getUserId());
@@ -95,17 +89,14 @@ public class PurchaseCreditJourneyService {
      * 保存最新正式资料并冻结为该请求对应版本，之后只对该版本启动最终风控。
      */
     public RemoteCreditVersionVo submit(String orderNo, AppInstallmentSubmitBo bo) {
-        MallOrder order = requireOwnedCreditOrder(orderNo);
+        MallOrder order = requireOwnedOrder(orderNo);
         RemoteCreditVersionVo recovered = mallCreditService.getCreditVersionByRequest(bo.getRequestId(),
             order.getUserId(), order.getOrderNo());
         if (recovered != null) {
             return recovered;
         }
         RemoteApplyMessage application = prepare(order, bo, true);
-        RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
-        if (state == null || state.getLatestVersion() == null) {
-            throw new ServiceException("授信草稿尚未建立，请稍后重试");
-        }
+        RemoteCreditGrantStateVo state = requireCreditState(order);
         if (!"DRAFT".equals(state.getLatestVersionStatus())) {
             throw new ServiceException("当前授信版本不是可正式提交的草稿");
         }
@@ -219,9 +210,37 @@ public class PurchaseCreditJourneyService {
     private MallOrder requireOwnedCreditOrder(String orderNo) {
         MallOrder order = requireOwnedOrder(orderNo);
         if (StringUtils.isBlank(order.getCreditApplyNo())) {
-            throw new ServiceException("授信草稿尚未建立，请稍后重试");
+            RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(),
+                order.getUserId());
+            if (state == null || StringUtils.isBlank(state.getApplyNo())) {
+                throw new ServiceException("授信草稿尚未建立，请稍后重试");
+            }
+            backfillCreditApplyNo(order, state.getApplyNo());
         }
         return order;
+    }
+
+    private RemoteCreditGrantStateVo requireCreditState(MallOrder order) {
+        RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        if (state == null || state.getLatestVersion() == null) {
+            throw new ServiceException("授信草稿尚未建立，请稍后重试");
+        }
+        if (StringUtils.isBlank(order.getCreditApplyNo()) && StringUtils.isNotBlank(state.getApplyNo())) {
+            backfillCreditApplyNo(order, state.getApplyNo());
+        }
+        if (StringUtils.isBlank(order.getCreditApplyNo())) {
+            throw new ServiceException("授信草稿尚未建立，请稍后重试");
+        }
+        return state;
+    }
+
+    private void backfillCreditApplyNo(MallOrder order, String applyNo) {
+        orderMapper.update(null, Wrappers.<MallOrder>lambdaUpdate()
+            .set(MallOrder::getCreditApplyNo, applyNo)
+            .eq(MallOrder::getOrderId, order.getOrderId())
+            .and(wrapper -> wrapper.isNull(MallOrder::getCreditApplyNo)
+                .or().eq(MallOrder::getCreditApplyNo, "")));
+        order.setCreditApplyNo(applyNo);
     }
 
     Long currentUserId() {

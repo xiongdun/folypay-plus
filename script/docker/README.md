@@ -4,7 +4,7 @@
 
 1. 用项目自带的 Maven Wrapper 执行 `clean package`（默认跳过测试，与原来的手动命令一致）。
 2. 按各模块的 Dockerfile 构建镜像，默认构建 `docker-compose.yml` 中的 14 个后端服务。
-3. 可选 `--push` 推送到镜像仓库，可选 `--up` 用 `docker run -d` 重建本次涉及的服务容器（显式映射端口、挂载 `/folypay/<服务>/logs` 与 `temp`，并设置 `--restart always`）。
+3. 可选 `--push` 推送到镜像仓库，可选 `--up` 自动发现并清理占用本次服务镜像的旧容器（`docker stop` / `docker rm`）、回收旧镜像（`docker rmi`），再用 `docker run -d` 重建本次涉及的服务容器（显式映射端口、挂载 `/folypay/<服务>/logs` 与 `temp`，并设置 `--restart always`）。构建在新镜像完成之后才停旧容器，因此构建失败不会影响仍在运行的旧服务。
 
 ## 快速开始
 
@@ -70,7 +70,7 @@ docker compose -f script/docker/docker-compose.yml pull folypay-auth folypay-mal
 docker compose -f script/docker/docker-compose.yml up -d --no-deps folypay-auth folypay-mall
 ```
 
-在本机发布时直接加 `--up`，脚本会按服务执行 `docker rm -f` 后以 `docker run -d` 重建容器，自动映射端口、挂载日志/临时目录并设置 `--restart always`。
+在本机发布时直接加 `--up`，脚本会在构建并推送新镜像后，按服务自动发现容器名或镜像仓库名匹配的旧容器（包括运行中与已停止的实例），执行 `docker stop -t 10`、`docker rm`，在新旧镜像 ID 不同时回收旧镜像（`docker rmi`，失败仅告警不阻断发布），最后以 `docker run -d` 重建容器，自动映射端口、挂载日志/临时目录并设置 `--restart always`。加 `--dry-run` 可以先查看将执行的清理与重建命令。
 
 ## GitHub Actions 自动发布
 

@@ -161,3 +161,34 @@ test('部分填写后保存草稿可成功并显示提示', async ({ page }) => 
   expect(draftBody?.application?.customerInfo?.customerName).toBe('Partial Name');
   await expect(page.getByText(/请补全资料/)).toHaveCount(0);
 });
+test('证件上传区域使用统一卡片样式并展示预览', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) data = creditState();
+    else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'SUBMIT_APPLICATION', allowedActions: [], creditNextStep: 'SUBMIT', orders: [] };
+    } else if (path === '/resource/app/installment-files/upload') {
+      data = { evidenceResourceRef: 'oss://credit/identity/test.png', evidenceSha256: 'a'.repeat(64), documentHash: 'b'.repeat(64) };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+  const uploads = page.locator('.credit-uploads .upload-tile');
+  await expect(uploads).toHaveCount(2);
+  await expect(page.getByText('未选择任何文件')).toHaveCount(0);
+
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  await page.locator('.credit-uploads input[type="file"]').first().setInputFiles({ name: 'ine-front.png', mimeType: 'image/png', buffer: png });
+
+  await expect(uploads.first()).toHaveClass(/is-uploaded/);
+  await expect(uploads.first().getByText('替换图片')).toBeVisible();
+  await expect(uploads.first().getByText('ine-front.png')).toBeVisible();
+  await expect(uploads.first().locator('img.upload-tile__preview')).toBeVisible();
+});

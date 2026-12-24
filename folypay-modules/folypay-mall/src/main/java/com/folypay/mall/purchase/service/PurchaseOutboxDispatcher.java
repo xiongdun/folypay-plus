@@ -213,7 +213,8 @@ public class PurchaseOutboxDispatcher {
         orderMapper.update(null, Wrappers.<MallOrder>lambdaUpdate()
             .set(MallOrder::getCreditApplyNo, result.getApplyNo())
             .eq(MallOrder::getOrderId, orderId)
-            .isNull(MallOrder::getCreditApplyNo));
+            .and(wrapper -> wrapper.isNull(MallOrder::getCreditApplyNo)
+                .or().eq(MallOrder::getCreditApplyNo, "")));
     }
 
     private RemoteApplyMessage draftApplication(MallOrder order, MallGoods goods, Map<String, Object> payload) {
