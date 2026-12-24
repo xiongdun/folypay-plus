@@ -117,7 +117,7 @@ import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
 import type { CreditGrantState } from '../types';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { codeLabel } = useShopLabels();
 const route = useRoute();
 const processNo = route.params.processNo as string;
@@ -176,6 +176,57 @@ async function refreshIdentities() {
   }
 }
 function show(text: string, type: typeof messageType.value = 'info') { message.value = text; messageType.value = type; }
+function showAndToast(text: string, type: typeof messageType.value = 'info') {
+  show(text, type);
+  if (type === 'error') ElMessage.error(text);
+  else if (type === 'warning') ElMessage.warning(text);
+  else if (type === 'success') ElMessage.success(text);
+  else ElMessage.info(text);
+}
+function scrollToTop() {
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function fieldLabel(field: string): string {
+  const labels: Record<string, string> = {
+    'customerInfo.customerName': 'name', 'customerInfo.mobile': 'mobile', 'customerInfo.curp': 'curp',
+    'customerInfo.rfc': 'rfc', 'customerInfo.ine': 'ine', 'customerInfo.documentNumber': 'documentNumber',
+    'customerInfo.birthday': 'birthday', 'customerInfo.email': 'email',
+    'addresses.0.state': 'state', 'addresses.0.municipality': 'municipality', 'addresses.0.colonia': 'colonia',
+    'addresses.0.street': 'street', 'addresses.0.numExterior': 'exterior', 'addresses.0.postalCode': 'postalCode',
+    'contacts.0.firstName': 'contactName', 'contacts.0.relationship': 'contactRelationship',
+    'contacts.0.mobile': 'contactMobile', 'contacts.0.informed': 'contactInformed',
+    'banks.0.clabe': 'clabe', 'banks.0.bankCode': 'bankCode',
+    'employments.0.employmentType': 'employmentType', 'employments.0.occupation': 'occupation',
+    'finances.0.amount': 'monthlyIncome', 'documents.INE_FRONT': 'ineFront', 'documents.INE_BACK': 'ineBack'
+  };
+  const key = labels[field];
+  if (key) return t(`shop.installment.form.${key}`);
+  if (field.startsWith('consents')) return t('shop.installment.section.consents');
+  return field;
+}
+function validationErrorMessage(errors: Record<string, string>): string {
+  const entries = Object.entries(errors).slice(0, 5).map(([field, code]) => {
+    const message = te(`shop.installment.errors.${code}`) ? t(`shop.installment.errors.${code}`) : code;
+    return `${fieldLabel(field)}: ${message}`;
+  });
+  const remaining = Object.keys(errors).length - entries.length;
+  return t('shop.purchase.credit.completeFields', {
+    errors: `${entries.join('；')}${remaining > 0 ? ` (+${remaining})` : ''}`
+  });
+}
+function cleanDraftValue(value: any): any {
+  if (Array.isArray(value)) return value.map(cleanDraftValue);
+  if (value && typeof value === 'object') {
+    const result: Record<string, any> = {};
+    for (const [key, raw] of Object.entries(value)) {
+      if (raw === '' || raw === undefined) continue;
+      const cleaned = cleanDraftValue(raw);
+      if (cleaned !== undefined) result[key] = cleaned;
+    }
+    return result;
+  }
+  return value;
+}
 async function uploadDoc(event: Event, docType: string, evidenceType: any) {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
@@ -184,43 +235,56 @@ async function uploadDoc(event: Event, docType: string, evidenceType: any) {
     uploaded[docType] = receipt;
     app.documents = [...app.documents.filter((d: any) => d.docType !== docType),
       { docType, fileUrl: receipt.evidenceResourceRef, evidenceSha256: receipt.evidenceSha256, documentHash: receipt.documentHash }];
-    show(t('shop.purchase.credit.fileUploaded'), 'success');
-  } catch (e: any) { show(t('shop.purchase.credit.uploadFailed', { message: e?.message || '' }), 'error'); }
+    showAndToast(t('shop.purchase.credit.fileUploaded'), 'success');
+  } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailed', { message: e?.message || '' }), 'error'); }
 }
 async function uploadSignature(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
   try {
     signature.value = (await uploadInstallmentFile(file, orderNo, 'SIGNATURE')).data;
-    show(t('shop.purchase.credit.signatureUploaded'), 'success');
-  } catch (e: any) { show(t('shop.purchase.credit.uploadFailedShort'), 'error'); }
+    showAndToast(t('shop.purchase.credit.signatureUploaded'), 'success');
+  } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailedShort'), 'error'); }
 }
 function prepare() {
   app.consents = consent.value ? [{ consentType: 'CREDIT_PRIVACY', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: new Date().toISOString() }] : [];
   const errors = validateInstallmentApplication(app);
   if (Object.keys(errors).length) {
-    show(t('shop.purchase.credit.completeFields', { errors: Object.values(errors).join(', ') }), 'error');
+    showAndToast(validationErrorMessage(errors), 'error');
+    scrollToTop();
     return false;
   }
   return true;
 }
 async function saveDraft() {
-  if (!prepare()) return;
   try {
-    await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: buildSubmitPayload(app, 'draft') });
-    show(t('shop.purchase.credit.draftSavedHint'), 'success');
+    app.consents = consent.value ? [{ consentType: 'CREDIT_PRIVACY', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: new Date().toISOString() }] : [];
+    const payload = cleanDraftValue(buildSubmitPayload(app, 'draft'));
+    await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: payload });
+    const errors = validateInstallmentApplication(app);
+    if (Object.keys(errors).length) {
+      showAndToast(t('shop.purchase.credit.draftSavedPartial'), 'success');
+      return;
+    }
+    showAndToast(t('shop.purchase.credit.draftSavedHint'), 'success');
     mode.value = 'IDENTITY';
-    await load();
+    await refreshIdentities();
+  } catch (e: any) {
+    showAndToast(t('shop.purchase.credit.saveFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
+    scrollToTop();
   }
-  catch (e: any) { show(t('shop.purchase.credit.saveFailed', { message: e?.message || '' }), 'error'); }
 }
 async function submit() {
   if (!prepare()) return;
   try {
     const requestId = purchaseApi.purchaseRequestId('submit');
     await purchaseApi.submitCreditApplication(orderNo, { requestId, application: buildSubmitPayload(app, requestId) });
-    show(t('shop.purchase.credit.submitted'), 'success'); await load();
-  } catch (e: any) { show(t('shop.purchase.credit.submitFailed', { message: e?.message || '' }), 'error'); }
+    await load();
+    showAndToast(t('shop.purchase.credit.submitted'), 'success');
+  } catch (e: any) {
+    showAndToast(t('shop.purchase.credit.submitFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
+    scrollToTop();
+  }
 }
 async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
   try {

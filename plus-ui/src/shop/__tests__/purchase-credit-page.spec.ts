@@ -35,4 +35,11 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('state.value = credit || null');
     expect(source).toContain("shop.purchase.credit.draftPending");
   });
+
+  it('saves partial drafts without full submit validation and shows visible feedback', () => {
+    expect(source).toContain('cleanDraftValue(buildSubmitPayload(app, \'draft\'))');
+    expect(source).toContain("shop.purchase.credit.draftSavedPartial");
+    expect(source).toContain('ElMessage.error');
+    expect(source).toContain('scrollToTop');
+  });
 });

@@ -76,7 +76,7 @@ public class PurchaseCreditJourneyService {
      */
     public RemoteCreditVersionVo saveDraft(String orderNo, AppInstallmentSubmitBo bo) {
         MallOrder order = requireOwnedCreditOrder(orderNo);
-        RemoteApplyMessage application = prepare(order, bo);
+        RemoteApplyMessage application = prepare(order, bo, false);
         RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
         if (state == null || state.getLatestVersion() == null) {
             throw new ServiceException("授信草稿尚未建立，请稍后重试");
@@ -101,7 +101,7 @@ public class PurchaseCreditJourneyService {
         if (recovered != null) {
             return recovered;
         }
-        RemoteApplyMessage application = prepare(order, bo);
+        RemoteApplyMessage application = prepare(order, bo, true);
         RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
         if (state == null || state.getLatestVersion() == null) {
             throw new ServiceException("授信草稿尚未建立，请稍后重试");
@@ -171,13 +171,15 @@ public class PurchaseCreditJourneyService {
         return result;
     }
 
-    private RemoteApplyMessage prepare(MallOrder order, AppInstallmentSubmitBo bo) {
+    private RemoteApplyMessage prepare(MallOrder order, AppInstallmentSubmitBo bo, boolean validateProfile) {
         if (bo == null || StringUtils.isBlank(bo.getRequestId()) || bo.getApplication() == null
             || bo.getApplication().getHeader() == null || bo.getApplication().getApplyInfo() == null) {
             throw new ServiceException("正式资料请求不完整");
         }
         RemoteApplyMessage message = bo.getApplication();
-        profileValidator.validate(message);
+        if (validateProfile) {
+            profileValidator.validate(message);
+        }
         ApplyHeader header = message.getHeader();
         header.setSeqNo(bo.getRequestId());
         header.setPartnerReqNo(order.getOrderNo());

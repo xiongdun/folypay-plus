@@ -132,3 +132,32 @@ test('流程详情在订单尚无授信编号时也会查询授信状态并提�
   await expect(page).toHaveURL(new RegExp(`/shop/purchase/P1/credit/${MP_ORDER}$`));
   await expect(page.getByRole('heading', { name: '分期授信申请' })).toBeVisible();
 });
+test('部分填写后保存草稿可成功并显示提示', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  let draftBody: Record<string, any> | null = null;
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) data = creditState();
+    else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'SUBMIT_APPLICATION', allowedActions: [], creditNextStep: 'SUBMIT', orders: [] };
+    } else if (path === `/mall/app/purchase-credit/${MP_ORDER}/draft`) {
+      draftBody = JSON.parse(request.postData() || '{}');
+      data = { applyNo: 'CA1', latestVersion: 2, latestVersionStatus: 'DRAFT' };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+  await expect(page.getByRole('heading', { name: '分期授信申请' })).toBeVisible();
+  await page.locator('.purchase-credit input').first().fill('Partial Name');
+  await page.getByRole('button', { name: '保存草稿' }).click();
+
+  await expect(page.getByText('草稿已保存，可继续补充资料').first()).toBeVisible();
+  expect(draftBody?.application?.customerInfo?.customerName).toBe('Partial Name');
+  await expect(page.getByText(/请补全资料/)).toHaveCount(0);
+});

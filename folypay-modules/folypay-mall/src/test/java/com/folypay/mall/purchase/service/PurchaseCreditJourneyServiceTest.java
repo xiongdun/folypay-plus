@@ -2,12 +2,21 @@ package com.folypay.mall.purchase.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.apply.ApplyHeader;
+import com.folypay.credit.api.domain.apply.ApplyInfo;
+import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
+import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.mall.config.properties.MallPurchaseProperties;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.MallOrderItem;
+import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
+import com.folypay.mall.domain.vo.MallOrderItemVo;
 import com.folypay.mall.domain.vo.MallOrderVo;
 import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.mapper.MallGoodsMapper;
@@ -48,6 +57,8 @@ class PurchaseCreditJourneyServiceTest {
     private PurchaseOutboxDispatcher outboxDispatcher;
     @Mock
     private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderQuery;
+    @Mock
+    private LambdaCrudChainWrapper<MallOrderItem, MallOrderItemVo> itemQuery;
 
     private PurchaseCreditJourneyService service;
 
@@ -107,6 +118,45 @@ class PurchaseCreditJourneyServiceTest {
         assertSame(creditState, result);
         verify(outboxDispatcher, never()).recoverCreditDraft(any());
         verify(orderMapper).update(org.mockito.ArgumentMatchers.isNull(), Mockito.any());
+    }
+
+    @Test
+    void saveDraftAcceptsPartialProfileWithoutFullValidation() {
+        MallOrder order = order("CA1");
+        order.setTotalAmount(new java.math.BigDecimal("10000"));
+        order.setDownPayment(new java.math.BigDecimal("2000"));
+        order.setInstallmentAmount(new java.math.BigDecimal("8000"));
+        order.setInstallmentTerm(12);
+        order.setCurrency("MXN");
+        when(orderQuery.one()).thenReturn(order);
+        when(itemMapper.lambda()).thenReturn(itemQuery);
+        when(itemQuery.eq(any(), any())).thenReturn(itemQuery);
+        when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
+        when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
+        when(itemQuery.one()).thenReturn(null);
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setLatestVersion(1);
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(state);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("DRAFT-1");
+        RemoteApplyMessage message = new RemoteApplyMessage();
+        message.setHeader(new ApplyHeader());
+        message.setApplyInfo(new ApplyInfo());
+        CustomerBasicInfo customer = new CustomerBasicInfo();
+        customer.setCustomerName("Partial");
+        message.setCustomerInfo(customer);
+        bo.setApplication(message);
+
+        service.saveDraft("MP1", bo);
+
+        verify(profileValidator, never()).validate(any());
+        org.mockito.ArgumentCaptor<RemoteCreditDraftSaveBo> captor =
+            org.mockito.ArgumentCaptor.forClass(RemoteCreditDraftSaveBo.class);
+        verify(mallCreditService).saveCreditDraft(captor.capture());
+        assertEquals("CA1", captor.getValue().getCreditApplyNo());
+        assertEquals(0, new java.math.BigDecimal("8000").compareTo(
+            captor.getValue().getApplication().getApplyInfo().getApplyAmount()));
+        assertEquals("Partial", captor.getValue().getApplication().getCustomerInfo().getCustomerName());
     }
 
     @Test
