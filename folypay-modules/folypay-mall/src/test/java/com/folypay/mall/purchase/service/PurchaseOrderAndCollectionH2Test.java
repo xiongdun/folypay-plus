@@ -119,6 +119,8 @@ class PurchaseOrderAndCollectionH2Test {
             createTable(jdbc, MallStore.class);
             createTable(jdbc, MallGoods.class);
             createTable(jdbc, MallOrderItem.class);
+            createTable(jdbc, com.folypay.mall.store.domain.StoreEmployee.class);
+            createTable(jdbc, com.folypay.mall.store.domain.StoreEmployeeStore.class);
         }
         context = new AnnotationConfigApplicationContext(TestConfig.class);
         jdbc = context.getBean(JdbcTemplate.class);
@@ -907,6 +909,46 @@ class PurchaseOrderAndCollectionH2Test {
     }
 
     @Test
+    void adminCanCreateEditAndDisableStoreEmployeeWithBcryptPassword() {
+        var employeeMapper = context.getBean(com.folypay.mall.store.mapper.StoreEmployeeMapper.class);
+        var mappingMapper = context.getBean(com.folypay.mall.store.mapper.StoreEmployeeStoreMapper.class);
+        var service = new com.folypay.mall.service.impl.StoreEmployeeAdminServiceImpl(employeeMapper, mappingMapper,
+            context.getBean(com.folypay.mall.mapper.MallStoreMapper.class));
+        var bo = new com.folypay.mall.domain.bo.StoreEmployeeBo();
+        bo.setUsername("  Mariana.Centro  ");
+        bo.setPassword("FolyPay2026!");
+        bo.setEmployeeName("Mariana López Vargas");
+        bo.setStatus("ENABLE");
+        bo.setStoreIds(List.of(STORE));
+        bo.setPermissions(List.of("store:visit:verify", "store:order:create"));
+        assertTrue(service.create(bo));
+        var created = employeeMapper.selectById(bo.getEmployeeId());
+        assertEquals("mariana.centro", created.getUsername());
+        assertEquals("INTERNAL", created.getChannel());
+        assertTrue(created.getPasswordHash().startsWith("$2a$"));
+        assertTrue(cn.hutool.crypto.digest.BCrypt.checkpw("FolyPay2026!", created.getPasswordHash()));
+        var viewed = service.detail(bo.getEmployeeId());
+        assertEquals(List.of(STORE), viewed.getStoreIds());
+        assertEquals(List.of("store:visit:verify", "store:order:create"), viewed.getPermissions());
+        assertEquals(1, service.list(null, null, "ENABLE", STORE).size());
+        assertThrows(ServiceException.class, () -> service.create(bo));
+
+        var edit = new com.folypay.mall.domain.bo.StoreEmployeeBo();
+        edit.setEmployeeId(bo.getEmployeeId()); edit.setUsername("mariana.centro");
+        edit.setPassword("NuevaClave2026!"); edit.setEmployeeName("Mariana López");
+        edit.setStatus("ENABLE"); edit.setStoreIds(List.of(STORE)); edit.setPermissions(List.of("store:*"));
+        assertTrue(service.update(edit));
+        var updated = employeeMapper.selectById(bo.getEmployeeId());
+        assertTrue(cn.hutool.crypto.digest.BCrypt.checkpw("NuevaClave2026!", updated.getPasswordHash()));
+        assertEquals(List.of("store:*"), service.detail(bo.getEmployeeId()).getPermissions());
+
+        assertTrue(service.disable(bo.getEmployeeId()));
+        assertEquals("DISABLE", employeeMapper.selectById(bo.getEmployeeId()).getStatus());
+        assertEquals("DISABLE", mappingMapper.lambda().eq(com.folypay.mall.store.domain.StoreEmployeeStore::getEmployeeId,
+            bo.getEmployeeId()).one().getStatus());
+    }
+
+    @Test
     void committedPendingOutboxSurvivesLostDispatcherAndRecoversSameCommandAfterRestart() {
         PurchaseProcessVo process = arrivedProcess();
         Object target = org.springframework.test.util.AopTestUtils.getTargetObject(orderService);
@@ -1178,7 +1220,7 @@ class PurchaseOrderAndCollectionH2Test {
 
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement(proxyTargetClass = true)
-    @MapperScan({"com.folypay.mall.purchase.mapper", "com.folypay.mall.mapper"})
+    @MapperScan({"com.folypay.mall.purchase.mapper", "com.folypay.mall.mapper", "com.folypay.mall.store.mapper"})
     static class TestConfig {
 
         @Bean

@@ -21,10 +21,10 @@
           <el-form-item :label="t('shop.auth.password')" prop="password">
             <el-input v-model="form.password" type="password" size="large" show-password autocomplete="current-password" @keyup.enter="handleLogin" />
           </el-form-item>
-          <el-form-item v-if="captchaEnabled" label="Captcha" prop="code">
+          <el-form-item v-if="captchaEnabled" :label="t('shop.auth.captcha')" prop="code">
             <div class="shop-auth__captcha">
               <el-input v-model="form.code" size="large" @keyup.enter="handleLogin" />
-              <img :src="codeUrl" class="shop-auth__captcha-img shop-tap" alt="captcha" @click="loadCaptcha" />
+              <img :src="codeUrl" class="shop-auth__captcha-img shop-tap" :alt="t('shop.auth.captcha')" @click="loadCaptcha" />
             </div>
           </el-form-item>
         </template>
@@ -61,10 +61,11 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus/es';
 import ShopLanguageSwitch from '@/shop/components/ShopLanguageSwitch.vue';
 import { getMyPreference, getShopCodeImg, sendSmsCode, shopLogin } from '@/shop/api';
-import { setToken } from '@/utils/auth';
+import { setShopToken } from '@/shop/utils/auth';
 import { useShopStore } from '@/shop/store/shop';
 import { applyShopLanguage } from '@/shop/locale';
 import { safeShopRedirect } from '@/shop/installment/routing';
+import { parsePurchaseEntry } from '@/shop/purchase/entry';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_REGISTER_PATH } from '@/shop/router';
 import '@/shop/styles/theme.scss';
@@ -149,10 +150,12 @@ const handleLogin = () => {
       if (!res.data?.access_token) {
         return;
       }
-      setToken(res.data.access_token);
+      setShopToken(res.data.access_token);
       await syncPreference();
       ElMessage.success(t('shop.auth.loginSuccess'));
-      router.replace(safeShopRedirect(route.query.redirect, SHOP_BASE_PATH));
+      const target = safeShopRedirect(route.query.redirect, SHOP_BASE_PATH);
+      const entry = parsePurchaseEntry(route.query.entry);
+      router.replace(entry ? { path: target, query: { entry } } : target);
     } catch {
       // 错误提示由请求封装统一处理
       if (captchaEnabled.value) {

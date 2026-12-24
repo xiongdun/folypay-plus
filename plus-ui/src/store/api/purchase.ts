@@ -3,6 +3,21 @@ import { storeRequest } from '@/store/utils/request';
 
 const base = '/mall/store/workbench';
 
+export interface StoreGoodsOption {
+  goodsId: string | number;
+  goodsCode?: string;
+  brand?: string;
+  nameEs?: string;
+  nameZh?: string;
+  nameEn?: string;
+  price?: number | string;
+  stockQuantity?: number;
+}
+
+export function listFlowGoods(): AxiosPromise<StoreGoodsOption[]> {
+  return storeRequest({ url: `${base}/purchase-goods/options`, method: 'get' });
+}
+
 export function getFlowStatus(processNo: string): AxiosPromise<{ processNo: string; code: string; label: string; orderNo?: string }> {
   return storeRequest({ url: `${base}/purchase-processes/${encodeURIComponent(processNo)}/status`, method: 'get' });
 }

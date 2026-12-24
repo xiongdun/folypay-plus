@@ -11,7 +11,7 @@
         <section class="order-detail__pickup shop-card">
           <span class="order-detail__pickup-label">{{ t('shop.order.pickupCode') }}</span>
           <span class="order-detail__pickup-code">{{ order.pickupCode }}</span>
-          <span class="order-detail__status" :class="`is-${order.status.toLowerCase()}`">{{ statusText(order.status) }}</span>
+          <span class="order-detail__status" :class="`is-${order.status.toLowerCase()}`">{{ orderStatusLabel(order.status) }}</span>
           <p v-if="order.status === 'UNPAID'" class="order-detail__hint">{{ t('shop.order.payAtStore') }}</p>
         </section>
 
@@ -96,18 +96,19 @@ import type { AppOrder } from '@/shop/api/types';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
 import { orderName } from '@/shop/utils/names';
 import { SHOP_BASE_PATH } from '@/shop/constants';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 /**
  * 订单详情:取货码、自提门店、商品、金额拆分、联系人和发票信息;
  * 商品名称与门店名称随界面语言切换。
  */
 const { t } = useI18n();
+const { orderStatusLabel } = useShopLabels();
 const route = useRoute();
 const router = useRouter();
 
 const order = ref<AppOrder | null>(null);
 
-const statusText = (value: string) => t(`shop.order.${value.toLowerCase()}` as 'shop.order.unpaid');
 const goBack = () => {
   router.push({ path: `${SHOP_BASE_PATH}/orders` });
 };

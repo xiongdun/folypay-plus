@@ -2,7 +2,7 @@
   <section class="store-card">
     <h2>{{ t('storeWorkbench.delivery.title') }}</h2>
     <div v-if="delivery" class="delivery-state" role="status">
-      <el-tag :type="delivery.status === 'SUCCESS' ? 'success' : delivery.status === 'FAILED' ? 'danger' : 'warning'">{{ delivery.status }}</el-tag>
+      <el-tag :type="delivery.status === 'SUCCESS' ? 'success' : delivery.status === 'FAILED' ? 'danger' : 'warning'">{{ codeLabel('deliveryStatus', delivery.status) }}</el-tag>
       <p>{{ t(`storeWorkbench.delivery.${stateMessage}`) }}</p>
       <p class="store-muted">{{ t('storeWorkbench.delivery.requestId') }}: {{ delivery.deliveryRequestId }}</p>
       <p v-if="delivery.evidenceVersion">{{ t('storeWorkbench.delivery.evidenceVersion') }}: {{ delivery.evidenceVersion }}</p>

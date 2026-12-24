@@ -16,6 +16,7 @@ import com.folypay.common.core.utils.ServletUtils;
 import com.folypay.common.core.utils.SpringUtils;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.satoken.utils.LoginHelper;
+import com.folypay.common.satoken.handler.SaTokenExceptionHandler;
 import com.folypay.gateway.config.properties.IgnoreWhiteProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -77,8 +78,8 @@ public class AuthFilter {
             .setError(e -> {
                 HttpServletResponse response = ServletUtils.getResponse();
                 response.setContentType(SaTokenConsts.CONTENT_TYPE_APPLICATION_JSON);
-                if (e instanceof NotLoginException) {
-                    return SaResult.error(e.getMessage()).setCode(HttpStatus.UNAUTHORIZED);
+                if (e instanceof NotLoginException notLoginException) {
+                    return SaResult.error(SaTokenExceptionHandler.notLoginMessage(notLoginException)).setCode(HttpStatus.UNAUTHORIZED);
                 }
                 return SaResult.error("认证失败，无法访问系统资源").setCode(HttpStatus.UNAUTHORIZED);
             });

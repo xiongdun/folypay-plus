@@ -11,6 +11,9 @@ export const SHOP_LANGUAGE_KEY = 'shopLanguage';
 /** 商城定位信息在浏览器中的存储键 */
 export const SHOP_LOCATION_KEY = 'shopLocation';
 
+/** 商城客户会话令牌在浏览器中的存储键(与后台、门店会话分开保存) */
+export const SHOP_TOKEN_KEY = 'folypay.shop.token';
+
 /** 商城支持的界面语言 */
 export type ShopLang = 'es_MX' | 'zh_CN' | 'en_US';
 

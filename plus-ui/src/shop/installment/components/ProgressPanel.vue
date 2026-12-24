@@ -6,9 +6,9 @@
     <dl class="progress-panel__summary">
       <div><dt>{{ t('shop.installment.orderNo') }}</dt><dd>{{ store.journey?.mallOrderNo }}</dd></div>
       <div><dt>{{ t('shop.installment.applicationNo') }}</dt><dd>{{ store.journey?.creditApplyNo || '-' }}</dd></div>
-      <div><dt>{{ t('shop.installment.progress.order') }}</dt><dd>{{ store.journey?.orderStatus || '-' }}</dd></div>
+      <div><dt>{{ t('shop.installment.progress.order') }}</dt><dd>{{ orderStatusLabel(store.journey?.orderStatus) }}</dd></div>
       <div><dt>{{ t('shop.installment.progress.title') }}</dt><dd>{{ disbursementText }}</dd></div>
-      <div v-if="store.journey?.loanRequestId"><dt>loanRequestId</dt><dd>{{ store.journey.loanRequestId }}</dd></div>
+      <div v-if="store.journey?.loanRequestId"><dt>{{ t('shop.installment.labels.progress.loanRequestId') }}</dt><dd>{{ store.journey.loanRequestId }}</dd></div>
     </dl>
 
     <p v-if="notDisbursed" class="progress-panel__pending" role="status">{{ t('shop.installment.progress.notRepaying') }}</p>
@@ -22,7 +22,7 @@
     <div v-if="repaymentVisible" class="progress-panel__schedule">
       <h3>{{ t('shop.installment.progress.repayment') }}</h3>
       <article v-for="item in store.repaymentPlan?.schedules || []" :key="item.period" class="progress-panel__bill">
-        <header><strong>#{{ item.period }}</strong><span>{{ formatDate(item.dueDate) }}</span><b>{{ item.bizStatus }}</b></header>
+        <header><strong>#{{ item.period }}</strong><span>{{ formatDate(item.dueDate) }}</span><b>{{ codeLabel('installmentScheduleStatus', item.bizStatus) }}</b></header>
         <dl>
           <div><dt>{{ t('shop.installment.progress.principal') }}</dt><dd>{{ formatPrice(item.principal) }}</dd></div>
           <div><dt>{{ t('shop.installment.progress.interest') }}</dt><dd>{{ formatPrice(item.interest) }}</dd></div>
@@ -44,8 +44,10 @@ import ContractPanel from './ContractPanel.vue';
 import { useInstallmentStore } from '@/shop/store/installment';
 import { canShowRepayment, isPaymentConfirmed } from '@/shop/installment/presentation';
 import { formatDate, formatPrice } from '@/shop/utils/format';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 const { t } = useI18n();
+const { orderStatusLabel, codeLabel } = useShopLabels();
 const route = useRoute();
 const store = useInstallmentStore();
 const externalPaymentReturn = computed(() => ['payment', 'paymentResult', 'pay', 'code', 'externalReturn'].some(key => route.query[key] !== undefined));

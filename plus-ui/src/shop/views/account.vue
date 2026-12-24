@@ -59,7 +59,7 @@ import ShopLanguageSwitch from '@/shop/components/ShopLanguageSwitch.vue';
 import { getStores, saveMyPreference, shopLogout } from '@/shop/api';
 import type { AppStore } from '@/shop/api/types';
 import { useShopStore } from '@/shop/store/shop';
-import { getToken, removeToken } from '@/utils/auth';
+import { getShopToken, removeShopToken } from '@/shop/utils/auth';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_LOGIN_PATH } from '@/shop/router';
 
@@ -77,9 +77,12 @@ const defaultStoreId = computed({
   get: () => shop.defaultStoreId ?? undefined,
   set: (value: string | number | undefined) => {
     shop.defaultStoreId = value ?? null;
+    if (shop.selectedStore && String(shop.selectedStore.storeId) !== String(value)) {
+      shop.setSelectedStore(null);
+    }
   }
 });
-const isLoggedIn = computed(() => !!getToken());
+const isLoggedIn = computed(() => !!getShopToken());
 
 const goLogin = () => router.push(SHOP_LOGIN_PATH);
 const goOrders = () => router.push({ path: `${SHOP_BASE_PATH}/orders` });
@@ -101,8 +104,9 @@ const handleLogout = async () => {
   } catch {
     // 服务端注销失败时仍清除本机凭证
   }
-  removeToken();
+  removeShopToken();
   shop.defaultStoreId = null;
+  shop.setSelectedStore(null);
   ElMessage.success(t('shop.auth.logout'));
   router.replace(SHOP_BASE_PATH);
 };

@@ -4,11 +4,11 @@
     <div class="shop-container">
       <div class="home__store shop-tap" @click="goStores">
         <el-icon class="home__store-icon"><Location /></el-icon>
-        <template v-if="shop.nearestStore">
+        <template v-if="displayStore">
           <span class="home__store-label">{{ t('shop.common.pickupAt') }}:</span>
-          <span class="home__store-name">{{ shop.nearestStore.name }}</span>
-          <span v-if="shop.nearestStore.distanceKm !== undefined" class="home__store-distance">
-            {{ shop.nearestStore.distanceKm }} {{ t('shop.common.km') }}
+          <span class="home__store-name">{{ displayStore.name }}</span>
+          <span v-if="displayStore.distanceKm !== undefined" class="home__store-distance">
+            {{ displayStore.distanceKm }} {{ t('shop.common.km') }}
           </span>
         </template>
         <template v-else-if="locating">
@@ -111,6 +111,8 @@ const { loadNearest } = useNearestStore();
 const home = ref<AppHome | null>(null);
 const loading = ref(false);
 const locating = ref(false);
+/** 顶部门店:优先显示客户在门店页选定的目标门店 */
+const displayStore = computed(() => shop.selectedStore ?? shop.nearestStore);
 
 const hasContent = computed(() => !!home.value && (home.value.categories.length > 0 || home.value.hotGoods.length > 0));
 

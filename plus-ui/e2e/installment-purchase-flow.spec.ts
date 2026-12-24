@@ -1,0 +1,87 @@
+import { expect, test } from '@playwright/test';
+
+type Wrapper<T> = { code: number; msg: string; data: T };
+const ok = <T>(data: T): Wrapper<T> => ({ code: 200, msg: 'ok', data });
+
+const MP_ORDER = 'MP2136031195010490369';
+
+function listItem(overrides: Record<string, unknown> = {}) {
+  return {
+    mallOrderNo: MP_ORDER,
+    processNo: 'P1',
+    orderStatus: 'PENDING_CREDIT',
+    downPaymentStatus: 'NOT_STARTED',
+    totalAmount: 9499,
+    currency: 'MXN',
+    createTime: '2026-12-24T08:00:00Z',
+    ...overrides
+  };
+}
+
+function creditState() {
+  return {
+    applyNo: 'CA1',
+    latestVersion: 1,
+    latestVersionStatus: 'DRAFT',
+    nextStep: 'SUBMIT'
+  };
+}
+
+async function installApi(page: import('@playwright/test').Page, journey: Record<string, unknown> | null) {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === '/mall/app/installment/list') data = { rows: [listItem()], total: 1 };
+    else if (path === `/mall/app/installment/${MP_ORDER}/journey` && journey) data = journey;
+    else if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) data = creditState();
+    else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'SUBMIT_APPLICATION', allowedActions: [], creditNextStep: 'SUBMIT', orders: [] };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+}
+
+test('我的分期点击员工创建的分期订单进入版本化授信页', async ({ page }) => {
+  await installApi(page, null);
+  await page.goto('/shop/installments');
+  await expect(page.getByRole('heading', { name: '我的分期' })).toBeVisible();
+
+  await page.getByRole('button', { name: new RegExp(MP_ORDER) }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/shop/purchase/P1/credit/${MP_ORDER}$`));
+  await expect(page.getByRole('heading', { name: '分期授信申请' })).toBeVisible();
+  await expect(page.getByText('服务端尚未提供安全继续所需的金额或资源')).toHaveCount(0);
+});
+
+test('旧旅程链接打开流程订单时自动跳转到版本化授信页', async ({ page }) => {
+  await installApi(page, {
+    mallOrderNo: MP_ORDER,
+    processNo: 'P1',
+    orderStatus: 'PENDING_CREDIT',
+    processStatus: 'UNKNOWN',
+    bizStatus: 'UNKNOWN',
+    riskStatus: 'UNKNOWN',
+    kycStatus: 'UNKNOWN',
+    creditAvailability: 'PURCHASE_FLOW',
+    currentStep: 'UNKNOWN',
+    allowedActions: [],
+    requiredVerificationTypes: [],
+    requiredSupplements: [],
+    verifications: [],
+    availablePlans: [],
+    downPaymentStatus: 'NOT_STARTED',
+    version: 1,
+    queriedAt: '2026-12-24T08:00:00Z'
+  });
+  await page.goto(`/shop/installment/${MP_ORDER}/unknown`);
+
+  await expect(page).toHaveURL(new RegExp(`/shop/purchase/P1/credit/${MP_ORDER}$`));
+  await expect(page.getByRole('heading', { name: '分期授信申请' })).toBeVisible();
+  await expect(page.getByText('无法恢复申请')).toHaveCount(0);
+  await expect(page.getByText('服务端尚未提供安全继续所需的金额或资源')).toHaveCount(0);
+});

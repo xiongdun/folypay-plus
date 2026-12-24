@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { AppStore } from '@/shop/api/types';
 import { DEFAULT_SHOP_LANG, SHOP_LANGUAGE_KEY, type ShopLang } from '@/shop/constants';
 import { getCachedLocation, type ShopLocation } from '@/shop/utils/geo';
@@ -12,10 +12,16 @@ export const useShopStore = defineStore('shop', () => {
   const lang = ref<ShopLang>(readStoredLanguage());
   const location = ref<ShopLocation | null>(getCachedLocation());
   const nearestStore = ref<AppStore | null>(null);
+  /** 客户在门店页明确选择的目标门店 */
+  const selectedStore = ref<AppStore | null>(null);
   /** 常用门店(登录客户从账号偏好读取) */
   const defaultStoreId = ref<string | number | null>(null);
   /** 定位是否已尝试过,避免每次进页面都弹授权 */
   const locateAttempted = ref(false);
+  /** 当前目标门店:显式选择优先,其次是账号常用门店,最后是定位得到的最近门店 */
+  const currentStoreId = computed<string | number | null>(
+    () => selectedStore.value?.storeId ?? defaultStoreId.value ?? nearestStore.value?.storeId ?? null
+  );
 
   /** 接口使用的语言参数 */
   const apiLang = (): string => {
@@ -36,7 +42,24 @@ export const useShopStore = defineStore('shop', () => {
     nearestStore.value = store;
   };
 
-  return { lang, apiLang, location, locateAttempted, nearestStore, defaultStoreId, setLanguage, setLocation, setNearestStore };
+  const setSelectedStore = (store: AppStore | null) => {
+    selectedStore.value = store;
+  };
+
+  return {
+    lang,
+    apiLang,
+    location,
+    locateAttempted,
+    nearestStore,
+    selectedStore,
+    defaultStoreId,
+    currentStoreId,
+    setLanguage,
+    setLocation,
+    setNearestStore,
+    setSelectedStore
+  };
 });
 
 function readStoredLanguage(): ShopLang {

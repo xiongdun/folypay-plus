@@ -59,14 +59,20 @@ public class SaTokenExceptionHandler {
         if (StringUtils.equals(request.getServletPath(), messagePath)) {
             return ResponseEntity.status(HttpStatus.HTTP_UNAUTHORIZED).build();
         }
-        String msg = switch (e.getType()) {
+        return ResponseEntity.ok(R.fail(HttpStatus.HTTP_UNAUTHORIZED, notLoginMessage(e)));
+    }
+
+    /**
+     * 将 Sa-Token 未登录异常转换为可展示给用户的提示，禁止把原始异常消息（其中可能含 token）直接返回前端。
+     */
+    public static String notLoginMessage(NotLoginException e) {
+        return switch (e.getType()) {
             case NotLoginException.TOKEN_TIMEOUT,
                  NotLoginException.TOKEN_FREEZE -> "登录已过期，请重新登录";
             case NotLoginException.BE_REPLACED -> "当前账号已在其他设备登录，您已被强制下线";
             case NotLoginException.KICK_OUT -> "账号已被管理员强制下线";
             default -> "登录状态异常，请重新登录";
         };
-        return ResponseEntity.ok(R.fail(HttpStatus.HTTP_UNAUTHORIZED, msg));
     }
 
 }

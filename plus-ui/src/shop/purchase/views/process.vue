@@ -7,8 +7,8 @@
         <section class="shop-card purchase-process__summary">
           <p>{{ t('shop.purchase.processNo') }}: {{ process.processNo }}</p>
           <el-tag>{{ stageLabel(process.currentStage) }}</el-tag>
-          <p v-if="progress">{{ t('shop.purchase.nextAction') }}: {{ progress.nextAction }}</p>
-          <p v-if="process.exceptionCode" role="alert">{{ process.exceptionCode }}</p>
+          <p v-if="progress">{{ t('shop.purchase.nextAction') }}: {{ codeLabel('purchaseNextAction', progress.nextAction) }}</p>
+          <p v-if="process.exceptionCode" role="alert">{{ codeLabel('purchaseException', process.exceptionCode) }}</p>
         </section>
 
         <section v-if="pass" class="shop-card purchase-process__pass">
@@ -24,11 +24,11 @@
         <section v-for="order in orders" :key="order.orderId" class="shop-card purchase-process__order">
           <h2>{{ t('shop.purchase.order') }} {{ order.orderNo }}</h2>
           <p>{{ order.payType === 'FULL' ? t('shop.purchase.full') : t('shop.purchase.installment') }} · {{ formatPrice(Number(order.totalAmount)) }}</p>
-          <p>{{ t('shop.purchase.status') }}: {{ order.status }}</p>
+          <p>{{ t('shop.purchase.status') }}: {{ orderStatusLabel(order.status) }}</p>
 
           <template v-if="order.payType === 'FULL'">
             <div v-for="item in state.collections[order.orderNo] || []" :key="item.collectionId" class="purchase-process__row">
-              <span>{{ item.sourceType === 'OFFLINE' ? t('shop.purchase.offline') : t('shop.purchase.online') }} · {{ item.channel }} · {{ item.status }}</span>
+              <span>{{ item.sourceType === 'OFFLINE' ? t('shop.purchase.offline') : t('shop.purchase.online') }} · {{ codeLabel('purchaseChannel', item.channel) }} · {{ codeLabel('purchaseCollectionStatus', item.status) }}</span>
               <template v-if="item.sourceType === 'OFFLINE' && item.status === 'WAIT_CONFIRM'">
                 <el-button class="shop-tap" type="primary" @click="confirmCollection(order.orderNo, item, true)">{{ t('shop.purchase.confirmReceipt') }}</el-button>
                 <el-button class="shop-tap" @click="confirmCollection(order.orderNo, item, false)">{{ t('shop.purchase.reject') }}</el-button>
@@ -39,21 +39,21 @@
           </template>
 
           <template v-if="order.payType === 'INSTALLMENT' && state.credit[order.orderNo]">
-            <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep || '-'" :closable="false" />
+            <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep ? codeLabel('purchaseCreditNextStep', state.credit[order.orderNo].nextStep) : '-'" :closable="false" />
             <el-button class="shop-tap" type="primary" @click="openCredit(order.orderNo)">
-              继续办理分期授信
+              {{ t('shop.purchase.continueCredit') }}
             </el-button>
           </template>
 
           <div v-for="item in state.deliveries[order.orderNo] || []" :key="item.deliveryId" class="purchase-process__row">
-            <span>{{ t('shop.purchase.delivery') }} · {{ item.recipientName }} · {{ item.status }}</span>
+            <span>{{ t('shop.purchase.delivery') }} · {{ item.recipientName }} · {{ codeLabel('purchaseDeliveryStatus', item.status) }}</span>
             <template v-if="item.status === 'WAIT_CUSTOMER_CONFIRM'">
               <el-button class="shop-tap" type="primary" @click="confirmDelivery(order.orderNo, item, true)">{{ t('shop.purchase.confirmDelivery') }}</el-button>
               <el-button class="shop-tap" @click="confirmDelivery(order.orderNo, item, false)">{{ t('shop.purchase.reject') }}</el-button>
             </template>
           </div>
           <div v-for="item in state.refunds[order.orderNo] || []" :key="item.refundId" class="purchase-process__row">
-            <span>{{ t('shop.purchase.refund') }} · {{ formatPrice(Number(item.amount)) }} · {{ item.status }}</span>
+            <span>{{ t('shop.purchase.refund') }} · {{ formatPrice(Number(item.amount)) }} · {{ codeLabel('purchaseRefundStatus', item.status) }}</span>
             <template v-if="item.status === 'REGISTERED'">
               <el-button class="shop-tap" type="primary" @click="confirmRefund(order.orderNo, item, true)">{{ t('shop.purchase.confirmRefund') }}</el-button>
               <el-button class="shop-tap" @click="confirmRefund(order.orderNo, item, false)">{{ t('shop.purchase.reject') }}</el-button>
@@ -63,7 +63,7 @@
         </section>
 
         <el-button class="shop-tap" plain :loading="loading" @click="load">{{ t('shop.purchase.refresh') }}</el-button>
-        <el-button class="shop-tap" plain @click="openInstallments">我的分期与还款</el-button>
+        <el-button class="shop-tap" plain @click="openInstallments">{{ t('shop.purchase.myInstallments') }}</el-button>
       </template>
     </div>
   </div>
@@ -73,10 +73,12 @@
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { formatPrice } from '@/shop/utils/format';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as api from '../api';
 import type { Collection, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from '../types';
 
 const { t } = useI18n();
+const { orderStatusLabel, codeLabel } = useShopLabels();
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);

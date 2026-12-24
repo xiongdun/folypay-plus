@@ -19,6 +19,14 @@
           <p class="stores__address">{{ nearest.fullAddress }}</p>
           <p class="stores__hours">{{ t('shop.store.hours') }}: {{ nearest.businessHours }}</p>
           <div class="stores__actions">
+            <button
+              type="button"
+              class="stores__action stores__select shop-tap"
+              :class="{ 'is-selected': isSelected(nearest) }"
+              @click="selectStore(nearest)"
+            >
+              {{ isSelected(nearest) ? t('shop.store.selected') : t('shop.store.select') }}
+            </button>
             <a v-if="nearest.phone" class="stores__action shop-tap" :href="`tel:${nearest.phone}`">{{ t('shop.store.call') }}</a>
             <a class="stores__action shop-tap" :href="mapsLink(nearest)" target="_blank" rel="noopener">{{ t('shop.store.navigate') }}</a>
           </div>
@@ -50,6 +58,14 @@
             <p class="stores__address">{{ store.fullAddress }}</p>
             <p class="stores__hours">{{ t('shop.store.hours') }}: {{ store.businessHours }}</p>
             <div class="stores__actions">
+              <button
+                type="button"
+                class="stores__action stores__select shop-tap"
+                :class="{ 'is-selected': isSelected(store) }"
+                @click="selectStore(store)"
+              >
+                {{ isSelected(store) ? t('shop.store.selected') : t('shop.store.select') }}
+              </button>
               <a v-if="store.phone" class="stores__action shop-tap" :href="`tel:${store.phone}`">{{ t('shop.store.call') }}</a>
               <a class="stores__action shop-tap" :href="mapsLink(store)" target="_blank" rel="noopener">{{ t('shop.store.navigate') }}</a>
             </div>
@@ -64,16 +80,23 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { Location } from '@element-plus/icons-vue';
-import { getStores } from '@/shop/api';
+import { ElMessage } from 'element-plus';
+import { getStores, saveMyPreference } from '@/shop/api';
 import type { AppStore } from '@/shop/api/types';
 import { useShopStore } from '@/shop/store/shop';
 import { useNearestStore } from '@/shop/composables/useNearestStore';
+import { getShopToken } from '@/shop/utils/auth';
+import { safeShopRedirect } from '@/shop/installment/routing';
+import { parsePurchaseEntry } from '@/shop/purchase/entry';
 
 /**
  * 门店页:进入时请求浏览器定位,授权后置顶最近门店并按距离列出全部门店;
  * 拒绝授权或定位失败时显示城市和邮编筛选入口,浏览不受影响。
+ * 客户可在任意门店卡片上设为目标门店,从商品页跳转而来时选完返回原商品页。
  */
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const shop = useShopStore();
 const { ensureLocated } = useNearestStore();
 
@@ -86,6 +109,28 @@ const postalCode = ref('');
 const cityOptions = ref<string[]>([]);
 
 const mapsLink = (store: AppStore) => `https://www.google.com/maps?q=${store.latitude},${store.longitude}`;
+
+/** 已选门店只认客户明确选择或账号常用门店，不把定位最近门店当作已选 */
+const selectedStoreId = computed<string | number | null>(() => shop.selectedStore?.storeId ?? shop.defaultStoreId ?? null);
+const isSelected = (store: AppStore) => selectedStoreId.value !== null && String(selectedStoreId.value) === String(store.storeId);
+
+const selectStore = async (store: AppStore) => {
+  shop.setSelectedStore(store);
+  if (getShopToken()) {
+    shop.defaultStoreId = store.storeId;
+    try {
+      await saveMyPreference({ defaultStoreId: store.storeId });
+    } catch {
+      // 偏好保存失败不阻断本次选择和回跳
+    }
+  }
+  ElMessage.success(t('shop.store.selectedMsg', { name: store.name }));
+  const redirect = safeShopRedirect(route.query.redirect, '');
+  if (redirect) {
+    const entry = parsePurchaseEntry(route.query.entry);
+    await router.replace(entry ? { path: redirect, query: { entry } } : redirect);
+  }
+};
 
 const fetchStores = async (params: { latitude?: number; longitude?: number; municipality?: string; postalCode?: string }) => {
   loading.value = true;
@@ -194,9 +239,22 @@ onMounted(async () => {
     padding: 0 16px;
     border-radius: 22px;
     border: 1px solid var(--shop-color-brand);
+    background: transparent;
     color: var(--shop-color-brand);
-    text-decoration: none;
+    font: inherit;
     font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  &__select {
+    background: var(--shop-color-brand);
+    color: #fff;
+
+    &.is-selected {
+      background: transparent;
+      color: var(--shop-color-brand);
+    }
   }
 
   &__manual {

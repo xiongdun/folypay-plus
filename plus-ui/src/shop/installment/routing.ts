@@ -1,3 +1,4 @@
+import type { RouteLocationRaw } from 'vue-router';
 import type { InstallmentJourney, InstallmentStep, RiskDecision, VerificationStatus } from './types';
 
 const RISK_TERMINAL = new Set<RiskDecision>(['PASS', 'REJECT', 'MANUAL', 'SUPPLEMENT', 'TECHNICAL_FAILURE']);
@@ -52,6 +53,30 @@ export function routeStepOf(step: InstallmentStep): string {
 
 export function canonicalInstallmentPath(orderNo: string, step: InstallmentStep): string {
   return `/shop/installment/${encodeURIComponent(orderNo)}/${routeStepOf(step)}`;
+}
+
+export interface InstallmentEntryContext {
+  mallOrderNo: string;
+  processNo?: string | null;
+  orderStatus?: string | null;
+  downPaymentStatus?: string | null;
+}
+
+/** 流程订单首付完成或进入交付及终态后，在流程详情页继续查看和操作 */
+const PURCHASE_POST_CREDIT_STATUSES = new Set(['COMPLETED', 'DISBURSING', 'REPAYING', 'LOAN_REJECTED', 'CANCELLED', 'CREDIT_REJECTED']);
+
+/**
+ * H5 分期入口分流:普通商城订单进入旧旅程;
+ * 流程订单授信或首付未完成时进入版本化授信页,首付完成或后续状态进入销售流程详情页。
+ */
+export function installmentEntryTarget(item: InstallmentEntryContext): RouteLocationRaw {
+  if (!item.processNo) {
+    return { name: 'ShopInstallmentEntry', params: { orderNo: item.mallOrderNo } };
+  }
+  if (item.downPaymentStatus === 'SUCCESS' || PURCHASE_POST_CREDIT_STATUSES.has(item.orderStatus || '')) {
+    return { name: 'ShopPurchaseProcess', params: { processNo: item.processNo } };
+  }
+  return { name: 'ShopPurchaseCredit', params: { processNo: item.processNo, orderNo: item.mallOrderNo } };
 }
 
 export function safeShopRedirect(candidate: unknown, fallback = '/shop'): string {

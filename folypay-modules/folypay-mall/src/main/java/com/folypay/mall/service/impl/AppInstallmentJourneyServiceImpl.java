@@ -58,6 +58,8 @@ import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.mapper.MallInstallmentDraftMapper;
 import com.folypay.mall.mapper.MallInstallmentSubmissionMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.purchase.domain.MallPurchaseProcess;
+import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import com.folypay.mall.service.IAppInstallmentJourneyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -67,6 +69,10 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 客户分期旅程编排实现,仅组合服务端订单与credit事实。
@@ -81,12 +87,14 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
 
     private static final String AVAILABLE = "AVAILABLE";
     private static final String DEGRADED = "DEGRADED";
+    private static final String PURCHASE_FLOW = "PURCHASE_FLOW";
     private static final String UNKNOWN = "UNKNOWN";
 
     private final AppInstallmentOrderAccess orderAccess;
     private final MallInstallmentSubmissionMapper submissionMapper;
     private final MallInstallmentDraftMapper draftMapper;
     private final MallOrderMapper orderMapper;
+    private final MallPurchaseProcessMapper processMapper;
     private final MallCreditService mallCreditService;
     private final MallInstallmentProperties installmentProperties;
 
@@ -97,13 +105,18 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             .eq(MallOrder::getPayType, PayTypeEnum.INSTALLMENT.getCode())
             .orderByDesc(MallOrder::getOrderId)
             .build());
+        Set<Long> processIds = page.getRecords().stream().map(MallOrder::getPurchaseProcessId)
+            .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> processNos = processNos(processIds);
         List<AppInstallmentListItemVo> records = page.getRecords().stream().map(order -> {
             AppInstallmentListItemVo vo = new AppInstallmentListItemVo();
             vo.setMallOrderNo(order.getOrderNo());
+            vo.setProcessNo(order.getPurchaseProcessId() == null ? null : processNos.get(order.getPurchaseProcessId()));
             vo.setCreditApplyNo(order.getCreditApplyNo());
             vo.setLoanRequestId(order.getLoanRequestId());
             vo.setBillNo(order.getBillNo());
             vo.setOrderStatus(order.getStatus());
+            vo.setDownPaymentStatus(order.getDownPaymentStatus());
             vo.setTotalAmount(order.getTotalAmount());
             vo.setDownPayment(order.getDownPayment());
             vo.setInstallmentAmount(order.getInstallmentAmount());
@@ -121,6 +134,11 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
         MallInstallmentSubmission submission = latestSubmission(order);
         AppInstallmentJourneyVo vo = baseProjection(order, submission);
+        if (order.getPurchaseProcessId() != null) {
+            vo.setCreditAvailability(PURCHASE_FLOW);
+            vo.setAllowedActions(List.of());
+            return vo;
+        }
         RemoteCreditJourneyVo credit;
         try {
             credit = mallCreditService.queryInstallmentJourney(order, customerId);
@@ -521,6 +539,12 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
     private AppInstallmentJourneyVo baseProjection(MallOrder order, MallInstallmentSubmission submission) {
         AppInstallmentJourneyVo vo = new AppInstallmentJourneyVo();
         vo.setMallOrderNo(order.getOrderNo());
+        if (order.getPurchaseProcessId() != null) {
+            MallPurchaseProcess process = processMapper.selectById(order.getPurchaseProcessId());
+            if (process != null) {
+                vo.setProcessNo(process.getProcessNo());
+            }
+        }
         vo.setCreditApplyNo(order.getCreditApplyNo());
         vo.setLoanRequestId(order.getLoanRequestId());
         vo.setBillNo(order.getBillNo());
@@ -647,6 +671,17 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         return credit != null && order.getOrderNo().equals(credit.getMallOrderNo())
             && StringUtils.equals(order.getCreditApplyNo(), credit.getCreditApplyNo())
             && (credit.getCustomerId() == null || customerId.equals(credit.getCustomerId()));
+    }
+
+    private Map<Long, String> processNos(Set<Long> processIds) {
+        if (processIds.isEmpty()) {
+            return Map.of();
+        }
+        List<MallPurchaseProcess> processes = processMapper.selectByIds(processIds);
+        if (processes == null) {
+            return Map.of();
+        }
+        return processes.stream().collect(Collectors.toMap(MallPurchaseProcess::getProcessId, MallPurchaseProcess::getProcessNo));
     }
 
     private boolean hasDraftHistory(MallOrder order) {

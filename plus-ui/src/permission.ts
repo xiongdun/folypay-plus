@@ -6,6 +6,7 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
 import { getToken } from '@/utils/auth';
+import { getShopToken } from '@/shop/utils/auth';
 import { isHandledRequestError, isRelogin } from '@/utils/request';
 import { isHttp, isPathMatch } from '@/utils/validate';
 import router from './router';
@@ -58,7 +59,7 @@ router.beforeEach(async (to, from) => {
   if (isShopPath(to.path)) {
     // 商城页面:使用商城语言与独立的登录规则,不加载后台用户信息与后台菜单
     applyShopLanguage();
-    if (to.meta.requiresAuth === true && !getToken()) {
+    if (to.meta.requiresAuth === true && !getShopToken()) {
       NProgress.done();
       return { path: SHOP_LOGIN_PATH, query: { redirect: encodeURIComponent(to.fullPath) } };
     }

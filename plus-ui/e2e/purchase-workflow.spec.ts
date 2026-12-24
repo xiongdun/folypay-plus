@@ -14,13 +14,14 @@ async function expectNoSeriousAccessibilityIssues(page: Page) {
 
 async function shopSession(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('Admin-Token', 'browser-e2e-shop-token');
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
     localStorage.setItem('shopLanguage', 'zh_CN');
   });
 }
 
 async function storeSession(page: Page) {
   await page.addInitScript(() => {
+    localStorage.setItem('folypay.store.language', 'zh_CN');
     localStorage.setItem('folypay.store.token', 'browser-e2e-store-token');
     localStorage.setItem('folypay.store.employee', JSON.stringify({ employeeId: 55, employeeName: 'Ana' }));
     localStorage.setItem('folypay.store.current', JSON.stringify({ storeId: 301, storeName: 'Centro', status: 'ENABLE' }));
@@ -93,13 +94,13 @@ test('H5 375px and desktop: keyboard confirmation, server result persists after 
   expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await button.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('SUCCESS')).toBeVisible();
+  await expect(page.getByText(/SUCCESS|收款成功/)).toBeVisible();
   expect(api.decisions).toHaveLength(1);
   expect(api.decisions[0].confirmed).toBe(true);
   expect(api.decisions[0].requestId).toMatch(/^collect-/);
 
   await page.reload();
-  await expect(page.getByText('SUCCESS')).toBeVisible();
+  await expect(page.getByText(/SUCCESS|收款成功/)).toBeVisible();
   await expect(page.getByRole('button', { name: '确认已收款' })).toHaveCount(0);
   expect(api.decisions).toHaveLength(1);
 
@@ -157,6 +158,12 @@ test('Store workbench reports real error, retries with same request id, and rest
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ processNo: 'P1', code: workflowStatus, label: workflowStatus })) });
       return;
     }
+    if (path.endsWith('/purchase-goods/options')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok([
+        { goodsId: 910000000000005700, goodsCode: 'FOL-SM-A55-256', brand: 'Samsung', nameZh: '三星 Galaxy A55 5G 256GB', price: 12999, stockQuantity: 32 }
+      ])) });
+      return;
+    }
     if (path.endsWith('/visit-passes/verify')) {
       verifyCalls += 1;
       const body = request.postData() || '';
@@ -206,6 +213,12 @@ test('Store workbench reports real error, retries with same request id, and rest
   expect(JSON.parse(verifyBodies[0]).requestId).toBe(JSON.parse(verifyBodies[1]).requestId);
 
   await page.getByRole('button', { name: '创建订单' }).click();
+  await expect(page.locator('.el-message__content', { hasText: '请选择在售商品' })).toBeVisible();
+  expect(orderCalls).toBe(0);
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: '2. 发起订单' }) })
+    .locator('.el-select').first().click();
+  await page.getByRole('option', { name: /三星 Galaxy A55/ }).click();
+  await page.getByRole('button', { name: '创建订单' }).click();
   await expect(page.getByText('订单：O1')).toBeVisible();
   await expect(page.getByRole('button', { name: '创建订单' })).toBeDisabled();
   expect(orderCalls).toBe(1);
@@ -228,7 +241,7 @@ test('Store workbench reports real error, retries with same request id, and rest
   await deliverySection.getByLabel('订单取货码').fill('PICKUP-1');
   await deliverySection.getByLabel('领取人').fill('Ana');
   await deliverySection.getByLabel('IMEI/序列号').fill('IMEI-1, IMEI-2');
-  await deliverySection.getByLabel('证据引用').fill('delivery://store/301/web-1');
+  await deliverySection.getByLabel('凭证引用').fill('delivery://store/301/web-1');
   await deliverySection.getByRole('button', { name: '登记交付，等待客户确认' }).click();
   await expect(page.getByRole('status')).toHaveText('完成');
   expect(deliveryBodies).toHaveLength(1);

@@ -20,10 +20,13 @@ public class AppInstallmentListItemVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String mallOrderNo;
+    /** 关联销售流程编号;非空表示该订单使用流程版本化授信入口 */
+    private String processNo;
     private String creditApplyNo;
     private String loanRequestId;
     private String billNo;
     private String orderStatus;
+    private String downPaymentStatus;
     private BigDecimal totalAmount;
     private BigDecimal downPayment;
     private BigDecimal installmentAmount;

@@ -3,9 +3,9 @@
     <div class="shop-container installment-list__container">
       <h1>{{ t('shop.installment.listTitle') }}</h1>
       <div v-loading="loading" class="installment-list__items">
-        <button v-for="item in rows" :key="item.mallOrderNo" type="button" class="installment-list__item shop-card shop-tap" @click="open(item.mallOrderNo)">
+        <button v-for="item in rows" :key="item.mallOrderNo" type="button" class="installment-list__item shop-card shop-tap" @click="open(item)">
           <span class="installment-list__order">{{ t('shop.installment.orderNo') }}: {{ item.mallOrderNo }}</span>
-          <strong>{{ item.orderStatus }}</strong>
+          <strong>{{ orderStatusLabel(item.orderStatus) }}</strong>
           <span class="shop-price">{{ formatPrice(item.totalAmount) }}</span>
           <small>{{ formatDateTime(item.createTime) }}</small>
         </button>
@@ -25,10 +25,13 @@
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { getMyInstallments } from '@/shop/installment/api';
+import { installmentEntryTarget } from '@/shop/installment/routing';
 import type { InstallmentListItem } from '@/shop/installment/types';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
+import { useShopLabels } from '@/shop/composables/useShopLabels';
 
 const { t } = useI18n();
+const { orderStatusLabel } = useShopLabels();
 const router = useRouter();
 const rows = ref<InstallmentListItem[]>([]);
 const loading = ref(false);
@@ -55,8 +58,8 @@ async function load(target: number) {
   }
 }
 
-function open(orderNo: string) {
-  router.push({ name: 'ShopInstallmentEntry', params: { orderNo } });
+function open(item: InstallmentListItem) {
+  router.push(installmentEntryTarget(item));
 }
 
 onMounted(() => load(1));

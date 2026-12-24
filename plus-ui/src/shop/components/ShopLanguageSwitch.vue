@@ -1,20 +1,22 @@
 <template>
-  <el-select :model-value="shop.lang" class="shop-language" size="small" aria-label="选择语言" popper-class="shop-select-popper" @change="handleChange">
+  <el-select :model-value="shop.lang" class="shop-language" size="small" :aria-label="t('shop.account.language')" popper-class="shop-select-popper" @change="handleChange">
     <el-option v-for="item in options" :key="item.value" :label="item.label" :value="item.value" />
   </el-select>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { useShopStore } from '@/shop/store/shop';
 import { applyShopLanguage } from '@/shop/locale';
 import { DEFAULT_SHOP_LANG, type ShopLang } from '@/shop/constants';
 import { saveMyPreference } from '@/shop/api';
-import { getToken } from '@/utils/auth';
+import { getShopToken } from '@/shop/utils/auth';
 
 /**
  * 商城语言切换:西班牙语、中文、英文。
  * 未登录时只保存在浏览器;登录后随账号保存,换设备登录仍生效。
  */
+const { t } = useI18n();
 const shop = useShopStore();
 const options = [
   { label: 'Español', value: 'es_MX' },
@@ -26,7 +28,7 @@ const handleChange = async (value: ShopLang) => {
   const target = value || DEFAULT_SHOP_LANG;
   shop.setLanguage(target);
   applyShopLanguage();
-  if (getToken()) {
+  if (getShopToken()) {
     try {
       await saveMyPreference({ lang: target });
     } catch {
