@@ -77,7 +77,8 @@ credit:
   payment:
     # 新交易总开关，默认关闭；关闭只阻止新交易，在途原交易查单/通知/对账仍由作业恢复。
     enabled: ${CREDIT_PAYMENT_ENABLED:false}
-    # 首个真实适配器协议待业务确认：cashier 为通用Cashier协议；非生产可显式开启 mock。
+    # 首个真实适配器协议待业务确认：cashier 为通用Cashier协议；非生产可显式开启 mock，
+    # 或通过 sys_config 的 credit.payment.mock.enabled 动态启用 MOCK 路由（不依赖下方渠道启用）。
     provider: ${CREDIT_PAYMENT_PROVIDER:}
     # 原始通知/请求报文 AES 密钥只通过环境变量注入，至少16位，不写入日志和仓库。
     payload-key: ${CREDIT_PAYMENT_PAYLOAD_KEY:}

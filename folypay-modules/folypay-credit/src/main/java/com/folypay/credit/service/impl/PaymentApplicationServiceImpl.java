@@ -9,9 +9,11 @@ import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.config.properties.CreditPaymentProperties;
+import com.folypay.credit.core.payment.MockPaymentChannelGateway;
 import com.folypay.credit.core.payment.PaymentChannelGateway;
 import com.folypay.credit.core.payment.PaymentChannelRequest;
 import com.folypay.credit.core.payment.PaymentChannelResponse;
+import com.folypay.credit.core.payment.PaymentMockSwitch;
 import com.folypay.credit.core.payment.PaymentPrivacy;
 import com.folypay.credit.core.payment.PaymentStateMachine;
 import com.folypay.credit.domain.CreditCustomerBank;
@@ -60,6 +62,7 @@ public class PaymentApplicationServiceImpl implements IPaymentApplicationService
     private final CreditCustomerBankMapper bankMapper;
     private final CreditPaymentProperties properties;
     private final List<PaymentChannelGateway> gateways;
+    private final PaymentMockSwitch paymentMockSwitch;
     private final IPaymentPostingService postingService;
     private final IApproveLogService approveLogService;
     private final MallNotifyService mallNotifyService;
@@ -504,6 +507,10 @@ public class PaymentApplicationServiceImpl implements IPaymentApplicationService
 
     private RouteSelection resolveRoute(String paymentType, String requestedChannel) {
         String wantedChannel = requestedChannel == null ? "" : requestedChannel.trim().toUpperCase(Locale.ROOT);
+        RouteSelection mockRoute = resolveMockRoute(paymentType, wantedChannel);
+        if (mockRoute != null) {
+            return mockRoute;
+        }
         for (CreditPaymentProperties.Channel route : properties.getChannels()) {
             if (route == null || !route.isEnabled()) {
                 continue;
@@ -531,6 +538,35 @@ public class PaymentApplicationServiceImpl implements IPaymentApplicationService
             return new RouteSelection(route, code, provider, gateway);
         }
         throw new ServiceException("支付渠道未配置、未启用或不支持该业务类型");
+    }
+
+    private RouteSelection resolveMockRoute(String paymentType, String wantedChannel) {
+        if (!paymentMockSwitch.enabled()) {
+            return null;
+        }
+        String code = wantedChannel.isEmpty()
+            ? ("DOWN_PAYMENT".equals(paymentType) ? "PAY_PAGE" : "SPEI")
+            : wantedChannel;
+        if (!SetHolder.CHANNELS.contains(code)) {
+            return null;
+        }
+        PaymentChannelGateway mock;
+        try {
+            mock = gateway(MockPaymentChannelGateway.PROVIDER);
+        } catch (ServiceException exception) {
+            throw new ServiceException("支付Mock适配器未启用或当前环境不可用");
+        }
+        if (!mock.supports(code)) {
+            throw new ServiceException("支付Mock渠道不支持该渠道类型");
+        }
+        CreditPaymentProperties.Channel route = new CreditPaymentProperties.Channel();
+        route.setCode(code);
+        route.setProvider(MockPaymentChannelGateway.PROVIDER);
+        route.setMerchantId("MOCK");
+        route.setCountry("MX");
+        route.setEnabled(true);
+        route.setPaymentTypes(List.of(paymentType));
+        return new RouteSelection(route, code, MockPaymentChannelGateway.PROVIDER, mock);
     }
 
     private String resolveSettlementClabe(PaymentCreateBo bo, CreditPaymentProperties.Channel route) {
