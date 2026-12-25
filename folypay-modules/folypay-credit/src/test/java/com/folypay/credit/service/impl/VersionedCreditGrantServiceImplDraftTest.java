@@ -7,6 +7,7 @@ import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
@@ -18,6 +19,7 @@ import com.folypay.credit.config.properties.CreditIdentityProperties;
 import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
+import com.folypay.credit.core.RepayPlanResult;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
 import com.folypay.credit.core.RiskSuggestionValidator;
@@ -25,10 +27,15 @@ import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditApprovedOffer;
 import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditCustomerConsent;
+import com.folypay.credit.domain.CreditInstallmentCommand;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
+import com.folypay.credit.domain.vo.CreditContractVo;
+import com.folypay.credit.domain.vo.CreditCustomerConsentVo;
+import com.folypay.credit.domain.vo.CreditInstallmentCommandVo;
 import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditApplyVersionMapper;
@@ -61,8 +68,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -121,22 +131,34 @@ class VersionedCreditGrantServiceImplDraftTest {
     private LambdaCrudChainWrapper<CreditApprovedOffer, CreditApprovedOffer> offerWrapper;
     @Mock
     private LambdaCrudChainWrapper<CreditLine, CreditLineVo> lineWrapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditContract, CreditContractVo> contractWrapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditCustomerConsent, CreditCustomerConsentVo> consentWrapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditInstallmentCommand, CreditInstallmentCommandVo> commandWrapper;
 
     private VersionedCreditGrantServiceImpl service;
 
     @BeforeEach
     void setUp() {
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+            new org.apache.ibatis.builder.MapperBuilderAssistant(
+                new com.baomidou.mybatisplus.core.MybatisConfiguration(), ""), CreditApprovedOffer.class);
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+            new org.apache.ibatis.builder.MapperBuilderAssistant(
+                new com.baomidou.mybatisplus.core.MybatisConfiguration(), ""), CreditContract.class);
         service = new VersionedCreditGrantServiceImpl(applyMapper, versionMapper, offerMapper, contractMapper,
             lineMapper, productMapper, installmentProductResolver, commandMapper, consentMapper, consentService,
             outboxMapper, paymentOrderMapper, customerInfoService, intakeService, identityService, new CreditIdentityProperties(),
             suggestionValidator, repayPlanEngine, requestFactory, riskService, riskDecisionProvider,
             bizStatusLogService, new JsonMapper());
-        when(versionMapper.lambda()).thenReturn(versionWrapper);
-        when(versionWrapper.eq(any(), any())).thenReturn(versionWrapper);
-        when(versionWrapper.one()).thenReturn(null);
-        when(applyMapper.lambda()).thenReturn(applyWrapper);
-        when(applyWrapper.eq(any(), any())).thenReturn(applyWrapper);
-        when(applyWrapper.one()).thenReturn(null);
+        lenient().when(versionMapper.lambda()).thenReturn(versionWrapper);
+        lenient().when(versionWrapper.eq(any(), any())).thenReturn(versionWrapper);
+        lenient().when(versionWrapper.one()).thenReturn(null);
+        lenient().when(applyMapper.lambda()).thenReturn(applyWrapper);
+        lenient().when(applyWrapper.eq(any(), any())).thenReturn(applyWrapper);
+        lenient().when(applyWrapper.one()).thenReturn(null);
         lenient().when(versionWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(versionWrapper);
         lenient().when(versionWrapper.last(anyString())).thenReturn(versionWrapper);
     }
@@ -364,6 +386,130 @@ class VersionedCreditGrantServiceImplDraftTest {
 
         when(paymentOrderMapper.selectCount(any())).thenReturn(0L);
         assertEquals("DOWN_PAYMENT", service.getGrantState("MP1", 7L).getNextStep());
+    }
+
+    @Test
+    void offeredContractUsesProductExpiryInsteadOfOfferWindow() {
+        CreditApply apply = ownedApply();
+        when(applyMapper.selectById(900L)).thenReturn(apply);
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(71L);
+        version.setVersionNo(2);
+        version.setStatus("FROZEN");
+        when(versionWrapper.one()).thenReturn(version);
+        LocalDateTime productExpire = LocalDateTime.now().plusDays(180);
+        CreditProduct product = new CreditProduct();
+        product.setProductId(500L);
+        product.setRepayMethod("EQUAL_INSTALLMENT");
+        product.setTaxRate(BigDecimal.ZERO);
+        product.setFeeRate(BigDecimal.ZERO);
+        product.setCatRate(BigDecimal.ZERO);
+        product.setExpireDate(productExpire);
+        when(productMapper.selectById(500L)).thenReturn(product);
+        when(suggestionValidator.validate(any(), any(), any(), any(), any(), any(), anyBoolean())).thenReturn(null);
+        RepayPlanResult plan = new RepayPlanResult();
+        plan.setSchedules(List.of());
+        plan.setTotalFee(BigDecimal.ZERO);
+        plan.setTotalTax(BigDecimal.ZERO);
+        plan.setTotalAmount(new BigDecimal("8000"));
+        when(repayPlanEngine.generate(any(), any(), any())).thenReturn(plan);
+        when(contractMapper.lambda()).thenReturn(contractWrapper);
+        when(contractWrapper.eq(any(), any())).thenReturn(contractWrapper);
+        when(contractWrapper.one()).thenReturn(null);
+        RiskResult risk = new RiskResult();
+        risk.setDecisionId(88L);
+        risk.setRequestId("CA900-V2");
+        risk.setProcessStatus("SUCCESS");
+        risk.setRiskResult("PASS");
+        risk.setFinalFlag(true);
+        risk.setSuggestAmount(new BigDecimal("8000"));
+        risk.setRate(new BigDecimal("0.12"));
+
+        service.applyRiskResult(900L, risk);
+
+        ArgumentCaptor<CreditContract> contractCaptor = ArgumentCaptor.forClass(CreditContract.class);
+        verify(contractMapper).insert(contractCaptor.capture());
+        assertEquals(productExpire, contractCaptor.getValue().getExpireDate());
+        ArgumentCaptor<CreditApprovedOffer> offerCaptor = ArgumentCaptor.forClass(CreditApprovedOffer.class);
+        verify(offerMapper).insert(offerCaptor.capture());
+        assertTrue(offerCaptor.getValue().getValidUntil().isBefore(productExpire));
+    }
+
+    @Test
+    void signedContractAndLineUseProductExpiry() {
+        CreditApply apply = ownedApply();
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(71L);
+        version.setVersionNo(2);
+        version.setStatus("CONFIRMED");
+        CreditApprovedOffer offer = signedOffer();
+        offer.setApplyId(900L);
+        offer.setStatus("CONFIRMED");
+        offer.setAcceptedAt(LocalDateTime.now().minusMinutes(1));
+        offer.setVersionId(71L);
+        offer.setVersionNo(2);
+        offer.setOfferVersion(2);
+        CreditContract contract = new CreditContract();
+        contract.setContractId(31L);
+        contract.setApplyId(900L);
+        contract.setCustomerId(100L);
+        contract.setExpireDate(LocalDateTime.now().plusMinutes(10));
+        contract.setProcessStatus("SIGNING");
+        contract.setBizStatus("PENDING");
+        LocalDateTime productExpire = LocalDateTime.now().plusDays(180);
+        CreditProduct product = new CreditProduct();
+        product.setProductId(500L);
+        product.setExpireDate(productExpire);
+        when(applyWrapper.one()).thenReturn(apply);
+        when(offerMapper.selectById(21L)).thenReturn(offer);
+        when(identityService.currentKycStatus(900L)).thenReturn("PASS");
+        when(consentMapper.lambda()).thenReturn(consentWrapper);
+        when(consentWrapper.eq(any(), any())).thenReturn(consentWrapper);
+        when(consentWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class)))
+            .thenReturn(consentWrapper);
+        CreditCustomerConsent consent = new CreditCustomerConsent();
+        consent.setConsentMethod("EXPRESS");
+        consent.setEvidence("EVIDENCE");
+        when(consentWrapper.list()).thenReturn(List.of(consent));
+        when(versionWrapper.one()).thenReturn(version);
+        when(contractMapper.selectById(31L)).thenReturn(contract);
+        when(commandMapper.lambda()).thenReturn(commandWrapper);
+        when(commandWrapper.eq(any(), any())).thenReturn(commandWrapper);
+        when(commandWrapper.one()).thenReturn(null);
+        when(offerMapper.update(isNull(), any())).thenReturn(1);
+        when(contractMapper.update(isNull(), any())).thenReturn(1);
+        when(productMapper.selectById(500L)).thenReturn(product);
+        when(lineMapper.lambda()).thenReturn(lineWrapper);
+        when(lineWrapper.eq(any(), any())).thenReturn(lineWrapper);
+        when(lineWrapper.one()).thenReturn(null);
+
+        service.signOfferContract(signRequest());
+
+        ArgumentCaptor<CreditLine> lineCaptor = ArgumentCaptor.forClass(CreditLine.class);
+        verify(lineMapper).insert(lineCaptor.capture());
+        assertEquals(productExpire, lineCaptor.getValue().getExpireDate());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<CreditContract>>
+            updateCaptor = ArgumentCaptor.forClass(
+                com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper.class);
+        verify(contractMapper).update(isNull(), updateCaptor.capture());
+        assertTrue(updateCaptor.getValue().getParamNameValuePairs().values().contains(productExpire));
+    }
+
+    private RemoteCreditOfferSignBo signRequest() {
+        RemoteCreditOfferSignBo request = new RemoteCreditOfferSignBo();
+        request.setRequestId("SIGN-1");
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(7L);
+        request.setMallOrderNo("MP1");
+        request.setCreditApplyNo("CA900");
+        request.setOfferId(21L);
+        request.setOfferVersion(2);
+        request.setContractId(31L);
+        request.setContractVersion(1);
+        request.setEvidenceResourceRef("oss://evidence/sign");
+        request.setEvidenceSha256("a".repeat(64));
+        return request;
     }
 
     private CreditApprovedOffer signedOffer() {

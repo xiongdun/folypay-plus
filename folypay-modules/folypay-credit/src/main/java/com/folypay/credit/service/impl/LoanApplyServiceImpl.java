@@ -217,6 +217,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         if ("FAIL".equals(actual.getProcessStatus()) || "FAIL".equals(actual.getRiskResult())) {
             apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
             apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
+            apply.setApproveOpinion(StringUtils.substring(summary, 0, 500));
             updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_TECHNICAL_FAILURE", "risk-system", actual.getEventId());
             recordRisk(apply, "LOAN_RISK", "RISK_FAIL", summary);
             return;
@@ -247,7 +248,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
                 return;
             }
             apply.setApprover(StringUtils.blankToDefault(bo.getApprover(), "risk-system"));
-            apply.setApproveOpinion(bo.getApproveOpinion());
+            apply.setApproveOpinion(StringUtils.blankToDefault(bo.getApproveOpinion(), "最终风险通过，进入待放款"));
             apply.setApproveTime(LocalDateTime.now());
             apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
             apply.setBizStatus(LoanBizStatusEnum.TO_DISBURSE.getCode());
@@ -513,7 +514,8 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         } else {
             result.setStatus("ACCEPTED");
             if (ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
-                String reason = apply.getRiskReasonSummary();
+                String reason = StringUtils.blankToDefault(apply.getApproveOpinion(),
+                    apply.getRiskReasonSummary());
                 if (StringUtils.isBlank(reason) || "无".equals(reason)) {
                     reason = "用信处理失败,等待恢复";
                 }

@@ -45,6 +45,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -355,6 +356,26 @@ class MallLoanApplyServiceImplTest {
         assertEquals("ACCEPTED", result.getStatus());
         assertEquals("风控远程调用失败", result.getMessage());
         assertEquals(ProcessStatusEnum.FAIL.getCode(), result.getProcessStatus());
+    }
+
+    @Test
+    void expiredLineValidationReasonExposedToMall() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        CreditLine expiredLine = line();
+        expiredLine.setExpireDate(LocalDateTime.now().minusMinutes(1));
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(lineMapper.selectById(3L)).thenReturn(expiredLine);
+        when(loanContractQuery.one()).thenReturn(null);
+
+        service.applyRiskResult(1L, risk("PASS", true));
+
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), existing.getProcessStatus());
+        assertEquals(LoanBizStatusEnum.APPLYING.getCode(), existing.getBizStatus());
+        assertEquals("额度账户不在有效期内", existing.getApproveOpinion());
+        when(applyQuery.one()).thenReturn(existing);
+        RemoteLoanApplyVo result = service.getLoanApply("MO1", "LRMO1");
+        assertEquals("ACCEPTED", result.getStatus());
+        assertEquals("额度账户不在有效期内", result.getMessage());
     }
 
     @Test

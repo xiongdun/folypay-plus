@@ -624,6 +624,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             throw new ServiceException("合同不存在、归属不符或已生效");
         }
         LocalDateTime now = LocalDateTime.now();
+        CreditProduct product = productMapper.selectById(apply.getProductId());
+        LocalDateTime creditExpireDate = product != null ? product.getExpireDate() : contract.getExpireDate();
         CreditInstallmentCommand command = newCommand(request.getRequestId(), OFFER_SIGN_COMMAND, apply, offer,
             hash, now);
         command.setContractId(request.getContractId());
@@ -658,6 +660,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         int contractUpdated = contractMapper.update(null, Wrappers.<CreditContract>lambdaUpdate()
             .set(CreditContract::getSignDate, now)
             .set(CreditContract::getEffectiveDate, now)
+            .set(CreditContract::getExpireDate, creditExpireDate)
             .set(CreditContract::getProcessStatus, "SIGNED")
             .set(CreditContract::getBizStatus, CreditContractStatusEnum.EFFECTIVE.getCode())
             .eq(CreditContract::getContractId, contract.getContractId())
@@ -679,7 +682,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             line.setFrozenAmount(BigDecimal.ZERO);
             line.setCurrency(offer.getCurrency());
             line.setEffectiveDate(now);
-            line.setExpireDate(offer.getValidUntil());
+            line.setExpireDate(creditExpireDate);
             line.setVersion(0);
             line.setBizStatus(CreditLineStatusEnum.NORMAL.getCode());
             line.setCreateTime(now);
@@ -928,7 +931,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         contract.setCatRate(product.getCatRate());
         contract.setSignDate(null);
         contract.setEffectiveDate(null);
-        contract.setExpireDate(validUntil);
+        contract.setExpireDate(product.getExpireDate());
         contract.setProcessStatus("SIGNING");
         contract.setBizStatus("PENDING");
         if (contract.getContractId() != null && contractMapper.selectById(contract.getContractId()) != null) {
