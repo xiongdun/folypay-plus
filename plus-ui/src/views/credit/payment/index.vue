@@ -501,6 +501,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import modal from '@/plugins/modal';
 import auth from '@/plugins/auth';
@@ -562,13 +563,21 @@ import { formatDateTime, formatPrice } from '@/shop/utils/format';
 const CHANNEL_OPTIONS = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
 const BATCH_STATUS_OPTIONS = ['RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED'];
 const userStore = useUserStore();
+const route = useRoute();
 const requestIds = new IdempotentRequestIds();
 
 const activeTab = ref<'orders' | 'manual' | 'recon'>('orders');
 const monitoring = ref<CreditPaymentMonitoring>();
 const monitoringLoading = ref(false);
 
-const orderQuery = reactive<CreditPaymentOrderQuery>({ pageNum: 1, pageSize: 10, paymentType: undefined, status: undefined, businessNo: '' });
+const routeBusinessNo = typeof route.query.businessNo === 'string' ? route.query.businessNo.trim() : '';
+const orderQuery = reactive<CreditPaymentOrderQuery>({
+  pageNum: 1,
+  pageSize: 10,
+  paymentType: undefined,
+  status: undefined,
+  businessNo: routeBusinessNo
+});
 const orders = ref<CreditPaymentOrderVO[]>([]);
 const orderTotal = ref(0);
 const ordersLoading = ref(false);
@@ -741,8 +750,13 @@ async function handleRecoverOrder(row: CreditPaymentOrderVO) {
   }
   try {
     const response = await recoverPaymentOrder(row.paymentOrderId);
-    replaceOrderRow(response.data);
-    modal.msgSuccess('已按原交易提交查单恢复');
+    const updated = response.data;
+    replaceOrderRow(updated);
+    if (updated?.status === 'SUCCESS' && updated?.localPostingStatus === 'FAILED') {
+      ElMessage.error(`查单确认渠道已成功，但本地入账仍未完成：${updated.postingError || '请查看支付订单详情'}`);
+    } else {
+      modal.msgSuccess('已按原交易提交查单恢复');
+    }
     await Promise.all([loadMonitoring(), loadOrders(), activeTab.value === 'manual' ? loadManualQueue() : Promise.resolve()]);
   } catch {
     ElMessage.error('查单恢复失败');
@@ -773,8 +787,13 @@ async function handleRetryPosting(row: CreditPaymentOrderVO) {
   }
   try {
     const response = await retryPaymentOrderPosting(row.paymentOrderId);
-    replaceOrderRow(response.data);
-    modal.msgSuccess('已提交本地联动重试');
+    const updated = response.data;
+    replaceOrderRow(updated);
+    if (updated?.status === 'SUCCESS' && updated?.localPostingStatus === 'POSTED') {
+      modal.msgSuccess('本地联动已重试并完成入账/核销');
+    } else {
+      ElMessage.error(`本地联动仍未完成：${updated?.postingError || '请查看支付订单详情'}`);
+    }
     await Promise.all([loadMonitoring(), loadOrders(), activeTab.value === 'manual' ? loadManualQueue() : Promise.resolve()]);
   } catch {
     ElMessage.error('重试本地联动失败');

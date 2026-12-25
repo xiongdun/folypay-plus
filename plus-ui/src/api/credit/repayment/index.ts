@@ -35,3 +35,6 @@ export const verifyCreditRepay = (repayApplyId: string | number, data: CreditRep
 
 export const deductCreditRepay = (repayApplyId: string | number, data: CreditRepayCommand): AxiosPromise<Record<string, any>> =>
   request({ url: `${base}/apply/${repayApplyId}/deduct`, method: 'post', data });
+
+export const cancelCreditRepay = (repayApplyId: string | number, data: CreditRepayCommand): AxiosPromise<CreditCommandReceiptVO> =>
+  request({ url: `${base}/apply/${repayApplyId}/cancel`, method: 'post', data });

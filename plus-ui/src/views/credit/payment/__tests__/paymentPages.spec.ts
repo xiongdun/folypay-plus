@@ -166,6 +166,13 @@ describe('支付运营页面静态契约', () => {
     expect(pageSource).not.toMatch(/updatePaymentStatus|setPaymentStatus/);
   });
 
+  it('支付运营支持按路由业务单号筛选并在本地联动失败时展示真实错误', () => {
+    expect(pageSource).toContain('route.query.businessNo');
+    expect(pageSource).toContain('本地联动仍未完成');
+    expect(pageSource).toContain('updated?.postingError');
+    expect(pageSource).toContain('查单确认渠道已成功，但本地入账仍未完成');
+  });
+
   it('页面覆盖差异查看、幂等申请、双人复核、人工核对与审计动作', () => {
     for (const token of [
       'listPaymentOrder', 'listPaymentManualQueue', 'getPaymentOrderMonitoring', 'recoverPaymentOrder',

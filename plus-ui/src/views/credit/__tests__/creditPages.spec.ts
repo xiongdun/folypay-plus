@@ -107,6 +107,17 @@ describe('credit 管理页面静态与交互契约', () => {
     expect(readPage('repayment/index.vue')).toContain('row.postingError');
   });
 
+  it('还款详情支持未扣款申请作废、支付流水原交易恢复与按业务单号跳转查单', () => {
+    const page = readPage('repayment/index.vue');
+    for (const token of [
+      'cancelCreditRepay', '作废申请', 'canCancelApply', 'postingFailureMessage',
+      'retryPaymentOrderPosting', 'recoverPaymentOrder', '重试本地联动', '查单恢复',
+      "query: businessNo ? { businessNo } : {}"
+    ]) {
+      expect(page).toContain(token);
+    }
+  });
+
   it('催收页面明确人工登记不等同供应商发送成功', () => {
     const collection = readPage('collection/detail.vue') + readPage('collection/index.vue');
     expect(collection).toContain('人工登记');

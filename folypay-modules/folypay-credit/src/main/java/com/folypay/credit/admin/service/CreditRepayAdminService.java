@@ -178,6 +178,23 @@ public class CreditRepayAdminService {
         return new LinkedHashMap<>(result);
     }
 
+    /**
+     * 仅作废未形成有效扣款或成功支付交易的申请；不影响还款计划、额度和既有支付交易。
+     */
+    public CreditCommandReceiptVo cancel(Long repayApplyId, CreditAdminCommandBo bo, String actorId) {
+        if (bo.getReason() == null || bo.getReason().isBlank()) {
+            throw new ServiceException("作废原因不能为空");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("expectedVersion", bo.getExpectedVersion());
+        payload.put("reason", bo.getReason());
+        return commandExecutor.execute(bo.getRequestId(), "REPAY_CANCEL", repayApplyId, actorId, payload, () -> {
+            requiredVersion(repayApplyId, bo.getExpectedVersion());
+            repayApplyService.cancel(repayApplyId, actorId, bo.getReason());
+            return state(requiredApply(repayApplyId), "REPAY_CANCEL");
+        });
+    }
+
     private RepayApplyVo requiredApply(Long repayApplyId) {
         RepayApplyVo apply = repayApplyId == null ? null : applyMapper.selectAdminById(repayApplyId);
         if (apply == null) {

@@ -88,6 +88,10 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
         if ("VERIFIED".equals(apply.getBizStatus())) {
             return;
         }
+        if (ProcessStatusEnum.CANCELED.getCode().equals(apply.getProcessStatus())
+            || ProcessStatusEnum.CANCELED.getCode().equals(apply.getBizStatus())) {
+            throw new ServiceException("还款申请已作废,不能继续扣款");
+        }
         if (ProcessStatusEnum.SUCCESS.getCode().equals(apply.getProcessStatus())
             && "TO_VERIFY".equals(apply.getBizStatus())) {
             repaymentPostingService.verify(repayApplyId, null);
@@ -174,6 +178,57 @@ public class RepayApplyServiceImpl extends ServiceImpl<RepayApplyMapper, RepayAp
     @Transactional(rollbackFor = Exception.class)
     public void verify(Long repayApplyId) {
         repaymentPostingService.verify(repayApplyId, null);
+    }
+
+    /**
+     * 仅作废未成功扣款且不存在有效支付交易的申请；已有成功或处理中交易的申请只能走原交易恢复/核销。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancel(Long repayApplyId, String operator, String reason) {
+        RepayApply apply = applyMapper.selectByIdForUpdate(repayApplyId);
+        if (apply == null) {
+            throw new ServiceException("还款申请不存在");
+        }
+        if (ProcessStatusEnum.CANCELED.getCode().equals(apply.getProcessStatus())
+            || ProcessStatusEnum.CANCELED.getCode().equals(apply.getBizStatus())) {
+            return;
+        }
+        if ("VERIFIED".equals(apply.getBizStatus())
+            || ProcessStatusEnum.SUCCESS.getCode().equals(apply.getProcessStatus())) {
+            throw new ServiceException("扣款/核销已成功或已进入核销的申请不能作废");
+        }
+        if (!List.of(ProcessStatusEnum.PENDING.getCode(), ProcessStatusEnum.FAIL.getCode())
+            .contains(apply.getProcessStatus())) {
+            throw new ServiceException("当前扣款流程状态不允许作废");
+        }
+        requireNoSuccessfulOrActivePayment(apply);
+        String fromProcess = apply.getProcessStatus();
+        String fromBiz = apply.getBizStatus();
+        apply.setProcessStatus(ProcessStatusEnum.CANCELED.getCode());
+        apply.setBizStatus(ProcessStatusEnum.CANCELED.getCode());
+        applyMapper.updateById(apply);
+        bizStatusLogService.recordTransition("REPAY", apply.getRepayApplyId(), apply.getApplyNo(),
+            fromProcess, apply.getProcessStatus(), fromBiz, apply.getBizStatus(),
+            "REPAY_CANCEL", operator, null, null);
+        if (StringUtils.isNotBlank(reason)) {
+            bizStatusLogService.record("REPAY", apply.getRepayApplyId(), apply.getApplyNo(), "biz_status",
+                fromBiz, apply.getBizStatus(), reason, operator);
+        }
+    }
+
+    private void requireNoSuccessfulOrActivePayment(RepayApply apply) {
+        for (int attempt = 1; attempt <= 100; attempt++) {
+            String requestNo = attempt == 1 ? apply.getApplyNo() : apply.getApplyNo() + ":R" + attempt;
+            CreditPaymentOrderVo payment = paymentApplicationService.getByBusinessRequest("REPAYMENT", requestNo);
+            if (payment == null) {
+                return;
+            }
+            if (!List.of("FAILED", "EXPIRED").contains(payment.getStatus())) {
+                throw new ServiceException("申请存在处理中或已成功支付交易,不能作废;请按原支付交易恢复或核销");
+            }
+        }
+        throw new ServiceException("还款支付重试记录过多,需人工核对后处理");
     }
 
     private void syncReference(Long repayApplyId) {
