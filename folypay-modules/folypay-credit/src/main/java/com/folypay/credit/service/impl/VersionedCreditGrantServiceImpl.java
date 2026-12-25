@@ -747,7 +747,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             apply.setBizStatus(GrantBizStatusEnum.REJECTED.getCode());
             apply.setApprover("risk-system");
             apply.setApproveTime(LocalDateTime.now());
-            apply.setApproveOpinion(reason(result));
+            apply.setApproveOpinion(StringUtils.substring(reason(result), 0, 500));
             applyMapper.updateById(apply);
             record(apply, ProcessStatusEnum.PROCESSING.getCode(), ProcessStatusEnum.SUCCESS.getCode(),
                 GrantBizStatusEnum.APPLYING.getCode(), GrantBizStatusEnum.REJECTED.getCode(),

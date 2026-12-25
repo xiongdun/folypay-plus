@@ -169,7 +169,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
                 result = riskService.evaluate(requestFactory.loanSnapshot(apply));
             }
         } catch (RuntimeException exception) {
-            result = RiskResult.technicalFailure(apply.getApplyNo(), exception.getMessage());
+            result = RiskResult.technicalFailure(apply.getApplyNo(), PaymentPrivacy.errorMessage(exception));
         }
         routeRiskResult(apply, bo, result);
     }
@@ -224,7 +224,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             apply.setBizStatus(LoanBizStatusEnum.REJECTED.getCode());
             apply.setApprover("risk-system");
             apply.setApproveTime(LocalDateTime.now());
-            apply.setApproveOpinion(summary);
+            apply.setApproveOpinion(StringUtils.substring(summary, 0, 500));
             updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_FINAL_REJECT", "risk-system", actual.getEventId());
             recordRisk(apply, "LOAN_RISK", "REJECT", summary);
             if (isMallApply(apply)) {
@@ -619,7 +619,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         String fromBiz = apply.getBizStatus();
         apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
-        apply.setApproveOpinion(error);
+        apply.setApproveOpinion(StringUtils.substring(error, 0, 500));
         updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_ROUTE_BLOCK", "risk-system", eventId);
         recordRisk(apply, "LOAN_RISK", "RISK_FAIL", error);
     }

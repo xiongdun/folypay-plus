@@ -20,6 +20,9 @@ export const purchaseEs = {
       IDENTITY: 'Verificación de identidad', SUBMIT: 'Completa y envía la solicitud', RISK: 'Esperando evaluación de riesgo', CONFIRM: 'Confirma la oferta de crédito', SIGN: 'Firma el contrato',
       DOWNLOAD_CONTRACT: 'Descargar el contrato', DOWN_PAYMENT: 'Pagar el enganche', DELIVERY: 'Esperando entrega en sucursal', OFFER_UNAVAILABLE: 'Oferta no disponible', REJECTED: 'Rechazado', UNKNOWN: 'Resultado desconocido'
     },
+    loanStatus: {
+      DISBURSING: 'Esperando el resultado del desembolso', REPAYING: 'Desembolso completado, en pagos', COMPLETED: 'Desembolsado y liquidado', LOAN_REJECTED: 'Desembolso rechazado, excepción pendiente de revisión'
+    },
     exception: { DELIVERED_LOAN_REJECTED: 'Entregado pero uso de crédito rechazado', DUPLICATE_COLLECTION_SUCCESS: 'Se detectó un cobro exitoso duplicado' },
     riskResult: { PASS: 'Aprobado', REJECT: 'Rechazado', MANUAL: 'Revisión manual', SUPPLEMENT: 'Documentos adicionales', PROCESSING: 'En evaluación', TECHNICAL_FAILURE: 'Error técnico en la evaluación' },
     versionStatus: { DRAFT: 'Borrador', FROZEN: 'Congelada', OFFERED: 'Oferta disponible', CONFIRMED: 'Oferta confirmada', SIGNED: 'Firmada', REJECTED: 'Rechazada', BLOCKED: 'Bloqueada', SUPERSEDED: 'Reemplazada' }
@@ -131,7 +134,7 @@ export const purchaseEs = {
   order: 'Pedido', full: 'Pago completo', installment: 'Pago a plazos', status: 'Estado',
   offline: 'En sucursal', online: 'En línea', confirmReceipt: 'Confirmar cobro', reject: 'Rechazar',
   refreshStatus: 'Actualizar estado', payOnline: 'Pagar en línea',
-  creditStep: 'Siguiente paso de financiamiento', confirmOffer: 'Confirmar oferta', fillProfile: 'Completar solicitud',
+  creditStep: 'Siguiente paso de financiamiento', loanStep: 'Progreso del desembolso', confirmOffer: 'Confirmar oferta', fillProfile: 'Completar solicitud',
   payDownPayment: 'Pagar enganche', delivery: 'Entrega', confirmDelivery: 'Confirmar recepción',
   refund: 'Reembolso', confirmRefund: 'Confirmar reembolso', refresh: 'Actualizar',
   loadFailed: 'No se pudo cargar el proceso', operationFailed: 'No se pudo completar la acción',
@@ -162,6 +165,9 @@ export const purchaseEn = {
     creditNextStep: {
       IDENTITY: 'Identity verification', SUBMIT: 'Complete and submit the application', RISK: 'Awaiting risk assessment', CONFIRM: 'Confirm credit offer', SIGN: 'Sign the contract',
       DOWNLOAD_CONTRACT: 'Download the contract', DOWN_PAYMENT: 'Pay the down payment', DELIVERY: 'Waiting for store delivery', OFFER_UNAVAILABLE: 'Offer unavailable', REJECTED: 'Rejected', UNKNOWN: 'Result unknown'
+    },
+    loanStatus: {
+      DISBURSING: 'Waiting for the disbursement result', REPAYING: 'Disbursed, in repayment', COMPLETED: 'Disbursed and fully repaid', LOAN_REJECTED: 'Disbursement rejected, exception requires review'
     },
     exception: { DELIVERED_LOAN_REJECTED: 'Delivered but credit utilization rejected', DUPLICATE_COLLECTION_SUCCESS: 'Duplicate successful collection detected' },
     riskResult: { PASS: 'Approved', REJECT: 'Rejected', MANUAL: 'Manual review', SUPPLEMENT: 'More documents required', PROCESSING: 'Assessing', TECHNICAL_FAILURE: 'Assessment technical failure' },
@@ -274,7 +280,7 @@ export const purchaseEn = {
   order: 'Order', full: 'Full payment', installment: 'Installments', status: 'Status',
   offline: 'In store', online: 'Online', confirmReceipt: 'Confirm receipt of payment', reject: 'Reject',
   refreshStatus: 'Refresh status', payOnline: 'Pay online',
-  creditStep: 'Next financing step', confirmOffer: 'Confirm offer', fillProfile: 'Complete application',
+  creditStep: 'Next financing step', loanStep: 'Disbursement progress', confirmOffer: 'Confirm offer', fillProfile: 'Complete application',
   payDownPayment: 'Pay down payment', delivery: 'Delivery', confirmDelivery: 'Confirm receipt',
   refund: 'Refund', confirmRefund: 'Confirm refund', refresh: 'Refresh',
   loadFailed: 'Could not load this process', operationFailed: 'Could not complete this action',
@@ -305,6 +311,9 @@ export const purchaseZh = {
     creditNextStep: {
       IDENTITY: '身份验证', SUBMIT: '填写并提交资料', RISK: '等待风险评估', CONFIRM: '确认授信方案', SIGN: '签署合同',
       DOWNLOAD_CONTRACT: '下载合同', DOWN_PAYMENT: '支付首付', DELIVERY: '等待门店交付', OFFER_UNAVAILABLE: '方案不可用', REJECTED: '已拒绝', UNKNOWN: '结果未知'
+    },
+    loanStatus: {
+      DISBURSING: '等待放款结果', REPAYING: '放款成功，进入还款中', COMPLETED: '已放款并结清', LOAN_REJECTED: '放款被拒，异常待处理'
     },
     exception: { DELIVERED_LOAN_REJECTED: '已交付但用信被拒', DUPLICATE_COLLECTION_SUCCESS: '检测到重复成功收款' },
     riskResult: { PASS: '评估通过', REJECT: '评估拒绝', MANUAL: '人工复审', SUPPLEMENT: '需要补充资料', PROCESSING: '评估中', TECHNICAL_FAILURE: '评估异常' },
@@ -417,7 +426,7 @@ export const purchaseZh = {
   order: '订单', full: '全款', installment: '分期', status: '状态',
   offline: '线下', online: '线上', confirmReceipt: '确认已收款', reject: '拒绝',
   refreshStatus: '刷新状态', payOnline: '线上支付',
-  creditStep: '下一步授信操作', confirmOffer: '确认核准方案', fillProfile: '填写授信资料',
+  creditStep: '下一步授信操作', loanStep: '放款进度', confirmOffer: '确认核准方案', fillProfile: '填写授信资料',
   payDownPayment: '支付首付', delivery: '交付', confirmDelivery: '确认收到商品',
   refund: '退款', confirmRefund: '确认收到退款', refresh: '刷新',
   loadFailed: '流程加载失败', operationFailed: '操作失败',

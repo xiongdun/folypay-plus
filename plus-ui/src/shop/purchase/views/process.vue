@@ -39,7 +39,10 @@
           </template>
 
           <template v-if="order.payType === 'INSTALLMENT'">
-            <template v-if="state.credit[order.orderNo]">
+            <template v-if="isPostDelivery(order)">
+              <el-alert :title="t('shop.purchase.loanStep')" :description="codeLabel('purchaseLoanStatus', order.status)" :closable="false" />
+            </template>
+            <template v-else-if="state.credit[order.orderNo]">
               <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep ? codeLabel('purchaseCreditNextStep', state.credit[order.orderNo].nextStep) : '-'" :closable="false" />
               <el-button class="shop-tap" type="primary" @click="openCredit(order.orderNo)">
                 {{ t('shop.purchase.continueCredit') }}
@@ -99,6 +102,8 @@ const state = reactive<{
 const stageLabel = (stage: string) => t(`shop.purchase.stage.${stage}`);
 const formatDateTime = (value: string) => new Date(value).toLocaleString();
 const hasSuccess = (orderNo: string) => (state.collections[orderNo] || []).some(item => item.status === 'SUCCESS');
+const isPostDelivery = (order: PurchaseOrder) =>
+  ['DISBURSING', 'LOAN_REJECTED', 'REPAYING', 'COMPLETED'].includes(order.status);
 
 async function load() {
   loading.value = true;

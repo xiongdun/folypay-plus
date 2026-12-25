@@ -2,6 +2,7 @@ package com.folypay.credit.service.impl;
 
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
+import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.domain.ApproveLog;
 import com.folypay.credit.domain.vo.ApproveLogVo;
@@ -60,7 +61,7 @@ public class ApproveLogServiceImpl extends ServiceImpl<ApproveLogMapper, Approve
         log.setNode(node);
         log.setApprover(approver);
         log.setAction(action);
-        log.setOpinion(opinion);
+        log.setOpinion(StringUtils.substring(opinion, 0, 500));
         log.setRiskDecisionId(riskDecisionId);
         return log;
     }

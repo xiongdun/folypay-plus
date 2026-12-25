@@ -140,7 +140,8 @@
       <template v-else-if="step === 'DELIVERY'">
         <section class="shop-card">
           <h2>{{ t('shop.purchase.credit.paymentSuccess') }}</h2>
-          <p>{{ t('shop.purchase.labels.creditNextStep.DELIVERY') }}</p>
+          <p>{{ deliveryProgressText }}</p>
+          <el-button class="shop-tap" :loading="loading" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
           <el-button class="shop-tap" type="primary" @click="backToProcess">{{ t('shop.purchase.credit.back') }}</el-button>
         </section>
       </template>
@@ -189,6 +190,7 @@ const orderNo = route.params.orderNo as string;
 const app = reactive<any>(createEmptyApplication('es'));
 const consent = ref(false);
 const state = ref<CreditGrantState | null>(null);
+const progress = ref<{ nextAction?: string } | null>(null);
 const loading = ref(false);
 const saving = ref(false);
 const submitting = ref(false);
@@ -207,6 +209,13 @@ const evidence = reactive<Record<string, { ref: string; sha: string }>>({
 });
 const identityStatus = reactive<Record<string, string>>({});
 const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
+const deliveryProgressText = computed(() => {
+  const action = progress.value?.nextAction;
+  if (action === 'WAIT_LOAN_RESULT') return codeLabel('purchaseLoanStatus', 'DISBURSING');
+  if (action === 'EXCEPTION_REVIEW') return codeLabel('purchaseLoanStatus', 'LOAN_REJECTED');
+  if (action === 'COMPLETED') return codeLabel('purchaseLoanStatus', 'REPAYING');
+  return codeLabel('purchaseCreditNextStep', 'DELIVERY');
+});
 const step = computed(() => {
   if (!state.value) return 'WAIT';
   if (!state.value.latestVersion) return 'WAIT';
@@ -228,6 +237,7 @@ async function load(options: { restoreDraft?: boolean } = {}) {
     const credit = (await purchaseApi.getCreditGrantState(orderNo)).data;
     state.value = credit || null;
     const p = (await purchaseApi.getPurchaseProgress(processNo)).data;
+    progress.value = p || null;
     if (state.value && p?.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
     if (options.restoreDraft && state.value?.latestVersionStatus === 'DRAFT' && state.value.latestVersion) {
       const draft = (await purchaseApi.getCreditDraft(orderNo)).data;

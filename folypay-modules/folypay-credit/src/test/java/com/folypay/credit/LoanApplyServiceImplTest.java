@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -256,6 +257,40 @@ class LoanApplyServiceImplTest {
         assertEquals(ProcessStatusEnum.FAIL.getCode(), apply.getProcessStatus());
         verify(lineService, never()).occupy(any(), any(), any(), any(), any());
         verify(loanContractMapper, never()).insert(any(LoanContract.class));
+    }
+
+    @Test
+    void testApproveTechnicalFailureTruncatesLongRemoteMessage() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenThrow(new ServiceException("x".repeat(900)));
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        ArgumentCaptor<String> opinion = ArgumentCaptor.forClass(String.class);
+        verify(approveLogService).recordRisk(eq("LOAN"), eq(1L), eq("LA001"), eq("LOAN_RISK"),
+            any(), eq("RISK_FAIL"), opinion.capture(), any());
+        assertTrue(opinion.getValue().length() <= 500);
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), apply.getProcessStatus());
+    }
+
+    @Test
+    void testApproveRejectTruncatesApproveOpinionToColumnLength() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        RiskResult result = riskResult("REJECT", true);
+        result.setReasons(List.of("R".repeat(800)));
+        stubRiskEvaluation(result);
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.REJECTED.getCode(), apply.getBizStatus());
+        assertEquals(500, apply.getApproveOpinion().length());
     }
 
     @Test

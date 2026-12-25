@@ -59,6 +59,10 @@ export const SHOP_LABEL_GROUPS = {
     prefix: 'shop.purchase.labels.creditNextStep',
     codes: ['IDENTITY', 'SUBMIT', 'RISK', 'CONFIRM', 'SIGN', 'DOWNLOAD_CONTRACT', 'DOWN_PAYMENT', 'DELIVERY', 'OFFER_UNAVAILABLE', 'REJECTED', 'UNKNOWN']
   },
+  purchaseLoanStatus: {
+    prefix: 'shop.purchase.labels.loanStatus',
+    codes: ['DISBURSING', 'REPAYING', 'COMPLETED', 'LOAN_REJECTED']
+  },
   purchaseException: {
     prefix: 'shop.purchase.labels.exception',
     codes: ['DELIVERED_LOAN_REJECTED', 'DUPLICATE_COLLECTION_SUCCESS']

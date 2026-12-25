@@ -325,7 +325,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             apply.setBizStatus(GrantBizStatusEnum.REJECTED.getCode());
             apply.setApproveTime(LocalDateTime.now());
             apply.setApprover("risk-system");
-            apply.setApproveOpinion(summary);
+            apply.setApproveOpinion(StringUtils.substring(summary, 0, 500));
             updateApply(apply, fromProcess, fromBiz, "RISK_FINAL_REJECT", "risk-system", actual.getEventId());
             recordRisk(apply, "RISK", "REJECT", summary);
             mallNotifyService.notifyCreditResult(apply, null, "REJECTED", summary);
@@ -442,7 +442,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         String fromBiz = apply.getBizStatus();
         apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-        apply.setApproveOpinion(error);
+        apply.setApproveOpinion(StringUtils.substring(error, 0, 500));
         if (bo != null) {
             apply.setApprover(bo.getApprover());
         }

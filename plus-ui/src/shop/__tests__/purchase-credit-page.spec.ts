@@ -115,6 +115,20 @@ describe('versioned purchase credit H5 page', () => {
     expect(panel).toContain(':disabled="!canConfirm || confirming"');
   });
 
+  it('shows disbursement and repayment progress instead of stale delivery prompt after delivery confirmation', () => {
+    const process = readFileSync(new URL('../purchase/views/process.vue', import.meta.url), 'utf8');
+    const parsed = parse(process, { filename: 'process.vue' });
+    expect(parsed.errors).toEqual([]);
+    expect(() => compileScript(parsed.descriptor, { id: 'purchase-process' })).not.toThrow();
+    const template = compileTemplate({ source: parsed.descriptor.template!.content, filename: 'process.vue', id: 'purchase-process' });
+    expect(template.errors).toEqual([]);
+    expect(process).toContain('isPostDelivery(order)');
+    expect(process).toContain("codeLabel('purchaseLoanStatus', order.status)");
+    expect(process).toContain("['DISBURSING', 'LOAN_REJECTED', 'REPAYING', 'COMPLETED']");
+    expect(source).toContain('deliveryProgressText');
+    expect(source).toContain("codeLabel('purchaseLoanStatus', 'DISBURSING')");
+  });
+
   it('covers rejection, manual review, supplement, technical failure and unavailable offer results', () => {
     const panel = readFileSync(new URL('../purchase/components/CreditResultPanel.vue', import.meta.url), 'utf8');
     for (const token of ['MANUAL', 'SUPPLEMENT', 'REJECTED', 'TECHNICAL_FAILURE', 'BLOCKED', 'OFFER_UNAVAILABLE',
