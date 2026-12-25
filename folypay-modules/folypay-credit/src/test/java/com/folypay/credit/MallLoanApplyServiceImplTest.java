@@ -325,6 +325,7 @@ class MallLoanApplyServiceImplTest {
         when(lineMapper.selectById(3L)).thenReturn(line());
         when(productMapper.selectById(22L)).thenReturn(product());
         when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.getDecision("LOAN", "LA1")).thenReturn(null);
         when(riskService.evaluate(any())).thenReturn(risk("PASS", true));
         when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
         CreditPaymentOrderVo created = new CreditPaymentOrderVo();
@@ -336,9 +337,40 @@ class MallLoanApplyServiceImplTest {
 
         assertEquals("ACCEPTED", result.getStatus());
         verify(riskService).evaluate(any());
-        verify(riskService, never()).getDecision(any(), any());
+        verify(riskService).getDecision("LOAN", "LA1");
         verify(paymentApplicationService).create(any());
         verify(applyMapper, never()).insert(any(LoanApply.class));
+    }
+
+    @Test
+    void retryReusesFinalRiskDecisionAfterBusinessDataRepair() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        existing.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
+        existing.setRiskDecisionId(88L);
+        existing.setRiskProcessStatus("SUCCESS");
+        existing.setRiskResult("PASS");
+        existing.setRiskFinalFlag("Y");
+        existing.setRiskReasonSummary("L001");
+        existing.setApproveOpinion("额度账户不在有效期内");
+        when(applyQuery.one()).thenReturn(existing);
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(creditContractMapper.selectById(33L)).thenReturn(contract());
+        when(lineMapper.selectById(3L)).thenReturn(line());
+        when(productMapper.selectById(22L)).thenReturn(product());
+        when(riskService.getDecision("LOAN", "LA1")).thenReturn(risk("PASS", true));
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
+        CreditPaymentOrderVo created = new CreditPaymentOrderVo();
+        created.setPaymentOrderId(99L);
+        created.setStatus("PROCESSING");
+        when(paymentApplicationService.create(any())).thenReturn(created);
+
+        RemoteLoanApplyVo result = service.applyLoan(request());
+
+        assertEquals("ACCEPTED", result.getStatus());
+        verify(riskService).getDecision("LOAN", "LA1");
+        verify(riskService, never()).evaluate(any());
+        verify(requestFactory, never()).loanSnapshot(any());
+        verify(paymentApplicationService).create(any());
     }
 
     @Test

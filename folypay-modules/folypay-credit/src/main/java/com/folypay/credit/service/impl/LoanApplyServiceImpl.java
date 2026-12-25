@@ -167,8 +167,12 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         flowChainExecutor.execute(CreditFlowChainExecutor.LOAN_CHAIN, flowContext);
         RiskResult result;
         try {
-            if (!reEvaluateRisk && (apply.getRiskDecisionId() != null
-                || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus()))) {
+            if (reEvaluateRisk) {
+                RiskResult existing = riskService.getDecision("LOAN", apply.getApplyNo());
+                result = isFinalRiskDecision(existing) ? existing
+                    : riskService.evaluate(requestFactory.loanSnapshot(apply));
+            } else if (apply.getRiskDecisionId() != null
+                || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
                 result = riskService.getDecision("LOAN", apply.getApplyNo());
             } else {
                 result = riskService.evaluate(requestFactory.loanSnapshot(apply));
@@ -659,8 +663,16 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         }
     }
 
+    private boolean isFinalRiskDecision(RiskResult result) {
+        return result != null && result.getDecisionId() != null
+            && ProcessStatusEnum.SUCCESS.getCode().equals(result.getProcessStatus())
+            && Boolean.TRUE.equals(result.getFinalFlag())
+            && ("PASS".equals(result.getRiskResult()) || "REJECT".equals(result.getRiskResult()));
+    }
+
     private boolean isDuplicate(LoanApply apply, RiskResult result, String summary) {
-        return apply.getRiskProcessStatus() != null
+        return !ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())
+            && apply.getRiskProcessStatus() != null
             && Objects.equals(apply.getRiskDecisionId(), result.getDecisionId())
             && Objects.equals(apply.getRiskProcessStatus(), result.getProcessStatus())
             && Objects.equals(apply.getRiskResult(), result.getRiskResult())
