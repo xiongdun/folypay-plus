@@ -55,6 +55,12 @@ export function isPaymentFinalSuccess(payment?: Pick<InstallmentPayment, 'status
   return payment?.status === 'SUCCESS' && payment?.finalFlag === 'Y';
 }
 
+/** 渠道最终成功但本地入账尚未完成，需要按原支付单重试本地联动。 */
+export function needsPaymentPostingRetry(payment?: Pick<InstallmentPayment, 'status' | 'finalFlag' | 'localPostingStatus'>): boolean {
+  return isPaymentFinalSuccess(payment) && !!payment?.localPostingStatus
+    && !['POSTED', 'SUCCESS'].includes(payment.localPostingStatus);
+}
+
 /** 只对真实中间态轮询；CREATED、终态与未确认成功都不自动轮询。 */
 export function isPaymentPolling(status?: string): boolean {
   return ['WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'].includes(status || '');

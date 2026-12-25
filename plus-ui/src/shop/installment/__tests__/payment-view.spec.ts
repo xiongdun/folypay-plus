@@ -11,6 +11,7 @@ import {
   isPaymentPostingComplete,
   isPaymentRecoverable,
   isPeriodPayable,
+  needsPaymentPostingRetry,
   payableOutstanding,
   paymentViewState,
   safeControlledUrl
@@ -85,6 +86,16 @@ describe('客户支付状态以服务端最终确认为准', () => {
     expect(isPeriodPayable({ remainAmount: 500, bizStatus: 'SETTLED' })).toBe(false);
   });
 
+  it('渠道最终成功但本地入账未完成的支付可触发重试入账', () => {
+    const pendingPosting = makePayment({ status: 'SUCCESS', finalFlag: 'Y', localPostingStatus: 'FAILED' });
+    expect(needsPaymentPostingRetry(pendingPosting)).toBe(true);
+    expect(needsPaymentPostingRetry({ ...pendingPosting, localPostingStatus: 'PENDING' })).toBe(true);
+    expect(needsPaymentPostingRetry({ ...pendingPosting, localPostingStatus: 'POSTED' })).toBe(false);
+    expect(needsPaymentPostingRetry({ ...pendingPosting, localPostingStatus: 'SUCCESS' })).toBe(false);
+    expect(needsPaymentPostingRetry({ ...pendingPosting, finalFlag: 'N' })).toBe(false);
+    expect(needsPaymentPostingRetry({ ...pendingPosting, localPostingStatus: undefined })).toBe(false);
+  });
+
   it('提前还款展示金额只汇总服务端仍可还期次并按分取整', () => {
     expect(payableOutstanding()).toBe(0);
     expect(payableOutstanding([])).toBe(0);
@@ -101,7 +112,9 @@ describe('客户支付状态以服务端最终确认为准', () => {
     for (const token of [
       'payment.earlyRepayment', 'payment.earlyRepaymentTitle', 'payment.earlyRepaymentConfirm',
       'payment.earlyRepaymentConfirmAction', 'ElMessageBox.confirm', 'canEarlyRepayment',
-      'payableOutstanding', 'hasUnsettledRepaymentPayment', 'shop-confirm-box', 'earlySettlement: true'
+      'payableOutstanding', 'hasUnsettledRepaymentPayment', 'shop-confirm-box', 'earlySettlement: true',
+      'needsPaymentPostingRetry', 'payment.retryPosting', 'earlyRepaymentDisabledHint',
+      'earlyRepaymentSettled', 'earlyRepaymentPendingPayment', 'earlyRepaymentNoOutstanding'
     ]) {
       expect(paymentPanel).toContain(token);
     }

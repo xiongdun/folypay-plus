@@ -1,6 +1,8 @@
 package com.folypay.credit.domain.vo;
 
 import com.folypay.common.mybatis.core.domain.BaseEntity;
+import com.folypay.credit.domain.CreditPaymentEvent;
+import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -9,6 +11,7 @@ import java.time.LocalDateTime;
 /** 支付通知脱敏投影，不返回原始或加密报文。 */
 @Data
 @EqualsAndHashCode(callSuper = true)
+@AutoMapper(target = CreditPaymentEvent.class)
 public class CreditPaymentEventVo extends BaseEntity {
     private Long eventPk;
     private String eventId;

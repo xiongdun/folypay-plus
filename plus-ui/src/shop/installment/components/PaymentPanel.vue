@@ -114,6 +114,15 @@
           >
             {{ t('shop.installment.payment.query') }}
           </el-button>
+          <el-button
+            v-if="needsPaymentPostingRetry(payment)"
+            class="shop-tap"
+            plain
+            :loading="store.paymentActing"
+            @click="recoverPayment(payment)"
+          >
+            {{ t('shop.installment.payment.retryPosting') }}
+          </el-button>
         </div>
       </article>
 
@@ -167,7 +176,13 @@
             <el-option v-for="item in channels" :key="item" :label="channelText(item)" :value="item" />
           </el-select>
         </label>
-        <el-button class="shop-tap" type="primary" :loading="store.paymentActing" @click="submitRepayment">
+        <el-button
+          class="shop-tap"
+          type="primary"
+          :loading="store.paymentActing"
+          :disabled="repaymentLoanSettled || repaymentTotalOutstanding <= 0"
+          @click="submitRepayment"
+        >
           {{ t('shop.installment.payment.createRepayment') }}
         </el-button>
         <el-button
@@ -181,6 +196,9 @@
           {{ t('shop.installment.payment.earlyRepayment') }}
         </el-button>
       </div>
+      <p v-if="section.key === 'repay' && earlyRepaymentDisabledHint" class="payment-panel__warning" role="status">
+        {{ earlyRepaymentDisabledHint }}
+      </p>
       <p v-if="section.key === 'repay' && repaymentSchedules.length" class="payment-panel__hint">
         {{ t('shop.installment.payment.repayHint') }}
       </p>
@@ -200,6 +218,7 @@ import {
   isPaymentPolling,
   isPaymentRecoverable,
   isPeriodPayable,
+  needsPaymentPostingRetry,
   payableOutstanding,
   paymentViewState,
   safeControlledUrl
@@ -268,9 +287,7 @@ const repaymentLoanSettled = computed(() => ['SETTLED', 'EARLY_SETTLED', 'TERMIN
   .includes(store.repaymentPlan?.loanStatus || ''));
 const hasUnsettledRepaymentPayment = computed(() => repaymentPayments.value.some(item => {
   if (item.status === 'FAILED' || isPaymentExpired(item, now.value)) return false;
-  if (isPaymentFinalSuccess(item)) {
-    return !!item.localPostingStatus && !['POSTED', 'SUCCESS'].includes(item.localPostingStatus);
-  }
+  if (isPaymentFinalSuccess(item)) return needsPaymentPostingRetry(item);
   return true;
 }));
 const canEarlyRepayment = computed(() => canStartRepayment.value
@@ -279,6 +296,26 @@ const canEarlyRepayment = computed(() => canStartRepayment.value
   && repaymentTotalOutstanding.value > 0
   && !hasUnsettledRepaymentPayment.value
   && !store.paymentActing);
+const earlyRepaymentDisabledHint = computed(() => {
+  if (!canStartRepayment.value || canEarlyRepayment.value || store.paymentActing) return '';
+  if (repaymentLoanSettled.value) {
+    return te('shop.installment.payment.earlyRepaymentSettled')
+      ? t('shop.installment.payment.earlyRepaymentSettled') : '';
+  }
+  if (store.journey?.orderStatus !== 'REPAYING') {
+    return te('shop.installment.payment.earlyRepaymentUnavailable')
+      ? t('shop.installment.payment.earlyRepaymentUnavailable') : '';
+  }
+  if (store.repaymentPlan && repaymentTotalOutstanding.value <= 0) {
+    return te('shop.installment.payment.earlyRepaymentNoOutstanding')
+      ? t('shop.installment.payment.earlyRepaymentNoOutstanding') : '';
+  }
+  if (hasUnsettledRepaymentPayment.value) {
+    return te('shop.installment.payment.earlyRepaymentPendingPayment')
+      ? t('shop.installment.payment.earlyRepaymentPendingPayment') : '';
+  }
+  return '';
+});
 
 function errorText(code: string): string {
   const key = `shop.installment.errors.${code}`;
