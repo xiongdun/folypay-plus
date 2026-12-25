@@ -199,6 +199,7 @@ public class PurchaseProgressService {
         vo.setInstallmentAmount(order.getInstallmentAmount());
         vo.setInstallmentTerm(order.getInstallmentTerm());
         vo.setCreditApplyNo(order.getCreditApplyNo());
+        vo.setLoanResultMessage(order.getLoanResultMessage());
         return vo;
     }
 }

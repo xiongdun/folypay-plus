@@ -174,6 +174,8 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
                 result = riskService.evaluate(requestFactory.loanSnapshot(apply));
             }
         } catch (RuntimeException exception) {
+            log.warn("用信风控评估异常,applyNo={},reEvaluateRisk={},error={}",
+                apply.getApplyNo(), reEvaluateRisk, exception.getMessage(), exception);
             result = RiskResult.technicalFailure(apply.getApplyNo(), PaymentPrivacy.errorMessage(exception));
         }
         routeRiskResult(apply, bo, result);
@@ -510,8 +512,15 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             result.setMessage(StringUtils.blankToDefault(apply.getApproveOpinion(), "用信审批拒绝"));
         } else {
             result.setStatus("ACCEPTED");
-            result.setMessage(ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())
-                ? "用信处理失败,等待恢复" : "用信已受理,等待最终处理结果");
+            if (ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
+                String reason = apply.getRiskReasonSummary();
+                if (StringUtils.isBlank(reason) || "无".equals(reason)) {
+                    reason = "用信处理失败,等待恢复";
+                }
+                result.setMessage(StringUtils.substring(reason, 0, 500));
+            } else {
+                result.setMessage("用信已受理,等待最终处理结果");
+            }
         }
         return result;
     }

@@ -341,6 +341,23 @@ class MallLoanApplyServiceImplTest {
     }
 
     @Test
+    void failedRiskRetryExposesTechnicalReasonToMall() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        existing.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
+        when(applyQuery.one()).thenReturn(existing);
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(creditContractMapper.selectById(33L)).thenReturn(contract());
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenThrow(new ServiceException("风控远程调用失败"));
+
+        RemoteLoanApplyVo result = service.applyLoan(request());
+
+        assertEquals("ACCEPTED", result.getStatus());
+        assertEquals("风控远程调用失败", result.getMessage());
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), result.getProcessStatus());
+    }
+
+    @Test
     void finalRiskRecoveryCreatesPaymentWithoutDirectLoanSideEffects() {
         LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
         when(applyMapper.selectById(1L)).thenReturn(existing);

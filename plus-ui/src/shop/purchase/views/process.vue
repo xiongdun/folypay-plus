@@ -41,6 +41,7 @@
           <template v-if="order.payType === 'INSTALLMENT'">
             <template v-if="isPostDelivery(order)">
               <el-alert :title="t('shop.purchase.loanStep')" :description="codeLabel('purchaseLoanStatus', order.status)" :closable="false" />
+              <p v-if="order.status === 'DISBURSING' && order.loanResultMessage" role="alert" class="purchase-process__loan-message">{{ order.loanResultMessage }}</p>
               <el-button v-if="order.status === 'DISBURSING'" class="shop-tap" type="primary" :loading="retryingOrderNo === order.orderNo" @click="retryLoan(order)">
                 {{ t('shop.purchase.retryLoan') }}
               </el-button>
@@ -205,6 +206,7 @@ onMounted(load);
 .purchase-process__summary, .purchase-process__pass, .purchase-process__order { display: grid; gap: 10px; padding: 16px; border-radius: 12px; }
 .purchase-process__code { font-size: 28px; font-weight: 700; letter-spacing: 1px; word-break: break-all; }
 .purchase-process__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.purchase-process__loan-message { color: #b42318; word-break: break-word; }
 .shop-tap { min-height: 44px; }
 .purchase-process :deep(.el-button--primary) { --el-button-bg-color: #2d4ea2; --el-button-border-color: #2d4ea2; --el-button-hover-bg-color: #243e82; --el-button-hover-border-color: #243e82; }
 </style>
