@@ -27,6 +27,7 @@ import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
 import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
@@ -126,6 +127,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final RiskSuggestionValidator suggestionValidator;
     private final RepayPlanEngine repayPlanEngine;
     private final RiskDecisionRequestFactory requestFactory;
+    private final RiskService riskService;
     private final ObjectProvider<CreditRiskDecisionService> riskDecisionProvider;
     private final IBizStatusLogService bizStatusLogService;
     private final JsonMapper jsonMapper;
@@ -439,6 +441,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             state.setRiskStatus(StringUtils.blankToDefault(latest.getRiskResult(), latest.getRiskProcessStatus()));
             state.setRiskResult(latest.getRiskResult());
             state.setRiskFinal("Y".equals(latest.getRiskFinalFlag()));
+            state.setRiskProcessStatus(latest.getRiskProcessStatus());
+            fillRiskReview(state, latest);
         }
         if (offer != null) {
             state.setOfferId(offer.getOfferId());
@@ -474,6 +478,28 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         state.setNextStep(resolveNextStep(apply, latest, offer, state));
         state.setRequiredConsentType(identityProperties.getRequiredConsentType());
         return state;
+    }
+
+    /** 仅对人工复审/补件状态补充只读复审信息，查询失败不阻塞授信状态返回。 */
+    private void fillRiskReview(RemoteCreditGrantStateVo state, CreditApplyVersion version) {
+        if (version.getRiskDecisionId() == null || StringUtils.isBlank(version.getRiskRequestId())
+            || !("MANUAL".equals(version.getRiskResult()) || "SUPPLEMENT".equals(version.getRiskResult()))) {
+            return;
+        }
+        try {
+            RiskResult decision = riskService.getDecision("CREDIT", version.getRiskRequestId());
+            if (decision == null || !Objects.equals(decision.getDecisionId(), version.getRiskDecisionId())) {
+                return;
+            }
+            state.setReviewStatus(decision.getReviewStatus());
+            state.setSupplementItems(decision.getSupplementItems() == null
+                ? new ArrayList<>() : new ArrayList<>(decision.getSupplementItems()));
+            state.setSupplementDeadline(decision.getSupplementDeadline());
+            state.setDueTime(decision.getDueTime());
+        } catch (RuntimeException exception) {
+            log.warn("查询授信风控复审信息失败,applyNo={},version={}: {}", state.getApplyNo(),
+                version.getVersionNo(), exception.getMessage());
+        }
     }
 
     @Override

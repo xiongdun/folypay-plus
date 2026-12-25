@@ -80,4 +80,46 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain(':disabled="submitting"');
     expect(source).toContain(':loading="submitting"');
   });
+
+  it('renders readable offer and risk result panels instead of raw plan JSON', () => {
+    expect(source).not.toContain('JSON.stringify(state?.plan');
+    expect(source).not.toContain('<pre>');
+    expect(source).toContain('CreditOfferPanel');
+    expect(source).toContain('CreditResultPanel');
+    expect(source).toContain('normalizeCreditPlan');
+    expect(source).toContain('confirming');
+    expect(source).toContain('ShopPurchaseProcess');
+  });
+
+  it.each(['CreditOfferPanel.vue', 'CreditResultPanel.vue'])('%s compiles as an SFC', file => {
+    const panel = readFileSync(new URL(`../purchase/components/${file}`, import.meta.url), 'utf8');
+    const parsed = parse(panel, { filename: file });
+    expect(parsed.errors).toEqual([]);
+    expect(() => compileScript(parsed.descriptor, { id: file.replace(/\W/g, '-') })).not.toThrow();
+    const template = compileTemplate({
+      source: parsed.descriptor.template!.content,
+      filename: file,
+      id: file.replace(/\W/g, '-')
+    });
+    expect(template.errors).toEqual([]);
+  });
+
+  it('shows plan details, expiry, and approval status on the confirm panel', () => {
+    const panel = readFileSync(new URL('../purchase/components/CreditOfferPanel.vue', import.meta.url), 'utf8');
+    expect(panel).toContain('PlanDetails');
+    expect(panel).toContain('show-schedule');
+    expect(panel).toContain('shop.purchase.credit.offer.approvalResult');
+    expect(panel).toContain('isCreditOfferExpired');
+    expect(panel).toContain('canConfirmCreditOffer');
+    expect(panel).toContain('isPlanAmountConsistent');
+    expect(panel).toContain(':disabled="!canConfirm || confirming"');
+  });
+
+  it('covers rejection, manual review, supplement, technical failure and unavailable offer results', () => {
+    const panel = readFileSync(new URL('../purchase/components/CreditResultPanel.vue', import.meta.url), 'utf8');
+    for (const token of ['MANUAL', 'SUPPLEMENT', 'REJECTED', 'TECHNICAL_FAILURE', 'BLOCKED', 'OFFER_UNAVAILABLE',
+      'supplementItems', 'creditOfferUnavailableReason', 'supplementDeadline']) {
+      expect(panel).toContain(token);
+    }
+  });
 });

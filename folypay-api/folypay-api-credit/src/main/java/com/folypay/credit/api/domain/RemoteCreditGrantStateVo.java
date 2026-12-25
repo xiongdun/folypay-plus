@@ -6,6 +6,8 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 商城流程查询版本化授信当前方案、确认、签署、合同和额度的只读状态。 */
 @Data
@@ -25,6 +27,16 @@ public class RemoteCreditGrantStateVo implements Serializable {
     private String riskStatus;
     private String riskResult;
     private Boolean riskFinal;
+    /** 风控处理状态(PENDING/PROCESSING/SUCCESS/FAIL)，与业务风险结果分离。 */
+    private String riskProcessStatus;
+    /** 人工复审/补件任务状态，仅返回客户可读状态。 */
+    private String reviewStatus;
+    /** 当前补件项目编码，仅来自原风险决策的只读投影。 */
+    private List<String> supplementItems = new ArrayList<>();
+    /** 当前补件要求截止时间。 */
+    private LocalDateTime supplementDeadline;
+    /** 复审任务处理或补件截止时间。 */
+    private LocalDateTime dueTime;
     private Long offerId;
     private String offerStatus;
     private RemoteInstallmentPlanVo plan;

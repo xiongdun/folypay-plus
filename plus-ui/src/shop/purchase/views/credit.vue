@@ -97,11 +97,15 @@
       </template>
 
       <template v-else-if="step === 'CONFIRM'">
-        <section class="shop-card">
-          <h2>{{ t('shop.installment.plan.confirm') }}</h2>
-          <pre>{{ JSON.stringify(state?.plan, null, 2) }}</pre>
-          <el-button class="shop-tap" type="primary" @click="confirmOffer">{{ t('shop.purchase.credit.confirmVersion') }}</el-button>
-        </section>
+        <CreditOfferPanel
+          :state="state"
+          :plan="creditPlan"
+          :confirming="confirming"
+          :loading="loading"
+          @confirm="confirmOffer"
+          @refresh="load()"
+          @back="backToProcess"
+        />
       </template>
 
       <template v-else-if="step === 'SIGN'">
@@ -133,15 +137,19 @@
         </section>
       </template>
 
+      <template v-else-if="step === 'RESULT'">
+        <CreditResultPanel
+          :state="state"
+          :loading="loading"
+          @refresh="load()"
+          @back="backToProcess"
+        />
+      </template>
+
       <template v-else>
         <section class="shop-card">
           <h2>{{ state?.nextStep ? codeLabel('purchaseCreditNextStep', state.nextStep) : t('shop.purchase.credit.waiting') }}</h2>
           <p v-if="!state?.latestVersion">{{ t('shop.purchase.credit.draftPending') }}</p>
-          <p v-if="state?.riskResult || state?.latestVersionStatus">
-            <span v-if="state?.riskResult">{{ codeLabel('purchaseRiskResult', state.riskResult) }}</span>
-            <span v-if="state?.riskResult && state?.latestVersionStatus"> · </span>
-            <span v-if="state?.latestVersionStatus">{{ codeLabel('purchaseVersionStatus', state.latestVersionStatus) }}</span>
-          </p>
           <el-button class="shop-tap" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
         </section>
       </template>
@@ -154,16 +162,20 @@ import { ElMessage } from 'element-plus';
 import { EditPen, Postcard } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
 import UploadTile from '../components/UploadTile.vue';
+import CreditOfferPanel from '../components/CreditOfferPanel.vue';
+import CreditResultPanel from '../components/CreditResultPanel.vue';
 import { createEmptyApplication, buildSubmitPayload, restoreInstallmentApplication } from '@/shop/installment/model';
 import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment } from '@/shop/installment/api';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
+import { normalizeCreditPlan } from '../credit-presentation';
 import type { CreditGrantState } from '../types';
 
 const { t, te } = useI18n();
 const { codeLabel } = useShopLabels();
 const route = useRoute();
+const router = useRouter();
 const processNo = route.params.processNo as string;
 const orderNo = route.params.orderNo as string;
 const app = reactive<any>(createEmptyApplication('es'));
@@ -172,6 +184,7 @@ const state = ref<CreditGrantState | null>(null);
 const loading = ref(false);
 const saving = ref(false);
 const submitting = ref(false);
+const confirming = ref(false);
 const message = ref('');
 const messageType = ref<'success' | 'warning' | 'error' | 'info'>('info');
 const uploaded = reactive<Record<string, any>>({});
@@ -185,6 +198,7 @@ const evidence = reactive<Record<string, { ref: string; sha: string }>>({
   LIVENESS: { ref: '', sha: '' }, FACE_MATCH: { ref: '', sha: '' }
 });
 const identityStatus = reactive<Record<string, string>>({});
+const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
 const step = computed(() => {
   if (!state.value) return 'WAIT';
   if (!state.value.latestVersion) return 'WAIT';
@@ -193,8 +207,11 @@ const step = computed(() => {
   if (state.value.nextStep === 'SIGN') return 'SIGN';
   if (state.value.nextStep === 'DOWN_PAYMENT') return 'PAY';
   if (state.value.nextStep === 'IDENTITY') return 'IDENTITY';
-  return 'WAIT';
+  return 'RESULT';
 });
+function backToProcess() {
+  router.push({ name: 'ShopPurchaseProcess', params: { processNo } });
+}
 
 async function load(options: { restoreDraft?: boolean } = {}) {
   loading.value = true;
@@ -448,11 +465,19 @@ async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
   } catch (e: any) { show(t('shop.purchase.credit.identityFailed', { message: e?.message || '' }), 'error'); }
 }
 async function confirmOffer() {
-  if (!state.value?.offerId) return;
+  if (confirming.value || !state.value?.offerId) return;
+  confirming.value = true;
   try {
     await purchaseApi.confirmCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('offer'), offerId: state.value.offerId, offerVersion: state.value.latestVersion! });
-    show(t('shop.purchase.credit.offerConfirmed'), 'success'); await load();
-  } catch (e: any) { show(t('shop.purchase.credit.confirmFailed', { message: e?.message || '' }), 'error'); }
+    await load();
+    showAndToast(t('shop.purchase.credit.offerConfirmed'), 'success');
+  } catch (e: any) {
+    const failure = t('shop.purchase.credit.confirmFailed', { message: e?.message || '' });
+    await load();
+    showAndToast(failure, 'error');
+  } finally {
+    confirming.value = false;
+  }
 }
 async function sign() {
   if (!signature.value || !state.value?.offerId || !state.value.contractId || !state.value.contractVersion) return show(t('shop.purchase.credit.uploadSignatureFirst'), 'warning');

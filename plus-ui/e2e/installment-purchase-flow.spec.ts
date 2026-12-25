@@ -275,3 +275,120 @@ test('证件上传区域使用统一卡片样式并展示预览', async ({ page 
   await expect(uploads.first().getByText('ine-front.png')).toBeVisible();
   await expect(uploads.first().locator('img.upload-tile__preview')).toBeVisible();
 });
+
+function offeredPlan() {
+  const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  return {
+    planId: 'OF-1', planVersion: 3, status: 'AVAILABLE', amount: '10999.00', term: 12,
+    interestRate: '0.120000', feeAmount: '0.00', taxAmount: '17.60', totalAmount: '11126.59',
+    currency: 'MXN', expireTime,
+    repaymentPreview: [{
+      period: 1, dueDate: expireTime, principal: '867.26', interest: '109.99', fee: '0.00',
+      tax: '17.60', overdueFee: '0', paidPrincipal: '0', paidInterest: '0', paidFee: '0', paidTax: '0',
+      remainAmount: '994.85', bizStatus: 'NOT_DUE', settleDate: null
+    }]
+  };
+}
+
+test('风控通过后确认方案页展示可读方案与还款计划并可确认', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  let confirmed = false;
+  let confirmBody: Record<string, any> | null = null;
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) {
+      data = confirmed
+        ? { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'CONFIRMED', riskResult: 'PASS', riskFinal: true,
+            riskProcessStatus: 'SUCCESS', offerId: 21, offerStatus: 'CONFIRMED', contractId: 31, contractVersion: 1,
+            nextStep: 'SIGN', plan: offeredPlan() }
+        : { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'OFFERED', riskResult: 'PASS', riskFinal: true,
+            riskProcessStatus: 'SUCCESS', offerId: 21, offerStatus: 'ACTIVE', nextStep: 'CONFIRM', plan: offeredPlan() };
+    } else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'CONFIRM_OFFER', allowedActions: ['CONFIRM_OFFER'], creditNextStep: confirmed ? 'SIGN' : 'CONFIRM', orders: [] };
+    } else if (path === `/mall/app/purchase-credit/${MP_ORDER}/offer/confirm`) {
+      confirmBody = JSON.parse(request.postData() || '{}');
+      confirmed = true;
+      data = { actionType: 'OFFER_CONFIRM', status: 'SUCCESS' };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+
+  await expect(page.getByRole('heading', { name: '授信审批通过' })).toBeVisible();
+  await expect(page.getByText('审批结果: 评估通过')).toBeVisible();
+  await expect(page.getByText('核准金额')).toBeVisible();
+  await expect(page.locator('.credit-offer__summary').getByText('$10,999')).toBeVisible();
+  await expect(page.locator('.credit-offer__summary').getByText('12 期')).toBeVisible();
+  await expect(page.locator('.credit-offer__summary').getByText('12%')).toBeVisible();
+  await expect(page.getByText('还款计划')).toBeVisible();
+  await expect(page.getByText('$11,126.59').first()).toBeVisible();
+  await expect(page.locator('pre')).toHaveCount(0);
+  await expect(page.getByText('"planId"', { exact: false })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '确认此方案版本' }).click();
+
+  await expect(page.getByRole('heading', { name: '合同签署' })).toBeVisible();
+  expect(confirmBody).toMatchObject({ offerId: 21, offerVersion: 3 });
+});
+
+test('补件结果页展示补件项目、期限与审核状态', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  const deadline = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) {
+      data = { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'FROZEN', riskResult: 'SUPPLEMENT',
+        riskStatus: 'SUPPLEMENT', riskFinal: false, riskProcessStatus: 'SUCCESS', reviewStatus: 'WAITING_SUPPLEMENT',
+        supplementItems: ['INCOME_DOCUMENT'], supplementDeadline: deadline, dueTime: deadline, nextStep: 'RISK' };
+    } else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'WAIT_CREDIT_RESULT', allowedActions: [], creditNextStep: 'RISK', orders: [] };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+
+  await expect(page.getByRole('heading', { name: '需要补充资料' })).toBeVisible();
+  await expect(page.getByText('收入证明')).toBeVisible();
+  await expect(page.getByText('补件期限')).toBeVisible();
+  await expect(page.getByText('等待补件')).toBeVisible();
+  await expect(page.getByText('需补充的资料或信息')).toBeVisible();
+  await expect(page.getByRole('button', { name: '返回流程' })).toBeVisible();
+});
+
+test('拒绝结果页展示明确拒绝说明且不暴露内部原因码', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    let data: unknown = {};
+    if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) {
+      data = { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'REJECTED', riskResult: 'REJECT',
+        riskStatus: 'REJECT', riskFinal: true, riskProcessStatus: 'SUCCESS', nextStep: 'REJECTED' };
+    } else if (path === '/mall/app/purchase-process/P1/progress') {
+      data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'CANCEL_AND_CHOOSE_OTHER', allowedActions: ['CANCEL_ATTEMPT'], creditNextStep: 'REJECTED', orders: [] };
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto(`/shop/purchase/P1/credit/${MP_ORDER}`);
+
+  await expect(page.getByRole('heading', { name: '本次授信申请未通过' })).toBeVisible();
+  await expect(page.getByText(/很抱歉，本次授信申请暂未通过审核/)).toBeVisible();
+  await expect(page.getByText('评估拒绝')).toBeVisible();
+  await expect(page.getByText(/BASELINE_AMOUNT_REJECT|RISK_REJECT/)).toHaveCount(0);
+});

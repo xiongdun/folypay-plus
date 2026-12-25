@@ -6,7 +6,9 @@ import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
+import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
@@ -16,6 +18,8 @@ import com.folypay.credit.config.properties.CreditIdentityProperties;
 import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
+import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
 import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
@@ -98,6 +102,8 @@ class VersionedCreditGrantServiceImplDraftTest {
     @Mock
     private RiskDecisionRequestFactory requestFactory;
     @Mock
+    private RiskService riskService;
+    @Mock
     private ObjectProvider<CreditRiskDecisionService> riskDecisionProvider;
     @Mock
     private IBizStatusLogService bizStatusLogService;
@@ -115,8 +121,8 @@ class VersionedCreditGrantServiceImplDraftTest {
         service = new VersionedCreditGrantServiceImpl(applyMapper, versionMapper, offerMapper, contractMapper,
             lineMapper, productMapper, installmentProductResolver, commandMapper, consentMapper, consentService,
             outboxMapper, customerInfoService, intakeService, identityService, new CreditIdentityProperties(),
-            suggestionValidator, repayPlanEngine, requestFactory, riskDecisionProvider, bizStatusLogService,
-            new JsonMapper());
+            suggestionValidator, repayPlanEngine, requestFactory, riskService, riskDecisionProvider,
+            bizStatusLogService, new JsonMapper());
         when(versionMapper.lambda()).thenReturn(versionWrapper);
         when(versionWrapper.eq(any(), any())).thenReturn(versionWrapper);
         when(versionWrapper.one()).thenReturn(null);
@@ -223,6 +229,120 @@ class VersionedCreditGrantServiceImplDraftTest {
 
         verify(consentService).revokeActiveConsents(900L, "IDENTITY_VERIFICATION");
         verify(consentService, never()).saveConsents(any(), any(), any(), any());
+    }
+
+    @Test
+    void getGrantStateReturnsReadableOfferPlanAndConfirmStep() {
+        CreditApply apply = ownedApply();
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(1L);
+        version.setVersionNo(2);
+        version.setStatus("OFFERED");
+        version.setRiskResult("PASS");
+        version.setRiskProcessStatus("SUCCESS");
+        version.setRiskFinalFlag("Y");
+        CreditApprovedOffer offer = new CreditApprovedOffer();
+        offer.setOfferId(21L);
+        offer.setOfferNo("OF-1");
+        offer.setOfferVersion(2);
+        offer.setStatus("ACTIVE");
+        offer.setApprovedAmount(new BigDecimal("10999.00"));
+        offer.setTerm(12);
+        offer.setInterestRate(new BigDecimal("0.120000"));
+        offer.setFeeAmount(BigDecimal.ZERO);
+        offer.setTaxAmount(new BigDecimal("17.60"));
+        offer.setTotalAmount(new BigDecimal("11126.59"));
+        offer.setCurrency("MXN");
+        offer.setValidUntil(LocalDateTime.now().plusMinutes(20));
+        RemoteRepayScheduleVo schedule = new RemoteRepayScheduleVo();
+        schedule.setPeriod(1);
+        schedule.setPrincipal(new BigDecimal("867.26"));
+        schedule.setInterest(new BigDecimal("109.99"));
+        schedule.setFee(BigDecimal.ZERO);
+        schedule.setTax(new BigDecimal("17.60"));
+        schedule.setRemainAmount(new BigDecimal("994.85"));
+        schedule.setBizStatus("NOT_DUE");
+        offer.setRepaymentPreviewJson(new JsonMapper().writeValueAsString(List.of(schedule)));
+        stubGrantStateLookups(apply, version, offer);
+
+        RemoteCreditGrantStateVo state = service.getGrantState("MP1", 7L);
+
+        assertEquals("CONFIRM", state.getNextStep());
+        assertNotNull(state.getPlan());
+        assertEquals("OF-1", state.getPlan().getPlanId());
+        assertEquals(0, new BigDecimal("10999.00").compareTo(state.getPlan().getAmount()));
+        assertEquals(1, state.getPlan().getRepaymentPreview().size());
+        assertEquals(0, new BigDecimal("994.85").compareTo(
+            state.getPlan().getRepaymentPreview().getFirst().getRemainAmount()));
+        assertEquals("SUCCESS", state.getRiskProcessStatus());
+        verify(riskService, never()).getDecision(anyString(), anyString());
+    }
+
+    @Test
+    void getGrantStateReturnsSupplementProjectionForCustomerResultPage() {
+        CreditApply apply = ownedApply();
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(1L);
+        version.setVersionNo(2);
+        version.setStatus("FROZEN");
+        version.setRiskDecisionId(77L);
+        version.setRiskRequestId("CA900-V2");
+        version.setRiskResult("SUPPLEMENT");
+        version.setRiskFinalFlag("N");
+        version.setRiskProcessStatus("SUCCESS");
+        stubGrantStateLookups(apply, version, null);
+        RiskResult decision = new RiskResult();
+        decision.setDecisionId(77L);
+        decision.setProcessStatus("SUCCESS");
+        decision.setRiskResult("SUPPLEMENT");
+        decision.setFinalFlag(false);
+        decision.setReviewStatus("WAITING_SUPPLEMENT");
+        decision.setSupplementItems(List.of("INCOME"));
+        decision.setSupplementDeadline(LocalDateTime.now().plusHours(2));
+        decision.setDueTime(LocalDateTime.now().plusHours(2));
+        when(riskService.getDecision("CREDIT", "CA900-V2")).thenReturn(decision);
+
+        RemoteCreditGrantStateVo state = service.getGrantState("MP1", 7L);
+
+        assertEquals("RISK", state.getNextStep());
+        assertEquals("SUPPLEMENT", state.getRiskResult());
+        assertEquals("WAITING_SUPPLEMENT", state.getReviewStatus());
+        assertEquals(List.of("INCOME"), state.getSupplementItems());
+        assertNotNull(state.getSupplementDeadline());
+        assertNotNull(state.getDueTime());
+    }
+
+    @Test
+    void getGrantStateStillReturnsWhenRiskReviewLookupFails() {
+        CreditApply apply = ownedApply();
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionNo(2);
+        version.setStatus("FROZEN");
+        version.setRiskDecisionId(77L);
+        version.setRiskRequestId("CA900-V2");
+        version.setRiskResult("MANUAL");
+        version.setRiskFinalFlag("N");
+        stubGrantStateLookups(apply, version, null);
+        when(riskService.getDecision("CREDIT", "CA900-V2")).thenThrow(new ServiceException("risk unavailable"));
+
+        RemoteCreditGrantStateVo state = service.getGrantState("MP1", 7L);
+
+        assertEquals("MANUAL", state.getRiskResult());
+        assertEquals("RISK", state.getNextStep());
+        assertEquals(List.of(), state.getSupplementItems());
+    }
+
+    private void stubGrantStateLookups(CreditApply apply, CreditApplyVersion version, CreditApprovedOffer offer) {
+        when(applyWrapper.one()).thenReturn(apply);
+        when(versionWrapper.one()).thenReturn(version);
+        when(offerMapper.lambda()).thenReturn(offerWrapper);
+        when(offerWrapper.eq(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.ne(any(), any())).thenReturn(offerWrapper);
+        lenient().when(offerWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class),
+            any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(offerWrapper);
+        when(offerWrapper.last(anyString())).thenReturn(offerWrapper);
+        when(offerWrapper.one()).thenReturn(offer);
+        when(identityService.currentKycStatus(900L)).thenReturn("PASS");
     }
 
     private CreditApply ownedApply() {

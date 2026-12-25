@@ -64,7 +64,64 @@ export const purchaseEs = {
     signFailed: 'Error al firmar: {message}',
     paymentStarted: 'Pago iniciado; prevalece el resultado final',
     paymentStartFailed: 'No se pudo iniciar el enganche: {message}',
-    recoverFailed: 'No se pudo consultar; inténtalo de nuevo más tarde'
+    recoverFailed: 'No se pudo consultar; inténtalo de nuevo más tarde',
+    back: 'Volver al proceso',
+    offer: {
+      approvalResult: 'Resultado de evaluación',
+      title: 'Crédito aprobado',
+      description: 'Revisa el plan aprobado y confírmalo para continuar con la firma del contrato.',
+      approvedAmount: 'Monto aprobado',
+      term: 'Plazo',
+      annualRate: 'Tasa anual',
+      applicationNo: 'Solicitud',
+      planVersion: 'Versión del plan',
+      expired: 'El plan aprobado venció. Vuelve al proceso para consultar otras opciones.',
+      unavailable: 'El plan aprobado aún no está disponible. Actualiza e inténtalo de nuevo.'
+    },
+    result: {
+      applicationNo: 'Solicitud',
+      reviewStatus: 'Estado de revisión',
+      supplementDeadline: 'Fecha límite para completar',
+      processing: {
+        title: 'Estamos evaluando tu solicitud',
+        description: 'Puedes actualizar el estado en unos momentos; no necesitas enviar la solicitud de nuevo.'
+      },
+      manual: {
+        title: 'Tu solicitud está en revisión manual',
+        description: 'Un revisor está verificando tu información. Consulta aquí las actualizaciones.'
+      },
+      supplement: {
+        title: 'Necesitamos documentos adicionales',
+        description: 'Para continuar con la evaluación, prepara la información solicitada.',
+        requiredDocuments: 'Documentos o información requeridos',
+        supplementEmpty: 'El equipo de revisión indicará los documentos necesarios en breve.',
+        supplementNote: 'Cuando tengas los materiales listos, actualiza esta página para consultar el avance de la revisión.',
+        supplementItems: { income: 'Comprobante de ingresos', identity: 'Comprobante de identidad', address: 'Comprobante de domicilio', employment: 'Comprobante laboral', other: 'Información adicional' }
+      },
+      rejected: {
+        title: 'La solicitud de crédito no fue aprobada',
+        description: 'Esta solicitud no cumple las condiciones actuales de evaluación. Puedes volver al proceso para consultar otras formas de pago.'
+      },
+      technicalFailure: {
+        title: 'No pudimos completar la evaluación',
+        description: 'Esto no significa que tu solicitud haya sido rechazada. Actualiza en unos momentos para volver a consultar.'
+      },
+      blocked: {
+        title: 'No se generó un plan disponible',
+        description: 'La solicitud no cumple las condiciones del plan a plazos actual. Vuelve al proceso para consultar otras opciones.'
+      },
+      offerUnavailable: {
+        title: 'El plan actual ya no está disponible',
+        expired: 'El plan venció. Vuelve al proceso para consultar otras opciones.',
+        replaced: 'El plan fue reemplazado por uno nuevo. Actualiza para consultar el plan vigente.',
+        cancelled: 'El plan fue cancelado. Vuelve al proceso para consultar otras opciones.',
+        unavailable: 'El plan ya no puede confirmarse. Vuelve al proceso para consultar otras opciones.'
+      },
+      unknown: {
+        title: 'Solicitud en proceso',
+        description: 'Actualiza la página para consultar el estado más reciente.'
+      }
+    }
   },
   title: 'Compra en tienda', notFound: 'No encontramos este proceso', processNo: 'Proceso',
   nextAction: 'Siguiente acción',
@@ -149,7 +206,64 @@ export const purchaseEn = {
     signFailed: 'Signing failed: {message}',
     paymentStarted: 'Payment started; the final result prevails',
     paymentStartFailed: 'Could not start the down payment: {message}',
-    recoverFailed: 'Could not check the payment; please try again later'
+    recoverFailed: 'Could not check the payment; please try again later',
+    back: 'Back to process',
+    offer: {
+      approvalResult: 'Assessment result',
+      title: 'Credit approved',
+      description: 'Review the approved installment plan and confirm it to continue to contract signing.',
+      approvedAmount: 'Approved amount',
+      term: 'Term',
+      annualRate: 'Annual rate',
+      applicationNo: 'Application',
+      planVersion: 'Plan version',
+      expired: 'The approved plan expired. Go back to the process to check other options.',
+      unavailable: 'The approved plan is not available yet. Refresh and try again.'
+    },
+    result: {
+      applicationNo: 'Application',
+      reviewStatus: 'Review status',
+      supplementDeadline: 'Deadline to complete',
+      processing: {
+        title: 'We are assessing your application',
+        description: 'You can refresh the status shortly; you do not need to submit the application again.'
+      },
+      manual: {
+        title: 'Your application is under manual review',
+        description: 'A reviewer is checking your information. Check here for updates.'
+      },
+      supplement: {
+        title: 'Additional documents are needed',
+        description: 'Prepare the requested information so the assessment can continue.',
+        requiredDocuments: 'Required documents or information',
+        supplementEmpty: 'The review team will specify the required documents shortly.',
+        supplementNote: 'When your materials are ready, refresh this page to check the review progress.',
+        supplementItems: { income: 'Proof of income', identity: 'Proof of identity', address: 'Proof of address', employment: 'Proof of employment', other: 'Additional information' }
+      },
+      rejected: {
+        title: 'Your credit application was not approved',
+        description: 'This application does not meet the current assessment conditions. You can return to the process to check other payment options.'
+      },
+      technicalFailure: {
+        title: 'We could not complete the assessment',
+        description: 'This does not mean your application was rejected. Refresh shortly to check again.'
+      },
+      blocked: {
+        title: 'No available plan was generated',
+        description: 'The application does not meet the current installment plan conditions. Return to the process to check other options.'
+      },
+      offerUnavailable: {
+        title: 'The current plan is no longer available',
+        expired: 'The plan expired. Go back to the process to check other options.',
+        replaced: 'The plan was replaced by a new one. Refresh to check the current plan.',
+        cancelled: 'The plan was cancelled. Go back to the process to check other options.',
+        unavailable: 'The plan can no longer be confirmed. Go back to the process to check other options.'
+      },
+      unknown: {
+        title: 'Application in progress',
+        description: 'Refresh the page to check the latest status.'
+      }
+    }
   },
   title: 'In-store purchase', notFound: 'This process was not found', processNo: 'Process',
   nextAction: 'Next action',
@@ -234,7 +348,64 @@ export const purchaseZh = {
     signFailed: '签署失败：{message}',
     paymentStarted: '支付已发起，请以最终结果为准',
     paymentStartFailed: '发起首付失败：{message}',
-    recoverFailed: '查询失败，请稍后重试'
+    recoverFailed: '查询失败，请稍后重试',
+    back: '返回流程',
+    offer: {
+      approvalResult: '审批结果',
+      title: '授信审批通过',
+      description: '请核对以下核准分期方案，确认后进入合同签署。',
+      approvedAmount: '核准金额',
+      term: '分期期数',
+      annualRate: '年利率',
+      applicationNo: '申请编号',
+      planVersion: '方案版本',
+      expired: '当前方案已过期，无法继续确认。请返回流程查看其他选择。',
+      unavailable: '暂未获取到可确认的方案，请刷新重试。'
+    },
+    result: {
+      applicationNo: '申请编号',
+      reviewStatus: '审核状态',
+      supplementDeadline: '补件期限',
+      processing: {
+        title: '正在评估您的申请',
+        description: '请稍候刷新查看进度，无需重复提交申请。'
+      },
+      manual: {
+        title: '申请正在人工审核',
+        description: '审核人员正在核对您的资料，请耐心等待，结果更新后可在此查看。'
+      },
+      supplement: {
+        title: '需要补充资料',
+        description: '为继续审核，请准备以下要求的资料。',
+        requiredDocuments: '需补充的资料或信息',
+        supplementEmpty: '审核人员将尽快告知需要补充的具体资料。',
+        supplementNote: '资料准备好后，请刷新本页面查看最新审核进度。',
+        supplementItems: { income: '收入证明', identity: '身份证明', address: '住址证明', employment: '工作证明', other: '其他补充信息' }
+      },
+      rejected: {
+        title: '本次授信申请未通过',
+        description: '很抱歉，本次授信申请暂未通过审核。您可返回流程查看其他支付方式。'
+      },
+      technicalFailure: {
+        title: '评估暂未完成',
+        description: '系统暂时无法完成本次评估，这不代表申请被拒绝。请稍后刷新重试。'
+      },
+      blocked: {
+        title: '暂未生成可用方案',
+        description: '本次申请未能满足当前分期方案条件，请返回流程查看其他选择。'
+      },
+      offerUnavailable: {
+        title: '当前方案已失效',
+        expired: '方案已超过有效期，无法继续确认。请返回流程查看其他选择。',
+        replaced: '当前方案已被新方案替换，请刷新查看最新方案。',
+        cancelled: '当前方案已取消，请返回流程查看其他选择。',
+        unavailable: '当前方案已无法确认，请返回流程查看其他选择。'
+      },
+      unknown: {
+        title: '申请处理中',
+        description: '请刷新本页面查看最新进度。'
+      }
+    }
   },
   title: '门店购买', notFound: '流程不存在', processNo: '流程编号',
   nextAction: '下一步',
