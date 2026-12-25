@@ -307,6 +307,7 @@ export interface StartRepaymentCommand {
   billNo?: string;
   periodNo?: number;
   repayApplyId?: number;
+  earlySettlement?: boolean;
 }
 
 export interface InstallmentListItem {

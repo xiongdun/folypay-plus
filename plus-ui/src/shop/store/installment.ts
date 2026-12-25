@@ -64,6 +64,7 @@ export interface RepaymentInput {
   periodNo?: number;
   billNo?: string;
   repayApplyId?: number;
+  earlySettlement?: boolean;
 }
 
 export const useInstallmentStore = defineStore('shop-installment', () => {
@@ -849,6 +850,11 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
       return false;
     }
     const amount = Math.round(rawAmount * 100) / 100;
+    const earlySettlement = input.earlySettlement === true;
+    if (earlySettlement && input.periodNo !== undefined) {
+      errorCode.value = 'EARLY_REPAYMENT_PERIOD_INVALID';
+      return false;
+    }
     if (input.periodNo !== undefined && (!Number.isInteger(input.periodNo) || input.periodNo < 1)) {
       errorCode.value = 'PAYMENT_AMOUNT_INVALID';
       return false;
@@ -858,7 +864,7 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
       errorCode.value = 'REPAYMENT_BILL_UNAVAILABLE';
       return false;
     }
-    const signature = JSON.stringify(['REPAYMENT', channel, amount.toFixed(2), billNo, input.periodNo ?? null, input.repayApplyId ?? null]);
+    const signature = JSON.stringify(['REPAYMENT', channel, amount.toFixed(2), billNo, input.periodNo ?? null, input.repayApplyId ?? null, earlySettlement]);
     if (!repaymentRequest || repaymentRequest.signature !== signature) {
       repaymentRequest = { signature, requestId: requestId('repay') };
     }
@@ -868,7 +874,8 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
       amount,
       billNo,
       ...(input.periodNo !== undefined ? { periodNo: input.periodNo } : {}),
-      ...(input.repayApplyId !== undefined ? { repayApplyId: input.repayApplyId } : {})
+      ...(input.repayApplyId !== undefined ? { repayApplyId: input.repayApplyId } : {}),
+      ...(earlySettlement ? { earlySettlement: true } : {})
     };
     const currentOrder = orderNo.value;
     const currentGeneration = generation;

@@ -11,6 +11,7 @@ import {
   isPaymentPostingComplete,
   isPaymentRecoverable,
   isPeriodPayable,
+  payableOutstanding,
   paymentViewState,
   safeControlledUrl
 } from '../presentation';
@@ -82,6 +83,30 @@ describe('客户支付状态以服务端最终确认为准', () => {
     expect(isPeriodPayable({ remainAmount: 500, bizStatus: 'DUE' })).toBe(true);
     expect(isPeriodPayable({ remainAmount: 0, bizStatus: 'DUE' })).toBe(false);
     expect(isPeriodPayable({ remainAmount: 500, bizStatus: 'SETTLED' })).toBe(false);
+  });
+
+  it('提前还款展示金额只汇总服务端仍可还期次并按分取整', () => {
+    expect(payableOutstanding()).toBe(0);
+    expect(payableOutstanding([])).toBe(0);
+    expect(payableOutstanding([
+      { remainAmount: 500, bizStatus: 'DUE' },
+      { remainAmount: 0, bizStatus: 'DUE' },
+      { remainAmount: 200, bizStatus: 'SETTLED' },
+      { remainAmount: 100.1, bizStatus: 'NOT_DUE' },
+      { remainAmount: 0.2, bizStatus: 'OVERDUE' }
+    ])).toBe(600.3);
+  });
+
+  it('PaymentPanel 提供提前还款按钮、确认框与状态门禁', () => {
+    for (const token of [
+      'payment.earlyRepayment', 'payment.earlyRepaymentTitle', 'payment.earlyRepaymentConfirm',
+      'payment.earlyRepaymentConfirmAction', 'ElMessageBox.confirm', 'canEarlyRepayment',
+      'payableOutstanding', 'hasUnsettledRepaymentPayment', 'shop-confirm-box', 'earlySettlement: true'
+    ]) {
+      expect(paymentPanel).toContain(token);
+    }
+    expect(paymentPanel).toContain('store.journey?.orderStatus === \'REPAYING\'');
+    expect(paymentPanel).toContain('repaymentLoanSettled');
   });
 
   it('外部支付页地址复用 safeControlledUrl，拒绝脚本和凭据 URL', () => {

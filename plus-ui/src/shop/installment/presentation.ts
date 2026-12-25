@@ -102,6 +102,15 @@ export function isPeriodPayable(item?: Pick<RepaymentScheduleItem, 'remainAmount
   return !['SETTLED', 'PAID', 'CLEARED', 'CANCELLED'].includes((item.bizStatus || '').toUpperCase());
 }
 
+/** 提前结清展示金额只汇总服务端计划中仍可还的期次。 */
+export function payableOutstanding(schedules?: Pick<RepaymentScheduleItem, 'remainAmount' | 'bizStatus'>[]): number {
+  if (!schedules?.length) return 0;
+  const total = schedules
+    .filter(item => isPeriodPayable(item))
+    .reduce((sum, item) => sum + Number(item.remainAmount), 0);
+  return Math.round(total * 100) / 100;
+}
+
 /** 合同与借据只打开 HTTPS 或当前站点相对地址，拒绝脚本和凭据 URL。 */
 export function safeControlledUrl(value?: string): string {
   if (!value || /[\r\n]/.test(value)) return '';

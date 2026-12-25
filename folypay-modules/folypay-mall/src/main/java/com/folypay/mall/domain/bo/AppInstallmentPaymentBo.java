@@ -19,4 +19,5 @@ public class AppInstallmentPaymentBo {
     private String billNo;
     private Integer periodNo;
     private Long repayApplyId;
+    private Boolean earlySettlement;
 }

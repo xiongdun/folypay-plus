@@ -462,6 +462,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         request.setCurrency(order.getCurrency());
         request.setChannel(upper(bo.getChannel()));
         request.setPeriodNo(bo.getPeriodNo());
+        request.setEarlySettlement(bo.getEarlySettlement());
         return toPaymentVo(mallCreditService.startInstallmentPayment(request));
     }
 

@@ -80,7 +80,7 @@ public class RepaymentPostingService {
 
     @Transactional(rollbackFor = Exception.class)
     public void verify(Long repayApplyId, CreditPaymentOrder paymentOrder) {
-        RepayApply apply = applyMapper.selectById(repayApplyId);
+        RepayApply apply = applyMapper.selectByIdForUpdate(repayApplyId);
         if (apply == null) {
             throw new ServiceException("还款申请不存在");
         }
@@ -103,6 +103,7 @@ public class RepaymentPostingService {
             .lambda(RepaySchedule.class)
             .eq(RepaySchedule::getLoanContractId, apply.getLoanContractId())
             .in(RepaySchedule::getBizStatus, Arrays.asList("NOT_DUE", "DUE", "PARTIAL", "OVERDUE"))
+            .eq(apply.getPeriodNo() != null, RepaySchedule::getPeriod, apply.getPeriodNo())
             .orderByAsc(RepaySchedule::getPeriod)
             .build());
         LoanContract contract = loanContractMapper.selectById(apply.getLoanContractId());
@@ -122,6 +123,9 @@ public class RepaymentPostingService {
         flowChainExecutor.execute(CreditFlowChainExecutor.REPAY_CHAIN, flowContext);
         if (!(flowContext.getResult() instanceof WriteOffResult result)) {
             throw new ServiceException("还款链未生成有效核销结果");
+        }
+        if (apply.getRepayAmount() == null || result.total().compareTo(apply.getRepayAmount()) != 0) {
+            throw new ServiceException("待核销还款计划不足以完整核销本次还款金额");
         }
         schedules.forEach(schedule -> {
             scheduleMapper.updateById(schedule);

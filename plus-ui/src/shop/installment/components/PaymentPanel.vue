@@ -170,6 +170,16 @@
         <el-button class="shop-tap" type="primary" :loading="store.paymentActing" @click="submitRepayment">
           {{ t('shop.installment.payment.createRepayment') }}
         </el-button>
+        <el-button
+          class="shop-tap"
+          type="warning"
+          plain
+          :disabled="!canEarlyRepayment"
+          :loading="store.paymentActing"
+          @click="confirmEarlyRepayment"
+        >
+          {{ t('shop.installment.payment.earlyRepayment') }}
+        </el-button>
       </div>
       <p v-if="section.key === 'repay' && repaymentSchedules.length" class="payment-panel__hint">
         {{ t('shop.installment.payment.repayHint') }}
@@ -182,6 +192,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { ElMessageBox } from 'element-plus/es';
 import { useInstallmentStore } from '@/shop/store/installment';
 import {
   isPaymentExpired,
@@ -189,6 +200,7 @@ import {
   isPaymentPolling,
   isPaymentRecoverable,
   isPeriodPayable,
+  payableOutstanding,
   paymentViewState,
   safeControlledUrl
 } from '@/shop/installment/presentation';
@@ -250,6 +262,23 @@ const canCreateDownPayment = computed(() => step.value === 'DOWN_PAYMENT'
   && (!store.journey?.downPaymentPaymentNo || downPayments.value.length > 0));
 
 const canStartRepayment = computed(() => repaymentVisible.value && !!store.journey?.allowedActions.includes('START_REPAYMENT'));
+const repaymentCurrency = computed(() => store.repaymentPlan?.currency || 'MXN');
+const repaymentTotalOutstanding = computed(() => payableOutstanding(repaymentSchedules.value));
+const repaymentLoanSettled = computed(() => ['SETTLED', 'EARLY_SETTLED', 'TERMINATED']
+  .includes(store.repaymentPlan?.loanStatus || ''));
+const hasUnsettledRepaymentPayment = computed(() => repaymentPayments.value.some(item => {
+  if (item.status === 'FAILED' || isPaymentExpired(item, now.value)) return false;
+  if (isPaymentFinalSuccess(item)) {
+    return !!item.localPostingStatus && !['POSTED', 'SUCCESS'].includes(item.localPostingStatus);
+  }
+  return true;
+}));
+const canEarlyRepayment = computed(() => canStartRepayment.value
+  && store.journey?.orderStatus === 'REPAYING'
+  && !repaymentLoanSettled.value
+  && repaymentTotalOutstanding.value > 0
+  && !hasUnsettledRepaymentPayment.value
+  && !store.paymentActing);
 
 function errorText(code: string): string {
   const key = `shop.installment.errors.${code}`;
@@ -382,6 +411,38 @@ async function submitRepayment() {
     channel: repayChannel.value,
     periodNo: selectedPeriod.value,
     billNo: store.repaymentPlan?.billNo || store.journey?.billNo
+  });
+  if (accepted) {
+    selectedPeriod.value = undefined;
+    repayAmount.value = 0;
+  }
+}
+
+function earlyRepaymentConfirmMessage(): string {
+  return t('shop.installment.payment.earlyRepaymentConfirm', {
+    amount: formatAmount(repaymentTotalOutstanding.value, repaymentCurrency.value),
+    channel: channelText(repayChannel.value)
+  });
+}
+
+async function confirmEarlyRepayment() {
+  if (!canEarlyRepayment.value) return;
+  try {
+    await ElMessageBox.confirm(earlyRepaymentConfirmMessage(), t('shop.installment.payment.earlyRepaymentTitle'), {
+      confirmButtonText: t('shop.installment.payment.earlyRepaymentConfirmAction'),
+      cancelButtonText: t('shop.common.cancel'),
+      customClass: 'shop-confirm-box',
+      type: 'warning'
+    });
+  } catch {
+    return;
+  }
+  if (!canEarlyRepayment.value) return;
+  const accepted = await store.startRepayment({
+    amount: repaymentTotalOutstanding.value,
+    channel: repayChannel.value,
+    billNo: store.repaymentPlan?.billNo || store.journey?.billNo,
+    earlySettlement: true
   });
   if (accepted) {
     selectedPeriod.value = undefined;

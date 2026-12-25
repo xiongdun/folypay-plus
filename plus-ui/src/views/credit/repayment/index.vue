@@ -119,7 +119,7 @@
           </el-table>
           <h4 class="sub-title">支付流水 / 核销明细</h4>
           <el-table :data="detail.paymentOrders" border size="small">
-            <el-table-column label="支付单号" prop="paymentNo" min-width="165" /><el-table-column label="请求号" prop="businessRequestNo" min-width="155" /><el-table-column label="金额" prop="amount" width="105" /><el-table-column label="渠道状态" width="125"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column><el-table-column label="本地核销" prop="localPostingStatus" width="125" />
+            <el-table-column label="支付单号" prop="paymentNo" min-width="165" /><el-table-column label="请求号" prop="businessRequestNo" min-width="155" /><el-table-column label="金额" prop="amount" width="105" /><el-table-column label="渠道状态" width="125"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column><el-table-column label="本地核销" prop="localPostingStatus" width="125" /><el-table-column label="入账错误" min-width="180"><template #default="{ row }">{{ row.postingError || '-' }}</template></el-table-column>
           </el-table>
           <el-table :data="detail.records" border size="small" class="section-gap">
             <el-table-column label="核销流水ID" prop="recordId" width="110" /><el-table-column label="本金" prop="principalAmount" width="95" /><el-table-column label="利息" prop="interestAmount" width="95" /><el-table-column label="费用" prop="feeAmount" width="95" /><el-table-column label="税费" prop="taxAmount" width="95" /><el-table-column label="罚息" prop="overdueAmount" width="95" /><el-table-column label="核销时间" prop="repayTime" width="170" />

@@ -14,6 +14,8 @@ import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
 import com.folypay.credit.api.domain.RemoteInstallmentConsentRevokeBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
@@ -29,6 +31,7 @@ import com.folypay.mall.domain.bo.AppIdentityVerificationStartBo;
 import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractSignBo;
+import com.folypay.mall.domain.bo.AppInstallmentPaymentBo;
 import com.folypay.mall.domain.bo.AppInstallmentPlanConfirmBo;
 import com.folypay.mall.domain.bo.AppInstallmentSupplementSubmitBo;
 import com.folypay.mall.domain.bo.AppSupplementEvidenceBo;
@@ -765,6 +768,36 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("COMPLETED", result.getCurrentStep());
         assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
         assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
+    }
+
+    @Test
+    void startRepaymentPassesEarlySettlementIntentToCredit() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("BILL-1");
+        order.setCurrency("MXN");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteInstallmentPaymentVo remote = new RemoteInstallmentPaymentVo();
+        remote.setPaymentNo("PAY-E1");
+        remote.setPaymentType("REPAYMENT");
+        remote.setStatus("WAIT_PAY");
+        when(mallCreditService.startInstallmentPayment(any())).thenReturn(remote);
+        AppInstallmentPaymentBo bo = new AppInstallmentPaymentBo();
+        bo.setRequestId("repay-early-1");
+        bo.setChannel("oxxo");
+        bo.setAmount(new BigDecimal("150.00"));
+        bo.setEarlySettlement(true);
+
+        var result = journeyService.startRepayment("MO1", bo);
+
+        assertEquals("PAY-E1", result.getPaymentNo());
+        ArgumentCaptor<RemoteInstallmentPaymentBo> captor = ArgumentCaptor.forClass(RemoteInstallmentPaymentBo.class);
+        verify(mallCreditService).startInstallmentPayment(captor.capture());
+        assertEquals("REPAYMENT", captor.getValue().getPaymentType());
+        assertEquals("BILL-1", captor.getValue().getBillNo());
+        assertEquals("OXXO", captor.getValue().getChannel());
+        assertEquals(0, new BigDecimal("150.00").compareTo(captor.getValue().getAmount()));
+        assertEquals(Boolean.TRUE, captor.getValue().getEarlySettlement());
+        assertNull(captor.getValue().getPeriodNo());
     }
 
     private MallOrder order(String status) {

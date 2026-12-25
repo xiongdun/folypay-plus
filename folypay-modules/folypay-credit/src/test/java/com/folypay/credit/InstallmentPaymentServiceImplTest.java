@@ -33,6 +33,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -115,6 +116,116 @@ class InstallmentPaymentServiceImplTest {
     }
 
     @Test
+    void repaymentAmountAboveSelectedPeriodRemainIsRejectedBeforePaymentCreate() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        when(loanContractMapper.selectOne(any())).thenReturn(loanContract());
+        when(loanApplyMapper.selectById(11L)).thenReturn(loanApply());
+        when(scheduleMapper.selectList(any())).thenReturn(List.of(schedule()));
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-3", 7L);
+        request.setAmount(new BigDecimal("150.00"));
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.start(request));
+
+        assertTrue(error.getMessage().contains("超过指定期次剩余应还"));
+        verify(paymentApplicationService, never()).create(any());
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+    }
+
+    @Test
+    void earlySettlementCreatesAuthoritativeFullPayoffApplication() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        when(loanContractMapper.selectOne(any())).thenReturn(loanContract());
+        when(loanContractMapper.selectById(21L)).thenReturn(loanContract());
+        when(loanApplyMapper.selectById(11L)).thenReturn(loanApply());
+        when(scheduleMapper.selectList(any())).thenReturn(List.of(schedule(1, "100.00"), schedule(2, "50.00")));
+        when(repayApplyMapper.insert(any(RepayApply.class))).thenReturn(1);
+        when(paymentApplicationService.create(any(PaymentCreateBo.class))).thenReturn(paymentOrder("REPAYMENT"));
+
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-E1", 7L);
+        request.setPeriodNo(null);
+        request.setEarlySettlement(true);
+        request.setAmount(new BigDecimal("150.00"));
+
+        RemoteInstallmentPaymentVo result = service.start(request);
+
+        assertEquals("REPAYMENT", result.getPaymentType());
+        ArgumentCaptor<RepayApply> repayCaptor = ArgumentCaptor.forClass(RepayApply.class);
+        verify(repayApplyMapper).insert(repayCaptor.capture());
+        assertEquals("EARLY_SETTLEMENT", repayCaptor.getValue().getRepayType());
+        assertEquals(0, new BigDecimal("150.00").compareTo(repayCaptor.getValue().getRepayAmount()));
+        assertNull(repayCaptor.getValue().getPeriodNo());
+        ArgumentCaptor<PaymentCreateBo> paymentCaptor = ArgumentCaptor.forClass(PaymentCreateBo.class);
+        verify(paymentApplicationService).create(paymentCaptor.capture());
+        assertEquals(0, new BigDecimal("150.00").compareTo(paymentCaptor.getValue().getAmount()));
+        assertNull(paymentCaptor.getValue().getPeriodNo());
+    }
+
+    @Test
+    void earlySettlementRejectsStaleAmountBeforePaymentCreate() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        when(loanContractMapper.selectOne(any())).thenReturn(loanContract());
+        when(loanApplyMapper.selectById(11L)).thenReturn(loanApply());
+        when(scheduleMapper.selectList(any())).thenReturn(List.of(schedule(1, "100.00"), schedule(2, "50.00")));
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-E2", 7L);
+        request.setPeriodNo(null);
+        request.setEarlySettlement(true);
+        request.setAmount(new BigDecimal("100.00"));
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.start(request));
+
+        assertTrue(error.getMessage().contains("全部未还金额不一致"));
+        verify(paymentApplicationService, never()).create(any());
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+    }
+
+    @Test
+    void earlySettlementRejectsPeriodSelectionBeforeLookup() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-E3", 7L);
+        request.setEarlySettlement(true);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.start(request));
+
+        assertTrue(error.getMessage().contains("不能指定单期"));
+        verify(loanContractMapper, never()).selectOne(any());
+        verify(paymentApplicationService, never()).create(any());
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+    }
+
+    @Test
+    void earlySettlementRejectsExistingRepayApply() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-E4", 7L);
+        request.setPeriodNo(null);
+        request.setEarlySettlement(true);
+        request.setRepayApplyId(88L);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.start(request));
+
+        assertTrue(error.getMessage().contains("不能复用既有还款申请"));
+        verify(paymentApplicationService, never()).create(any());
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+    }
+
+    @Test
+    void earlySettlementRejectsWhenNoPayableSchedule() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        when(loanContractMapper.selectOne(any())).thenReturn(loanContract());
+        when(loanApplyMapper.selectById(11L)).thenReturn(loanApply());
+        when(scheduleMapper.selectList(any())).thenReturn(List.of());
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-E5", 7L);
+        request.setPeriodNo(null);
+        request.setEarlySettlement(true);
+        request.setAmount(null);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.start(request));
+
+        assertTrue(error.getMessage().contains("无待还计划"));
+        verify(paymentApplicationService, never()).create(any());
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+    }
+
+    @Test
     void downPaymentStillUsesMallUserIdOwnership() {
         CreditApply apply = new CreditApply();
         apply.setApplyId(1L);
@@ -189,9 +300,13 @@ class InstallmentPaymentServiceImplTest {
     }
 
     private RepaySchedule schedule() {
+        return schedule(1, "100.00");
+    }
+
+    private RepaySchedule schedule(int period, String remainAmount) {
         RepaySchedule schedule = new RepaySchedule();
-        schedule.setPeriod(1);
-        schedule.setRemainAmount(new BigDecimal("100.00"));
+        schedule.setPeriod(period);
+        schedule.setRemainAmount(new BigDecimal(remainAmount));
         schedule.setBizStatus("NOT_DUE");
         return schedule;
     }

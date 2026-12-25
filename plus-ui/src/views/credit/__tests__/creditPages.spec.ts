@@ -102,6 +102,11 @@ describe('credit 管理页面静态与交互契约', () => {
     expect(audit).toContain("v-hasPermi=\"['credit:audit:evidence']\"");
   });
 
+  it('还款与借据详情展示本地入账错误摘要', () => {
+    expect(readPage('loan/detail.vue')).toContain('row.postingError');
+    expect(readPage('repayment/index.vue')).toContain('row.postingError');
+  });
+
   it('催收页面明确人工登记不等同供应商发送成功', () => {
     const collection = readPage('collection/detail.vue') + readPage('collection/index.vue');
     expect(collection).toContain('人工登记');

@@ -150,6 +150,9 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
     }
 
     private PaymentCreateBo repayment(RemoteInstallmentPaymentBo request, Long creditCustomerId) {
+        if (Boolean.TRUE.equals(request.getEarlySettlement()) && request.getRepayApplyId() != null) {
+            throw new ServiceException("提前结清不能复用既有还款申请");
+        }
         RepayApply apply;
         if (request.getRepayApplyId() != null) {
             apply = repayApplyMapper.selectById(request.getRepayApplyId());
@@ -189,9 +192,13 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
     }
 
     private RepayApply createRepaymentApply(RemoteInstallmentPaymentBo request, Long creditCustomerId) {
-        if (StringUtils.isBlank(request.getBillNo()) || request.getAmount() == null
-            || request.getAmount().signum() <= 0) {
+        boolean earlySettlement = Boolean.TRUE.equals(request.getEarlySettlement());
+        if (StringUtils.isBlank(request.getBillNo())
+            || (!earlySettlement && (request.getAmount() == null || request.getAmount().signum() <= 0))) {
             throw new ServiceException("还款需提供借据号与大于零的金额");
+        }
+        if (earlySettlement && request.getPeriodNo() != null) {
+            throw new ServiceException("提前结清不能指定单期");
         }
         LoanContract contract = loanContractMapper.selectOne(Wrappers.<LoanContract>lambdaQuery()
             .eq(LoanContract::getBillNo, request.getBillNo())
@@ -212,12 +219,30 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
             .orderByAsc(RepaySchedule::getPeriod));
         BigDecimal outstanding = unpaid.stream().map(item -> item.getRemainAmount() == null
                 ? BigDecimal.ZERO : item.getRemainAmount()).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (request.getAmount().compareTo(outstanding) > 0) {
-            throw new ServiceException("还款金额超过当前未还总额");
-        }
-        if (request.getPeriodNo() != null && unpaid.stream().noneMatch(item ->
-            Objects.equals(item.getPeriod(), request.getPeriodNo()))) {
-            throw new ServiceException("指定期次不存在或已还清");
+        BigDecimal repayAmount;
+        if (earlySettlement) {
+            if (outstanding.signum() <= 0) {
+                throw new ServiceException("借据无待还计划,不能提前结清");
+            }
+            if (request.getAmount() != null && request.getAmount().compareTo(outstanding) != 0) {
+                throw new ServiceException("还款金额与当前全部未还金额不一致,请刷新后重试");
+            }
+            repayAmount = outstanding;
+        } else {
+            RepaySchedule selectedPeriod = request.getPeriodNo() == null ? null
+                : unpaid.stream().filter(item -> Objects.equals(item.getPeriod(), request.getPeriodNo()))
+                    .findFirst().orElse(null);
+            if (request.getPeriodNo() != null && selectedPeriod == null) {
+                throw new ServiceException("指定期次不存在或已还清");
+            }
+            if (selectedPeriod != null && (selectedPeriod.getRemainAmount() == null
+                || request.getAmount().compareTo(selectedPeriod.getRemainAmount()) > 0)) {
+                throw new ServiceException("还款金额超过指定期次剩余应还");
+            }
+            if (request.getAmount().compareTo(outstanding) > 0) {
+                throw new ServiceException("还款金额超过当前未还总额");
+            }
+            repayAmount = request.getAmount();
         }
         LocalDateTime now = LocalDateTime.now();
         RepayApply apply = new RepayApply();
@@ -226,11 +251,11 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         apply.setLoanContractId(contract.getLoanContractId());
         apply.setCreditContractId(contract.getCreditContractId());
         apply.setCustomerId(creditCustomerId);
-        apply.setRepayType(request.getAmount().compareTo(outstanding) >= 0 ? "EARLY_SETTLEMENT" : "PARTIAL");
-        apply.setRepayAmount(request.getAmount().setScale(2, RoundingMode.UNNECESSARY));
+        apply.setRepayType(earlySettlement || repayAmount.compareTo(outstanding) >= 0 ? "EARLY_SETTLEMENT" : "PARTIAL");
+        apply.setRepayAmount(repayAmount.setScale(2, RoundingMode.UNNECESSARY));
         apply.setCurrency(StringUtils.blankToDefault(contract.getCurrency(), "MXN"));
         apply.setPayChannel(request.getChannel());
-        apply.setPeriodNo(request.getPeriodNo());
+        apply.setPeriodNo(earlySettlement ? null : request.getPeriodNo());
         apply.setRepayTime(now);
         apply.setPartnerReqNo(request.getMallOrderNo());
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
