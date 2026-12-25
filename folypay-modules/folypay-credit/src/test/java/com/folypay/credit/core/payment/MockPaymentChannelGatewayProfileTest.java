@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MockPaymentChannelGatewayProfileTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withUserConfiguration(CreditPaymentProperties.class, MockPaymentChannelGateway.class);
+        .withUserConfiguration(CreditPaymentProperties.class, MockPaymentChannelGateway.class, PaymentMockSwitch.class);
 
     @Test
     void nonProductionMockAdapterIsAvailableForDynamicSelection() {

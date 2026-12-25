@@ -17,9 +17,11 @@ public class MockPaymentChannelGateway implements PaymentChannelGateway {
 
     public static final String PROVIDER = "MOCK";
     private final CreditPaymentProperties properties;
+    private final PaymentMockSwitch paymentMockSwitch;
 
-    public MockPaymentChannelGateway(CreditPaymentProperties properties) {
+    public MockPaymentChannelGateway(CreditPaymentProperties properties, PaymentMockSwitch paymentMockSwitch) {
         this.properties = properties;
+        this.paymentMockSwitch = paymentMockSwitch;
     }
 
     @Override
@@ -47,7 +49,8 @@ public class MockPaymentChannelGateway implements PaymentChannelGateway {
         if (request.getProvider() == null || !PROVIDER.equalsIgnoreCase(request.getProvider())) {
             throw new ServiceException("模拟渠道只能由显式MOCK路由调用");
         }
-        String mode = properties.getMock().getResult() == null ? "WAIT_PAY"
+        String mode = paymentMockSwitch.enabled() ? "SUCCESS_SYNC"
+            : properties.getMock().getResult() == null ? "WAIT_PAY"
             : properties.getMock().getResult().trim().toUpperCase(Locale.ROOT);
         String status = switch (mode) {
             case "SUCCESS", "FAILED", "EXPIRED", "PROCESSING", "UNKNOWN" -> mode;
