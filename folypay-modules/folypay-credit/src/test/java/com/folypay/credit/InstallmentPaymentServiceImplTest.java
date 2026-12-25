@@ -226,6 +226,87 @@ class InstallmentPaymentServiceImplTest {
     }
 
     @Test
+    void repaymentRetryReusesExistingPaymentApplyWithoutCreatingAnotherApplication() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        CreditPaymentOrderVo existingOrder = existingRepaymentOrder(55L, "RA55", 1, "100.00");
+        when(paymentApplicationService.getByBusinessRequest("REPAYMENT", "REPAY-R1")).thenReturn(existingOrder);
+        when(repayApplyMapper.selectById(55L)).thenReturn(existingRepayApply(55L, "RA55", "PARTIAL", 1, "100.00"));
+        when(loanContractMapper.selectById(21L)).thenReturn(loanContract());
+        when(loanApplyMapper.selectById(11L)).thenReturn(loanApply());
+        when(paymentApplicationService.create(any(PaymentCreateBo.class))).thenReturn(existingOrder);
+
+        RemoteInstallmentPaymentVo result = service.start(repaymentRequest("REPAY-R1", 7L));
+
+        assertEquals("P-EXIST", result.getPaymentNo());
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+        verify(loanContractMapper, never()).selectOne(any());
+        verify(scheduleMapper, never()).selectList(any());
+        ArgumentCaptor<PaymentCreateBo> paymentCaptor = ArgumentCaptor.forClass(PaymentCreateBo.class);
+        verify(paymentApplicationService).create(paymentCaptor.capture());
+        assertEquals(55L, paymentCaptor.getValue().getRepayApplyId());
+        assertEquals(55L, paymentCaptor.getValue().getBusinessId());
+        assertEquals("RA55", paymentCaptor.getValue().getBusinessNo());
+    }
+
+    @Test
+    void earlySettlementRetryReusesExistingEarlyApply() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        CreditPaymentOrderVo existingOrder = existingRepaymentOrder(56L, "RA56", null, "150.00");
+        when(paymentApplicationService.getByBusinessRequest("REPAYMENT", "REPAY-ER1")).thenReturn(existingOrder);
+        when(repayApplyMapper.selectById(56L)).thenReturn(
+            existingRepayApply(56L, "RA56", "EARLY_SETTLEMENT", null, "150.00"));
+        when(loanContractMapper.selectById(21L)).thenReturn(loanContract());
+        when(loanApplyMapper.selectById(11L)).thenReturn(loanApply());
+        when(paymentApplicationService.create(any(PaymentCreateBo.class))).thenReturn(existingOrder);
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-ER1", 7L);
+        request.setPeriodNo(null);
+        request.setEarlySettlement(true);
+        request.setAmount(new BigDecimal("150.00"));
+
+        service.start(request);
+
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+        verify(loanContractMapper, never()).selectOne(any());
+        ArgumentCaptor<PaymentCreateBo> paymentCaptor = ArgumentCaptor.forClass(PaymentCreateBo.class);
+        verify(paymentApplicationService).create(paymentCaptor.capture());
+        assertEquals(56L, paymentCaptor.getValue().getRepayApplyId());
+        assertEquals(0, new BigDecimal("150.00").compareTo(paymentCaptor.getValue().getAmount()));
+        assertNull(paymentCaptor.getValue().getPeriodNo());
+    }
+
+    @Test
+    void repaymentRetryWithDifferentAmountIsRejectedWithoutCreatingApplication() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        CreditPaymentOrderVo existingOrder = existingRepaymentOrder(55L, "RA55", 1, "100.00");
+        when(paymentApplicationService.getByBusinessRequest("REPAYMENT", "REPAY-R2")).thenReturn(existingOrder);
+        when(repayApplyMapper.selectById(55L)).thenReturn(existingRepayApply(55L, "RA55", "PARTIAL", 1, "100.00"));
+        RemoteInstallmentPaymentBo request = repaymentRequest("REPAY-R2", 7L);
+        request.setAmount(new BigDecimal("120.00"));
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.start(request));
+
+        assertTrue(error.getMessage().contains("还款金额与原申请不一致"));
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+        verify(paymentApplicationService, never()).create(any());
+    }
+
+    @Test
+    void repaymentRetryCannotReusePaymentRequestOwnedByAnotherOrder() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        CreditPaymentOrderVo existingOrder = existingRepaymentOrder(55L, "RA55", 1, "100.00");
+        existingOrder.setMallOrderNo("MO2");
+        when(paymentApplicationService.getByBusinessRequest("REPAYMENT", "REPAY-R3")).thenReturn(existingOrder);
+
+        ServiceException error = assertThrows(ServiceException.class,
+            () -> service.start(repaymentRequest("REPAY-R3", 7L)));
+
+        assertTrue(error.getMessage().contains("支付请求号已被其他业务使用"));
+        verify(repayApplyMapper, never()).selectById(anyLong());
+        verify(repayApplyMapper, never()).insert(any(RepayApply.class));
+        verify(paymentApplicationService, never()).create(any());
+    }
+
+    @Test
     void downPaymentStillUsesMallUserIdOwnership() {
         CreditApply apply = new CreditApply();
         apply.setApplyId(1L);
@@ -263,6 +344,41 @@ class InstallmentPaymentServiceImplTest {
         CreditPaymentOrderVo order = new CreditPaymentOrderVo();
         order.setPaymentType(paymentType);
         return order;
+    }
+
+    private CreditPaymentOrderVo existingRepaymentOrder(Long repayApplyId, String applyNo,
+                                                        Integer periodNo, String amount) {
+        CreditPaymentOrderVo order = paymentOrder("REPAYMENT");
+        order.setPaymentNo("P-EXIST");
+        order.setBusinessNo(applyNo);
+        order.setBusinessId(repayApplyId);
+        order.setRepayApplyId(repayApplyId);
+        order.setCustomerId(100L);
+        order.setLoanContractId(21L);
+        order.setPeriodNo(periodNo);
+        order.setMallOrderNo("MO1");
+        order.setAmount(new BigDecimal(amount));
+        order.setCurrency("MXN");
+        order.setChannel("SPEI");
+        return order;
+    }
+
+    private RepayApply existingRepayApply(Long repayApplyId, String applyNo, String repayType,
+                                          Integer periodNo, String amount) {
+        RepayApply apply = new RepayApply();
+        apply.setRepayApplyId(repayApplyId);
+        apply.setApplyNo(applyNo);
+        apply.setLoanContractId(21L);
+        apply.setCreditContractId(33L);
+        apply.setCustomerId(100L);
+        apply.setRepayType(repayType);
+        apply.setRepayAmount(new BigDecimal(amount));
+        apply.setCurrency("MXN");
+        apply.setPayChannel("SPEI");
+        apply.setPeriodNo(periodNo);
+        apply.setProcessStatus("PENDING");
+        apply.setBizStatus("TO_VERIFY");
+        return apply;
     }
 
     private RemoteInstallmentPaymentBo repaymentRequest(String requestId, Long mallUserId) {

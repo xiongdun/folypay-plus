@@ -150,21 +150,27 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
     }
 
     private PaymentCreateBo repayment(RemoteInstallmentPaymentBo request, Long creditCustomerId) {
-        if (Boolean.TRUE.equals(request.getEarlySettlement()) && request.getRepayApplyId() != null) {
+        boolean earlySettlement = Boolean.TRUE.equals(request.getEarlySettlement());
+        if (earlySettlement && request.getRepayApplyId() != null) {
             throw new ServiceException("提前结清不能复用既有还款申请");
         }
-        RepayApply apply;
-        if (request.getRepayApplyId() != null) {
-            apply = repayApplyMapper.selectById(request.getRepayApplyId());
-            if (apply == null || !Objects.equals(apply.getCustomerId(), creditCustomerId)) {
-                throw new ServiceException("还款申请归属不匹配");
+        if (earlySettlement && request.getPeriodNo() != null) {
+            throw new ServiceException("提前结清不能指定单期");
+        }
+        RepayApply apply = existingPaymentRepayApply(request, creditCustomerId);
+        if (apply == null) {
+            if (request.getRepayApplyId() != null) {
+                apply = repayApplyMapper.selectById(request.getRepayApplyId());
+                if (apply == null || !Objects.equals(apply.getCustomerId(), creditCustomerId)) {
+                    throw new ServiceException("还款申请归属不匹配");
+                }
+                if (request.getAmount() != null && apply.getRepayAmount() != null
+                    && request.getAmount().compareTo(apply.getRepayAmount()) != 0) {
+                    throw new ServiceException("还款金额与原申请不一致");
+                }
+            } else {
+                apply = createRepaymentApply(request, creditCustomerId);
             }
-            if (request.getAmount() != null && apply.getRepayAmount() != null
-                && request.getAmount().compareTo(apply.getRepayAmount()) != 0) {
-                throw new ServiceException("还款金额与原申请不一致");
-            }
-        } else {
-            apply = createRepaymentApply(request, creditCustomerId);
         }
         LoanContract contract = loanContractMapper.selectById(apply.getLoanContractId());
         if (contract == null || !Objects.equals(contract.getCustomerId(), creditCustomerId)) {
@@ -191,14 +197,41 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         return payment;
     }
 
+    private RepayApply existingPaymentRepayApply(RemoteInstallmentPaymentBo request, Long creditCustomerId) {
+        CreditPaymentOrderVo existing = paymentApplicationService.getByBusinessRequest("REPAYMENT", request.getRequestId());
+        if (existing == null) {
+            return null;
+        }
+        if (!Objects.equals(existing.getCustomerId(), creditCustomerId)
+            || !Objects.equals(existing.getMallOrderNo(), request.getMallOrderNo())) {
+            throw new ServiceException("支付请求号已被其他业务使用");
+        }
+        Long repayApplyId = existing.getRepayApplyId() != null ? existing.getRepayApplyId() : existing.getBusinessId();
+        RepayApply apply = repayApplyId == null ? null : repayApplyMapper.selectById(repayApplyId);
+        if (apply == null || !Objects.equals(apply.getCustomerId(), creditCustomerId)) {
+            throw new ServiceException("原还款申请不存在或归属不匹配");
+        }
+        if (request.getRepayApplyId() != null && !Objects.equals(request.getRepayApplyId(), apply.getRepayApplyId())) {
+            throw new ServiceException("还款申请与原申请不一致");
+        }
+        if (request.getAmount() != null && apply.getRepayAmount() != null
+            && request.getAmount().compareTo(apply.getRepayAmount()) != 0) {
+            throw new ServiceException("还款金额与原申请不一致");
+        }
+        if (request.getPeriodNo() != null && !Objects.equals(request.getPeriodNo(), apply.getPeriodNo())) {
+            throw new ServiceException("还款期次与原申请不一致");
+        }
+        if (Boolean.TRUE.equals(request.getEarlySettlement()) && !"EARLY_SETTLEMENT".equals(apply.getRepayType())) {
+            throw new ServiceException("提前结清与原还款申请不一致");
+        }
+        return apply;
+    }
+
     private RepayApply createRepaymentApply(RemoteInstallmentPaymentBo request, Long creditCustomerId) {
         boolean earlySettlement = Boolean.TRUE.equals(request.getEarlySettlement());
         if (StringUtils.isBlank(request.getBillNo())
             || (!earlySettlement && (request.getAmount() == null || request.getAmount().signum() <= 0))) {
             throw new ServiceException("还款需提供借据号与大于零的金额");
-        }
-        if (earlySettlement && request.getPeriodNo() != null) {
-            throw new ServiceException("提前结清不能指定单期");
         }
         LoanContract contract = loanContractMapper.selectOne(Wrappers.<LoanContract>lambdaQuery()
             .eq(LoanContract::getBillNo, request.getBillNo())
