@@ -9,6 +9,7 @@ import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
@@ -18,12 +19,15 @@ import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanVo;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
+import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
+import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
 import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
@@ -33,6 +37,7 @@ import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditInstallmentCommand;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.domain.LoanContract;
@@ -50,8 +55,10 @@ import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditInstallmentCommandMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
+import com.folypay.credit.mapper.CreditPaymentOrderMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.ICreditConsentService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICustomerInfoService;
 import com.folypay.credit.service.IIdentityVerificationService;
@@ -110,9 +117,12 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final CreditContractMapper contractMapper;
     private final CreditLineMapper lineMapper;
     private final CreditProductMapper productMapper;
+    private final InstallmentProductResolver installmentProductResolver;
     private final CreditInstallmentCommandMapper commandMapper;
     private final CreditCustomerConsentMapper consentMapper;
+    private final ICreditConsentService consentService;
     private final CreditOutboxEventMapper outboxMapper;
+    private final CreditPaymentOrderMapper paymentOrderMapper;
     private final ICustomerInfoService customerInfoService;
     private final ICreditIntakeService intakeService;
     private final IIdentityVerificationService identityService;
@@ -120,6 +130,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final RiskSuggestionValidator suggestionValidator;
     private final RepayPlanEngine repayPlanEngine;
     private final RiskDecisionRequestFactory requestFactory;
+    private final RiskService riskService;
     private final ObjectProvider<CreditRiskDecisionService> riskDecisionProvider;
     private final IBizStatusLogService bizStatusLogService;
     private final JsonMapper jsonMapper;
@@ -135,14 +146,15 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public RemoteCreditVersionVo createDraft(RemoteCreditDraftCreateBo request) {
         validateDraftCreate(request);
         normalizeApplication(request.getApplication(), request.getMallOrderNo());
-        String payloadJson = json(request.getApplication());
-        String payloadHash = sha256(payloadJson);
+        ApplyInfo applyInfo = request.getApplication().getApplyInfo();
         CreditApplyVersion duplicate = versionMapper.lambda()
             .eq(CreditApplyVersion::getRequestId, request.getRequestId()).one();
         if (duplicate != null) {
             CreditApply existingApply = requireOwnedApplyById(duplicate.getApplyId(), request.getCustomerUserId(),
                 request.getMallOrderNo());
-            if (!Objects.equals(duplicate.getPayloadHash(), payloadHash)) {
+            applyInfo.setProductId(existingApply.getProductId());
+            String duplicatePayloadJson = json(request.getApplication());
+            if (!Objects.equals(duplicate.getPayloadHash(), sha256(duplicatePayloadJson))) {
                 throw new ServiceException("相同草稿请求号不能提交不同内容");
             }
             return toVersionVo(existingApply, duplicate, true);
@@ -152,6 +164,11 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         if (existing != null) {
             throw new ServiceException("该商城订单已存在版本化授信申请，请继续原申请或保存新草稿");
         }
+        CreditProduct product = installmentProductResolver.resolve(applyInfo.getCurrency(),
+            applyInfo.getApplyAmount(), applyInfo.getApplyTerm());
+        applyInfo.setProductId(product.getProductId());
+        String payloadJson = json(request.getApplication());
+        String payloadHash = sha256(payloadJson);
         CustomerInfo customer = customerInfoService.reuseOrCreate(request.getApplication().getCustomerInfo());
         LocalDateTime now = LocalDateTime.now();
         CreditApply apply = new CreditApply();
@@ -202,6 +219,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public RemoteCreditVersionVo saveDraft(RemoteCreditDraftSaveBo request) {
         validateDraftSave(request);
         normalizeApplication(request.getApplication(), request.getMallOrderNo());
+        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
+            request.getCustomerUserId());
+        request.getApplication().getApplyInfo().setProductId(apply.getProductId());
         String payloadJson = json(request.getApplication());
         String payloadHash = sha256(payloadJson);
         CreditApplyVersion duplicate = versionMapper.lambda()
@@ -214,20 +234,20 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             }
             return toVersionVo(existingApply, duplicate, true);
         }
-        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
-            request.getCustomerUserId());
         CreditApprovedOffer signedOffer = offerMapper.lambda().eq(CreditApprovedOffer::getApplyId, apply.getApplyId())
             .eq(CreditApprovedOffer::getStatus, OFFER_SIGNED).one();
         if (signedOffer != null) {
             throw new ServiceException("合同已生效，不能继续保存普通授信草稿");
         }
         validateCommercialTerms(apply, request.getApplication());
+        syncDraftIdentityConsent(apply, request.getApplication());
         CreditApplyVersion latest = latestVersion(apply.getApplyId());
         if (latest != null && DRAFT.equals(latest.getStatus())) {
             supersedeDraft(latest);
         }
         int versionNo = latest == null ? 1 : latest.getVersionNo() + 1;
-        intakeService.saveVersionedProfile(request.getApplication(), apply, true);
+        // 草稿的完整内容以 credit_apply_version.payload_data 为准；规范化客户资料表只在正式提交时刷新，
+        // 避免每次保存部分草稿都清空并重插全部地址、证件、联系人等子表，导致 Dubbo 消费端超时。
         CreditApplyVersion version = new CreditApplyVersion();
         Long versionId = IdWorker.getId();
         version.setVersionId(versionId);
@@ -251,6 +271,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public RemoteCreditVersionVo submitVersion(RemoteCreditFormalSubmitBo request) {
         validateFormalSubmit(request);
         normalizeApplication(request.getApplication(), request.getMallOrderNo());
+        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
+            request.getCustomerUserId());
+        request.getApplication().getApplyInfo().setProductId(apply.getProductId());
         String payloadJson = json(request.getApplication());
         String payloadHash = sha256(payloadJson);
         String submitHash = formalHash(request, payloadHash);
@@ -266,14 +289,13 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             }
             return toVersionVo(dupApply, duplicate, true);
         }
-        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
-            request.getCustomerUserId());
         CreditApplyVersion version = requireVersion(apply.getApplyId(), request.getVersion());
         if (!DRAFT.equals(version.getStatus())) {
             throw new ServiceException("当前版本不是可正式提交的草稿，状态:" + version.getStatus());
         }
         validateCommercialTerms(apply, request.getApplication());
-        requireKycAndConsent(apply);
+        requireKyc(apply);
+        requireSubmittedConsent(request.getApplication());
         CreditApprovedOffer signedOffer = offerMapper.lambda().eq(CreditApprovedOffer::getApplyId, apply.getApplyId())
             .eq(CreditApprovedOffer::getStatus, OFFER_SIGNED).one();
         if (signedOffer != null) {
@@ -302,6 +324,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         version = versionMapper.selectById(version.getVersionId());
         supersedeOtherVersions(apply.getApplyId(), version.getVersionNo());
         intakeService.saveVersionedProfile(request.getApplication(), apply, true);
+        requireKycAndConsent(apply);
         apply.setProcessStatus(ProcessStatusEnum.PENDING.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
         apply.setRiskDecisionId(null);
@@ -375,6 +398,29 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     }
 
     @Override
+    public RemoteCreditDraftVo getLatestDraft(String mallOrderNo, Long customerUserId, String creditApplyNo) {
+        if (StringUtils.isBlank(mallOrderNo) || customerUserId == null || StringUtils.isBlank(creditApplyNo)) {
+            throw new ServiceException("授信草稿查询的订单、客户和申请不能为空");
+        }
+        CreditApply apply = requireOwnedApply(creditApplyNo, mallOrderNo, customerUserId);
+        CreditApplyVersion latest = latestVersion(apply.getApplyId());
+        if (latest == null || !DRAFT.equals(latest.getStatus()) || StringUtils.isBlank(latest.getPayloadData())) {
+            return null;
+        }
+        RemoteCreditDraftVo draft = new RemoteCreditDraftVo();
+        draft.setApplyNo(apply.getApplyNo());
+        draft.setMallOrderNo(apply.getMallOrderNo());
+        draft.setVersion(latest.getVersionNo());
+        draft.setStatus(latest.getStatus());
+        try {
+            draft.setApplication(jsonMapper.readValue(latest.getPayloadData(), RemoteApplyMessage.class));
+        } catch (RuntimeException exception) {
+            throw new ServiceException("授信草稿内容无法读取，请重新保存草稿");
+        }
+        return draft;
+    }
+
+    @Override
     public RemoteCreditGrantStateVo getGrantState(String mallOrderNo, Long customerUserId) {
         if (StringUtils.isBlank(mallOrderNo) || customerUserId == null) {
             throw new ServiceException("授信状态查询的商城订单和客户不能为空");
@@ -398,6 +444,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             state.setRiskStatus(StringUtils.blankToDefault(latest.getRiskResult(), latest.getRiskProcessStatus()));
             state.setRiskResult(latest.getRiskResult());
             state.setRiskFinal("Y".equals(latest.getRiskFinalFlag()));
+            state.setRiskProcessStatus(latest.getRiskProcessStatus());
+            fillRiskReview(state, latest);
         }
         if (offer != null) {
             state.setOfferId(offer.getOfferId());
@@ -431,7 +479,30 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             }
         }
         state.setNextStep(resolveNextStep(apply, latest, offer, state));
+        state.setRequiredConsentType(identityProperties.getRequiredConsentType());
         return state;
+    }
+
+    /** 仅对人工复审/补件状态补充只读复审信息，查询失败不阻塞授信状态返回。 */
+    private void fillRiskReview(RemoteCreditGrantStateVo state, CreditApplyVersion version) {
+        if (version.getRiskDecisionId() == null || StringUtils.isBlank(version.getRiskRequestId())
+            || !("MANUAL".equals(version.getRiskResult()) || "SUPPLEMENT".equals(version.getRiskResult()))) {
+            return;
+        }
+        try {
+            RiskResult decision = riskService.getDecision("CREDIT", version.getRiskRequestId());
+            if (decision == null || !Objects.equals(decision.getDecisionId(), version.getRiskDecisionId())) {
+                return;
+            }
+            state.setReviewStatus(decision.getReviewStatus());
+            state.setSupplementItems(decision.getSupplementItems() == null
+                ? new ArrayList<>() : new ArrayList<>(decision.getSupplementItems()));
+            state.setSupplementDeadline(decision.getSupplementDeadline());
+            state.setDueTime(decision.getDueTime());
+        } catch (RuntimeException exception) {
+            log.warn("查询授信风控复审信息失败,applyNo={},version={}: {}", state.getApplyNo(),
+                version.getVersionNo(), exception.getMessage());
+        }
     }
 
     @Override
@@ -1049,9 +1120,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     }
 
     private void requireKycAndConsent(CreditApply apply) {
-        if (!"PASS".equals(identityService.currentKycStatus(apply.getApplyId()))) {
-            throw new ServiceException("客户尚未完成要求的身份验证");
-        }
+        requireKyc(apply);
         List<CreditCustomerConsent> consents = consentMapper.lambda()
             .eq(CreditCustomerConsent::getApplyId, apply.getApplyId())
             .eq(CreditCustomerConsent::getConsentType, identityProperties.getRequiredConsentType())
@@ -1061,6 +1130,47 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             || !ConsentMethodEnum.satisfies(consent.getConsentMethod(), ConsentMethodEnum.EXPRESS.getCode())) {
             throw new ServiceException("授信所需授权不存在、已撤回或证据无效");
         }
+    }
+
+    private void requireKyc(CreditApply apply) {
+        if (!"PASS".equals(identityService.currentKycStatus(apply.getApplyId()))) {
+            throw new ServiceException("客户尚未完成要求的身份验证");
+        }
+    }
+
+    /** 草稿保存时同步当前明示授权，使授权前置的 OCR 可以读取同一条权威记录。 */
+    private void syncDraftIdentityConsent(CreditApply apply, RemoteApplyMessage application) {
+        String requiredType = identityProperties.getRequiredConsentType();
+        consentService.revokeActiveConsents(apply.getApplyId(), requiredType);
+        if (application.getConsents() == null) {
+            return;
+        }
+        for (ConsentInfo consent : application.getConsents()) {
+            if (satisfiesRequiredConsent(consent)) {
+                consentService.saveConsents(List.of(consent), apply.getApplyId(), apply.getCustomerId(),
+                    application.getCustomerInfo());
+                return;
+            }
+        }
+    }
+
+    /** 正式提交请求必须携带当前配置要求的有效授权，随后由资料落库一并持久化。 */
+    private void requireSubmittedConsent(RemoteApplyMessage application) {
+        List<ConsentInfo> consents = application == null ? null : application.getConsents();
+        boolean granted = consents != null && consents.stream().anyMatch(consent -> consent != null
+            && satisfiesRequiredConsent(consent));
+        if (!granted) {
+            throw new ServiceException("授信所需授权不存在、已撤回或证据无效");
+        }
+    }
+
+    private boolean satisfiesRequiredConsent(ConsentInfo consent) {
+        String requiredType = identityProperties.getRequiredConsentType();
+        return StringUtils.isNotBlank(requiredType) && StringUtils.equals(requiredType, consent.getConsentType())
+            && StringUtils.isNotBlank(consent.getNoticeVersion())
+            && consent.getConsentTime() != null
+            && StringUtils.isNotBlank(consent.getEvidence())
+            && ConsentMethodEnum.satisfies(consent.getConsentMethod(), ConsentMethodEnum.EXPRESS.getCode());
     }
 
     private void requireCustomerActor(String actorType) {
@@ -1187,8 +1297,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     }
 
     private void validateApplication(RemoteApplyMessage message) {
-        if (message.getHeader() == null || message.getCustomerInfo() == null || message.getApplyInfo() == null
-            || message.getApplyInfo().getProductId() == null || message.getApplyInfo().getProductId() <= 0) {
+        if (message.getHeader() == null || message.getCustomerInfo() == null || message.getApplyInfo() == null) {
             throw new ServiceException("授信申请报文头、客户或申请要素不完整");
         }
         ApplyInfo info = message.getApplyInfo();
@@ -1261,12 +1370,19 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             return "SIGN";
         }
         if (OFFER_SIGNED.equals(status) && Boolean.TRUE.equals(state.getContractEffective())) {
-            return "DOWN_PAYMENT";
+            return downPaymentSucceeded(apply) ? "DELIVERY" : "DOWN_PAYMENT";
         }
         if (OFFER_EXPIRED.equals(status) || OFFER_REPLACED.equals(status) || OFFER_CANCELLED.equals(status)) {
             return "OFFER_UNAVAILABLE";
         }
         return "UNKNOWN";
+    }
+
+    private boolean downPaymentSucceeded(CreditApply apply) {
+        return paymentOrderMapper.selectCount(Wrappers.<CreditPaymentOrder>lambdaQuery()
+            .eq(CreditPaymentOrder::getPaymentType, "DOWN_PAYMENT")
+            .eq(CreditPaymentOrder::getBusinessId, apply.getApplyId())
+            .eq(CreditPaymentOrder::getStatus, "SUCCESS")) > 0;
     }
 
     private void record(CreditApply apply, String fromProcess, String toProcess, String fromBiz, String toBiz,

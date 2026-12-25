@@ -4,7 +4,7 @@
 
 1. 用项目自带的 Maven Wrapper 执行 `clean package`（默认跳过测试，与原来的手动命令一致）。
 2. 按各模块的 Dockerfile 构建镜像，默认构建 `docker-compose.yml` 中的 14 个后端服务。
-3. 可选 `--push` 推送到镜像仓库，可选 `--up` 只重建本次涉及的服务。
+3. 可选 `--push` 推送到镜像仓库，可选 `--up` 自动发现并清理占用本次服务镜像的旧容器（`docker stop` / `docker rm`）、回收旧镜像（`docker rmi`），再用 `docker run -d` 重建本次涉及的服务容器（显式映射端口、挂载 `/folypay/<服务>/logs` 与 `temp`，并设置 `--restart always`）。构建在新镜像完成之后才停旧容器，因此构建失败不会影响仍在运行的旧服务。
 
 ## 快速开始
 
@@ -14,7 +14,7 @@
 # Maven 打包 + 构建全部 14 个后端服务镜像
 bash script/docker/release.sh
 
-# 只发布改动过的服务，并重建对应容器（不重启其它依赖服务）
+# 只发布改动过的服务，并自动重建对应容器（映射端口、挂载日志/临时目录）
 bash script/docker/release.sh --services folypay-auth,folypay-mall --up
 
 # 连同前端镜像一起构建（前端在 Dockerfile 内用 node 构建，不属于 compose 服务）
@@ -24,7 +24,7 @@ bash script/docker/release.sh --services folypay-ui
 bash script/docker/release.sh --services folypay-auth --dry-run
 ```
 
-默认镜像仍是 compose 里原有的 `folypay/folypay-auth:6.1.0` 这类名称，其中标签取自根 `pom.xml` 的 `revision`。需要执行单元测试时加 `--run-tests`；已有 `target/*.jar` 想只重建镜像时加 `--skip-maven`。
+默认本地镜像名为 `folypay-auth:6.1.0` 这类不带前缀的名称，标签取自根 `pom.xml` 的 `revision`；传入 `--image-prefix` 时才会生成 `<prefix>/folypay-auth:6.1.0`。需要执行单元测试时加 `--run-tests`；已有 `target/*.jar` 想只重建镜像时加 `--skip-maven`。
 
 全部选项和可选服务名见 `bash script/docker/release.sh --help`。
 
@@ -70,7 +70,7 @@ docker compose -f script/docker/docker-compose.yml pull folypay-auth folypay-mal
 docker compose -f script/docker/docker-compose.yml up -d --no-deps folypay-auth folypay-mall
 ```
 
-在本机发布时直接加 `--up`，脚本会带上同样的环境变量，只需重建传入的服务。
+在本机发布时直接加 `--up`，脚本会在构建并推送新镜像后，按服务自动发现容器名或镜像仓库名匹配的旧容器（包括运行中与已停止的实例），执行 `docker stop -t 10`、`docker rm`，在新旧镜像 ID 不同时回收旧镜像（`docker rmi`，失败仅告警不阻断发布），最后以 `docker run -d` 重建容器，自动映射端口、挂载日志/临时目录并设置 `--restart always`。加 `--dry-run` 可以先查看将执行的清理与重建命令。
 
 ## GitHub Actions 自动发布
 
@@ -85,7 +85,7 @@ docker compose -f script/docker/docker-compose.yml up -d --no-deps folypay-auth 
 
 ## 说明
 
-- 可选服务：14 个 compose 后端服务，以及 `folypay-demo`、`folypay-test-mq`、`folypay-ui`。示例模块不在 compose 中，`--up` 会跳过它们。
+- 可选服务：14 个后端服务，以及 `folypay-demo`、`folypay-test-mq`、`folypay-ui`；所有服务均可在 `--up` 时按预定义端口和目录启动容器。
 - 默认跳过测试是沿用原先的 `mvn clean package -DskipTests`；CI 或发布前需要校验时请用 `--run-tests`。
 - 工作区有未提交修改时脚本会给出提示，镜像会包含当前工作区内容；正式发布请基于干净的提交并记录镜像标签。
 - 镜像构建依赖各模块的 Dockerfile 及 `target/<服务名>.jar`，沿用现有单模块构建方式。

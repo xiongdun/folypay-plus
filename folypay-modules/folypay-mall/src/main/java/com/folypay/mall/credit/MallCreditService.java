@@ -19,6 +19,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
@@ -30,9 +31,7 @@ import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
-import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
-import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.bo.AppOrderCreateBo;
 import com.folypay.mall.domain.vo.MallGoodsVo;
@@ -52,9 +51,11 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MallCreditService {
 
-    private final MallInstallmentProperties installmentProperties;
-
-    @DubboReference(check = false)
+    /**
+     * credit 侧保存完整资料/草稿涉及多表持久化，远端 MySQL 延迟下 3 秒容易超时；
+     * 仅对商城 → credit 的消费引用放宽到 15 秒，避免客户端先超时而服务端事务仍在提交。
+     */
+    @DubboReference(check = false, timeout = 15000)
     private RemoteCreditService remoteCreditService;
 
     /**
@@ -73,7 +74,6 @@ public class MallCreditService {
         message.setHeader(header);
 
         ApplyInfo applyInfo = new ApplyInfo();
-        applyInfo.setProductId(requiredProductId());
         applyInfo.setApplyAmount(order.getInstallmentAmount());
         applyInfo.setCurrency(order.getCurrency());
         applyInfo.setApplyTerm(order.getInstallmentTerm());
@@ -95,14 +95,6 @@ public class MallCreditService {
 
         RemoteApplyResult result = remoteCreditService.applyCredit(message);
         return result != null ? result.getApplyNo() : null;
-    }
-
-    private Long requiredProductId() {
-        Long productId = installmentProperties.getProductId();
-        if (productId == null || productId <= 0) {
-            throw new ServiceException("未配置有效的分期授信产品ID: mall.installment.product-id");
-        }
-        return productId;
     }
 
     /**
@@ -159,6 +151,11 @@ public class MallCreditService {
     /** 保存可编辑草稿的新版本，不覆盖已冻结版本。 */
     public RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) {
         return remoteCreditService.saveCreditDraft(request);
+    }
+
+    /** 查询最新的可编辑草稿，供客户返回页面时恢复资料。 */
+    public RemoteCreditDraftVo getLatestCreditDraft(String orderNo, Long customerUserId, String creditApplyNo) {
+        return remoteCreditService.getLatestCreditDraft(orderNo, customerUserId, creditApplyNo);
     }
 
     /** 正式提交并冻结一个版本，只对该版本启动最终风控。 */

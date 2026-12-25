@@ -42,6 +42,52 @@ function parseContent(value: unknown): Record<string, unknown> | null {
   }
 }
 
+function draftDocuments(value: unknown): InstallmentDocument[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(item => item && typeof item === 'object' && typeof item.fileUrl === 'string'
+      && /^oss:\/\/credit\/identity\/[A-Za-z0-9/_\-.]+$/.test(item.fileUrl) && !item.fileUrl.includes('..'))
+    .map(item => ({
+      docType: item.docType,
+      fileUrl: item.fileUrl,
+      qualityScore: item.qualityScore,
+      evidenceSha256: typeof item.evidenceSha256 === 'string' ? item.evidenceSha256 : undefined,
+      documentHash: typeof item.documentHash === 'string' ? item.documentHash : undefined
+    })) as InstallmentDocument[];
+}
+
+function draftList<T extends object>(value: unknown, fallback: T[]): T[] {
+  if (!Array.isArray(value)) return fallback;
+  const template = fallback[0] || ({} as T);
+  const rows = value
+    .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+    .map(item => ({ ...template, ...(item as T) }));
+  return rows.length ? rows : fallback;
+}
+
+/** 合并整份服务端草稿与空表单默认值，兼容历史草稿缺失的字段；未知或损坏内容不覆盖空表单。 */
+export function restoreInstallmentApplication(value: unknown, lang = 'es'): InstallmentApplicationData {
+  const base = createEmptyApplication(lang);
+  const data = parseContent(value);
+  if (!data) return base;
+  const customer = data.customerInfo && typeof data.customerInfo === 'object' && !Array.isArray(data.customerInfo)
+    ? data.customerInfo as Partial<CustomerBasicInfo>
+    : {};
+  const consents = Array.isArray(data.consents)
+    ? data.consents.filter(item => item && typeof item === 'object' && !Array.isArray(item)) as ConsentInfo[]
+    : [];
+  return {
+    customerInfo: { ...base.customerInfo, ...customer },
+    addresses: draftList(data.addresses, base.addresses),
+    employments: draftList(data.employments, base.employments),
+    banks: draftList(data.banks, base.banks),
+    contacts: draftList(data.contacts, base.contacts),
+    finances: draftList(data.finances, base.finances),
+    documents: draftDocuments(data.documents),
+    consents
+  };
+}
+
 /** 只恢复当前订单返回的 section；损坏 JSON 不覆盖空表单，也不伪造已恢复。 */
 export function applyDraftSection(application: InstallmentApplicationData, section: InstallmentDraftSection, value: unknown): InstallmentApplicationData {
   const data = parseContent(value);
@@ -60,16 +106,7 @@ export function applyDraftSection(application: InstallmentApplicationData, secti
   } else if (section === 'BANK' && Array.isArray(data.banks)) {
     next.banks = data.banks as BankInfo[];
   } else if (section === 'DOCUMENTS' && Array.isArray(data.documents)) {
-    next.documents = data.documents
-      .filter(item => item && typeof item === 'object' && typeof item.fileUrl === 'string'
-        && /^oss:\/\/credit\/identity\/[A-Za-z0-9/_\-.]+$/.test(item.fileUrl) && !item.fileUrl.includes('..'))
-      .map(item => ({
-        docType: item.docType,
-        fileUrl: item.fileUrl,
-        qualityScore: item.qualityScore,
-        evidenceSha256: typeof item.evidenceSha256 === 'string' ? item.evidenceSha256 : undefined,
-        documentHash: typeof item.documentHash === 'string' ? item.documentHash : undefined
-      })) as InstallmentDocument[];
+    next.documents = draftDocuments(data.documents);
   } else if (section === 'CONSENTS' && Array.isArray(data.consents)) {
     next.consents = data.consents as ConsentInfo[];
   }
@@ -101,7 +138,13 @@ export function buildSubmitPayload(application: InstallmentApplicationData, requ
   clone.banks = clone.banks.map(item => ({ ...item, clabe: item.clabe.replace(/\s/g, '') }));
   return {
     ...clone,
-    documents: application.documents.map(item => ({ docType: item.docType, fileUrl: item.fileUrl, qualityScore: item.qualityScore })),
+    documents: application.documents.map(item => ({
+      docType: item.docType,
+      fileUrl: item.fileUrl,
+      qualityScore: item.qualityScore,
+      evidenceSha256: item.evidenceSha256,
+      documentHash: item.documentHash
+    })),
     header: { seqNo: requestId, channel: 'MALL_H5' },
     applyInfo: { purpose: '分期购买' }
   };

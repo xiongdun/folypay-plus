@@ -1,5 +1,6 @@
 package com.folypay.common.oss;
 
+import com.folypay.common.oss.client.DefaultOssClientImpl;
 import com.folypay.common.oss.enums.AccessPolicy;
 import com.folypay.common.oss.exception.S3StorageException;
 import com.folypay.common.oss.util.BucketUrlUtil;
@@ -111,6 +112,37 @@ class OssFunctionTest {
         assertEquals(config.asyncExecutorConfig(), copied.asyncExecutorConfig());
         assertNotSame(config.accessControlPolicyConfig(), copied.accessControlPolicyConfig());
         assertNotSame(config.asyncExecutorConfig(), copied.asyncExecutorConfig());
+    }
+
+    /**
+     * 验证华为云 OBS 使用虚拟主机风格、HTTPS 域名和指定区域，并应用 pay/ 对象前缀。
+     */
+    @Test
+    @DisplayName("华为云 OBS 配置生成虚拟主机地址与 pay 前缀对象键")
+    void shouldBuildHuaweiObsClientConfigWithFixedPrefix() throws Exception {
+        OssProperties properties = properties("obs.na-mexico-1.myhuaweicloud.com",
+            "https://foal.obs.na-mexico-1.myhuaweicloud.com", "foal");
+        properties.setPrefix("pay/");
+        properties.setRegion("na-mexico-1");
+
+        OssClientConfig config = OssClientConfig.formProperties(properties);
+
+        assertTrue(config.useHttps());
+        assertFalse(config.usePathStyleAccess());
+        assertEquals("https://obs.na-mexico-1.myhuaweicloud.com", config.getEndpointUrl());
+        assertEquals("https://foal.obs.na-mexico-1.myhuaweicloud.com", config.getBucketUrl());
+        assertEquals("https://foal.obs.na-mexico-1.myhuaweicloud.com", config.getDomainUrl());
+        assertEquals("na-mexico-1", config.region().orElseThrow().id());
+
+        DefaultOssClientImpl client = new DefaultOssClientImpl("HUAWEI_OBS", config);
+        try {
+            String key = client.buildPathKey("ine.png");
+            assertTrue(key.startsWith("pay/"), "对象键应以 pay/ 开头");
+            assertTrue(key.endsWith(".png"), "对象键应保留原文件扩展名");
+            assertFalse(key.contains("pay//"), "前缀不应产生重复斜杠");
+        } finally {
+            client.close();
+        }
     }
 
     /**

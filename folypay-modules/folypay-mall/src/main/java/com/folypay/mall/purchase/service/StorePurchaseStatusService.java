@@ -33,7 +33,10 @@ public class StorePurchaseStatusService {
             throw new com.folypay.common.core.exception.ServiceException("流程不存在或不属于当前门店");
         }
         List<MallOrder> orders = orderMapper.lambda()
-            .eq(MallOrder::getPurchaseProcessId, process.getProcessId()).list();
+            .eq(MallOrder::getPurchaseProcessId, process.getProcessId()).orderByDesc(MallOrder::getOrderId).list();
+        MallOrder activeOrder = orders.stream()
+            .filter(o -> !com.folypay.mall.enums.OrderStatusEnum.CANCELLED.getCode().equals(o.getStatus()))
+            .findFirst().orElse(null);
         String code;
         String label;
         if ("WON".equals(process.getLifecycleStatus())) { code = "COMPLETED"; label = "完成"; }
@@ -51,7 +54,7 @@ public class StorePurchaseStatusService {
         result.put("processNo", processNo);
         result.put("code", code);
         result.put("label", label);
-        result.put("orderNo", orders.isEmpty() ? null : orders.get(orders.size() - 1).getOrderNo());
+        result.put("orderNo", activeOrder == null ? null : activeOrder.getOrderNo());
         return result;
     }
 }

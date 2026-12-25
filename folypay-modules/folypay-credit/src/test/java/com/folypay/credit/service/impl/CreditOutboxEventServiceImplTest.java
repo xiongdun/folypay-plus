@@ -87,6 +87,8 @@ class CreditOutboxEventServiceImplTest {
             new BigDecimal(request.getContextSnapshot().get("applyAmount").toString()));
         assertEquals(new BigDecimal("800"),
             new BigDecimal(request.getContextSnapshot().get("baseScore").toString()));
+        assertEquals(RiskDecisionRequestFactory.OFFLINE_DATA_VERSION,
+            request.getContextSnapshot().get("offlineDataVersion"));
         assertEquals(0, new BigDecimal("0.120000").compareTo(
             new BigDecimal(request.getContextSnapshot().get("baseRate").toString())));
         Map<?, ?> intake = (Map<?, ?>) request.getContextSnapshot().get("intake");

@@ -97,7 +97,7 @@
 - 目标归属：`folypay-credit` + `script/config/nacos/folypay-credit.yml`；预留 `credit.integration.kyc.kynect.*` 与 `KYNECT_BASE_URL`、`KYNECT_ACCOUNT_ID`、`KYNECT_APP_KEY`、`KYNECT_CHROMA_ACCOUNT_ID`、`KYNECT_CHROMA_APP_KEY`、`KYNECT_SIGN_INCLUDE_ALL_PARAMS`。回跳页面使用新 H5 公网入口，不复制旧完整 URL。
 - 分类为 `UNKNOWN`：需确认是否继续选择 Kynect、ChromaLive 独立账号和生产凭证。证件图像、CURP/RFC、人脸和活体检索均属于敏感数据；只在有效授权下调用，结果沿用 credit 验证记录，日志不保存图像或完整识别字段。
 - 2026-12-20 业务已确认首个真实供应商为 Kynect / ChromaLive。`credit.identity.provider=kynect` 时加载 Kynect 适配器，配置位于 `credit.identity.kynect.*`，凭据只通过 `KYNECT_BASE_URL/KYNECT_ACCOUNT_ID/KYNECT_APP_KEY/KYNECT_CHROMA_ACCOUNT_ID/KYNECT_CHROMA_APP_KEY/KYNECT_RETURN_URL` 环境变量注入；默认不启用，缺必需配置拒绝启动，生产不会回落 Mock。离线契约已覆盖 OAuth token 缓存与过期、authorize/自然排序 sign、OCR multipart/base64、人脸比对 multipart/base64 和 ChromaLive 查单签名兼容重试；尚无真实凭据、供应商样本/沙箱或真机证据，`ACTIVE` 状态不得变更。
-- 旅程新单开关归 `folypay-mall` + `folypay-mall.yml`：`mall.installment.journey.enabled` / `MALL_INSTALLMENT_JOURNEY_ENABLED` 默认关闭；关闭只阻止新单旅程，已有订单查询、原请求号恢复和只读证据不被回滚删除。商城草稿密钥使用 `MALL_MYBATIS_ENCRYPT_PASSWORD`，分期产品仍强制 `MALL_INSTALLMENT_PRODUCT_ID`。
+- 旅程新单开关归 `folypay-mall` + `folypay-mall.yml`：`mall.installment.journey.enabled` / `MALL_INSTALLMENT_JOURNEY_ENABLED` 默认关闭；关闭只阻止新单旅程，已有订单查询、原请求号恢复和只读证据不被回滚删除。商城草稿密钥使用 `MALL_MYBATIS_ENCRYPT_PASSWORD`；分期授信产品由 `folypay-credit` 从 `credit_product` 表读取，不再配置产品 ID。
 
 | 操作 | 旧调用证据 | 协议、回调与恢复差异 | 验证 / 后续 |
 |---|---|---|---|
@@ -187,7 +187,7 @@
 | 调用 / 配置 | 分类 | 当前证据 | 目标配置与验证 / 后续 |
 |---|---|---|---|
 | mall 发起分期授信与交付后用信 | `UNKNOWN` | `folypay-modules/folypay-mall/.../credit/MallCreditService.java` 使用 `RemoteCreditService` | 保持 Dubbo，不配置 credit HTTP 地址；由现有商城分期变更完成环境端到端验证 |
-| 分期授信产品 ID | `UNKNOWN` | `MallCreditService` 当前存在默认 `0` 风险 | `folypay-mall.yml` 的 `mall.installment.product-id` + `MALL_INSTALLMENT_PRODUCT_ID`；本变更修正为进件前非空正数校验，并由环境确认实际产品 |
+| 分期授信产品 ID | `UNKNOWN` | `folypay-credit` 需要从产品库选择分期产品 | 不使用 Nacos 或环境变量；由 `folypay-credit` 按 `product_type=INSTALLMENT`、上架状态、币种、有效期和金额/期限区间从 `credit_product` 解析，近上架者优先并固化到授信申请 |
 | credit 调用内部风险决策 | `UNKNOWN` | `folypay-modules/folypay-credit/.../core/RiskService.java`、`DubboRiskServiceImpl.java`、`MockRiskServiceImpl.java` | 保持 `risk.client.mode=dubbo` 默认；生产禁止 Mock，由现有风控平台变更完成环境验收 |
 | 资源服务远程文件、短信和邮件能力 | `UNKNOWN` | `folypay-api/folypay-api-resource/.../RemoteFileService.java`、`RemoteSmsService.java`、`RemoteMailService.java` | 复用 `folypay-resource`；本变更只环境化 SMS/邮件配置，实际供应商启用与联通待部署确认 |
 

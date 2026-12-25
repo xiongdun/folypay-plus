@@ -2,6 +2,7 @@ package com.folypay.credit.notify;
 
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditOutboxEvent;
 import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.service.ICreditOutboxEventService;
@@ -12,6 +13,8 @@ import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 分期授信/用信结果回写商城事件入队。
@@ -28,6 +31,7 @@ import org.springframework.stereotype.Service;
 public class MallNotifyService {
 
     private final ICreditOutboxEventService outboxService;
+    private final MallNotifyDeliveryService deliveryService;
 
     /**
      * 回写分期授信结果(通过/拒绝)
@@ -42,7 +46,7 @@ public class MallNotifyService {
         bo.setCreditContractNo(contractNo);
         bo.setResult(result);
         bo.setRejectReason(rejectReason);
-        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_CREDIT_RESULT,
+        enqueueAndDispatch(CreditOutboxEventServiceImpl.MALL_CREDIT_RESULT,
             apply.getMallOrderNo(), apply.getApplyNo() + ":" + result, bo);
     }
 
@@ -60,7 +64,7 @@ public class MallNotifyService {
         bo.setBillNo(billNo);
         bo.setResult(result);
         bo.setMessage(message);
-        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT,
+        enqueueAndDispatch(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT,
             apply.getPartnerReqNo(), apply.getLoanRequestId() + ":" + result, bo);
     }
 
@@ -91,8 +95,34 @@ public class MallNotifyService {
         bo.setValidUntil(payment.getValidUntil());
         bo.setPaidTime(payment.getFinalTime());
         bo.setMessage(StringUtils.blankToDefault(payment.getFailureMessage(), payment.getFailureCode()));
-        outboxService.enqueueMallNotify(CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT,
+        enqueueAndDispatch(CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT,
             payment.getMallOrderNo(), payment.getPaymentNo() + ":" + payment.getStatus(), bo);
+    }
+
+    /** Outbox 落库与业务同事务，提交后立即尝试投递一次，失败保留给补偿作业。 */
+    private void enqueueAndDispatch(String eventType, String orderNo, String eventKey, Object payload) {
+        CreditOutboxEvent event = outboxService.enqueueMallNotify(eventType, orderNo, eventKey, payload);
+        Long outboxId = event == null ? null : event.getOutboxId();
+        if (outboxId == null) {
+            return;
+        }
+        Runnable task = () -> {
+            try {
+                deliveryService.dispatchById(outboxId);
+            } catch (RuntimeException exception) {
+                log.warn("商城回写事件提交后立即投递失败,outboxId={}", outboxId, exception);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
     }
 
 }

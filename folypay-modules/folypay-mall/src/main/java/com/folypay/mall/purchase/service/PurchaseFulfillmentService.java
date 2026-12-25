@@ -32,6 +32,7 @@ import com.folypay.mall.purchase.mapper.MallCollectionOrderMapper;
 import com.folypay.mall.purchase.mapper.MallCollectionRefundMapper;
 import com.folypay.mall.purchase.mapper.MallFulfillmentProfileMapper;
 import com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper;
+import com.folypay.mall.service.IMallOrderService;
 import com.folypay.mall.store.service.StoreAccessService;
 import com.folypay.mall.store.service.StoreSession;
 import lombok.RequiredArgsConstructor;
@@ -69,6 +70,7 @@ public class PurchaseFulfillmentService {
     private final PurchaseProcessLifecycleService lifecycleService;
     private final MallPurchaseOutboxService outboxService;
     private final MallCreditService mallCreditService;
+    private final IMallOrderService orderService;
     private final JsonMapper jsonMapper;
 
     @Autowired(required = false)
@@ -266,9 +268,18 @@ public class PurchaseFulfillmentService {
             return null;
         }
         if (!PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
-            || !"SUCCESS".equals(order.getDownPaymentStatus())
             || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())
             || OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) {
+            throw new ServiceException("首付或订单状态尚未满足交付条件");
+        }
+        if (!"SUCCESS".equals(order.getDownPaymentStatus())) {
+            orderService.reconcileDownPayment(order);
+            MallOrder refreshed = orderMapper.selectById(order.getOrderId());
+            if (refreshed != null) {
+                order = refreshed;
+            }
+        }
+        if (!"SUCCESS".equals(order.getDownPaymentStatus())) {
             throw new ServiceException("首付或订单状态尚未满足交付条件");
         }
         RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());

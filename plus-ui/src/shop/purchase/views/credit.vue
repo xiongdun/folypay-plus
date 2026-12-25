@@ -35,12 +35,32 @@
             <el-form-item :label="t('shop.installment.form.clabe')"><el-input v-model="app.banks[0].clabe" /></el-form-item>
             <el-form-item :label="t('shop.installment.form.bankCode')"><el-input v-model="app.banks[0].bankCode" /></el-form-item>
             <h2>5. {{ t('shop.purchase.credit.sectionDocsAuths') }}</h2>
-            <input type="file" accept="image/*" :aria-label="t('shop.installment.form.ineFront')" @change="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')" />
-            <input type="file" accept="image/*" :aria-label="t('shop.installment.form.ineBack')" @change="uploadDoc($event, 'INE_BACK', 'DOCUMENT_BACK')" />
-            <el-checkbox v-model="consent">{{ t('shop.purchase.credit.consent') }}</el-checkbox>
+            <div class="credit-uploads">
+              <UploadTile
+                :label="t('shop.installment.form.ineFront')"
+                :hint="t('shop.purchase.credit.uploadHint')"
+                :icon="Postcard"
+                :uploaded="!!uploaded.INE_FRONT"
+                :busy="!!uploading.INE_FRONT"
+                :preview="previews.INE_FRONT"
+                :file-name="fileNames.INE_FRONT"
+                @select="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')"
+              />
+              <UploadTile
+                :label="t('shop.installment.form.ineBack')"
+                :hint="t('shop.purchase.credit.uploadHint')"
+                :icon="Postcard"
+                :uploaded="!!uploaded.INE_BACK"
+                :busy="!!uploading.INE_BACK"
+                :preview="previews.INE_BACK"
+                :file-name="fileNames.INE_BACK"
+                @select="uploadDoc($event, 'INE_BACK', 'DOCUMENT_BACK')"
+              />
+            </div>
+            <el-checkbox v-model="consent" class="credit-consent">{{ t('shop.purchase.credit.consent') }}</el-checkbox>
             <div class="purchase-credit__actions">
-              <el-button class="shop-tap" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
-              <el-button class="shop-tap" type="primary" @click="submit">{{ t('shop.installment.submit') }}</el-button>
+              <el-button class="shop-tap" :loading="saving" :disabled="submitting" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
+              <el-button class="shop-tap" type="primary" :loading="submitting" :disabled="saving" @click="submit">{{ state?.nextStep === 'SUBMIT' ? t('shop.installment.submit') : t('shop.purchase.credit.saveAndVerify') }}</el-button>
             </div>
           </el-form>
         </section>
@@ -50,7 +70,18 @@
         <section class="shop-card">
           <h2>{{ t('shop.installment.verification.title') }}</h2>
           <p>{{ t('shop.purchase.credit.identityHint') }}</p>
-          <input type="file" accept="image/*" :aria-label="t('shop.installment.form.ineFront')" @change="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')" />
+          <div class="credit-uploads credit-uploads--single">
+            <UploadTile
+              :label="t('shop.installment.form.ineFront')"
+              :hint="t('shop.purchase.credit.uploadHint')"
+              :icon="Postcard"
+              :uploaded="!!uploaded.INE_FRONT"
+              :busy="!!uploading.INE_FRONT"
+              :preview="previews.INE_FRONT"
+              :file-name="fileNames.INE_FRONT"
+              @select="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')"
+            />
+          </div>
           <el-button class="shop-tap" @click="identity('OCR')">{{ t('shop.purchase.credit.runOcr') }}</el-button>
           <p>
             {{ t('shop.installment.verification.ocr') }}: {{ identityStatus.OCR ? codeLabel('installmentStatus', identityStatus.OCR) : t('shop.installment.verification.notStarted') }};
@@ -61,23 +92,38 @@
             <el-button class="shop-tap" @click="identity('LIVENESS')">{{ t('shop.purchase.credit.submitLiveness') }}</el-button>
             <el-button class="shop-tap" @click="identity('FACE_MATCH')">{{ t('shop.purchase.credit.submitFaceMatch') }}</el-button>
           </el-form>
-          <el-button class="shop-tap" @click="load">{{ t('shop.installment.refresh') }}</el-button>
+          <el-button class="shop-tap" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
         </section>
       </template>
 
       <template v-else-if="step === 'CONFIRM'">
-        <section class="shop-card">
-          <h2>{{ t('shop.installment.plan.confirm') }}</h2>
-          <pre>{{ JSON.stringify(state?.plan, null, 2) }}</pre>
-          <el-button class="shop-tap" type="primary" @click="confirmOffer">{{ t('shop.purchase.credit.confirmVersion') }}</el-button>
-        </section>
+        <CreditOfferPanel
+          :state="state"
+          :plan="creditPlan"
+          :confirming="confirming"
+          :loading="loading"
+          @confirm="confirmOffer"
+          @refresh="load()"
+          @back="backToProcess"
+        />
       </template>
 
       <template v-else-if="step === 'SIGN'">
         <section class="shop-card">
           <h2>{{ t('shop.installment.contract.title') }}</h2>
           <p>{{ t('shop.purchase.credit.contractMeta', { id: state?.contractId || '-', version: state?.contractVersion || '-' }) }}</p>
-          <input type="file" :aria-label="t('shop.installment.contract.selectSignature')" @change="uploadSignature" />
+          <div class="credit-uploads credit-uploads--single">
+            <UploadTile
+              :label="t('shop.installment.contract.selectSignature')"
+              :hint="t('shop.purchase.credit.uploadHint')"
+              :icon="EditPen"
+              :uploaded="!!signature"
+              :busy="!!uploading.SIGNATURE"
+              :preview="previews.SIGNATURE"
+              :file-name="fileNames.SIGNATURE"
+              @select="uploadSignature"
+            />
+          </div>
           <el-button class="shop-tap" type="primary" @click="sign">{{ t('shop.purchase.credit.signWithEvidence') }}</el-button>
         </section>
       </template>
@@ -91,15 +137,28 @@
         </section>
       </template>
 
+      <template v-else-if="step === 'DELIVERY'">
+        <section class="shop-card">
+          <h2>{{ t('shop.purchase.credit.paymentSuccess') }}</h2>
+          <p>{{ t('shop.purchase.labels.creditNextStep.DELIVERY') }}</p>
+          <el-button class="shop-tap" type="primary" @click="backToProcess">{{ t('shop.purchase.credit.back') }}</el-button>
+        </section>
+      </template>
+
+      <template v-else-if="step === 'RESULT'">
+        <CreditResultPanel
+          :state="state"
+          :loading="loading"
+          @refresh="load()"
+          @back="backToProcess"
+        />
+      </template>
+
       <template v-else>
         <section class="shop-card">
           <h2>{{ state?.nextStep ? codeLabel('purchaseCreditNextStep', state.nextStep) : t('shop.purchase.credit.waiting') }}</h2>
-          <p v-if="state?.riskResult || state?.latestVersionStatus">
-            <span v-if="state?.riskResult">{{ codeLabel('purchaseRiskResult', state.riskResult) }}</span>
-            <span v-if="state?.riskResult && state?.latestVersionStatus"> · </span>
-            <span v-if="state?.latestVersionStatus">{{ codeLabel('purchaseVersionStatus', state.latestVersionStatus) }}</span>
-          </p>
-          <el-button class="shop-tap" @click="load">{{ t('shop.installment.refresh') }}</el-button>
+          <p v-if="!state?.latestVersion">{{ t('shop.purchase.credit.draftPending') }}</p>
+          <el-button class="shop-tap" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
         </section>
       </template>
     </div>
@@ -108,26 +167,38 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
+import { EditPen, Postcard } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
-import { createEmptyApplication, buildSubmitPayload } from '@/shop/installment/model';
+import UploadTile from '../components/UploadTile.vue';
+import CreditOfferPanel from '../components/CreditOfferPanel.vue';
+import CreditResultPanel from '../components/CreditResultPanel.vue';
+import { createEmptyApplication, buildSubmitPayload, restoreInstallmentApplication } from '@/shop/installment/model';
 import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment } from '@/shop/installment/api';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
+import { normalizeCreditPlan } from '../credit-presentation';
 import type { CreditGrantState } from '../types';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { codeLabel } = useShopLabels();
 const route = useRoute();
+const router = useRouter();
 const processNo = route.params.processNo as string;
 const orderNo = route.params.orderNo as string;
 const app = reactive<any>(createEmptyApplication('es'));
 const consent = ref(false);
 const state = ref<CreditGrantState | null>(null);
 const loading = ref(false);
+const saving = ref(false);
+const submitting = ref(false);
+const confirming = ref(false);
 const message = ref('');
 const messageType = ref<'success' | 'warning' | 'error' | 'info'>('info');
 const uploaded = reactive<Record<string, any>>({});
+const uploading = reactive<Record<string, boolean>>({});
+const previews = reactive<Record<string, string>>({});
+const fileNames = reactive<Record<string, string>>({});
 const signature = ref<any>(null);
 const payment = ref<any>(null);
 const mode = ref<'FORM' | 'IDENTITY'>('FORM');
@@ -135,6 +206,7 @@ const evidence = reactive<Record<string, { ref: string; sha: string }>>({
   LIVENESS: { ref: '', sha: '' }, FACE_MATCH: { ref: '', sha: '' }
 });
 const identityStatus = reactive<Record<string, string>>({});
+const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
 const step = computed(() => {
   if (!state.value) return 'WAIT';
   if (!state.value.latestVersion) return 'WAIT';
@@ -142,21 +214,61 @@ const step = computed(() => {
   if (state.value.nextStep === 'CONFIRM') return 'CONFIRM';
   if (state.value.nextStep === 'SIGN') return 'SIGN';
   if (state.value.nextStep === 'DOWN_PAYMENT') return 'PAY';
+  if (state.value.nextStep === 'DELIVERY') return 'DELIVERY';
   if (state.value.nextStep === 'IDENTITY') return 'IDENTITY';
-  return 'WAIT';
+  return 'RESULT';
 });
+function backToProcess() {
+  router.push({ name: 'ShopPurchaseProcess', params: { processNo } });
+}
 
-async function load() {
+async function load(options: { restoreDraft?: boolean } = {}) {
   loading.value = true;
   try {
-    state.value = (await purchaseApi.getCreditGrantState(orderNo)).data;
+    const credit = (await purchaseApi.getCreditGrantState(orderNo)).data;
+    state.value = credit || null;
     const p = (await purchaseApi.getPurchaseProgress(processNo)).data;
-    if (p.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
-    if (state.value.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
-    if (state.value.nextStep === 'IDENTITY') await refreshIdentities();
+    if (state.value && p?.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
+    if (options.restoreDraft && state.value?.latestVersionStatus === 'DRAFT' && state.value.latestVersion) {
+      const draft = (await purchaseApi.getCreditDraft(orderNo)).data;
+      if (draft?.application) restoreDraftApplication(draft.application);
+    }
+    if (state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT') clearSubmitRequestId();
+    if (state.value?.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
+    if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
+    message.value = '';
   } catch (e: any) {
     show(t('shop.purchase.credit.loadFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
   } finally { loading.value = false; }
+}
+function restoreDraftApplication(application: Record<string, unknown>) {
+  const restored = restoreInstallmentApplication(application, 'es');
+  Object.assign(app, restored);
+  for (const key of Object.keys(uploaded)) delete uploaded[key];
+  for (const document of restored.documents) {
+    if (document.evidenceSha256 && document.documentHash) {
+      uploaded[document.docType] = {
+        evidenceResourceRef: document.fileUrl,
+        evidenceSha256: document.evidenceSha256,
+        documentHash: document.documentHash
+      };
+    }
+  }
+  consent.value = restored.consents.length > 0;
+}
+function submitKey() { return `purchase-credit:submit:${orderNo}`; }
+function submitPayloadKey() { return `${submitKey()}:payload`; }
+function getSubmitRequestId() { return localStorage.getItem(submitKey()) || ''; }
+function ensureSubmitRequestId() {
+  const existing = getSubmitRequestId();
+  if (existing) return existing;
+  const requestId = purchaseApi.purchaseRequestId('submit');
+  localStorage.setItem(submitKey(), requestId);
+  return requestId;
+}
+function clearSubmitRequestId() {
+  localStorage.removeItem(submitKey());
+  localStorage.removeItem(submitPayloadKey());
 }
 function identityKey(type: string) { return `purchase-credit:identity:${orderNo}:${type}`; }
 async function refreshIdentities() {
@@ -173,51 +285,170 @@ async function refreshIdentities() {
   }
 }
 function show(text: string, type: typeof messageType.value = 'info') { message.value = text; messageType.value = type; }
-async function uploadDoc(event: Event, docType: string, evidenceType: any) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
+function showAndToast(text: string, type: typeof messageType.value = 'info') {
+  show(text, type);
+  if (type === 'error') ElMessage.error(text);
+  else if (type === 'warning') ElMessage.warning(text);
+  else if (type === 'success') ElMessage.success(text);
+  else ElMessage.info(text);
+}
+function scrollToTop() {
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function fieldLabel(field: string): string {
+  const labels: Record<string, string> = {
+    'customerInfo.customerName': 'name', 'customerInfo.mobile': 'mobile', 'customerInfo.curp': 'curp',
+    'customerInfo.rfc': 'rfc', 'customerInfo.ine': 'ine', 'customerInfo.documentNumber': 'documentNumber',
+    'customerInfo.birthday': 'birthday', 'customerInfo.email': 'email',
+    'addresses.0.state': 'state', 'addresses.0.municipality': 'municipality', 'addresses.0.colonia': 'colonia',
+    'addresses.0.street': 'street', 'addresses.0.numExterior': 'exterior', 'addresses.0.postalCode': 'postalCode',
+    'contacts.0.firstName': 'contactName', 'contacts.0.relationship': 'contactRelationship',
+    'contacts.0.mobile': 'contactMobile', 'contacts.0.informed': 'contactInformed',
+    'banks.0.clabe': 'clabe', 'banks.0.bankCode': 'bankCode',
+    'employments.0.employmentType': 'employmentType', 'employments.0.occupation': 'occupation',
+    'finances.0.amount': 'monthlyIncome', 'documents.INE_FRONT': 'ineFront', 'documents.INE_BACK': 'ineBack'
+  };
+  const key = labels[field];
+  if (key) return t(`shop.installment.form.${key}`);
+  if (field.startsWith('consents')) return t('shop.installment.section.consents');
+  return field;
+}
+function validationErrorMessage(errors: Record<string, string>): string {
+  const entries = Object.entries(errors).slice(0, 5).map(([field, code]) => {
+    const message = te(`shop.installment.errors.${code}`) ? t(`shop.installment.errors.${code}`) : code;
+    return `${fieldLabel(field)}: ${message}`;
+  });
+  const remaining = Object.keys(errors).length - entries.length;
+  return t('shop.purchase.credit.completeFields', {
+    errors: `${entries.join('；')}${remaining > 0 ? ` (+${remaining})` : ''}`
+  });
+}
+function cleanDraftValue(value: any): any {
+  if (Array.isArray(value)) return value.map(cleanDraftValue);
+  if (value && typeof value === 'object') {
+    const result: Record<string, any> = {};
+    for (const [key, raw] of Object.entries(value)) {
+      if (raw === '' || raw === undefined) continue;
+      const cleaned = cleanDraftValue(raw);
+      if (cleaned !== undefined) result[key] = cleaned;
+    }
+    return result;
+  }
+  return value;
+}
+function setUploadPreview(key: string, file: File) {
+  if (previews[key]) URL.revokeObjectURL(previews[key]);
+  previews[key] = URL.createObjectURL(file);
+  fileNames[key] = file.name;
+}
+async function uploadDoc(file: File, docType: string, evidenceType: any) {
+  uploading[docType] = true;
   try {
     const receipt = (await uploadInstallmentFile(file, orderNo, evidenceType)).data;
     uploaded[docType] = receipt;
+    setUploadPreview(docType, file);
     app.documents = [...app.documents.filter((d: any) => d.docType !== docType),
       { docType, fileUrl: receipt.evidenceResourceRef, evidenceSha256: receipt.evidenceSha256, documentHash: receipt.documentHash }];
-    show(t('shop.purchase.credit.fileUploaded'), 'success');
-  } catch (e: any) { show(t('shop.purchase.credit.uploadFailed', { message: e?.message || '' }), 'error'); }
+    showAndToast(t('shop.purchase.credit.fileUploaded'), 'success');
+  } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailed', { message: e?.message || '' }), 'error'); }
+  finally { uploading[docType] = false; }
 }
-async function uploadSignature(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
+async function uploadSignature(file: File) {
+  uploading.SIGNATURE = true;
   try {
     signature.value = (await uploadInstallmentFile(file, orderNo, 'SIGNATURE')).data;
-    show(t('shop.purchase.credit.signatureUploaded'), 'success');
-  } catch (e: any) { show(t('shop.purchase.credit.uploadFailedShort'), 'error'); }
+    setUploadPreview('SIGNATURE', file);
+    showAndToast(t('shop.purchase.credit.signatureUploaded'), 'success');
+  } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailedShort'), 'error'); }
+  finally { uploading.SIGNATURE = false; }
 }
 function prepare() {
-  app.consents = consent.value ? [{ consentType: 'CREDIT_PRIVACY', noticeVersion: 'v1', consentMethod: 'EXPRESS', consentTime: new Date().toISOString() }] : [];
+  syncSubmittedConsent(!!getSubmitRequestId());
   const errors = validateInstallmentApplication(app);
   if (Object.keys(errors).length) {
-    show(t('shop.purchase.credit.completeFields', { errors: Object.values(errors).join(', ') }), 'error');
+    showAndToast(validationErrorMessage(errors), 'error');
+    scrollToTop();
     return false;
   }
   return true;
 }
-async function saveDraft() {
-  if (!prepare()) return;
-  try {
-    await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: buildSubmitPayload(app, 'draft') });
-    show(t('shop.purchase.credit.draftSavedHint'), 'success');
-    mode.value = 'IDENTITY';
-    await load();
+function syncSubmittedConsent(preservePending = false) {
+  const consentType = state.value?.requiredConsentType || 'IDENTITY_VERIFICATION';
+  const existing = app.consents?.[0];
+  if (preservePending && consent.value && existing
+    && existing.consentType === consentType && existing.noticeVersion && existing.consentMethod
+    && existing.consentTime && existing.evidence) {
+    return;
   }
-  catch (e: any) { show(t('shop.purchase.credit.saveFailed', { message: e?.message || '' }), 'error'); }
+  const consentTime = new Date().toISOString();
+  app.consents = consent.value ? [{
+    consentType,
+    noticeVersion: 'v1',
+    consentMethod: 'EXPRESS',
+    consentTime,
+    evidence: `web-checkbox:v1:${consentTime}`
+  }] : [];
+}
+async function saveDraft() {
+  if (saving.value || submitting.value) return;
+  saving.value = true;
+  try {
+    syncSubmittedConsent();
+    const payload = cleanDraftValue(buildSubmitPayload(app, 'draft'));
+    await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: payload });
+    clearSubmitRequestId();
+    const errors = validateInstallmentApplication(app);
+    if (Object.keys(errors).length) {
+      showAndToast(t('shop.purchase.credit.draftSavedPartial'), 'success');
+      return;
+    }
+    showAndToast(t('shop.purchase.credit.draftSavedHint'), 'success');
+    mode.value = 'IDENTITY';
+    await refreshIdentities();
+  } catch (e: any) {
+    showAndToast(t('shop.purchase.credit.saveFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
+    scrollToTop();
+  } finally {
+    saving.value = false;
+  }
 }
 async function submit() {
+  if (saving.value || submitting.value) return;
   if (!prepare()) return;
+  // 未完成身份验证时，服务端会拒绝冻结版本；先保存完整草稿并引导到身份验证步骤。
+  if (state.value?.nextStep !== 'SUBMIT') {
+    await saveDraft();
+    return;
+  }
+  submitting.value = true;
   try {
-    const requestId = purchaseApi.purchaseRequestId('submit');
-    await purchaseApi.submitCreditApplication(orderNo, { requestId, application: buildSubmitPayload(app, requestId) });
-    show(t('shop.purchase.credit.submitted'), 'success'); await load();
-  } catch (e: any) { show(t('shop.purchase.credit.submitFailed', { message: e?.message || '' }), 'error'); }
+    const pendingId = getSubmitRequestId();
+    let requestId = ensureSubmitRequestId();
+    let payload = buildSubmitPayload(app, requestId);
+    const pendingPayload = localStorage.getItem(submitPayloadKey());
+    if (pendingId && pendingPayload && pendingPayload !== JSON.stringify(payload)) {
+      clearSubmitRequestId();
+      syncSubmittedConsent();
+      requestId = ensureSubmitRequestId();
+      payload = buildSubmitPayload(app, requestId);
+    }
+    localStorage.setItem(submitPayloadKey(), JSON.stringify(payload));
+    await purchaseApi.submitCreditApplication(orderNo, { requestId, application: payload });
+    clearSubmitRequestId();
+    await load();
+    showAndToast(t('shop.purchase.credit.submitted'), 'success');
+  } catch (e: any) {
+    const failure = t('shop.purchase.credit.submitFailed', { message: e?.message || t('shop.purchase.credit.tryLater') });
+    await load();
+    if (state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT') {
+      showAndToast(t('shop.purchase.credit.submitted'), 'success');
+    } else {
+      showAndToast(failure, 'error');
+      scrollToTop();
+    }
+  } finally {
+    submitting.value = false;
+  }
 }
 async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
   try {
@@ -229,10 +460,9 @@ async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
       Object.assign(payload, { evidenceResourceRef: front.evidenceResourceRef, evidenceSha256: front.evidenceSha256, documentHash: front.documentHash });
     } else {
       const proof = type === 'FACE_MATCH' ? evidence.FACE_MATCH : evidence[type];
-      if (!proof.ref || !proof.sha) {
-        return show(type === 'FACE_MATCH' ? t('shop.purchase.credit.finishLivenessFirst') : t('shop.purchase.credit.missingLivenessEvidence'), 'warning');
+      if (proof.ref && proof.sha) {
+        Object.assign(payload, { evidenceResourceRef: proof.ref, evidenceSha256: proof.sha });
       }
-      Object.assign(payload, { evidenceResourceRef: proof.ref, evidenceSha256: proof.sha });
     }
     localStorage.setItem(identityKey(type), requestId);
     const result = (await startInstallmentIdentity(orderNo, payload)).data;
@@ -244,11 +474,19 @@ async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
   } catch (e: any) { show(t('shop.purchase.credit.identityFailed', { message: e?.message || '' }), 'error'); }
 }
 async function confirmOffer() {
-  if (!state.value?.offerId) return;
+  if (confirming.value || !state.value?.offerId) return;
+  confirming.value = true;
   try {
     await purchaseApi.confirmCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('offer'), offerId: state.value.offerId, offerVersion: state.value.latestVersion! });
-    show(t('shop.purchase.credit.offerConfirmed'), 'success'); await load();
-  } catch (e: any) { show(t('shop.purchase.credit.confirmFailed', { message: e?.message || '' }), 'error'); }
+    await load();
+    showAndToast(t('shop.purchase.credit.offerConfirmed'), 'success');
+  } catch (e: any) {
+    const failure = t('shop.purchase.credit.confirmFailed', { message: e?.message || '' });
+    await load();
+    showAndToast(failure, 'error');
+  } finally {
+    confirming.value = false;
+  }
 }
 async function sign() {
   if (!signature.value || !state.value?.offerId || !state.value.contractId || !state.value.contractVersion) return show(t('shop.purchase.credit.uploadSignatureFirst'), 'warning');
@@ -260,6 +498,10 @@ async function sign() {
 async function pay() {
   try {
     payment.value = (await startInstallmentDownPayment(orderNo, { requestId: purchaseApi.purchaseRequestId('down'), channel: 'PAY_PAGE' })).data;
+    if (payment.value?.status === 'SUCCESS') {
+      await handleDownPaymentSuccess();
+      return;
+    }
     show(t('shop.purchase.credit.paymentStarted'), 'info');
   } catch (e: any) { show(t('shop.purchase.credit.paymentStartFailed', { message: e?.message || '' }), 'error'); }
 }
@@ -267,9 +509,18 @@ async function recoverPayment() {
   if (!payment.value?.paymentNo) return;
   try {
     payment.value = (await recoverInstallmentPayment(orderNo, payment.value.paymentNo)).data;
+    if (payment.value?.status === 'SUCCESS') await handleDownPaymentSuccess();
   } catch { show(t('shop.purchase.credit.recoverFailed'), 'error'); }
 }
-onMounted(load);
+async function handleDownPaymentSuccess() {
+  await load();
+  showAndToast(t('shop.purchase.credit.paymentSuccess'), 'success');
+  if (state.value?.nextStep === 'DELIVERY') backToProcess();
+}
+onMounted(() => load({ restoreDraft: true }));
+onBeforeUnmount(() => {
+  Object.values(previews).forEach(url => URL.revokeObjectURL(url));
+});
 </script>
 
 <style lang="scss" scoped>
@@ -277,5 +528,10 @@ onMounted(load);
 .purchase-credit__body { display: grid; gap: 14px; }
 .purchase-credit .shop-card { padding: 16px; background: var(--shop-color-card); border-radius: 12px; }
 .purchase-credit__actions { display: flex; gap: 10px; margin-top: 16px; }
+.credit-uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.credit-uploads--single { grid-template-columns: minmax(0, 1fr); }
+.credit-consent { height: auto; align-items: flex-start; white-space: normal; }
+.credit-consent :deep(.el-checkbox__input) { margin-top: 2px; }
+.credit-consent :deep(.el-checkbox__label) { line-height: 1.5; white-space: normal; }
 .shop-tap { min-height: 44px; }
 </style>

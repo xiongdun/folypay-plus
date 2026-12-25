@@ -1,6 +1,6 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import { shopRequest } from '@/shop/utils/shopRequest';
-import type { Collection, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
+import type { Collection, CreditDraft, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
 
 const base = '/mall/app';
 
@@ -68,6 +68,10 @@ export function decideRefund(orderNo: string, refundId: string | number, data: {
 
 export function getCreditGrantState(orderNo: string): AxiosPromise<CreditGrantState> {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/state`, method: 'get' });
+}
+
+export function getCreditDraft(orderNo: string): AxiosPromise<CreditDraft> {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/draft`, method: 'get' });
 }
 
 export function confirmCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number }) {

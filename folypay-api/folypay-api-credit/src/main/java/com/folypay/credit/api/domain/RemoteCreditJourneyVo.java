@@ -16,7 +16,10 @@ public class RemoteCreditJourneyVo implements Serializable {
 
     private String mallOrderNo;
     private String creditApplyNo;
+    /** 商城登录客户ID，用于与调用方登录上下文校验归属。 */
     private Long customerId;
+    /** 信贷内部自然人客户ID，用于影像证据目录前缀。 */
+    private Long creditCustomerId;
     private String processStatus;
     private String bizStatus;
     private String riskStatus;

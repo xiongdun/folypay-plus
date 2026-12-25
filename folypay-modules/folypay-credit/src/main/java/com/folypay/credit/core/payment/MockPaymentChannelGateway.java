@@ -2,7 +2,6 @@ package com.folypay.credit.core.payment;
 
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.config.properties.CreditPaymentProperties;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -10,18 +9,19 @@ import java.time.LocalDateTime;
 import java.util.Locale;
 
 /**
- * 仅用于非生产显式开关的模拟渠道；响应永远带 MOCK/SIM 标识，不能标记为真实成功。
+ * 非生产模拟渠道；仅由系统参数开关选择，生产Profile永不加载。
  */
 @Component
 @Profile("!prod & !production")
-@ConditionalOnProperty(prefix = "credit.payment.mock", name = "enabled", havingValue = "true")
 public class MockPaymentChannelGateway implements PaymentChannelGateway {
 
     public static final String PROVIDER = "MOCK";
     private final CreditPaymentProperties properties;
+    private final PaymentMockSwitch paymentMockSwitch;
 
-    public MockPaymentChannelGateway(CreditPaymentProperties properties) {
+    public MockPaymentChannelGateway(CreditPaymentProperties properties, PaymentMockSwitch paymentMockSwitch) {
         this.properties = properties;
+        this.paymentMockSwitch = paymentMockSwitch;
     }
 
     @Override
@@ -49,7 +49,8 @@ public class MockPaymentChannelGateway implements PaymentChannelGateway {
         if (request.getProvider() == null || !PROVIDER.equalsIgnoreCase(request.getProvider())) {
             throw new ServiceException("模拟渠道只能由显式MOCK路由调用");
         }
-        String mode = properties.getMock().getResult() == null ? "WAIT_PAY"
+        String mode = paymentMockSwitch.enabled() ? "SUCCESS_SYNC"
+            : properties.getMock().getResult() == null ? "WAIT_PAY"
             : properties.getMock().getResult().trim().toUpperCase(Locale.ROOT);
         String status = switch (mode) {
             case "SUCCESS", "FAILED", "EXPIRED", "PROCESSING", "UNKNOWN" -> mode;

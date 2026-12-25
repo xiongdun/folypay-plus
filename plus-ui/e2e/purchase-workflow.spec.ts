@@ -155,12 +155,12 @@ test('Store workbench reports real error, retries with same request id, and rest
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^\/dev-api\/mall\/store\/workbench/, '');
     if (path.endsWith('/status')) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ processNo: 'P1', code: workflowStatus, label: workflowStatus })) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ processNo: 'P1', code: workflowStatus, label: workflowStatus, orderNo: orderCalls > 0 ? 'O1' : null })) });
       return;
     }
     if (path.endsWith('/purchase-goods/options')) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok([
-        { goodsId: 910000000000005700, goodsCode: 'FOL-SM-A55-256', brand: 'Samsung', nameZh: '三星 Galaxy A55 5G 256GB', price: 12999, stockQuantity: 32 }
+        { goodsId: '910000000000005700', goodsCode: 'FOL-SM-A55-256', brand: 'Samsung', nameZh: '三星 Galaxy A55 5G 256GB', price: 12999, stockQuantity: 32 }
       ])) });
       return;
     }
@@ -258,4 +258,64 @@ test('Store workbench reports real error, retries with same request id, and rest
 test('Store workbench requires a store session', async ({ page }) => {
   await page.goto('/store/purchase');
   await expect(page).toHaveURL(/\/store\/login/);
+});
+
+test('Store workbench clears stale order context when verifying a different process', async ({ page }) => {
+  await storeSession(page);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('store-purchase-resume', JSON.stringify({ processNo: 'P_OLD', verified: true, orderNo: 'MP-OLD' }));
+  });
+  let verifiedNew = false;
+  let orderCreated = false;
+  await page.route('**/dev-api/mall/store/workbench/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api\/mall\/store\/workbench/, '');
+    const orderNo = orderCreated ? 'MP-NEW' : null;
+    if (path.endsWith('/status')) {
+      const processNo = path.includes('P_NEW') ? 'P_NEW' : 'P_OLD';
+      if (processNo === 'P_NEW') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ processNo, code: verifiedNew ? 'PROCESSING' : 'PENDING', label: verifiedNew ? '处理中' : '待办理', orderNo })) });
+      } else {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ processNo, code: 'PROCESSING', label: '处理中', orderNo: 'MP-OLD' })) });
+      }
+      return;
+    }
+    if (path.endsWith('/purchase-goods/options')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok([
+        { goodsId: '910000000000005700', goodsCode: 'FOL-SM-A55-256', brand: 'Samsung', nameZh: '三星 Galaxy A55 5G 256GB', price: 12999, stockQuantity: 32 }
+      ])) });
+      return;
+    }
+    if (path.endsWith('/visit-passes/verify')) {
+      verifiedNew = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ visitId: 72, processNo: 'P_NEW', storeId: 301 })) });
+      return;
+    }
+    if (path.endsWith('/orders')) {
+      orderCreated = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ orderId: 22, orderNo: 'MP-NEW', customerUserId: 7 })) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({})) });
+  });
+
+  await page.goto('/store/purchase');
+  await expect(page.getByText('订单：MP-OLD')).toBeVisible();
+  await expect(page.getByRole('button', { name: '创建订单' })).toBeDisabled();
+
+  const inputs = page.locator('section').filter({ has: page.getByRole('heading', { name: '1. 核验客户到店' }) }).locator('input');
+  await inputs.nth(0).fill('P_NEW');
+  await expect(page.getByText('订单：MP-OLD')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '2. 发起订单' })).toHaveCount(0);
+  await inputs.nth(1).fill('654321');
+  await page.getByRole('button', { name: '核验并开始接待' }).click();
+
+  await expect(page.getByRole('heading', { name: '2. 发起订单' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '创建订单' })).toBeEnabled();
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: '2. 发起订单' }) })
+    .locator('.el-select').first().click();
+  await page.getByRole('option', { name: /三星 Galaxy A55/ }).click();
+  await page.getByRole('button', { name: '创建订单' }).click();
+  await expect(page.getByText('订单：MP-NEW')).toBeVisible();
+  await expect(page.getByRole('button', { name: '创建订单' })).toBeDisabled();
 });

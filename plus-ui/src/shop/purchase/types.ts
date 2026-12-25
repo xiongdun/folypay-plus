@@ -65,6 +65,41 @@ export interface Delivery {
   registeredAt?: string;
 }
 
+export type CreditNumeric = number | string;
+
+export interface CreditRepaymentItem {
+  period?: CreditNumeric;
+  dueDate?: string;
+  principal?: CreditNumeric;
+  interest?: CreditNumeric;
+  fee?: CreditNumeric;
+  tax?: CreditNumeric;
+  overdueFee?: CreditNumeric | null;
+  paidPrincipal?: CreditNumeric | null;
+  paidInterest?: CreditNumeric | null;
+  paidFee?: CreditNumeric | null;
+  paidTax?: CreditNumeric | null;
+  remainAmount?: CreditNumeric;
+  bizStatus?: string;
+  settleDate?: string | null;
+}
+
+/** 后端 BigDecimal 统一序列化为字符串，展示前先按数字归一化。 */
+export interface CreditPlan {
+  planId?: string;
+  planVersion?: CreditNumeric;
+  status?: string;
+  amount?: CreditNumeric;
+  term?: CreditNumeric;
+  interestRate?: CreditNumeric;
+  feeAmount?: CreditNumeric;
+  taxAmount?: CreditNumeric;
+  totalAmount?: CreditNumeric;
+  currency?: string;
+  expireTime?: string;
+  repaymentPreview?: CreditRepaymentItem[];
+}
+
 export interface CreditGrantState {
   applyNo?: string;
   latestVersion?: number;
@@ -72,15 +107,29 @@ export interface CreditGrantState {
   riskStatus?: string;
   riskResult?: string;
   riskFinal?: boolean;
+  riskProcessStatus?: string;
+  reviewStatus?: string;
+  supplementItems?: string[];
+  supplementDeadline?: string;
+  dueTime?: string;
   offerId?: number;
   offerStatus?: string;
-  plan?: { amount?: number; term?: number; interestRate?: number; expireTime?: string };
+  plan?: CreditPlan;
   accepted?: boolean;
   signed?: boolean;
   contractId?: number;
   contractVersion?: number;
   contractEffective?: boolean;
   nextStep?: string;
+  requiredConsentType?: string;
+}
+
+export interface CreditDraft {
+  applyNo?: string;
+  mallOrderNo?: string;
+  version?: number;
+  status?: string;
+  application?: Record<string, unknown>;
 }
 
 export interface PurchaseProgress {

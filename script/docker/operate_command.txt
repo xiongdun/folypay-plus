@@ -11,7 +11,7 @@ docker build -t folypay-auth:6.1.0 .
 docker build -t folypay-risk:6.1.0 .
 docker build -t folypay-credit:6.1.0 .
 docker build -t folypay-resource:6.1.0 .
-docker build -t folypay-mall:6.1.0 .
+docker build -t folypay/folypay-mall:6.1.0 .
 docker run -d \
   --name folypay-gateway \
   -p 9200:9200 \
@@ -83,3 +83,29 @@ folypay/folypay-resource:6.1.0
 docker run -d --name folypay-ui -p 9300:80 folypay-ui:6.1.0
 
 mvn clean package -DskipTests
+
+姓名：Juan Perez
+手机号：+525512345678
+CURP：GODE851231HDFRRN09
+RFC：GODE851231XX0
+INE：123456789012345678
+证件号码：123456789012345678
+出生日期：1985-12-31
+邮箱：test@example.com
+
+州：CDMX
+市/区：Benito Juarez
+社区：Centro
+街道：Calle Reforma
+门牌号：1
+邮编：01000
+
+就业类型：formal
+职业：Ingeniero
+月收入：12000
+
+联系人名字：Maria Lopez
+与客户关系：Amigo
+联系人手机号：+525587654321
+CLABE：002115016003269411
+银行代码：002

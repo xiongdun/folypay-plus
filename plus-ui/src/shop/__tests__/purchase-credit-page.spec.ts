@@ -30,4 +30,96 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('recoverInstallmentPayment');
     expect(source).toContain("identityStatus.FACE_MATCH === 'PASS'");
   });
+
+  it('lets liveness and face match buttons reach the backend before local evidence exists', () => {
+    expect(source).toContain('if (proof.ref && proof.sha)');
+    expect(source).not.toContain('return show(type === \'FACE_MATCH\'');
+  });
+
+  it('shows a waiting state instead of a load error while the credit draft is pending', () => {
+    expect(source).toContain('state.value = credit || null');
+    expect(source).toContain("shop.purchase.credit.draftPending");
+  });
+
+  it('restores the latest saved credit draft when returning to the page', () => {
+    expect(source).toContain('purchaseApi.getCreditDraft(orderNo)');
+    expect(source).toContain('restoreInstallmentApplication(application');
+    expect(source).toContain("onMounted(() => load({ restoreDraft: true }))");
+    expect(source).toContain('consent.value = restored.consents.length > 0');
+  });
+
+  it('saves and moves to identity verification before freezing a version', () => {
+    expect(source).toContain("if (state.value?.nextStep !== 'SUBMIT')");
+    expect(source).toContain('await saveDraft();');
+    expect(source).toContain('state.value?.requiredConsentType');
+    expect(source).toContain('evidence: `web-checkbox:v1:${consentTime}`');
+    expect(source).toContain("state?.nextStep === 'SUBMIT' ? t('shop.installment.submit') : t('shop.purchase.credit.saveAndVerify')");
+  });
+
+  it('saves partial drafts without full submit validation and shows visible feedback', () => {
+    expect(source).toContain('cleanDraftValue(buildSubmitPayload(app, \'draft\'))');
+    expect(source).toContain("shop.purchase.credit.draftSavedPartial");
+    expect(source).toContain('ElMessage.error');
+    expect(source).toContain('scrollToTop');
+  });
+
+  it('reuses the original submit request id for retries and clears it after success or state change', () => {
+    expect(source).toContain('purchase-credit:submit:');
+    expect(source).toContain('getSubmitRequestId');
+    expect(source).toContain('ensureSubmitRequestId');
+    expect(source).toContain('clearSubmitRequestId');
+    expect(source).toContain('submitPayloadKey');
+    expect(source).toContain('syncSubmittedConsent(!!getSubmitRequestId())');
+  });
+
+  it('blocks duplicate save/submit requests while the previous request is in flight', () => {
+    expect(source).toContain('const saving = ref(false);');
+    expect(source).toContain('const submitting = ref(false);');
+    expect(source).toContain('if (saving.value || submitting.value) return;');
+    expect(source).toContain(':loading="saving"');
+    expect(source).toContain(':disabled="submitting"');
+    expect(source).toContain(':loading="submitting"');
+  });
+
+  it('renders readable offer and risk result panels instead of raw plan JSON', () => {
+    expect(source).not.toContain('JSON.stringify(state?.plan');
+    expect(source).not.toContain('<pre>');
+    expect(source).toContain('CreditOfferPanel');
+    expect(source).toContain('CreditResultPanel');
+    expect(source).toContain('normalizeCreditPlan');
+    expect(source).toContain('confirming');
+    expect(source).toContain('ShopPurchaseProcess');
+  });
+
+  it.each(['CreditOfferPanel.vue', 'CreditResultPanel.vue'])('%s compiles as an SFC', file => {
+    const panel = readFileSync(new URL(`../purchase/components/${file}`, import.meta.url), 'utf8');
+    const parsed = parse(panel, { filename: file });
+    expect(parsed.errors).toEqual([]);
+    expect(() => compileScript(parsed.descriptor, { id: file.replace(/\W/g, '-') })).not.toThrow();
+    const template = compileTemplate({
+      source: parsed.descriptor.template!.content,
+      filename: file,
+      id: file.replace(/\W/g, '-')
+    });
+    expect(template.errors).toEqual([]);
+  });
+
+  it('shows plan details, expiry, and approval status on the confirm panel', () => {
+    const panel = readFileSync(new URL('../purchase/components/CreditOfferPanel.vue', import.meta.url), 'utf8');
+    expect(panel).toContain('PlanDetails');
+    expect(panel).toContain('show-schedule');
+    expect(panel).toContain('shop.purchase.credit.offer.approvalResult');
+    expect(panel).toContain('isCreditOfferExpired');
+    expect(panel).toContain('canConfirmCreditOffer');
+    expect(panel).toContain('isPlanAmountConsistent');
+    expect(panel).toContain(':disabled="!canConfirm || confirming"');
+  });
+
+  it('covers rejection, manual review, supplement, technical failure and unavailable offer results', () => {
+    const panel = readFileSync(new URL('../purchase/components/CreditResultPanel.vue', import.meta.url), 'utf8');
+    for (const token of ['MANUAL', 'SUPPLEMENT', 'REJECTED', 'TECHNICAL_FAILURE', 'BLOCKED', 'OFFER_UNAVAILABLE',
+      'supplementItems', 'creditOfferUnavailableReason', 'supplementDeadline']) {
+      expect(panel).toContain(token);
+    }
+  });
 });

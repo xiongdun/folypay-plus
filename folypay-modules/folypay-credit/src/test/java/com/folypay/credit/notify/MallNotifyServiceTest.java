@@ -25,10 +25,12 @@ class MallNotifyServiceTest {
 
     @Mock
     private ICreditOutboxEventService outboxService;
+    @Mock
+    private MallNotifyDeliveryService deliveryService;
 
     @Test
     void rejectedAndSuccessResultsUseDifferentEventKeys() {
-        MallNotifyService service = new MallNotifyService(outboxService);
+        MallNotifyService service = new MallNotifyService(outboxService, deliveryService);
         LoanApply apply = new LoanApply();
         apply.setApplyNo("LA1");
         apply.setPartnerReqNo("MO1");
@@ -48,7 +50,7 @@ class MallNotifyServiceTest {
 
     @Test
     void downPaymentIntermediateAndFinalResultsCarryStablePaymentAttemptIdentity() {
-        MallNotifyService service = new MallNotifyService(outboxService);
+        MallNotifyService service = new MallNotifyService(outboxService, deliveryService);
         CreditPaymentOrder payment = new CreditPaymentOrder();
         payment.setMallOrderNo("MO-DP");
         payment.setPaymentNo("DP-PAY-1");
@@ -73,5 +75,26 @@ class MallNotifyServiceTest {
         assertEquals("N", payload.getFinalFlag());
         assertEquals("REF-1", payload.getReferenceNo());
         assertEquals(77L, payload.getCustomerId());
+    }
+
+    @Test
+    void downPaymentResultDispatchesEnqueuedEventImmediately() {
+        MallNotifyService service = new MallNotifyService(outboxService, deliveryService);
+        com.folypay.credit.domain.CreditOutboxEvent event = new com.folypay.credit.domain.CreditOutboxEvent();
+        event.setOutboxId(88L);
+        org.mockito.Mockito.when(outboxService.enqueueMallNotify(
+                eq(CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT), eq("MO-DP"), eq("DP-PAY-1:SUCCESS"),
+                org.mockito.ArgumentMatchers.any()))
+            .thenReturn(event);
+        CreditPaymentOrder payment = new CreditPaymentOrder();
+        payment.setMallOrderNo("MO-DP");
+        payment.setPaymentNo("DP-PAY-1");
+        payment.setStatus("SUCCESS");
+        payment.setAmount(new java.math.BigDecimal("200.00"));
+        payment.setCurrency("MXN");
+
+        service.notifyDownPaymentResult(payment);
+
+        verify(deliveryService).dispatchById(88L);
     }
 }

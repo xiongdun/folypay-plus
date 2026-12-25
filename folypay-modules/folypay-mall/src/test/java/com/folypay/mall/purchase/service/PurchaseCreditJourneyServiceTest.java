@@ -1,0 +1,288 @@
+package com.folypay.mall.purchase.service;
+
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.RemoteCreditVersionVo;
+import com.folypay.credit.api.domain.apply.ApplyHeader;
+import com.folypay.credit.api.domain.apply.ApplyInfo;
+import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
+import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
+import com.folypay.mall.config.properties.MallPurchaseProperties;
+import com.folypay.mall.credit.MallCreditService;
+import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.MallOrderItem;
+import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
+import com.folypay.mall.domain.vo.MallOrderItemVo;
+import com.folypay.mall.domain.vo.MallOrderVo;
+import com.folypay.mall.enums.PayTypeEnum;
+import com.folypay.mall.mapper.MallGoodsMapper;
+import com.folypay.mall.mapper.MallOrderItemMapper;
+import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.service.impl.InstallmentProfileValidator;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class PurchaseCreditJourneyServiceTest {
+
+    @Mock
+    private MallPurchaseProperties purchaseProperties;
+    @Mock
+    private MallOrderMapper orderMapper;
+    @Mock
+    private MallOrderItemMapper itemMapper;
+    @Mock
+    private MallGoodsMapper goodsMapper;
+    @Mock
+    private MallCreditService mallCreditService;
+    @Mock
+    private InstallmentProfileValidator profileValidator;
+    @Mock
+    private PurchaseOutboxDispatcher outboxDispatcher;
+    @Mock
+    private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderQuery;
+    @Mock
+    private LambdaCrudChainWrapper<MallOrderItem, MallOrderItemVo> itemQuery;
+
+    private PurchaseCreditJourneyService service;
+
+    @BeforeEach
+    void setUp() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MallOrder.class);
+        service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProperties,
+            orderMapper, itemMapper, goodsMapper, mallCreditService, profileValidator, outboxDispatcher));
+        lenient().doReturn(7L).when(service).currentUserId();
+        lenient().when(orderMapper.lambda()).thenReturn(orderQuery);
+        lenient().when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
+    }
+
+    @Test
+    void stateRecoversMissingDraftAndReturnsLatestCreditState() {
+        MallOrder pending = order(null);
+        MallOrder recovered = order("CA1");
+        when(orderQuery.one()).thenReturn(pending);
+        when(outboxDispatcher.recoverCreditDraft(101L)).thenReturn(true);
+        when(orderMapper.selectById(101L)).thenReturn(recovered);
+        RemoteCreditGrantStateVo creditState = new RemoteCreditGrantStateVo();
+        creditState.setApplyNo("CA1");
+        creditState.setLatestVersion(1);
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(null, creditState);
+
+        RemoteCreditGrantStateVo result = service.state("MP1");
+
+        assertSame(creditState, result);
+        verify(outboxDispatcher).recoverCreditDraft(101L);
+        verify(mallCreditService, Mockito.times(2)).getCreditGrantState("MP1", 7L);
+    }
+
+    @Test
+    void stateReturnsWaitingNullWhenDraftRecoveryStillNotReady() {
+        when(orderQuery.one()).thenReturn(order(null));
+        when(outboxDispatcher.recoverCreditDraft(101L)).thenReturn(false);
+        when(orderMapper.selectById(101L)).thenReturn(order(null));
+
+        assertNull(service.state("MP1"));
+
+        verify(outboxDispatcher).recoverCreditDraft(101L);
+        verify(mallCreditService, Mockito.times(2)).getCreditGrantState("MP1", 7L);
+    }
+
+    @Test
+    void stateHealsMissingOrderApplyNoWhenCreditDraftAlreadyExists() {
+        when(orderQuery.one()).thenReturn(order(null));
+        RemoteCreditGrantStateVo creditState = new RemoteCreditGrantStateVo();
+        creditState.setApplyNo("CA1");
+        creditState.setLatestVersion(1);
+        creditState.setNextStep("IDENTITY");
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(creditState);
+        when(orderMapper.update(org.mockito.ArgumentMatchers.isNull(), Mockito.any())).thenReturn(1);
+
+        RemoteCreditGrantStateVo result = service.state("MP1");
+
+        assertSame(creditState, result);
+        verify(outboxDispatcher, never()).recoverCreditDraft(any());
+        verify(orderMapper).update(org.mockito.ArgumentMatchers.isNull(), Mockito.any());
+    }
+
+    @Test
+    void saveDraftAcceptsPartialProfileWithoutFullValidation() {
+        MallOrder order = order("CA1");
+        order.setTotalAmount(new java.math.BigDecimal("10000"));
+        order.setDownPayment(new java.math.BigDecimal("2000"));
+        order.setInstallmentAmount(new java.math.BigDecimal("8000"));
+        order.setInstallmentTerm(12);
+        order.setCurrency("MXN");
+        when(orderQuery.one()).thenReturn(order);
+        when(itemMapper.lambda()).thenReturn(itemQuery);
+        when(itemQuery.eq(any(), any())).thenReturn(itemQuery);
+        when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
+        when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
+        when(itemQuery.one()).thenReturn(null);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("DRAFT-1");
+        RemoteApplyMessage message = new RemoteApplyMessage();
+        message.setHeader(new ApplyHeader());
+        message.setApplyInfo(new ApplyInfo());
+        CustomerBasicInfo customer = new CustomerBasicInfo();
+        customer.setCustomerName("Partial");
+        message.setCustomerInfo(customer);
+        bo.setApplication(message);
+
+        service.saveDraft("MP1", bo);
+
+        verify(profileValidator, never()).validate(any());
+        verify(mallCreditService, never()).getCreditGrantState("MP1", 7L);
+        org.mockito.ArgumentCaptor<RemoteCreditDraftSaveBo> captor =
+            org.mockito.ArgumentCaptor.forClass(RemoteCreditDraftSaveBo.class);
+        verify(mallCreditService).saveCreditDraft(captor.capture());
+        assertEquals("CA1", captor.getValue().getCreditApplyNo());
+        assertEquals(0, new java.math.BigDecimal("8000").compareTo(
+            captor.getValue().getApplication().getApplyInfo().getApplyAmount()));
+        assertEquals("Partial", captor.getValue().getApplication().getCustomerInfo().getCustomerName());
+    }
+
+    @Test
+    void saveDraftBackfillsBlankOrderApplyNoFromCreditState() {
+        MallOrder order = order("");
+        order.setTotalAmount(new java.math.BigDecimal("10000"));
+        order.setDownPayment(new java.math.BigDecimal("2000"));
+        order.setInstallmentAmount(new java.math.BigDecimal("8000"));
+        order.setInstallmentTerm(12);
+        order.setCurrency("MXN");
+        when(orderQuery.one()).thenReturn(order);
+        when(itemMapper.lambda()).thenReturn(itemQuery);
+        when(itemQuery.eq(any(), any())).thenReturn(itemQuery);
+        when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
+        when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
+        when(itemQuery.one()).thenReturn(null);
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setApplyNo("CA1");
+        state.setLatestVersion(1);
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(state);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("DRAFT-2");
+        RemoteApplyMessage message = new RemoteApplyMessage();
+        message.setHeader(new ApplyHeader());
+        message.setApplyInfo(new ApplyInfo());
+        message.setCustomerInfo(new CustomerBasicInfo());
+        bo.setApplication(message);
+
+        service.saveDraft("MP1", bo);
+
+        org.mockito.ArgumentCaptor<RemoteCreditDraftSaveBo> captor =
+            org.mockito.ArgumentCaptor.forClass(RemoteCreditDraftSaveBo.class);
+        verify(mallCreditService).saveCreditDraft(captor.capture());
+        assertEquals("CA1", captor.getValue().getCreditApplyNo());
+        assertEquals("CA1", order.getCreditApplyNo());
+        verify(orderMapper).update(org.mockito.ArgumentMatchers.isNull(), Mockito.any());
+    }
+
+    @Test
+    void getDraftReturnsLatestEditableCreditDraftForOwnedOrder() {
+        when(orderQuery.one()).thenReturn(order("CA1"));
+        RemoteCreditDraftVo draft = new RemoteCreditDraftVo();
+        draft.setApplyNo("CA1");
+        draft.setVersion(3);
+        when(mallCreditService.getLatestCreditDraft("MP1", 7L, "CA1")).thenReturn(draft);
+
+        assertSame(draft, service.getDraft("MP1"));
+
+        verify(mallCreditService).getLatestCreditDraft("MP1", 7L, "CA1");
+    }
+
+    @Test
+    void submitRejectsIdentityPendingBeforeSavingOrFreezingCreditDraft() {
+        MallOrder order = order("CA1");
+        order.setTotalAmount(new java.math.BigDecimal("10000"));
+        order.setDownPayment(new java.math.BigDecimal("2000"));
+        order.setInstallmentAmount(new java.math.BigDecimal("8000"));
+        order.setInstallmentTerm(12);
+        order.setCurrency("MXN");
+        when(orderQuery.one()).thenReturn(order);
+        when(itemMapper.lambda()).thenReturn(itemQuery);
+        when(itemQuery.eq(any(), any())).thenReturn(itemQuery);
+        when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
+        when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
+        when(itemQuery.one()).thenReturn(null);
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setApplyNo("CA1");
+        state.setLatestVersion(2);
+        state.setLatestVersionStatus("DRAFT");
+        state.setNextStep("IDENTITY");
+        when(mallCreditService.getCreditGrantState("MP1", 7L)).thenReturn(state);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("SUBMIT-1");
+        RemoteApplyMessage message = new RemoteApplyMessage();
+        message.setHeader(new ApplyHeader());
+        message.setApplyInfo(new ApplyInfo());
+        message.setCustomerInfo(new CustomerBasicInfo());
+        bo.setApplication(message);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.submit("MP1", bo));
+
+        assertEquals("请先完成身份验证，再正式提交授信申请", error.getMessage());
+        verify(mallCreditService, never()).saveCreditDraft(any());
+        verify(mallCreditService, never()).submitCreditVersion(any());
+    }
+
+    @Test
+    void submitReturnsRecoveredVersionWhenRetryingOriginalRequestId() {
+        when(orderQuery.one()).thenReturn(order("CA1"));
+        RemoteCreditVersionVo recovered = new RemoteCreditVersionVo();
+        recovered.setRequestId("SUBMIT-1");
+        recovered.setVersion(2);
+        recovered.setStatus("FROZEN");
+        when(mallCreditService.getCreditVersionByRequest("SUBMIT-1", 7L, "MP1")).thenReturn(recovered);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("SUBMIT-1");
+        bo.setApplication(new RemoteApplyMessage());
+
+        RemoteCreditVersionVo result = service.submit("MP1", bo);
+
+        assertSame(recovered, result);
+        verify(mallCreditService, never()).getCreditGrantState(any(), any());
+        verify(mallCreditService, never()).saveCreditDraft(any());
+        verify(mallCreditService, never()).submitCreditVersion(any());
+    }
+
+    @Test
+    void stateRejectsOtherCustomersBeforeDraftRecovery() {
+        MallOrder other = order(null);
+        other.setUserId(8L);
+        when(orderQuery.one()).thenReturn(other);
+
+        assertThrows(ServiceException.class, () -> service.state("MP1"));
+
+        verify(outboxDispatcher, never()).recoverCreditDraft(any());
+        verify(mallCreditService, never()).getCreditGrantState(any(), any());
+    }
+
+    private MallOrder order(String creditApplyNo) {
+        MallOrder order = new MallOrder();
+        order.setOrderId(101L);
+        order.setOrderNo("MP1");
+        order.setUserId(7L);
+        order.setPurchaseProcessId(201L);
+        order.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        order.setCreditApplyNo(creditApplyNo);
+        return order;
+    }
+}

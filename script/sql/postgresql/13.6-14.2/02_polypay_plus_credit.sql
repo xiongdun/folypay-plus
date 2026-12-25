@@ -679,7 +679,7 @@ COMMENT ON COLUMN "credit_customer"."id" IS '业务档案头主键';
 COMMENT ON COLUMN "credit_customer"."apply_id" IS '授信申请ID';
 COMMENT ON COLUMN "credit_customer"."kyc_completed_time" IS '当前申请全部必需身份验证通过的完成时间';
 CREATE INDEX "idx_credit_customer_apply" ON "credit_customer" ("apply_id");
-CREATE UNIQUE INDEX "uk_credit_customer_curp" ON "credit_customer" ("curp");
+CREATE INDEX "idx_credit_customer_curp" ON "credit_customer" ("curp");
 CREATE INDEX "idx_credit_customer_customer" ON "credit_customer" ("customer_id");
 CREATE INDEX "idx_credit_customer_no" ON "credit_customer" ("customer_no");
 CREATE INDEX "idx_credit_customer_mobile" ON "credit_customer" ("mobile");
@@ -961,7 +961,7 @@ CREATE TABLE "credit_customer_contact" (
   "document_type" varchar(16) DEFAULT '',
   "document_number" varchar(64) DEFAULT '',
   "customer_name" varchar(128) DEFAULT '',
-  "contact_role" varchar(16) DEFAULT '',
+  "contact_role" varchar(32) DEFAULT '',
   "first_name" varchar(64) DEFAULT '',
   "paternal_surname" varchar(64) DEFAULT '',
   "maternal_surname" varchar(64) DEFAULT '',

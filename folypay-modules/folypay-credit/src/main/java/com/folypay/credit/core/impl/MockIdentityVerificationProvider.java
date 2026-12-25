@@ -1,26 +1,21 @@
 package com.folypay.credit.core.impl;
 
+import cn.hutool.crypto.digest.DigestUtil;
 import com.folypay.credit.api.domain.RemoteIdentityOcrFieldVo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
-import com.folypay.credit.config.properties.CreditIdentityProperties;
 import com.folypay.credit.core.identity.IdentityProviderResult;
 import com.folypay.credit.core.identity.IdentityVerificationProvider;
 import com.folypay.credit.domain.CreditIdentityVerification;
-import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.List;
 
-/** 非生产显式Mock；默认只返回处理中，生产Profile永不加载。 */
+/** 非生产成功Mock；仅由sys_config开关选择，生产Profile永不加载。 */
 @Component
 @Profile("!prod & !production")
-@ConditionalOnProperty(prefix = "credit.identity", name = "provider", havingValue = "mock")
-@RequiredArgsConstructor
 public class MockIdentityVerificationProvider implements IdentityVerificationProvider {
-
-    private final CreditIdentityProperties properties;
 
     @Override
     public String providerCode() {
@@ -34,29 +29,37 @@ public class MockIdentityVerificationProvider implements IdentityVerificationPro
 
     @Override
     public IdentityProviderResult start(RemoteIdentityVerificationBo request) {
-        return result(request.getVerificationRequestId(), request.getVerificationType());
+        return result(request.getVerificationRequestId(), request.getVerificationType(), request.getCustomerId(),
+            request.getMallOrderNo());
     }
 
     @Override
     public IdentityProviderResult query(CreditIdentityVerification verification) {
-        return result(verification.getVerificationRequestId(), verification.getVerificationType());
+        return result(verification.getVerificationRequestId(), verification.getVerificationType(),
+            verification.getCustomerId(), verification.getMallOrderNo());
     }
 
-    private IdentityProviderResult result(String requestId, String type) {
+    private IdentityProviderResult result(String requestId, String type, Long customerId, String mallOrderNo) {
         IdentityProviderResult result = new IdentityProviderResult();
         result.setProviderRequestId("MOCK-" + requestId);
-        result.setStatus(properties.getMock().getResult());
-        result.setScore(properties.getMock().getScore());
-        if ("OCR".equals(type) && "PASS".equalsIgnoreCase(properties.getMock().getResult())) {
+        result.setStatus("PASS");
+        result.setScore(BigDecimal.ONE);
+        result.setProviderDecided(true);
+        if ("OCR".equals(type)) {
             RemoteIdentityOcrFieldVo documentType = new RemoteIdentityOcrFieldVo();
             documentType.setFieldName("documentType");
             documentType.setFieldValue("INE");
-            documentType.setConfidence(properties.getMock().getScore());
+            documentType.setConfidence(BigDecimal.ONE);
             RemoteIdentityOcrFieldVo documentNumber = new RemoteIdentityOcrFieldVo();
             documentNumber.setFieldName("documentNumber");
             documentNumber.setFieldValue("MOCK_DOCUMENT");
-            documentNumber.setConfidence(properties.getMock().getScore());
+            documentNumber.setConfidence(BigDecimal.ONE);
             result.setOcrFields(List.of(documentType, documentNumber));
+        }
+        if ("LIVENESS".equals(type)) {
+            result.setCaptureResourceRef("oss://credit/identity/mock/" + customerId + "/liveness-capture");
+            result.setCaptureSha256(DigestUtil.sha256Hex(String.join("|", "MOCK_LIVENESS_CAPTURE",
+                requestId, mallOrderNo, String.valueOf(customerId))));
         }
         return result;
     }

@@ -4,6 +4,7 @@ import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
@@ -28,6 +29,8 @@ public interface IVersionedCreditGrantService {
     RemoteCreditVersionVo submitVersion(RemoteCreditFormalSubmitBo request);
 
     RemoteCreditVersionVo getVersionByRequest(String requestId, Long customerUserId, String mallOrderNo);
+
+    RemoteCreditDraftVo getLatestDraft(String mallOrderNo, Long customerUserId, String creditApplyNo);
 
     RemoteCreditGrantStateVo getGrantState(String mallOrderNo, Long customerUserId);
 

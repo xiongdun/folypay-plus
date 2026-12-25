@@ -4,6 +4,7 @@ import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
+import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
@@ -29,6 +30,7 @@ import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
+import com.folypay.common.core.exception.ServiceException;
 
 /**
  * 信贷服务远程接口
@@ -113,7 +115,7 @@ public interface RemoteCreditService {
      * @param request 商城客户账户、订单与初始申请资料
      * @return 申请号、首版版本号和内部客户ID
      */
-    default RemoteCreditVersionVo createCreditDraft(RemoteCreditDraftCreateBo request) {
+    default RemoteCreditVersionVo createCreditDraft(RemoteCreditDraftCreateBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit draft is not implemented");
     }
 
@@ -123,7 +125,7 @@ public interface RemoteCreditService {
      * @param request 商城客户、订单、申请号与新版资料
      * @return 新草稿版本回执
      */
-    default RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) {
+    default RemoteCreditVersionVo saveCreditDraft(RemoteCreditDraftSaveBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit draft save is not implemented");
     }
 
@@ -133,8 +135,21 @@ public interface RemoteCreditService {
      * @param request 正式请求号、版本、归属和完整资料
      * @return 冻结受理回执；同请求同内容可幂等恢复
      */
-    default RemoteCreditVersionVo submitCreditVersion(RemoteCreditFormalSubmitBo request) {
+    default RemoteCreditVersionVo submitCreditVersion(RemoteCreditFormalSubmitBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit formal submit is not implemented");
+    }
+
+    /**
+     * 查询当前申请最新的可编辑草稿及完整资料；非草稿状态返回空。
+     *
+     * @param mallOrderNo 商城订单号
+     * @param customerUserId 商城登录客户账户ID
+     * @param creditApplyNo 授信申请号
+     * @return 最新草稿；不存在或当前版本不可编辑时返回 null
+     */
+    default RemoteCreditDraftVo getLatestCreditDraft(String mallOrderNo, Long customerUserId,
+                                                     String creditApplyNo) throws ServiceException {
+        throw new UnsupportedOperationException("Versioned credit draft query is not implemented");
     }
 
     /**
@@ -146,7 +161,7 @@ public interface RemoteCreditService {
      * @return 原版本回执；不存在时返回 null
      */
     default RemoteCreditVersionVo getCreditVersionByRequest(String requestId, Long customerUserId,
-                                                            String mallOrderNo) {
+                                                            String mallOrderNo) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit version query is not implemented");
     }
 
@@ -157,7 +172,7 @@ public interface RemoteCreditService {
      * @param customerUserId 商城登录客户账户ID
      * @return 当前只读状态；申请不存在时返回 null
      */
-    default RemoteCreditGrantStateVo getCreditGrantState(String mallOrderNo, Long customerUserId) {
+    default RemoteCreditGrantStateVo getCreditGrantState(String mallOrderNo, Long customerUserId) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit grant state is not implemented");
     }
 
@@ -167,7 +182,7 @@ public interface RemoteCreditService {
      * @param request 客户会话归属的商城账户、申请、方案和版本
      * @return 确认回执；重复或并发相同结果幂等
      */
-    default RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) {
+    default RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit offer confirmation is not implemented");
     }
 
@@ -177,7 +192,7 @@ public interface RemoteCreditService {
      * @param request 客户归属、方案版本、合同版本和受控签署证据
      * @return 生效回执；重复签署返回原生效结果
      */
-    default RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) {
+    default RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit offer signing is not implemented");
     }
 
@@ -200,19 +215,22 @@ public interface RemoteCreditService {
     }
 
     /** 以稳定请求号发起身份验证；重复请求返回当前状态，不改变供应商验证单。 */
-    default RemoteIdentityVerificationVo startIdentityVerification(RemoteIdentityVerificationBo request) {
+    default RemoteIdentityVerificationVo startIdentityVerification(RemoteIdentityVerificationBo request)
+        throws ServiceException {
         throw new UnsupportedOperationException("Identity verification is not implemented");
     }
 
     /** 按原请求号查询并校验订单、申请和客户归属，不主动调用供应商。 */
     default RemoteIdentityVerificationVo getIdentityVerification(String mallOrderNo, String creditApplyNo,
-                                                                 Long customerId, String verificationRequestId) {
+                                                                 Long customerId, String verificationRequestId)
+        throws ServiceException {
         throw new UnsupportedOperationException("Identity verification is not implemented");
     }
 
     /** 按原请求号向所选供应商查单并恢复本地结果，不重新发起验证。 */
     default RemoteIdentityVerificationVo recoverIdentityVerification(String mallOrderNo, String creditApplyNo,
-                                                                     Long customerId, String verificationRequestId) {
+                                                                     Long customerId, String verificationRequestId)
+        throws ServiceException {
         throw new UnsupportedOperationException("Identity verification is not implemented");
     }
 

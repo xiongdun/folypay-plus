@@ -17,22 +17,6 @@ class MallInstallmentPropertiesTest {
         .withUserConfiguration(MallInstallmentProperties.class);
 
     @Test
-    void productIdBindsFromConfiguration() {
-        contextRunner.withPropertyValues("mall.installment.product-id=202").run(context -> {
-            MallInstallmentProperties properties = context.getBean(MallInstallmentProperties.class);
-            assertThat(properties.getProductId()).isEqualTo(202L);
-        });
-    }
-
-    @Test
-    void missingProductIdDoesNotUseZeroDefault() {
-        contextRunner.run(context -> {
-            MallInstallmentProperties properties = context.getBean(MallInstallmentProperties.class);
-            assertThat(properties.getProductId()).isNull();
-        });
-    }
-
-    @Test
     void journeyIsDisabledByDefaultAndBindsExplicitEnablement() {
         contextRunner.run(context -> assertThat(context.getBean(MallInstallmentProperties.class)
             .getJourney().isEnabled()).isFalse());

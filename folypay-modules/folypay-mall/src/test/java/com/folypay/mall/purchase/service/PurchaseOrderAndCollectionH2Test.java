@@ -51,6 +51,7 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -423,6 +424,69 @@ class PurchaseOrderAndCollectionH2Test {
         assertEquals(1, count("mall_purchase_outbox where status='SUCCESS'"));
         outboxDispatcher.dispatchOne(outboxId);
         Mockito.verify(creditService, Mockito.times(2)).createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class));
+    }
+
+    @Test
+    void creditDraftRecoveryRetriesDuePendingCommandForOpenOrder() {
+        PurchaseProcessVo process = arrivedProcess();
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class)))
+            .thenThrow(new ServiceException("credit暂不可用"));
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT"));
+        Long outboxId = context.getBean(MallPurchaseOutboxMapper.class).lambda()
+            .eq(MallPurchaseOutbox::getAggregateId, order.getOrderId()).one().getOutboxId();
+        assertFalse(outboxDispatcher.recoverCreditDraft(order.getOrderId()));
+
+        jdbc.update("update mall_purchase_outbox set next_retry_time = ? where outbox_id = ?",
+            LocalDateTime.of(2000, 1, 1, 0, 0), outboxId);
+        RemoteCreditVersionVo accepted = new RemoteCreditVersionVo();
+        accepted.setApplyNo("CA-RECOVERED");
+        accepted.setMallOrderNo(order.getOrderNo());
+        accepted.setCustomerUserId(CUSTOMER);
+        accepted.setVersion(1);
+        accepted.setStatus("DRAFT");
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class))).thenReturn(accepted);
+
+        assertTrue(outboxDispatcher.recoverCreditDraft(order.getOrderId()));
+        assertEquals("CA-RECOVERED", orderMapper.selectById(order.getOrderId()).getCreditApplyNo());
+        assertEquals(1, count("mall_purchase_outbox where status='SUCCESS'"));
+        assertEquals(0, count("mall_purchase_outbox where status='DEAD'"));
+    }
+
+    @Test
+    void creditDraftRecoveryResetsDeadCommandForManualRefresh() {
+        PurchaseProcessVo process = arrivedProcess();
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class)))
+            .thenThrow(new ServiceException("credit暂不可用"));
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT"));
+        Long outboxId = context.getBean(MallPurchaseOutboxMapper.class).lambda()
+            .eq(MallPurchaseOutbox::getAggregateId, order.getOrderId()).one().getOutboxId();
+        jdbc.update("update mall_purchase_outbox set status='DEAD', attempt_count=20 where outbox_id = ?", outboxId);
+        RemoteCreditVersionVo accepted = new RemoteCreditVersionVo();
+        accepted.setApplyNo("CA-DEAD-RECOVERED");
+        accepted.setMallOrderNo(order.getOrderNo());
+        accepted.setCustomerUserId(CUSTOMER);
+        accepted.setVersion(1);
+        accepted.setStatus("DRAFT");
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class))).thenReturn(accepted);
+
+        assertTrue(outboxDispatcher.recoverCreditDraft(order.getOrderId()));
+        assertEquals("CA-DEAD-RECOVERED", orderMapper.selectById(order.getOrderId()).getCreditApplyNo());
+        assertEquals(1, count("mall_purchase_outbox where status='SUCCESS'"));
+    }
+
+    @Test
+    void installmentOrderCreationDoesNotRequireLocalProductConfiguration() {
+        PurchaseProcessVo process = arrivedProcess();
+        when(creditService.createCreditDraft(Mockito.any(RemoteCreditDraftCreateBo.class)))
+            .thenThrow(new ServiceException("未找到可用的消费分期授信产品"));
+
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "INSTALLMENT"));
+
+        assertEquals("PENDING_CREDIT", order.getStatus());
+        assertEquals(1, count("mall_purchase_outbox where event_type='CREDIT_DRAFT_REQUESTED' and status='PENDING'"));
+        ArgumentCaptor<RemoteCreditDraftCreateBo> captor = ArgumentCaptor.forClass(RemoteCreditDraftCreateBo.class);
+        Mockito.verify(creditService).createCreditDraft(captor.capture());
+        assertNull(captor.getValue().getApplication().getApplyInfo().getProductId());
     }
 
     @Test
@@ -909,6 +973,25 @@ class PurchaseOrderAndCollectionH2Test {
     }
 
     @Test
+    void storeStatusReturnsOnlyActiveOrderAndClearsCancelledOrderNumber() {
+        PurchaseProcessVo process = arrivedProcess();
+        jdbc.update("update mall_purchase_process set visit_id=72 where process_id=?", process.getProcessId());
+        var statusService = new StorePurchaseStatusService(accessService, processMapper, orderMapper,
+            context.getBean(MallCollectionOrderMapper.class), context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class));
+        PurchaseOrderVo first = orderService.create(process.getProcessNo(), orderBo("ORDER-ACTIVE-1", "FULL"));
+        assertEquals(first.getOrderNo(), statusService.status(process.getProcessNo()).get("orderNo"));
+
+        PurchaseCancelBo cancel = new PurchaseCancelBo();
+        cancel.setRequestId("CANCEL-ACTIVE-1");
+        cancel.setReason("重新下单");
+        cancellationService.cancelAttempt(process.getProcessNo(), first.getOrderNo(), cancel);
+        assertNull(statusService.status(process.getProcessNo()).get("orderNo"));
+
+        PurchaseOrderVo second = orderService.create(process.getProcessNo(), orderBo("ORDER-ACTIVE-2", "FULL"));
+        assertEquals(second.getOrderNo(), statusService.status(process.getProcessNo()).get("orderNo"));
+    }
+
+    @Test
     void adminCanCreateEditAndDisableStoreEmployeeWithBcryptPassword() {
         var employeeMapper = context.getBean(com.folypay.mall.store.mapper.StoreEmployeeMapper.class);
         var mappingMapper = context.getBean(com.folypay.mall.store.mapper.StoreEmployeeStoreMapper.class);
@@ -1269,7 +1352,6 @@ class PurchaseOrderAndCollectionH2Test {
         @Bean
         MallInstallmentProperties installmentProperties() {
             MallInstallmentProperties properties = new MallInstallmentProperties();
-            properties.setProductId(100L);
             properties.getJourney().setEnabled(true);
             return properties;
         }
@@ -1347,10 +1429,11 @@ class PurchaseOrderAndCollectionH2Test {
                                                       MallCollectionRefundMapper refundMapper,
                                                       PurchaseProcessLifecycleService lifecycleService,
                                                       MallPurchaseOutboxService outboxService,
-                                                      MallCreditService mallCreditService, JsonMapper jsonMapper) {
+                                                      MallCreditService mallCreditService,
+                                                      MallOrderServiceImpl orderDomain, JsonMapper jsonMapper) {
             return new PurchaseFulfillmentService(properties, accessService, orderMapper, itemMapper, goodsMapper,
                 profileMapper, deliveryMapper, collectionMapper, refundMapper, lifecycleService, outboxService,
-                mallCreditService, jsonMapper);
+                mallCreditService, orderDomain, jsonMapper);
         }
 
         @Bean
@@ -1371,12 +1454,11 @@ class PurchaseOrderAndCollectionH2Test {
         PurchaseOutboxDispatcher outboxDispatcher(MallPurchaseOutboxMapper outboxMapper, MallOrderMapper orderMapper,
                                                   MallOrderItemMapper itemMapper, MallGoodsMapper goodsMapper,
                                                   MallCreditService creditService,
-                                                  MallInstallmentProperties installmentProperties,
                                                   MallOrderServiceImpl orderDomain,
                                                   PurchaseProcessLifecycleService lifecycleService,
                                                   JsonMapper jsonMapper) {
             return new PurchaseOutboxDispatcher(outboxMapper, orderMapper, itemMapper, goodsMapper, creditService,
-                installmentProperties, orderDomain, lifecycleService, jsonMapper);
+                orderDomain, lifecycleService, jsonMapper);
         }
 
         @Bean

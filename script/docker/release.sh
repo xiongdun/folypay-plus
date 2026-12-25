@@ -3,7 +3,9 @@
 # 在安装了 Docker 的服务器上，一条命令完成 Maven 打包、镜像构建和可选发布：
 #   bash script/docker/release.sh
 #   bash script/docker/release.sh --push --tag "$(git rev-parse --short HEAD)"
-#   bash script/docker/release.sh --services folypay-auth,folypay-mall --up
+#   bash script/docker/release.sh --services folypay-auth,folypay-mall,folypay-credit --up
+# bash script/docker/release.sh --services folypay-credit,folypay-mall --up
+# bash script/docker/release.sh --services folypay-credit --up
 #
 set -Eeuo pipefail
 
@@ -14,36 +16,33 @@ fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
-COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
 
-# 服务名|构建上下文相对路径|是否由 docker-compose.yml 管理|是否纳入默认构建
+# 服务名|构建上下文相对路径|是否纳入默认构建
 SERVICE_TABLE="\
-folypay-auth|folypay-auth|yes|yes
-folypay-gateway|folypay-gateway|yes|yes
-folypay-monitor|folypay-visual/folypay-monitor|yes|yes
-folypay-snailjob-server|folypay-visual/folypay-snailjob-server|yes|yes
-folypay-snailai-server|folypay-visual/folypay-snailai-server|yes|yes
-folypay-system|folypay-modules/folypay-system|yes|yes
-folypay-gen|folypay-modules/folypay-gen|yes|yes
-folypay-job|folypay-modules/folypay-job|yes|yes
-folypay-resource|folypay-modules/folypay-resource|yes|yes
-folypay-workflow|folypay-modules/folypay-workflow|yes|yes
-folypay-ai|folypay-modules/folypay-ai|yes|yes
-folypay-mall|folypay-modules/folypay-mall|yes|yes
-folypay-credit|folypay-modules/folypay-credit|yes|yes
-folypay-risk|folypay-modules/folypay-risk|yes|yes
-folypay-demo|folypay-example/folypay-demo|no|no
-folypay-test-mq|folypay-example/folypay-test-mq|no|no
-folypay-ui|plus-ui|no|no
+folypay-auth|folypay-auth|yes
+folypay-gateway|folypay-gateway|yes
+folypay-monitor|folypay-visual/folypay-monitor|yes
+folypay-snailjob-server|folypay-visual/folypay-snailjob-server|yes
+folypay-snailai-server|folypay-visual/folypay-snailai-server|yes
+folypay-system|folypay-modules/folypay-system|yes
+folypay-gen|folypay-modules/folypay-gen|yes
+folypay-job|folypay-modules/folypay-job|yes
+folypay-resource|folypay-modules/folypay-resource|yes
+folypay-workflow|folypay-modules/folypay-workflow|yes
+folypay-ai|folypay-modules/folypay-ai|yes
+folypay-mall|folypay-modules/folypay-mall|yes
+folypay-credit|folypay-modules/folypay-credit|yes
+folypay-risk|folypay-modules/folypay-risk|yes
+folypay-demo|folypay-example/folypay-demo|no
+folypay-test-mq|folypay-example/folypay-test-mq|no
+folypay-ui|plus-ui|no
 "
 
 declare -A SERVICE_DIR=()
-declare -A IS_COMPOSE_SERVICE=()
 DEFAULT_SERVICES=()
-while IFS='|' read -r name rel is_compose is_default; do
+while IFS='|' read -r name rel is_default; do
     [[ -z "$name" ]] && continue
     SERVICE_DIR["$name"]="$rel"
-    IS_COMPOSE_SERVICE["$name"]="$is_compose"
     if [[ "$is_default" == "yes" ]]; then
         DEFAULT_SERVICES+=("$name")
     fi
@@ -53,7 +52,7 @@ usage() {
     cat <<'USAGE'
 用法: bash script/docker/release.sh [选项]
 
-不带 --services 时：Maven 打包整个多模块工程，并构建 14 个由 compose 管理的后端服务镜像。
+不带 --services 时：Maven 打包整个多模块工程，并构建 14 个默认后端服务镜像。
 
 选项:
   -s, --services LIST     只处理指定服务（逗号或空格分隔），可重复指定，例如
@@ -63,13 +62,16 @@ usage() {
                           folypay-resource folypay-workflow folypay-ai folypay-mall
                           folypay-credit folypay-risk folypay-demo folypay-test-mq folypay-ui
   -t, --tag TAG           镜像标签，默认取根 pom.xml 的 revision（当前为 6.1.0）
-      --image-prefix P    镜像名前缀，默认 folypay，例如 registry.example.com/folypay
+      --image-prefix P    镜像名前缀，默认不设（本地镜像 folypay-<服务>:<tag>），
+                          例如 registry.example.com/folypay
       --push              构建完成后推送镜像。可先 docker login，或设置
                           REGISTRY_USERNAME 与 REGISTRY_PASSWORD 环境变量由脚本登录
-      --up                构建完成后用 docker compose 重建所选服务（仅这些服务，不动依赖）
+      --up                构建完成后自动发现并清理占用本次服务镜像的旧容器（stop/rm），
+                          回收旧镜像（rmi），再用 docker run 重建所选容器：映射端口、
+                          挂载 /folypay/<服务>/logs 与 temp、--restart always
       --skip-maven        跳过 Maven，直接用已有的 target/*.jar 构建镜像
       --run-tests         执行单元测试（默认 -DskipTests，与手动打包命令一致）
-      --dry-run           只打印将要执行的命令，不实际构建
+      --dry-run           只打印将要执行的命令（含 --up 时的清理步骤），不实际构建
   -h, --help              显示本帮助
 
 环境变量:
@@ -111,11 +113,106 @@ is_lowercase_image_prefix() {
     [[ "$1" != *[A-Z]* ]]
 }
 
+# 去掉 digest/tag 与 registry/命名空间，得到镜像仓库 basename，例如
+# harbor.example.com/folypay/folypay-auth:6.1.0 -> folypay-auth
+image_repo_basename() {
+    local ref="${1%%@*}"
+    local last="${ref##*/}"
+    printf '%s' "${last%%:*}"
+}
+
+declare -A OLD_IMAGE_ID=()
+declare -A OLD_CONTAINER_IDS=()
+
+snapshot_service_state() {
+    local svc="$1"
+    local image="$2"
+    local old_id=""
+    local container_ids=""
+
+    if command -v docker >/dev/null 2>&1; then
+        old_id="$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)"
+        local -a matched_ids=()
+        local id names image_ref name
+        while IFS='|' read -r id names image_ref; do
+            [[ -z "$id" ]] && continue
+            local matched=0
+            local -a container_names=()
+            IFS=',' read -r -a container_names <<< "$names"
+            for name in "${container_names[@]}"; do
+                if [[ "$name" == "$svc" ]]; then
+                    matched=1
+                    break
+                fi
+            done
+            if (( matched == 0 )) && [[ "$(image_repo_basename "$image_ref")" == "$svc" ]]; then
+                matched=1
+            fi
+            if (( matched == 1 )); then
+                matched_ids+=("$id")
+            fi
+        done < <(docker ps -a --format '{{.ID}}|{{.Names}}|{{.Image}}' 2>/dev/null || true)
+        if (( ${#matched_ids[@]} > 0 )); then
+            container_ids="$(IFS=' '; printf '%s' "${matched_ids[*]}")"
+        fi
+    fi
+
+    OLD_IMAGE_ID["$svc"]="$old_id"
+    OLD_CONTAINER_IDS["$svc"]="$container_ids"
+}
+
+cleanup_service_containers() {
+    local svc="$1"
+    local image="$2"
+    local ids_str="${OLD_CONTAINER_IDS[$svc]:-}"
+    local old_id="${OLD_IMAGE_ID[$svc]:-}"
+    local -a ids=()
+
+    if [[ -n "$ids_str" ]]; then
+        read -r -a ids <<< "$ids_str"
+        if (( DRY_RUN == 0 )); then
+            local -a existing_ids=()
+            for id in "${ids[@]}"; do
+                if docker container inspect "$id" >/dev/null 2>&1; then
+                    existing_ids+=("$id")
+                fi
+            done
+            if (( ${#existing_ids[@]} > 0 )); then
+                ids=("${existing_ids[@]}")
+            else
+                ids=()
+            fi
+        fi
+        if (( ${#ids[@]} > 0 )); then
+            echo "==> 停止并移除旧容器: ${ids[*]}"
+            run docker stop -t 10 "${ids[@]}"
+            run docker rm "${ids[@]}"
+        fi
+    fi
+
+    if [[ -z "$old_id" ]]; then
+        return 0
+    fi
+    if (( DRY_RUN == 1 )); then
+        echo "+ docker rmi $old_id  # 仅当新旧镜像 ID 不同"
+        return 0
+    fi
+    local new_id=""
+    new_id="$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)"
+    if [[ -n "$new_id" && "$new_id" == "$old_id" ]]; then
+        echo "==> 新旧镜像 ID 相同，跳过回收旧镜像 $old_id"
+        return 0
+    fi
+    if ! docker rmi "$old_id"; then
+        echo "注意: 回收旧镜像 $old_id 失败（可能仍被其它容器引用），已跳过。" >&2
+    fi
+}
+
 trap 'echo "release.sh 执行失败，请查看上面的日志（第 $LINENO 行）。" >&2' ERR
 
 REQUESTED_SERVICES=""
 TAG="${FOLYPAY_IMAGE_TAG:-}"
-IMAGE_PREFIX="${FOLYPAY_IMAGE_PREFIX:-folypay}"
+IMAGE_PREFIX="${FOLYPAY_IMAGE_PREFIX:-}"
 DO_PUSH=0
 DO_UP=0
 SKIP_MAVEN=0
@@ -181,9 +278,10 @@ fi
 
 is_valid_tag "$TAG" || die "非法的镜像标签: $TAG"
 IMAGE_PREFIX="${IMAGE_PREFIX%/}"
-[[ -n "$IMAGE_PREFIX" ]] || die "镜像前缀不能为空"
-[[ "$IMAGE_PREFIX" != *"://"* && "$IMAGE_PREFIX" != /* && "$IMAGE_PREFIX" != *" "* ]] || die "非法的镜像前缀: $IMAGE_PREFIX"
-is_lowercase_image_prefix "$IMAGE_PREFIX" || die "镜像前缀必须全部小写: $IMAGE_PREFIX"
+if [[ -n "$IMAGE_PREFIX" ]]; then
+    [[ "$IMAGE_PREFIX" != *"://"* && "$IMAGE_PREFIX" != /* && "$IMAGE_PREFIX" != *" "* ]] || die "非法的镜像前缀: $IMAGE_PREFIX"
+    is_lowercase_image_prefix "$IMAGE_PREFIX" || die "镜像前缀必须全部小写: $IMAGE_PREFIX"
+fi
 
 SELECTED=()
 if [[ -n "${REQUESTED_SERVICES// /}" ]]; then
@@ -206,16 +304,22 @@ for svc in "${SELECTED[@]}"; do
     BUILD_MODULES+=("$rel")
 done
 
+SERVICE_IMAGES=()
+for svc in "${SELECTED[@]}"; do
+    if [[ -n "$IMAGE_PREFIX" ]]; then
+        SERVICE_IMAGES+=("$IMAGE_PREFIX/$svc:$TAG")
+    else
+        SERVICE_IMAGES+=("$svc:$TAG")
+    fi
+done
+
 if (( DRY_RUN == 0 )); then
     command -v docker >/dev/null 2>&1 || die "未找到 docker 命令"
-    if (( DO_UP == 1 )); then
-        docker compose version >/dev/null 2>&1 || die "未找到 docker compose 插件"
-    fi
 fi
 
 if (( DO_PUSH == 1 )) && (( DRY_RUN == 0 )); then
-    if [[ "$IMAGE_PREFIX" == "folypay" ]]; then
-        echo "注意: 仍使用默认镜像前缀 folypay（Docker Hub 的 folypay 命名空间），推送前请确认你有权限，或改用 --image-prefix。" >&2
+    if [[ -z "$IMAGE_PREFIX" ]]; then
+        echo "注意: 未设置镜像前缀，将按 Docker Hub 默认命名空间推送 $TAG 镜像；建议使用 --image-prefix。" >&2
     fi
     if [[ -n "${REGISTRY_USERNAME:-}" || -n "${REGISTRY_PASSWORD:-}" ]]; then
         [[ -n "${REGISTRY_USERNAME:-}" && -n "${REGISTRY_PASSWORD:-}" ]] \
@@ -258,7 +362,15 @@ else
 fi
 
 IMAGES=()
-for svc in "${SELECTED[@]}"; do
+if (( DO_UP == 1 )); then
+    for idx in "${!SELECTED[@]}"; do
+        svc="${SELECTED[$idx]}"
+        snapshot_service_state "$svc" "${SERVICE_IMAGES[$idx]}"
+    done
+fi
+
+for idx in "${!SELECTED[@]}"; do
+    svc="${SELECTED[$idx]}"
     rel="${SERVICE_DIR[$svc]}"
     CONTEXT_DIR="$ROOT_DIR/$rel"
     [[ -f "$CONTEXT_DIR/Dockerfile" ]] || die "找不到 Dockerfile: $rel/Dockerfile"
@@ -266,7 +378,7 @@ for svc in "${SELECTED[@]}"; do
         [[ -f "$CONTEXT_DIR/target/$svc.jar" ]] \
             || die "找不到构建产物 $rel/target/$svc.jar；请先完成 Maven 打包，或去掉 --skip-maven 重试"
     fi
-    IMAGE="$IMAGE_PREFIX/$svc:$TAG"
+    IMAGE="${SERVICE_IMAGES[$idx]}"
     echo "==> 构建镜像 $IMAGE"
     run docker build --file "$CONTEXT_DIR/Dockerfile" --tag "$IMAGE" "$CONTEXT_DIR"
     IMAGES+=("$IMAGE")
@@ -279,20 +391,114 @@ if (( DO_PUSH == 1 )); then
     done
 fi
 
-if (( DO_UP == 1 )); then
-    COMPOSE_SERVICES=()
-    for svc in "${SELECTED[@]}"; do
-        if [[ "${IS_COMPOSE_SERVICE[$svc]:-no}" == "yes" ]]; then
-            COMPOSE_SERVICES+=("$svc")
-        else
-            echo "注意: $svc 不在 docker-compose.yml 中，跳过 compose 重建。" >&2
-        fi
-    done
-    if (( ${#COMPOSE_SERVICES[@]} > 0 )); then
-        echo "==> 用 docker compose 重建: ${COMPOSE_SERVICES[*]}"
-        run env FOLYPAY_IMAGE_PREFIX="$IMAGE_PREFIX" FOLYPAY_IMAGE_TAG="$TAG" \
-            docker compose -f "$COMPOSE_FILE" up -d --no-deps --force-recreate "${COMPOSE_SERVICES[@]}"
+deploy_service() {
+    local svc="$1"
+    local image="$2"
+    local -a args=(docker run -d --name "$svc")
+    case "$svc" in
+        folypay-gateway)
+            args+=(-p 9200:9200 -e SERVER_PORT=9200
+                -v /folypay/gateway/logs:/folypay/gateway/logs
+                -v /folypay/gateway/temp:/folypay/gateway/temp)
+            ;;
+        folypay-auth)
+            args+=(-p 9210:9210 -e SERVER_PORT=9210
+                -v /folypay/auth/logs:/folypay/auth/logs
+                -v /folypay/auth/temp:/folypay/auth/temp)
+            ;;
+        folypay-system)
+            args+=(-p 9220:9220 -e SERVER_PORT=9220
+                -v /folypay/system/logs:/folypay/system/logs
+                -v /folypay/system/temp:/folypay/system/temp)
+            ;;
+        folypay-resource)
+            args+=(-p 9272:9272 -e SERVER_PORT=9272
+                -v /folypay/resource/logs:/folypay/resource/logs
+                -v /folypay/resource/temp:/folypay/resource/temp)
+            ;;
+        folypay-mall)
+            args+=(-p 9230:9230 -e SERVER_PORT=9230
+                -v /folypay/mall/logs:/folypay/mall/logs
+                -v /folypay/mall/temp:/folypay/mall/temp)
+            ;;
+        folypay-credit)
+            args+=(-p 9240:9240 -e SERVER_PORT=9240
+                -v /folypay/credit/logs:/folypay/credit/logs
+                -v /folypay/credit/temp:/folypay/credit/temp)
+            ;;
+        folypay-risk)
+            args+=(-p 9250:9250 -e SERVER_PORT=9250
+                -v /folypay/risk/logs:/folypay/risk/logs
+                -v /folypay/risk/temp:/folypay/risk/temp)
+            ;;
+        folypay-monitor)
+            args+=(-p 9280:9280 -e SERVER_PORT=9280
+                -v /folypay/monitor/logs:/folypay/monitor/logs
+                -v /folypay/monitor/temp:/folypay/monitor/temp)
+            ;;
+        folypay-gen)
+            args+=(-p 9276:9276 -e SERVER_PORT=9276
+                -v /folypay/gen/logs:/folypay/gen/logs
+                -v /folypay/gen/temp:/folypay/gen/temp)
+            ;;
+        folypay-job)
+            args+=(-p 9260:9260 -e SERVER_PORT=9260 -e SNAIL_PORT=29203
+                -v /folypay/job/logs:/folypay/job/logs
+                -v /folypay/job/temp:/folypay/job/temp)
+            ;;
+        folypay-workflow)
+            args+=(-p 9274:9274 -e SERVER_PORT=9274
+                -v /folypay/workflow/logs:/folypay/workflow/logs
+                -v /folypay/workflow/temp:/folypay/workflow/temp)
+            ;;
+        folypay-ai)
+            args+=(-p 9278:9278 -p 29206:29206 -e SERVER_PORT=9278 -e SNAIL_PORT=29206
+                -v /folypay/ai/logs:/folypay/ai/logs
+                -v /folypay/ai/temp:/folypay/ai/temp)
+            ;;
+        folypay-snailjob-server)
+            args+=(-p 9284:9284 -p 17888:17888 -e SERVER_PORT=9284
+                -v /folypay/snailjob/logs:/folypay/snailjob/logs
+                -v /folypay/snailjob/temp:/folypay/snailjob/temp)
+            ;;
+        folypay-snailai-server)
+            args+=(-p 9282:9282 -p 18888:18888 -e SERVER_PORT=9282
+                -v /folypay/snailai/logs:/folypay/snailai/logs
+                -v /folypay/snailai/temp:/folypay/snailai/temp)
+            ;;
+        folypay-demo)
+            args+=(-p 9401:9401 -e SERVER_PORT=9401
+                -v /folypay/demo/logs:/folypay/demo/logs
+                -v /folypay/demo/temp:/folypay/demo/temp)
+            ;;
+        folypay-test-mq)
+            args+=(-p 9402:9402 -e SERVER_PORT=9402
+                -v /folypay/test-mq/logs:/folypay/test-mq/logs
+                -v /folypay/test-mq/temp:/folypay/test-mq/temp)
+            ;;
+        folypay-ui)
+            args+=(-p 9300:80)
+            ;;
+        *)
+            echo "注意: 未定义 $svc 的 docker run 参数，跳过部署。" >&2
+            return 0
+            ;;
+    esac
+    args+=(--restart always "$image")
+    if (( DRY_RUN == 0 )) && docker container inspect "$svc" >/dev/null 2>&1; then
+        run docker rm -f "$svc"
     fi
+    run "${args[@]}"
+}
+
+if (( DO_UP == 1 )); then
+    for idx in "${!SELECTED[@]}"; do
+        svc="${SELECTED[$idx]}"
+        image="${IMAGES[$idx]}"
+        echo "==> 重建容器 $svc"
+        cleanup_service_containers "$svc" "$image"
+        deploy_service "$svc" "$image"
+    done
 fi
 
 echo
@@ -304,6 +510,6 @@ else
         echo "  $IMAGE"
     done
     if (( DO_PUSH == 0 && DO_UP == 0 )); then
-        echo "提示: 加 --push 推送镜像，加 --up 用 compose 重建对应服务。"
+        echo "提示: 加 --push 推送镜像，加 --up 用 docker run 重建对应容器。"
     fi
 fi

@@ -134,6 +134,10 @@ public class PurchaseProgressService {
                     vo.setNextAction("PAY_DOWN_PAYMENT");
                     vo.setAllowedActions(List.of("PAY_DOWN_PAYMENT", "CANCEL_ATTEMPT"));
                 }
+                case "DELIVERY" -> {
+                    vo.setNextAction("WAIT_STAFF_DELIVERY");
+                    vo.setAllowedActions(List.of());
+                }
                 case "REJECTED", "OFFER_UNAVAILABLE" -> {
                     vo.setNextAction("CANCEL_AND_CHOOSE_OTHER");
                     vo.setAllowedActions(List.of("CANCEL_ATTEMPT"));

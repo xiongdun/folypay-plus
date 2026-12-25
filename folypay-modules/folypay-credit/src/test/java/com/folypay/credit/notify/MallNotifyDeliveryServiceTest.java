@@ -119,6 +119,45 @@ class MallNotifyDeliveryServiceTest {
         verify(outboxService).markCompleted(3L);
     }
 
+    @Test
+    void shouldDispatchSinglePendingEventById() {
+        com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo bo =
+            new com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo();
+        bo.setOrderNo("MO1");
+        bo.setPaymentNo("DP1");
+        bo.setResult("SUCCESS");
+        bo.setFinalFlag("Y");
+        bo.setAmount(new java.math.BigDecimal("200.00"));
+        bo.setCurrency("MXN");
+        String payload = jsonMapper.writeValueAsString(bo);
+        CreditOutboxEvent event = new CreditOutboxEvent();
+        event.setOutboxId(4L);
+        event.setEventType(CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT);
+        event.setPayloadData(payload);
+        event.setPayloadHash(EncryptUtils.encryptBySha256(payload));
+        event.setPublishStatus("PENDING");
+        when(outboxService.queryById(4L)).thenReturn(event);
+
+        assertEquals(true, deliveryService.dispatchById(4L));
+
+        verify(remoteMallService).notifyDownPaymentResult(any(
+            com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo.class));
+        verify(outboxService).markCompleted(4L);
+    }
+
+    @Test
+    void shouldSkipAlreadyCompletedEventOnImmediateDispatch() {
+        CreditOutboxEvent event = new CreditOutboxEvent();
+        event.setOutboxId(5L);
+        event.setPublishStatus("COMPLETED");
+        when(outboxService.queryById(5L)).thenReturn(event);
+
+        assertEquals(false, deliveryService.dispatchById(5L));
+
+        verify(remoteMallService, never()).notifyDownPaymentResult(any());
+        verify(remoteMallService, never()).notifyLoanResult(any());
+    }
+
     private CreditOutboxEvent creditEvent(Long id, String orderNo, String result) {
         RemoteInstallmentCreditResultBo bo = new RemoteInstallmentCreditResultBo();
         bo.setOrderNo(orderNo);

@@ -1,5 +1,7 @@
 package com.folypay.credit.domain;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -57,6 +59,7 @@ public class CreditCustomer extends BaseEntity {
      * CURP人口登记唯一码
      */
     @EncryptField
+    @TableField(insertStrategy = FieldStrategy.ALWAYS)
     private String curp;
 
     /**

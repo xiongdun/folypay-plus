@@ -14,6 +14,7 @@ import com.folypay.credit.service.ICreditApplyService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ILoanApplyService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +26,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,6 +61,11 @@ class CreditRiskDecisionServiceTest {
     void setup() {
         decisionService = new CreditRiskDecisionService(outboxService, riskService, creditApplyService,
             loanApplyService, creditApplyMapper, loanApplyMapper, jsonMapper);
+    }
+
+    @AfterEach
+    void teardown() {
+        decisionService.shutdown();
     }
 
     private CreditOutboxEvent buildEvent(String status) {
@@ -206,8 +216,35 @@ class CreditRiskDecisionServiceTest {
             for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
                 synchronization.afterCommit();
             }
-            verify(outboxService).queryById(10L);
+            verify(outboxService, timeout(2000)).queryById(10L);
         } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
+    }
+
+    @Test
+    void testImmediateTriggerDoesNotBlockCommitCallback() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(outboxService.queryById(10L)).thenAnswer(invocation -> {
+            entered.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return null;
+        });
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        TransactionSynchronizationManager.initSynchronization();
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try {
+            decisionService.triggerAfterCommit(10L);
+            TransactionSynchronization synchronization =
+                TransactionSynchronizationManager.getSynchronizations().getFirst();
+
+            caller.submit(synchronization::afterCommit).get(1, TimeUnit.SECONDS);
+            assertTrue(entered.await(1, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            caller.shutdownNow();
             TransactionSynchronizationManager.clearSynchronization();
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }

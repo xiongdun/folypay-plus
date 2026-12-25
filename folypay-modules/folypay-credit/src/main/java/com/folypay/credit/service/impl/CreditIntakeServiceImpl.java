@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.api.domain.RemoteInstallmentIntakeBo;
 import tools.jackson.databind.json.JsonMapper;
 import com.folypay.credit.api.domain.apply.AddressInfo;
@@ -91,6 +92,7 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     private final CreditRiskDecisionService riskDecisionService;
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
+    private final InstallmentProductResolver installmentProductResolver;
 
     @Autowired(required = false)
     private CreditApplyVersionMapper creditApplyVersionMapper;
@@ -120,6 +122,13 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         // 2. 自然人复用/建档(证件号码唯一)
         CustomerInfo customerInfo = customerInfoService.reuseOrCreate(basic);
         Long customerId = customerInfo.getCustomerId();
+
+        // 分期申请由信贷域按数据库产品配置自动选择产品
+        ApplyInfo applyInfo = message.getApplyInfo();
+        if (applyInfo != null && (applyInfo.getProductId() == null || applyInfo.getProductId() <= 0)) {
+            applyInfo.setProductId(installmentProductResolver.resolve(applyInfo.getCurrency(),
+                applyInfo.getApplyAmount(), applyInfo.getApplyTerm()).getProductId());
+        }
 
         // 3. 创建授信申请
         Long applyId = IdWorker.getId();
@@ -216,6 +225,7 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         CreditApply updated = buildApply(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
         updated.setApplyNo(apply.getApplyNo());
         updated.setMallOrderNo(apply.getMallOrderNo());
+        updated.setProductId(apply.getProductId());
         applyMapper.updateById(updated);
         CreditCustomer current = customerMapper.lambda().eq(CreditCustomer::getApplyId, apply.getApplyId()).one();
         if (current == null) {

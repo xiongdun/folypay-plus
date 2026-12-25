@@ -32,6 +32,7 @@ public class RiskDecisionRequestFactory {
 
     public static final String CREDIT_CONTEXT_VERSION = "credit-intake-v1";
     public static final String LOAN_CONTEXT_VERSION = "loan-approval-v1";
+    public static final String OFFLINE_DATA_VERSION = "local-baseline-v1";
 
     private final CreditContractMapper contractMapper;
     private final CreditLineMapper lineMapper;
@@ -108,6 +109,7 @@ public class RiskDecisionRequestFactory {
         if (apply.getBuroScore() != null) {
             snapshot.put("baseScore", apply.getBuroScore());
         }
+        snapshot.put("offlineDataVersion", OFFLINE_DATA_VERSION);
         request.getExtensions().put("contextVersion", CREDIT_CONTEXT_VERSION);
         return request;
     }
@@ -127,6 +129,7 @@ public class RiskDecisionRequestFactory {
         snapshot.put("interestRate", apply.getInterestRate());
         snapshot.put("purpose", apply.getPurpose());
         snapshot.put("deviceId", apply.getDeviceId());
+        snapshot.put("offlineDataVersion", OFFLINE_DATA_VERSION);
         request.getExtensions().put("contextVersion", LOAN_CONTEXT_VERSION);
         return request;
     }

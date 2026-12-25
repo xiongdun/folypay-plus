@@ -48,7 +48,7 @@ credit:
     outbox-batch-size: 100
     reconcile-batch-size: 100
   identity:
-    # 首个真实供应商已选定Kynect/ChromaLive；默认不启用，非生产仅可显式设置mock
+    # 这里只选择真实供应商；非生产Mock由sys_config的credit.identity.mock.enabled动态开关覆盖
     provider: ${CREDIT_IDENTITY_PROVIDER:}
     required-verification-types: ${CREDIT_IDENTITY_REQUIRED_TYPES:OCR,LIVENESS,FACE_MATCH}
     required-consent-type: ${CREDIT_IDENTITY_REQUIRED_CONSENT_TYPE:IDENTITY_VERIFICATION}
@@ -59,10 +59,6 @@ credit:
     # 影像/原始响应须由resource/common-oss加密保存；数据库只存受控引用、哈希和保留期限
     evidence-url-ttl: ${CREDIT_IDENTITY_EVIDENCE_URL_TTL:300s}
     evidence-retention: ${CREDIT_IDENTITY_EVIDENCE_RETENTION:720h}
-    mock:
-      # 默认处理中，不能因未配置模拟结果而自动认证成功
-      result: ${CREDIT_IDENTITY_MOCK_RESULT:PROCESSING}
-      score: ${CREDIT_IDENTITY_MOCK_SCORE:0.80}
     kynect:
       # 仅启用provider=kynect时加载；缺少任一必需配置拒绝启动，不自动回落Mock
       base-url: ${KYNECT_BASE_URL:}
@@ -81,7 +77,8 @@ credit:
   payment:
     # 新交易总开关，默认关闭；关闭只阻止新交易，在途原交易查单/通知/对账仍由作业恢复。
     enabled: ${CREDIT_PAYMENT_ENABLED:false}
-    # 首个真实适配器协议待业务确认：cashier 为通用Cashier协议；非生产可显式开启 mock。
+    # 首个真实适配器协议待业务确认：cashier 为通用Cashier协议；非生产可显式开启 mock，
+    # 或通过 sys_config 的 credit.payment.mock.enabled 动态启用 MOCK 路由并返回模拟成功（不依赖下方渠道启用）。
     provider: ${CREDIT_PAYMENT_PROVIDER:}
     # 原始通知/请求报文 AES 密钥只通过环境变量注入，至少16位，不写入日志和仓库。
     payload-key: ${CREDIT_PAYMENT_PAYLOAD_KEY:}
