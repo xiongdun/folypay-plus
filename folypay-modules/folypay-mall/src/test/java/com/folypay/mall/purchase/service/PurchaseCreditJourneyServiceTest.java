@@ -8,6 +8,7 @@ import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
@@ -238,6 +239,26 @@ class PurchaseCreditJourneyServiceTest {
         ServiceException error = assertThrows(ServiceException.class, () -> service.submit("MP1", bo));
 
         assertEquals("请先完成身份验证，再正式提交授信申请", error.getMessage());
+        verify(mallCreditService, never()).saveCreditDraft(any());
+        verify(mallCreditService, never()).submitCreditVersion(any());
+    }
+
+    @Test
+    void submitReturnsRecoveredVersionWhenRetryingOriginalRequestId() {
+        when(orderQuery.one()).thenReturn(order("CA1"));
+        RemoteCreditVersionVo recovered = new RemoteCreditVersionVo();
+        recovered.setRequestId("SUBMIT-1");
+        recovered.setVersion(2);
+        recovered.setStatus("FROZEN");
+        when(mallCreditService.getCreditVersionByRequest("SUBMIT-1", 7L, "MP1")).thenReturn(recovered);
+        AppInstallmentSubmitBo bo = new AppInstallmentSubmitBo();
+        bo.setRequestId("SUBMIT-1");
+        bo.setApplication(new RemoteApplyMessage());
+
+        RemoteCreditVersionVo result = service.submit("MP1", bo);
+
+        assertSame(recovered, result);
+        verify(mallCreditService, never()).getCreditGrantState(any(), any());
         verify(mallCreditService, never()).saveCreditDraft(any());
         verify(mallCreditService, never()).submitCreditVersion(any());
     }

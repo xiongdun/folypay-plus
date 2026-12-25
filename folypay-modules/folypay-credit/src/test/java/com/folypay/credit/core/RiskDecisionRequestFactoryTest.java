@@ -36,6 +36,8 @@ class RiskDecisionRequestFactoryTest {
         assertEquals(720, request.getContextSnapshot().get("baseScore"));
         assertEquals(720, request.getContextSnapshot().get("creditRiskScore"));
         assertEquals(720, source.getRiskScore());
+        assertEquals(RiskDecisionRequestFactory.OFFLINE_DATA_VERSION,
+            request.getContextSnapshot().get("offlineDataVersion"));
     }
 
     @Test
@@ -46,6 +48,8 @@ class RiskDecisionRequestFactoryTest {
 
         assertEquals(800, request.getContextSnapshot().get("baseScore"));
         assertEquals(720, request.getContextSnapshot().get("creditRiskScore"));
+        assertEquals(RiskDecisionRequestFactory.OFFLINE_DATA_VERSION,
+            request.getContextSnapshot().get("offlineDataVersion"));
     }
 
     private LoanApply loanApply() {

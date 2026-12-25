@@ -82,6 +82,7 @@ sqlplus <user>/<password>@//<host>:1521/<service> @oracle/12c/04_polypay_plus_ri
 
 - **system 库不含测试记录**：只写入正式平台种子数据，共 786 行（含 cloud/job/AI/workflow 自带数据及信贷/商城/风控菜单、字典、客户端、身份验证Mock开关）。`sys_dict_data` 中 `mall_pay_type / INSTALLMENT` 采用未占用主键 `1762700000000000026`，避免与 `mall_banner_target_type / NONE` 的旧主键冲突。
 - **credit / mall / risk 每个业务表额外写入恰好 10 条测试记录**：按当前最终表清单为 credit 48 张、mall 26 张、risk 34 张，每方言共 1080 条测试记录；不包含 system 表。
+- **risk 业务库包含 32 行非测试基线策略数据**：覆盖 CREDIT/LOAN 两个场景的冻结变量、变量集、策略主档、已发布版本、发布记录和节点快照，使全新环境的在线授信/用信决策具备已批准策略；该策略为初始化/联调基线，上线前应由风控人员替换为正式策略。
 - 测试记录使用保留 ID 区间 `910000000000000000+`（每个表 10 个连续 ID，前缀 `TEST_`/`test_*` 标识），三种方言使用相同逻辑主键和引用关系；版本/流水/哈希/时间等按业务含义生成确定值，状态字段使用合法枚举值，商城商品测试数据为 `ON_SHELF` 可供目录查询演示，其余未指定列为安全默认值；不使用随机数或运行时间。
 - 测试数据按领域关联：`customer_id`、`apply_id`、`loan_contract_id`、`decision_id`、`order_id`、`store_id` 等已解析引用均指向相应测试主行，唯一键组合互不重复，CHECK 约束满足。
 - 账号/凭证类数据仅用于结构验证：`store_employee` 的测试员工全部为 `DISABLE`，`password_hash` 是不可验证的占位符 `!disabled-test-account!`，不提供可直接登录的测试口令；不使用真实手机号、证件号、银行卡或供应商凭证。

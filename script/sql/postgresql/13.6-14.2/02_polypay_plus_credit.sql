@@ -961,7 +961,7 @@ CREATE TABLE "credit_customer_contact" (
   "document_type" varchar(16) DEFAULT '',
   "document_number" varchar(64) DEFAULT '',
   "customer_name" varchar(128) DEFAULT '',
-  "contact_role" varchar(16) DEFAULT '',
+  "contact_role" varchar(32) DEFAULT '',
   "first_name" varchar(64) DEFAULT '',
   "paternal_surname" varchar(64) DEFAULT '',
   "maternal_surname" varchar(64) DEFAULT '',

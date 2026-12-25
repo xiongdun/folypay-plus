@@ -15,6 +15,7 @@ import com.folypay.credit.service.ICreditApplyService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ILoanApplyService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * credit 风险决策投递、提交后即时触发、补偿与结果对账。
@@ -42,6 +46,7 @@ public class CreditRiskDecisionService {
     private final CreditApplyMapper creditApplyMapper;
     private final LoanApplyMapper loanApplyMapper;
     private final JsonMapper jsonMapper;
+    private final ExecutorService riskExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     /**
      * 仅在进件本地事务成功提交后即时触发；无事务的测试或内部调用直接执行。
@@ -52,7 +57,7 @@ public class CreditRiskDecisionService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    process(outboxId);
+                    dispatchAsync(outboxId);
                 }
             });
             return;
@@ -60,6 +65,19 @@ public class CreditRiskDecisionService {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             process(outboxId);
         }
+    }
+
+    private void dispatchAsync(Long outboxId) {
+        try {
+            riskExecutor.execute(() -> process(outboxId));
+        } catch (RejectedExecutionException exception) {
+            log.warn("credit风险决策即时触发被拒绝,等待补偿任务恢复,outboxId={}", outboxId, exception);
+        }
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        riskExecutor.shutdown();
     }
 
     /**

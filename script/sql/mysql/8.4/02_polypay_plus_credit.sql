@@ -589,7 +589,7 @@ CREATE TABLE `credit_customer_contact` (
   `document_type` VARCHAR(16) DEFAULT '' COMMENT '证件类型(冗余)',
   `document_number` VARCHAR(64) DEFAULT '' COMMENT '证件号码(冗余,加密)',
   `customer_name` VARCHAR(128) DEFAULT '' COMMENT '客户姓名(冗余)',
-  `contact_role` VARCHAR(16) DEFAULT '' COMMENT '类别(PERSONAL_REFERENCE推荐人 SPOUSE配偶)',
+  `contact_role` VARCHAR(32) DEFAULT '' COMMENT '类别(PERSONAL_REFERENCE推荐人 SPOUSE配偶)',
   `first_name` VARCHAR(64) DEFAULT '' COMMENT '名',
   `paternal_surname` VARCHAR(64) DEFAULT '' COMMENT '父姓',
   `maternal_surname` VARCHAR(64) DEFAULT '' COMMENT '母姓',

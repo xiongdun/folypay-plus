@@ -63,6 +63,15 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('scrollToTop');
   });
 
+  it('reuses the original submit request id for retries and clears it after success or state change', () => {
+    expect(source).toContain('purchase-credit:submit:');
+    expect(source).toContain('getSubmitRequestId');
+    expect(source).toContain('ensureSubmitRequestId');
+    expect(source).toContain('clearSubmitRequestId');
+    expect(source).toContain('submitPayloadKey');
+    expect(source).toContain('syncSubmittedConsent(!!getSubmitRequestId())');
+  });
+
   it('blocks duplicate save/submit requests while the previous request is in flight', () => {
     expect(source).toContain('const saving = ref(false);');
     expect(source).toContain('const submitting = ref(false);');

@@ -207,6 +207,7 @@ async function load(options: { restoreDraft?: boolean } = {}) {
       const draft = (await purchaseApi.getCreditDraft(orderNo)).data;
       if (draft?.application) restoreDraftApplication(draft.application);
     }
+    if (state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT') clearSubmitRequestId();
     if (state.value?.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
     if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
     message.value = '';
@@ -228,6 +229,20 @@ function restoreDraftApplication(application: Record<string, unknown>) {
     }
   }
   consent.value = restored.consents.length > 0;
+}
+function submitKey() { return `purchase-credit:submit:${orderNo}`; }
+function submitPayloadKey() { return `${submitKey()}:payload`; }
+function getSubmitRequestId() { return localStorage.getItem(submitKey()) || ''; }
+function ensureSubmitRequestId() {
+  const existing = getSubmitRequestId();
+  if (existing) return existing;
+  const requestId = purchaseApi.purchaseRequestId('submit');
+  localStorage.setItem(submitKey(), requestId);
+  return requestId;
+}
+function clearSubmitRequestId() {
+  localStorage.removeItem(submitKey());
+  localStorage.removeItem(submitPayloadKey());
 }
 function identityKey(type: string) { return `purchase-credit:identity:${orderNo}:${type}`; }
 async function refreshIdentities() {
@@ -322,7 +337,7 @@ async function uploadSignature(file: File) {
   finally { uploading.SIGNATURE = false; }
 }
 function prepare() {
-  syncSubmittedConsent();
+  syncSubmittedConsent(!!getSubmitRequestId());
   const errors = validateInstallmentApplication(app);
   if (Object.keys(errors).length) {
     showAndToast(validationErrorMessage(errors), 'error');
@@ -331,9 +346,15 @@ function prepare() {
   }
   return true;
 }
-function syncSubmittedConsent() {
-  const consentTime = new Date().toISOString();
+function syncSubmittedConsent(preservePending = false) {
   const consentType = state.value?.requiredConsentType || 'IDENTITY_VERIFICATION';
+  const existing = app.consents?.[0];
+  if (preservePending && consent.value && existing
+    && existing.consentType === consentType && existing.noticeVersion && existing.consentMethod
+    && existing.consentTime && existing.evidence) {
+    return;
+  }
+  const consentTime = new Date().toISOString();
   app.consents = consent.value ? [{
     consentType,
     noticeVersion: 'v1',
@@ -349,6 +370,7 @@ async function saveDraft() {
     syncSubmittedConsent();
     const payload = cleanDraftValue(buildSubmitPayload(app, 'draft'));
     await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: payload });
+    clearSubmitRequestId();
     const errors = validateInstallmentApplication(app);
     if (Object.keys(errors).length) {
       showAndToast(t('shop.purchase.credit.draftSavedPartial'), 'success');
@@ -374,13 +396,30 @@ async function submit() {
   }
   submitting.value = true;
   try {
-    const requestId = purchaseApi.purchaseRequestId('submit');
-    await purchaseApi.submitCreditApplication(orderNo, { requestId, application: buildSubmitPayload(app, requestId) });
+    const pendingId = getSubmitRequestId();
+    let requestId = ensureSubmitRequestId();
+    let payload = buildSubmitPayload(app, requestId);
+    const pendingPayload = localStorage.getItem(submitPayloadKey());
+    if (pendingId && pendingPayload && pendingPayload !== JSON.stringify(payload)) {
+      clearSubmitRequestId();
+      syncSubmittedConsent();
+      requestId = ensureSubmitRequestId();
+      payload = buildSubmitPayload(app, requestId);
+    }
+    localStorage.setItem(submitPayloadKey(), JSON.stringify(payload));
+    await purchaseApi.submitCreditApplication(orderNo, { requestId, application: payload });
+    clearSubmitRequestId();
     await load();
     showAndToast(t('shop.purchase.credit.submitted'), 'success');
   } catch (e: any) {
-    showAndToast(t('shop.purchase.credit.submitFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
-    scrollToTop();
+    const failure = t('shop.purchase.credit.submitFailed', { message: e?.message || t('shop.purchase.credit.tryLater') });
+    await load();
+    if (state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT') {
+      showAndToast(t('shop.purchase.credit.submitted'), 'success');
+    } else {
+      showAndToast(failure, 'error');
+      scrollToTop();
+    }
   } finally {
     submitting.value = false;
   }
