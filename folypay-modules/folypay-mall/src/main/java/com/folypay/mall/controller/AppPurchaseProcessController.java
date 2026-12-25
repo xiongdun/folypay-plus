@@ -88,4 +88,10 @@ public class AppPurchaseProcessController extends BaseController {
     public R<PurchaseProgressVo> progress(@PathVariable String processNo) {
         return R.ok(progressService.progress(processNo));
     }
+
+    /** 客户本人按原用信请求号重新发起放款处理中的订单。 */
+    @PostMapping("/{processNo}/orders/{orderNo}/loan/retry")
+    public R<PurchaseProgressVo> retryLoan(@PathVariable String processNo, @PathVariable String orderNo) {
+        return R.ok(progressService.retryLoan(processNo, orderNo));
+    }
 }

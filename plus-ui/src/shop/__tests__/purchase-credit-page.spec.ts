@@ -125,6 +125,8 @@ describe('versioned purchase credit H5 page', () => {
     expect(process).toContain('isPostDelivery(order)');
     expect(process).toContain("codeLabel('purchaseLoanStatus', order.status)");
     expect(process).toContain("['DISBURSING', 'LOAN_REJECTED', 'REPAYING', 'COMPLETED']");
+    expect(process).toContain('retryPurchaseLoan');
+    expect(process).toContain("shop.purchase.retryLoan");
     expect(source).toContain('deliveryProgressText');
     expect(source).toContain("codeLabel('purchaseLoanStatus', 'DISBURSING')");
   });

@@ -279,6 +279,22 @@ class MallInstallmentOrderServiceImplTest {
     }
 
     @Test
+    void reconcileRetriesFailedApplyingLoanWithSameRequestId() {
+        MallOrder order = order(OrderStatusEnum.DISBURSING.getCode());
+        when(orderMapper.selectById(1L)).thenReturn(order);
+        when(orderQuery.one()).thenReturn(order);
+        RemoteLoanApplyVo failed = result("ACCEPTED");
+        failed.setBizStatus("APPLYING");
+        failed.setProcessStatus("FAIL");
+        when(mallCreditService.queryInstallmentLoan(order)).thenReturn(failed);
+        when(mallCreditService.applyInstallmentLoan(order)).thenReturn(result("ACCEPTED"));
+
+        assertTrue(service.reconcileLoan(1L));
+
+        verify(mallCreditService).applyInstallmentLoan(order);
+    }
+
+    @Test
     void repeatedDeliveryReusesPersistedRequestId() {
         MallOrder order = order(OrderStatusEnum.DISBURSING.getCode());
         when(orderMapper.selectById(1L)).thenReturn(order);

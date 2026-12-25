@@ -145,6 +145,10 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void approve(LoanApplyBo bo) {
+        approveInternal(bo, false);
+    }
+
+    private void approveInternal(LoanApplyBo bo, boolean reEvaluateRisk) {
         LoanApply apply = requiredApply(bo.getLoanApplyId());
         if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(apply.getBizStatus())
             || LoanBizStatusEnum.DISBURSED.getCode().equals(apply.getBizStatus())) {
@@ -163,7 +167,8 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         flowChainExecutor.execute(CreditFlowChainExecutor.LOAN_CHAIN, flowContext);
         RiskResult result;
         try {
-            if (apply.getRiskDecisionId() != null || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
+            if (!reEvaluateRisk && (apply.getRiskDecisionId() != null
+                || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus()))) {
                 result = riskService.getDecision("LOAN", apply.getApplyNo());
             } else {
                 result = riskService.evaluate(requestFactory.loanSnapshot(apply));
@@ -381,6 +386,18 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(exist.getBizStatus())) {
                 disburseAfterCommit(exist.getLoanApplyId());
                 exist = requiredApply(exist.getLoanApplyId());
+            } else if (LoanBizStatusEnum.APPLYING.getCode().equals(exist.getBizStatus())
+                && (ProcessStatusEnum.FAIL.getCode().equals(exist.getProcessStatus())
+                || ProcessStatusEnum.PENDING.getCode().equals(exist.getProcessStatus()))) {
+                LoanApplyBo retry = new LoanApplyBo();
+                retry.setLoanApplyId(exist.getLoanApplyId());
+                retry.setApprover("risk-system");
+                approveInternal(retry, true);
+                exist = requiredApply(exist.getLoanApplyId());
+                if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(exist.getBizStatus())) {
+                    disburseAfterCommit(exist.getLoanApplyId());
+                    exist = requiredApply(exist.getLoanApplyId());
+                }
             }
             return toRemoteResult(exist, true);
         }

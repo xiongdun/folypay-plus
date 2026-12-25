@@ -389,12 +389,19 @@ public class MallOrderServiceImpl implements IMallOrderService {
             RemoteLoanApplyVo result = mallCreditService.queryInstallmentLoan(order);
             if (result != null && ("NOT_FOUND".equals(result.getStatus())
                 || "ACCEPTED".equals(result.getStatus())
-                && "TO_DISBURSE".equals(result.getBizStatus()))) {
+                && "TO_DISBURSE".equals(result.getBizStatus())
+                || "ACCEPTED".equals(result.getStatus())
+                && "APPLYING".equals(result.getBizStatus())
+                && ("FAIL".equals(result.getProcessStatus()) || "PENDING".equals(result.getProcessStatus())))) {
                 result = mallCreditService.applyInstallmentLoan(order);
             }
             if (result != null && !"NOT_FOUND".equals(result.getStatus())) {
                 applyLoanResult(order.getOrderNo(), order.getLoanRequestId(), result.getStatus(),
                     result.getBillNo(), result.getMessage());
+                if (order.getPurchaseProcessId() != null && purchaseProcessLifecycleService != null) {
+                    purchaseProcessLifecycleService.recompute(order.getOrderId(), "LOAN_RECONCILE",
+                        order.getLoanRequestId());
+                }
             }
             return true;
         } catch (RuntimeException exception) {

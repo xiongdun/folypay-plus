@@ -41,6 +41,9 @@
           <template v-if="order.payType === 'INSTALLMENT'">
             <template v-if="isPostDelivery(order)">
               <el-alert :title="t('shop.purchase.loanStep')" :description="codeLabel('purchaseLoanStatus', order.status)" :closable="false" />
+              <el-button v-if="order.status === 'DISBURSING'" class="shop-tap" type="primary" :loading="retryingOrderNo === order.orderNo" @click="retryLoan(order)">
+                {{ t('shop.purchase.retryLoan') }}
+              </el-button>
             </template>
             <template v-else-if="state.credit[order.orderNo]">
               <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep ? codeLabel('purchaseCreditNextStep', state.credit[order.orderNo].nextStep) : '-'" :closable="false" />
@@ -88,6 +91,7 @@ const { orderStatusLabel, codeLabel } = useShopLabels();
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
+const retryingOrderNo = ref('');
 const process = ref<PurchaseProcess | null>(null);
 const pass = ref<VisitPass | null>(null);
 const progress = ref<PurchaseProgress | null>(null);
@@ -155,6 +159,19 @@ async function startOnline(orderNo: string) {
   const res = await api.createOnlineCollection(orderNo, { requestId: api.purchaseRequestId('online'), channel: 'CARD' });
   if (res.data?.status === 'WAIT_PAY') ElMessage.info(t('shop.purchase.followProvider'));
   await load();
+}
+async function retryLoan(order: PurchaseOrder) {
+  retryingOrderNo.value = order.orderNo;
+  try {
+    const res = await api.retryPurchaseLoan(route.params.processNo as string, order.orderNo);
+    if (res.data) progress.value = res.data;
+    await load();
+    ElMessage.success(t('shop.purchase.loanRetrySubmitted'));
+  } catch {
+    ElMessage.error(t('shop.purchase.operationFailed'));
+  } finally {
+    retryingOrderNo.value = '';
+  }
 }
 async function recoverOnline(orderNo: string, item: Collection) {
   await api.recoverOnlineCollection(orderNo, item.collectionId);

@@ -315,6 +315,32 @@ class MallLoanApplyServiceImplTest {
     }
 
     @Test
+    void repeatedRequestRetriesFailedRiskEvaluationUsingSameApply() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        existing.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
+        when(applyQuery.one()).thenReturn(existing);
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(creditContractMapper.selectById(33L)).thenReturn(contract());
+        when(lineMapper.selectById(3L)).thenReturn(line());
+        when(productMapper.selectById(22L)).thenReturn(product());
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenReturn(risk("PASS", true));
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
+        CreditPaymentOrderVo created = new CreditPaymentOrderVo();
+        created.setPaymentOrderId(99L);
+        created.setStatus("PROCESSING");
+        when(paymentApplicationService.create(any())).thenReturn(created);
+
+        RemoteLoanApplyVo result = service.applyLoan(request());
+
+        assertEquals("ACCEPTED", result.getStatus());
+        verify(riskService).evaluate(any());
+        verify(riskService, never()).getDecision(any(), any());
+        verify(paymentApplicationService).create(any());
+        verify(applyMapper, never()).insert(any(LoanApply.class));
+    }
+
+    @Test
     void finalRiskRecoveryCreatesPaymentWithoutDirectLoanSideEffects() {
         LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
         when(applyMapper.selectById(1L)).thenReturn(existing);

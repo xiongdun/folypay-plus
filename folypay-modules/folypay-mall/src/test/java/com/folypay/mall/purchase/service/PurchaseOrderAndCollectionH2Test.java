@@ -137,7 +137,8 @@ class PurchaseOrderAndCollectionH2Test {
         lifecycleService = context.getBean(PurchaseProcessLifecycleService.class);
         outboxDispatcher = context.getBean(PurchaseOutboxDispatcher.class);
         creditService = context.getBean(MallCreditService.class);
-        progressService = context.getBean(PurchaseProgressService.class);
+        progressService = Mockito.spy((PurchaseProgressService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseProgressService.class)));
+        doReturn(CUSTOMER).when(progressService).currentUserId();
         onlineCollectionService = Mockito.spy((PurchaseOnlineCollectionService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseOnlineCollectionService.class)));
         doReturn(CUSTOMER).when(onlineCollectionService).currentUserId();
         onlineRefundService = context.getBean(PurchaseOnlineRefundService.class);
@@ -786,6 +787,19 @@ class PurchaseOrderAndCollectionH2Test {
         assertEquals("CONFIRMED", confirmed.getStatus());
         assertEquals("DISBURSING", orderMapper.selectById(order.getOrderId()).getStatus());
         assertEquals(1, count("mall_purchase_outbox where event_type='LOAN_REQUESTED'"));
+        PurchaseProgressVo disbursingProgress = progressService.progress(process.getProcessNo());
+        assertEquals("WAIT_LOAN_RESULT", disbursingProgress.getNextAction());
+        assertEquals(List.of("RETRY_LOAN"), disbursingProgress.getAllowedActions());
+        var notFound = new com.folypay.credit.api.domain.RemoteLoanApplyVo();
+        notFound.setStatus("NOT_FOUND");
+        var accepted = new com.folypay.credit.api.domain.RemoteLoanApplyVo();
+        accepted.setStatus("ACCEPTED");
+        when(creditService.queryInstallmentLoan(Mockito.any())).thenReturn(notFound);
+        when(creditService.applyInstallmentLoan(Mockito.any())).thenReturn(accepted);
+        Mockito.clearInvocations(creditService);
+        PurchaseProgressVo retried = progressService.retryLoan(process.getProcessNo(), order.getOrderNo());
+        assertEquals("WAIT_LOAN_RESULT", retried.getNextAction());
+        Mockito.verify(creditService, Mockito.times(1)).applyInstallmentLoan(Mockito.any());
         fulfillmentService.decide(order.getOrderNo(), registered.getDeliveryId(),
             decision("CONFIRM-INST", true, null));
         assertEquals(1, count("mall_purchase_outbox where event_type='LOAN_REQUESTED'"));
@@ -1465,8 +1479,9 @@ class PurchaseOrderAndCollectionH2Test {
         PurchaseProgressService progressService(MallPurchaseProcessMapper processMapper, MallOrderMapper orderMapper,
                                                 MallCollectionOrderMapper collectionMapper,
                                                 com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper deliveryMapper,
-                                                MallCreditService creditService) {
-            return new PurchaseProgressService(processMapper, orderMapper, collectionMapper, deliveryMapper, creditService);
+                                                MallCreditService creditService, MallOrderServiceImpl orderDomain) {
+            return new PurchaseProgressService(processMapper, orderMapper, collectionMapper, deliveryMapper,
+                creditService, orderDomain);
         }
 
         @Bean
