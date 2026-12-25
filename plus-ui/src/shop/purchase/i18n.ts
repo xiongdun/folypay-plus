@@ -18,7 +18,7 @@ export const purchaseEs = {
     channel: { CASH: 'Efectivo', EXTERNAL_POS: 'Terminal POS de la sucursal', CARD: 'Tarjeta bancaria', SPEI: 'Transferencia SPEI', OXXO: 'Efectivo OXXO', PAY_PAGE: 'Página de pago' },
     creditNextStep: {
       IDENTITY: 'Verificación de identidad', SUBMIT: 'Completa y envía la solicitud', RISK: 'Esperando evaluación de riesgo', CONFIRM: 'Confirma la oferta de crédito', SIGN: 'Firma el contrato',
-      DOWNLOAD_CONTRACT: 'Descargar el contrato', DOWN_PAYMENT: 'Pagar el enganche', OFFER_UNAVAILABLE: 'Oferta no disponible', REJECTED: 'Rechazado', UNKNOWN: 'Resultado desconocido'
+      DOWNLOAD_CONTRACT: 'Descargar el contrato', DOWN_PAYMENT: 'Pagar el enganche', DELIVERY: 'Esperando entrega en sucursal', OFFER_UNAVAILABLE: 'Oferta no disponible', REJECTED: 'Rechazado', UNKNOWN: 'Resultado desconocido'
     },
     exception: { DELIVERED_LOAN_REJECTED: 'Entregado pero uso de crédito rechazado', DUPLICATE_COLLECTION_SUCCESS: 'Se detectó un cobro exitoso duplicado' },
     riskResult: { PASS: 'Aprobado', REJECT: 'Rechazado', MANUAL: 'Revisión manual', SUPPLEMENT: 'Documentos adicionales', PROCESSING: 'En evaluación', TECHNICAL_FAILURE: 'Error técnico en la evaluación' },
@@ -63,6 +63,7 @@ export const purchaseEs = {
     signed: 'Contrato firmado y vigente',
     signFailed: 'Error al firmar: {message}',
     paymentStarted: 'Pago iniciado; prevalece el resultado final',
+    paymentSuccess: 'Pago del enganche completado',
     paymentStartFailed: 'No se pudo iniciar el enganche: {message}',
     recoverFailed: 'No se pudo consultar; inténtalo de nuevo más tarde',
     back: 'Volver al proceso',
@@ -160,7 +161,7 @@ export const purchaseEn = {
     channel: { CASH: 'Cash', EXTERNAL_POS: 'Store POS', CARD: 'Bank card', SPEI: 'SPEI transfer', OXXO: 'OXXO cash', PAY_PAGE: 'Payment page' },
     creditNextStep: {
       IDENTITY: 'Identity verification', SUBMIT: 'Complete and submit the application', RISK: 'Awaiting risk assessment', CONFIRM: 'Confirm credit offer', SIGN: 'Sign the contract',
-      DOWNLOAD_CONTRACT: 'Download the contract', DOWN_PAYMENT: 'Pay the down payment', OFFER_UNAVAILABLE: 'Offer unavailable', REJECTED: 'Rejected', UNKNOWN: 'Result unknown'
+      DOWNLOAD_CONTRACT: 'Download the contract', DOWN_PAYMENT: 'Pay the down payment', DELIVERY: 'Waiting for store delivery', OFFER_UNAVAILABLE: 'Offer unavailable', REJECTED: 'Rejected', UNKNOWN: 'Result unknown'
     },
     exception: { DELIVERED_LOAN_REJECTED: 'Delivered but credit utilization rejected', DUPLICATE_COLLECTION_SUCCESS: 'Duplicate successful collection detected' },
     riskResult: { PASS: 'Approved', REJECT: 'Rejected', MANUAL: 'Manual review', SUPPLEMENT: 'More documents required', PROCESSING: 'Assessing', TECHNICAL_FAILURE: 'Assessment technical failure' },
@@ -205,6 +206,7 @@ export const purchaseEn = {
     signed: 'Contract signed and effective',
     signFailed: 'Signing failed: {message}',
     paymentStarted: 'Payment started; the final result prevails',
+    paymentSuccess: 'Down payment completed',
     paymentStartFailed: 'Could not start the down payment: {message}',
     recoverFailed: 'Could not check the payment; please try again later',
     back: 'Back to process',
@@ -302,7 +304,7 @@ export const purchaseZh = {
     channel: { CASH: '现金', EXTERNAL_POS: '门店 POS', CARD: '银行卡', SPEI: 'SPEI 转账', OXXO: 'OXXO 现金', PAY_PAGE: '支付页面' },
     creditNextStep: {
       IDENTITY: '身份验证', SUBMIT: '填写并提交资料', RISK: '等待风险评估', CONFIRM: '确认授信方案', SIGN: '签署合同',
-      DOWNLOAD_CONTRACT: '下载合同', DOWN_PAYMENT: '支付首付', OFFER_UNAVAILABLE: '方案不可用', REJECTED: '已拒绝', UNKNOWN: '结果未知'
+      DOWNLOAD_CONTRACT: '下载合同', DOWN_PAYMENT: '支付首付', DELIVERY: '等待门店交付', OFFER_UNAVAILABLE: '方案不可用', REJECTED: '已拒绝', UNKNOWN: '结果未知'
     },
     exception: { DELIVERED_LOAN_REJECTED: '已交付但用信被拒', DUPLICATE_COLLECTION_SUCCESS: '检测到重复成功收款' },
     riskResult: { PASS: '评估通过', REJECT: '评估拒绝', MANUAL: '人工复审', SUPPLEMENT: '需要补充资料', PROCESSING: '评估中', TECHNICAL_FAILURE: '评估异常' },
@@ -347,6 +349,7 @@ export const purchaseZh = {
     signed: '合同已签署生效',
     signFailed: '签署失败：{message}',
     paymentStarted: '支付已发起，请以最终结果为准',
+    paymentSuccess: '首付支付成功',
     paymentStartFailed: '发起首付失败：{message}',
     recoverFailed: '查询失败，请稍后重试',
     back: '返回流程',

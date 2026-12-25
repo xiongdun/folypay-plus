@@ -24,9 +24,12 @@ import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditApprovedOffer;
+import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
+import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditApprovedOfferMapper;
@@ -35,6 +38,7 @@ import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditInstallmentCommandMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
+import com.folypay.credit.mapper.CreditPaymentOrderMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditConsentService;
@@ -90,6 +94,8 @@ class VersionedCreditGrantServiceImplDraftTest {
     @Mock
     private CreditOutboxEventMapper outboxMapper;
     @Mock
+    private CreditPaymentOrderMapper paymentOrderMapper;
+    @Mock
     private ICustomerInfoService customerInfoService;
     @Mock
     private ICreditIntakeService intakeService;
@@ -113,6 +119,8 @@ class VersionedCreditGrantServiceImplDraftTest {
     private LambdaCrudChainWrapper<CreditApply, CreditApplyVo> applyWrapper;
     @Mock
     private LambdaCrudChainWrapper<CreditApprovedOffer, CreditApprovedOffer> offerWrapper;
+    @Mock
+    private LambdaCrudChainWrapper<CreditLine, CreditLineVo> lineWrapper;
 
     private VersionedCreditGrantServiceImpl service;
 
@@ -120,7 +128,7 @@ class VersionedCreditGrantServiceImplDraftTest {
     void setUp() {
         service = new VersionedCreditGrantServiceImpl(applyMapper, versionMapper, offerMapper, contractMapper,
             lineMapper, productMapper, installmentProductResolver, commandMapper, consentMapper, consentService,
-            outboxMapper, customerInfoService, intakeService, identityService, new CreditIdentityProperties(),
+            outboxMapper, paymentOrderMapper, customerInfoService, intakeService, identityService, new CreditIdentityProperties(),
             suggestionValidator, repayPlanEngine, requestFactory, riskService, riskDecisionProvider,
             bizStatusLogService, new JsonMapper());
         when(versionMapper.lambda()).thenReturn(versionWrapper);
@@ -330,6 +338,52 @@ class VersionedCreditGrantServiceImplDraftTest {
         assertEquals("MANUAL", state.getRiskResult());
         assertEquals("RISK", state.getNextStep());
         assertEquals(List.of(), state.getSupplementItems());
+    }
+
+    @Test
+    void getGrantStateMovesToDeliveryAfterDownPaymentSuccess() {
+        CreditApply apply = ownedApply();
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionNo(2);
+        version.setStatus("SIGNED");
+        version.setRiskResult("PASS");
+        version.setRiskFinalFlag("Y");
+        CreditApprovedOffer offer = signedOffer();
+        stubGrantStateLookups(apply, version, offer);
+        CreditContract contract = new CreditContract();
+        contract.setContractId(31L);
+        contract.setBizStatus("EFFECTIVE");
+        contract.setProcessStatus("SIGNED");
+        when(contractMapper.selectById(31L)).thenReturn(contract);
+        when(lineMapper.lambda()).thenReturn(lineWrapper);
+        when(lineWrapper.eq(any(), any())).thenReturn(lineWrapper);
+        when(lineWrapper.one()).thenReturn(null);
+
+        when(paymentOrderMapper.selectCount(any())).thenReturn(1L);
+        assertEquals("DELIVERY", service.getGrantState("MP1", 7L).getNextStep());
+
+        when(paymentOrderMapper.selectCount(any())).thenReturn(0L);
+        assertEquals("DOWN_PAYMENT", service.getGrantState("MP1", 7L).getNextStep());
+    }
+
+    private CreditApprovedOffer signedOffer() {
+        CreditApprovedOffer offer = new CreditApprovedOffer();
+        offer.setOfferId(21L);
+        offer.setOfferNo("OF-1");
+        offer.setOfferVersion(2);
+        offer.setStatus("SIGNED");
+        offer.setContractId(31L);
+        offer.setContractVersion(1);
+        offer.setApprovedAmount(new BigDecimal("10999.00"));
+        offer.setTerm(12);
+        offer.setInterestRate(new BigDecimal("0.120000"));
+        offer.setFeeAmount(BigDecimal.ZERO);
+        offer.setTaxAmount(BigDecimal.ZERO);
+        offer.setTotalAmount(new BigDecimal("10999.00"));
+        offer.setCurrency("MXN");
+        offer.setValidUntil(LocalDateTime.now().plusMinutes(20));
+        offer.setRepaymentPreviewJson("[]");
+        return offer;
     }
 
     private void stubGrantStateLookups(CreditApply apply, CreditApplyVersion version, CreditApprovedOffer offer) {

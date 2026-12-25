@@ -137,6 +137,14 @@
         </section>
       </template>
 
+      <template v-else-if="step === 'DELIVERY'">
+        <section class="shop-card">
+          <h2>{{ t('shop.purchase.credit.paymentSuccess') }}</h2>
+          <p>{{ t('shop.purchase.labels.creditNextStep.DELIVERY') }}</p>
+          <el-button class="shop-tap" type="primary" @click="backToProcess">{{ t('shop.purchase.credit.back') }}</el-button>
+        </section>
+      </template>
+
       <template v-else-if="step === 'RESULT'">
         <CreditResultPanel
           :state="state"
@@ -206,6 +214,7 @@ const step = computed(() => {
   if (state.value.nextStep === 'CONFIRM') return 'CONFIRM';
   if (state.value.nextStep === 'SIGN') return 'SIGN';
   if (state.value.nextStep === 'DOWN_PAYMENT') return 'PAY';
+  if (state.value.nextStep === 'DELIVERY') return 'DELIVERY';
   if (state.value.nextStep === 'IDENTITY') return 'IDENTITY';
   return 'RESULT';
 });
@@ -489,6 +498,10 @@ async function sign() {
 async function pay() {
   try {
     payment.value = (await startInstallmentDownPayment(orderNo, { requestId: purchaseApi.purchaseRequestId('down'), channel: 'PAY_PAGE' })).data;
+    if (payment.value?.status === 'SUCCESS') {
+      await handleDownPaymentSuccess();
+      return;
+    }
     show(t('shop.purchase.credit.paymentStarted'), 'info');
   } catch (e: any) { show(t('shop.purchase.credit.paymentStartFailed', { message: e?.message || '' }), 'error'); }
 }
@@ -496,7 +509,13 @@ async function recoverPayment() {
   if (!payment.value?.paymentNo) return;
   try {
     payment.value = (await recoverInstallmentPayment(orderNo, payment.value.paymentNo)).data;
+    if (payment.value?.status === 'SUCCESS') await handleDownPaymentSuccess();
   } catch { show(t('shop.purchase.credit.recoverFailed'), 'error'); }
+}
+async function handleDownPaymentSuccess() {
+  await load();
+  showAndToast(t('shop.purchase.credit.paymentSuccess'), 'success');
+  if (state.value?.nextStep === 'DELIVERY') backToProcess();
 }
 onMounted(() => load({ restoreDraft: true }));
 onBeforeUnmount(() => {

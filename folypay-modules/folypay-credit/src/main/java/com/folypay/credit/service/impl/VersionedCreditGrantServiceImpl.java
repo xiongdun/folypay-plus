@@ -37,6 +37,7 @@ import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditInstallmentCommand;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.domain.LoanContract;
@@ -54,6 +55,7 @@ import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditInstallmentCommandMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
+import com.folypay.credit.mapper.CreditPaymentOrderMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditConsentService;
@@ -120,6 +122,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final CreditCustomerConsentMapper consentMapper;
     private final ICreditConsentService consentService;
     private final CreditOutboxEventMapper outboxMapper;
+    private final CreditPaymentOrderMapper paymentOrderMapper;
     private final ICustomerInfoService customerInfoService;
     private final ICreditIntakeService intakeService;
     private final IIdentityVerificationService identityService;
@@ -1367,12 +1370,19 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             return "SIGN";
         }
         if (OFFER_SIGNED.equals(status) && Boolean.TRUE.equals(state.getContractEffective())) {
-            return "DOWN_PAYMENT";
+            return downPaymentSucceeded(apply) ? "DELIVERY" : "DOWN_PAYMENT";
         }
         if (OFFER_EXPIRED.equals(status) || OFFER_REPLACED.equals(status) || OFFER_CANCELLED.equals(status)) {
             return "OFFER_UNAVAILABLE";
         }
         return "UNKNOWN";
+    }
+
+    private boolean downPaymentSucceeded(CreditApply apply) {
+        return paymentOrderMapper.selectCount(Wrappers.<CreditPaymentOrder>lambdaQuery()
+            .eq(CreditPaymentOrder::getPaymentType, "DOWN_PAYMENT")
+            .eq(CreditPaymentOrder::getBusinessId, apply.getApplyId())
+            .eq(CreditPaymentOrder::getStatus, "SUCCESS")) > 0;
     }
 
     private void record(CreditApply apply, String fromProcess, String toProcess, String fromBiz, String toBiz,

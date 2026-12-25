@@ -57,7 +57,7 @@ export const SHOP_LABEL_GROUPS = {
   },
   purchaseCreditNextStep: {
     prefix: 'shop.purchase.labels.creditNextStep',
-    codes: ['IDENTITY', 'SUBMIT', 'RISK', 'CONFIRM', 'SIGN', 'DOWNLOAD_CONTRACT', 'DOWN_PAYMENT', 'OFFER_UNAVAILABLE', 'REJECTED', 'UNKNOWN']
+    codes: ['IDENTITY', 'SUBMIT', 'RISK', 'CONFIRM', 'SIGN', 'DOWNLOAD_CONTRACT', 'DOWN_PAYMENT', 'DELIVERY', 'OFFER_UNAVAILABLE', 'REJECTED', 'UNKNOWN']
   },
   purchaseException: {
     prefix: 'shop.purchase.labels.exception',
