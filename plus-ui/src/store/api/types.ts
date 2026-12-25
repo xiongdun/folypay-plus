@@ -76,7 +76,7 @@ export interface StoreOrderSummary {
   createTime: string;
 }
 
-export type StoreProgressStep = 'CREATED' | 'READY' | 'DELIVERY' | 'DISBURSEMENT' | 'REPAYMENT' | 'CANCELLED' | 'REJECTED' | 'UNKNOWN';
+export type StoreProgressStep = 'CREATED' | 'READY' | 'DELIVERY' | 'DISBURSEMENT' | 'REPAYMENT' | 'COMPLETED' | 'CANCELLED' | 'REJECTED' | 'UNKNOWN';
 
 export interface StoreTimelineItem {
   eventId: string;

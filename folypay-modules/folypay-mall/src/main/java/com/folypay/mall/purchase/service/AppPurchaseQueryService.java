@@ -25,6 +25,7 @@ public class AppPurchaseQueryService {
     private final MallPurchaseProcessMapper processMapper;
     private final MallOrderMapper orderMapper;
     private final MallOrderDeliveryMapper deliveryMapper;
+    private final com.folypay.mall.service.IMallOrderService orderService;
     private final JsonMapper jsonMapper;
 
     public List<PurchaseOrderVo> orders(String processNo) {
@@ -34,8 +35,10 @@ public class AppPurchaseQueryService {
         if (process == null || !userId.equals(process.getCustomerUserId())) {
             throw new ServiceException("流程不存在");
         }
-        return orderMapper.lambda().eq(MallOrder::getPurchaseProcessId, process.getProcessId())
-            .orderByDesc(MallOrder::getOrderId).list().stream().map(order -> toVo(order, processNo)).toList();
+        List<MallOrder> orders = orderMapper.lambda().eq(MallOrder::getPurchaseProcessId, process.getProcessId())
+            .orderByDesc(MallOrder::getOrderId).list();
+        orders.forEach(orderService::reconcileSettlement);
+        return orders.stream().map(order -> toVo(order, processNo)).toList();
     }
 
     public List<DeliveryVo> deliveries(String orderNo) {

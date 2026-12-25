@@ -304,11 +304,11 @@ class StoreDeliveryOfflineFaultH2Test {
             return factory.getObject();
         }
         @Bean StoreOrderService orderService(DataSource ds, StoreAccessService access, StoreOrderRequestMapper requests,
-                                             MallOrderMapper orders, AppOrderServiceImpl app,
+                                             MallOrderMapper orders, IMallOrderService mall, AppOrderServiceImpl app,
                                              StoreAuditService audits, StoreWorkbenchProperties props,
                                              ControllableChannelAdapter adapter,
                                              PlatformTransactionManager tx) {
-            StoreOrderService service = new StoreOrderService(access, requests, orders, app, audits, props,
+            StoreOrderService service = new StoreOrderService(access, requests, orders, mall, app, audits, props,
                 List.of(adapter));
             org.springframework.test.util.ReflectionTestUtils.setField(service, "transactionManager", tx);
             return service;

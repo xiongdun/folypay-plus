@@ -52,10 +52,10 @@ import org.springframework.stereotype.Service;
 public class MallCreditService {
 
     /**
-     * credit 侧保存完整资料/草稿涉及多表持久化，远端 MySQL 延迟下 3 秒容易超时；
-     * 仅对商城 → credit 的消费引用放宽到 15 秒，避免客户端先超时而服务端事务仍在提交。
+     * credit 侧保存完整资料/草稿涉及多表持久化，支付创建/查单还会同步调用最长 20 秒的渠道 HTTP；
+     * 消费端超时需覆盖远端请求超时与本地事务提交，否则客户端先超时并报 RPC 异常。
      */
-    @DubboReference(check = false, timeout = 15000)
+    @DubboReference(check = false, timeout = 30000, retries = 0)
     private RemoteCreditService remoteCreditService;
 
     /**

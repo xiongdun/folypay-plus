@@ -32,6 +32,7 @@ describe('进度和交付状态机', () => {
     expect(isDeliveryProcessing('UNKNOWN')).toBe(true);
     expect(canShowRepayment(order({ status: 'DISBURSING', currentStep: 'DISBURSEMENT', delivery: { orderNo: 'ORDER-1', deliveryRequestId: 'D1', status: 'SUCCESS' } }))).toBe(false);
     expect(canShowRepayment(order({ status: 'REPAYING', currentStep: 'REPAYMENT', delivery: { orderNo: 'ORDER-1', deliveryRequestId: 'D1', status: 'SUCCESS' } }))).toBe(true);
+    expect(canShowRepayment(order({ status: 'COMPLETED', currentStep: 'COMPLETED', delivery: { orderNo: 'ORDER-1', deliveryRequestId: 'D1', status: 'SUCCESS' } }))).toBe(true);
     expect(shouldRecoverDelivery({ orderNo: 'ORDER-1', deliveryRequestId: 'D1', status: 'PROCESSING' })).toBe(true);
     expect(canPrepareDelivery(undefined)).toBe(true);
     expect(canPrepareDelivery({ orderNo: 'ORDER-1', deliveryRequestId: 'D1', status: 'FAILED' })).toBe(true);

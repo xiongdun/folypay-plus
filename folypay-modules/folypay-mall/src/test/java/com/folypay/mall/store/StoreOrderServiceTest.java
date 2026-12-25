@@ -27,11 +27,12 @@ class StoreOrderServiceTest {
     @Mock private MallOrderMapper orderMapper;
     @Mock private AppOrderServiceImpl appOrderService;
     @Mock private StoreAuditService auditService;
+    @Mock private com.folypay.mall.service.IMallOrderService mallOrderService;
 
     @Test
     void timelineIsRebuiltFromLatestServerStateAndNeverMovesBackward() {
-        StoreOrderService service = new StoreOrderService(accessService, requestMapper, orderMapper, appOrderService,
-            auditService, new StoreWorkbenchProperties(), List.of());
+        StoreOrderService service = new StoreOrderService(accessService, requestMapper, orderMapper, mallOrderService,
+            appOrderService, auditService, new StoreWorkbenchProperties(), List.of());
         when(accessService.require(any())).thenReturn(new StoreSession(10L, 2L, Set.of("store:*")));
         MallOrder order = new MallOrder();
         order.setOrderId(1L);
@@ -65,7 +66,7 @@ class StoreOrderServiceTest {
         order.setStatus(OrderStatusEnum.PENDING_CREDIT.getCode());
         when(orderMapper.selectById(1L)).thenReturn(order);
         when(app.createForStore(any(), eq(10L), eq("R1"))).thenReturn(1L);
-        StoreOrderService service = new StoreOrderService(accessService, requests, orderMapper, app,
+        StoreOrderService service = new StoreOrderService(accessService, requests, orderMapper, mallOrderService, app,
             audit, new StoreWorkbenchProperties(), List.of());
         StoreWorkbenchModels.OrderCreateRequest request = new StoreWorkbenchModels.OrderCreateRequest();
         request.setRequestId("R1");

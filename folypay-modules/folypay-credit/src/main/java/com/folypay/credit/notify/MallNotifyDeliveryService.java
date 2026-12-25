@@ -8,6 +8,7 @@ import com.folypay.mall.api.RemoteMallService;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
@@ -78,6 +79,10 @@ public class MallNotifyDeliveryService {
         } else if (CreditOutboxEventServiceImpl.MALL_LOAN_RESULT.equals(event.getEventType())) {
             RemoteInstallmentLoanResultBo bo = jsonMapper.readValue(event.getPayloadData(), RemoteInstallmentLoanResultBo.class);
             remoteMallService.notifyLoanResult(bo);
+        } else if (CreditOutboxEventServiceImpl.MALL_LOAN_SETTLED.equals(event.getEventType())) {
+            RemoteInstallmentLoanSettledBo bo = jsonMapper.readValue(event.getPayloadData(),
+                RemoteInstallmentLoanSettledBo.class);
+            remoteMallService.notifyLoanSettled(bo);
         } else if (CreditOutboxEventServiceImpl.MALL_DOWN_PAYMENT_RESULT.equals(event.getEventType())) {
             RemoteInstallmentDownPaymentResultBo bo = jsonMapper.readValue(event.getPayloadData(),
                 RemoteInstallmentDownPaymentResultBo.class);

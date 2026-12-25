@@ -6,6 +6,7 @@ import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.RepaymentPostingService;
@@ -30,13 +31,14 @@ class RepaymentPostingServiceTest {
     @Mock private CreditFlowChainExecutor flowChainExecutor;
     @Mock private IBizStatusLogService bizStatusLogService;
     @Mock private ICreditOutboxEventService outboxEventService;
+    @Mock private MallNotifyService mallNotifyService;
 
     private RepaymentPostingService service;
 
     @BeforeEach
     void setUp() {
         service = new RepaymentPostingService(applyMapper, scheduleMapper, recordMapper, loanContractMapper,
-            flowChainExecutor, bizStatusLogService, outboxEventService);
+            flowChainExecutor, bizStatusLogService, outboxEventService, mallNotifyService);
     }
 
     @Test

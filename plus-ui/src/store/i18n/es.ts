@@ -72,6 +72,7 @@ export default {
     DELIVERY: 'Entrega confirmada',
     DISBURSEMENT: 'Desembolso en proceso',
     REPAYMENT: 'En pagos',
+    COMPLETED: 'Completado',
     REJECTED: 'Rechazado',
     CANCELLED: 'Cancelado',
     UNKNOWN: 'Progreso desconocido'

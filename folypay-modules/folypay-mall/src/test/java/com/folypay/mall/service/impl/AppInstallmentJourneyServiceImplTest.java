@@ -22,6 +22,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
@@ -50,6 +51,7 @@ import com.folypay.mall.mapper.MallInstallmentSubmissionMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.purchase.domain.MallPurchaseProcess;
 import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
+import com.folypay.mall.service.IMallOrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -88,6 +90,8 @@ class AppInstallmentJourneyServiceImplTest {
     private MallPurchaseProcessMapper processMapper;
     @Mock
     private MallCreditService mallCreditService;
+    @Mock
+    private IMallOrderService orderService;
     @Spy
     private MallInstallmentProperties installmentProperties = new MallInstallmentProperties();
     @InjectMocks
@@ -590,6 +594,28 @@ class AppInstallmentJourneyServiceImplTest {
     }
 
     @Test
+    void repaymentPlanSettledHealsMallOrderStatus() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("B1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteRepayPlanVo remote = new RemoteRepayPlanVo();
+        remote.setBillNo("B1");
+        remote.setLoanStatus("SETTLED");
+        remote.setCurrency("MXN");
+        remote.setSchedules(List.of(schedule()));
+        when(mallCreditService.getInstallmentRepaymentPlan("MO1", 7L)).thenReturn(remote);
+
+        AppRepayPlanVo result = journeyService.getRepaymentPlan("MO1");
+
+        assertEquals("SETTLED", result.getLoanStatus());
+        ArgumentCaptor<RemoteInstallmentLoanSettledBo> captor =
+            ArgumentCaptor.forClass(RemoteInstallmentLoanSettledBo.class);
+        verify(orderService).applyLoanSettled(captor.capture());
+        assertEquals("MO1", captor.getValue().getOrderNo());
+        assertEquals("B1", captor.getValue().getBillNo());
+    }
+
+    @Test
     void repayingOrderWithNotDisbursedCreditFactIsStateConflict() {
         MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
         when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
@@ -733,6 +759,7 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("REPAYMENT", result.getCurrentStep());
         assertTrue(result.getAllowedActions().containsAll(List.of(
             "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
+        verify(orderService).reconcileSettlement(order);
         verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
     }
 

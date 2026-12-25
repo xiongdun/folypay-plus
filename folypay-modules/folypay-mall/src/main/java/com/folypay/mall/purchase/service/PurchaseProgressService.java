@@ -45,8 +45,10 @@ public class PurchaseProgressService {
         vo.setProcessNo(processNo);
         vo.setLifecycleStatus(process.getLifecycleStatus());
         vo.setStage(process.getCurrentStage());
-        vo.setOrders(orderMapper.lambda().eq(MallOrder::getPurchaseProcessId, process.getProcessId())
-            .orderByDesc(MallOrder::getOrderId).list().stream().map(o -> toOrderVo(o, processNo)).toList());
+        List<MallOrder> orders = orderMapper.lambda().eq(MallOrder::getPurchaseProcessId, process.getProcessId())
+            .orderByDesc(MallOrder::getOrderId).list();
+        orders.forEach(orderService::reconcileSettlement);
+        vo.setOrders(orders.stream().map(o -> toOrderVo(o, processNo)).toList());
         if ("WON".equals(process.getLifecycleStatus())) {
             vo.setNextAction("COMPLETED");
             return vo;

@@ -240,8 +240,10 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
   function applyDelivery(incoming: StoreDelivery): void {
     if (!order.value || incoming.orderNo !== order.value.orderNo) return;
     const delivery = mergeDelivery(order.value.delivery, incoming);
-    // 后端仅在订单已进入 REPAYING 时返回 SUCCESS；据此同步最终投影，不把处理中当成功。
-    const finalProjection = delivery.status === 'SUCCESS' ? { status: 'REPAYING', currentStep: 'REPAYMENT' as const, version: Math.max(40, order.value.version) } : {};
+    // 后端仅在订单已进入 REPAYING 或已完成时返回 SUCCESS；已结清订单不能被旧交付响应退回还款中。
+    const finalProjection = delivery.status === 'SUCCESS' && order.value.status !== 'COMPLETED'
+      ? { status: 'REPAYING', currentStep: 'REPAYMENT' as const, version: Math.max(40, order.value.version) }
+      : {};
     order.value = { ...order.value, ...finalProjection, delivery };
     const storeId = session.currentStore?.storeId;
     if (storeId !== undefined && (delivery.status === 'FAILED' || delivery.status === 'SUCCESS')) {

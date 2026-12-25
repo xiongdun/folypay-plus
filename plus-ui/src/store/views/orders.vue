@@ -33,7 +33,7 @@ const workbench = useStoreWorkbench();
 const { handleStoreError } = useStoreErrors();
 const query = reactive({ orderNo: '', customer: '', status: '' });
 const dateRange = ref<string[]>([]);
-const statuses = ['PENDING_CREDIT', 'CREDIT_APPROVED', 'DISBURSING', 'REPAYING', 'LOAN_REJECTED', 'CREDIT_REJECTED', 'CANCELLED'];
+const statuses = ['PENDING_CREDIT', 'CREDIT_APPROVED', 'DISBURSING', 'REPAYING', 'COMPLETED', 'LOAN_REJECTED', 'CREDIT_REJECTED', 'CANCELLED'];
 async function load(): Promise<void> {
   try {
     await workbench.loadOrders({

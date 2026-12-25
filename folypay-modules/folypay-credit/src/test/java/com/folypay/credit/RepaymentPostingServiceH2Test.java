@@ -21,6 +21,7 @@ import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.liteflow.CreditFlowChainExecutor;
 import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditPaymentOrderMapper;
+import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
@@ -74,6 +75,7 @@ class RepaymentPostingServiceH2Test {
     private LoanContractMapper contractMapper;
     private CreditPaymentOrderMapper orderMapper;
     private ICreditOutboxEventService outboxEventService;
+    private MallNotifyService mallNotifyService;
     private RepaymentPostingService service;
     private JdbcTemplate jdbc;
     private TransactionTemplate transactions;
@@ -97,12 +99,16 @@ class RepaymentPostingServiceH2Test {
                 WriteOffResult result = writeOffEngine.writeOff(flow.getRepaySchedules(),
                     flow.getRepayApply().getRepayAmount());
                 flow.setResult(result);
+                boolean settled = flow.getRepaySchedules() != null && !flow.getRepaySchedules().isEmpty()
+                    && flow.getRepaySchedules().stream().allMatch(item -> "PAID".equals(item.getBizStatus()));
+                flow.getVariables().put("settled", settled);
                 return flow;
             });
         IBizStatusLogService bizStatusLogService = mock(IBizStatusLogService.class);
         outboxEventService = mock(ICreditOutboxEventService.class);
+        mallNotifyService = mock(MallNotifyService.class);
         service = new RepaymentPostingService(applyMapper, scheduleMapper, recordMapper, contractMapper,
-            flowExecutor, bizStatusLogService, outboxEventService);
+            flowExecutor, bizStatusLogService, outboxEventService, mallNotifyService);
         transactions = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
     }
 
@@ -117,6 +123,7 @@ class RepaymentPostingServiceH2Test {
     void verifyAfterSeparateDeductedCommitCompletesWriteOffAndIsIdempotent() {
         seedContract();
         seedSchedule(101L, 1, "100.00");
+        seedSchedule(102L, 2, "200.00");
         seedApply(1L, "RA1", 1, "100.00", "PENDING", "TO_VERIFY", null);
         seedPaymentOrder(1L);
         CreditPaymentOrder order = paymentOrder(1L, "RA1", 1, "100.00");
@@ -159,7 +166,8 @@ class RepaymentPostingServiceH2Test {
         assertEquals("PAID", scheduleMapper.selectById(102L).getBizStatus());
         assertEquals("VERIFIED", applyMapper.selectById(4L).getBizStatus());
         assertEquals(1L, recordMapper.selectCount(null));
-        verify(outboxEventService, times(1)).enqueuePostloanEvent(any());
+        verify(outboxEventService, times(2)).enqueuePostloanEvent(any());
+        verify(mallNotifyService).notifyLoanSettled(any(), any());
     }
 
     @Test
@@ -178,6 +186,8 @@ class RepaymentPostingServiceH2Test {
         assertEquals("PAID", second.getBizStatus());
         assertEquals(0, BigDecimal.ZERO.compareTo(second.getRemainAmount()));
         assertEquals(1L, recordMapper.selectCount(null));
+        assertEquals("REPAYING", contractMapper.selectById(21L).getBizStatus());
+        verify(mallNotifyService, times(0)).notifyLoanSettled(any(), any());
     }
 
     @Test

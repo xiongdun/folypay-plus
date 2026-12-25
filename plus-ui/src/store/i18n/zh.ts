@@ -72,6 +72,7 @@ export default {
     DELIVERY: '交付确认',
     DISBURSEMENT: '放款处理中',
     REPAYMENT: '还款中',
+    COMPLETED: '已完成',
     REJECTED: '已拒绝',
     CANCELLED: '已取消',
     UNKNOWN: '未知进度'

@@ -25,6 +25,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.RemoteSupplementEvidence;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
@@ -61,6 +62,7 @@ import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.purchase.domain.MallPurchaseProcess;
 import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import com.folypay.mall.service.IAppInstallmentJourneyService;
+import com.folypay.mall.service.IMallOrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -96,6 +98,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
     private final MallOrderMapper orderMapper;
     private final MallPurchaseProcessMapper processMapper;
     private final MallCreditService mallCreditService;
+    private final IMallOrderService orderService;
     private final MallInstallmentProperties installmentProperties;
 
     @Override
@@ -132,6 +135,10 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
     public AppInstallmentJourneyVo getJourney(String orderNo) {
         Long customerId = currentUserId();
         MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            && StringUtils.isNotBlank(order.getBillNo())) {
+            orderService.reconcileSettlement(order);
+        }
         MallInstallmentSubmission submission = latestSubmission(order);
         AppInstallmentJourneyVo vo = baseProjection(order, submission);
         if (order.getPurchaseProcessId() != null) {
@@ -354,6 +361,14 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         if (remote == null || StringUtils.isNotBlank(order.getBillNo())
             && StringUtils.isNotBlank(remote.getBillNo()) && !order.getBillNo().equals(remote.getBillNo())) {
             throw new ServiceException("还款计划不存在或借据归属冲突");
+        }
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            && ("SETTLED".equals(remote.getLoanStatus()) || "EARLY_SETTLED".equals(remote.getLoanStatus()))) {
+            RemoteInstallmentLoanSettledBo settled = new RemoteInstallmentLoanSettledBo();
+            settled.setOrderNo(order.getOrderNo());
+            settled.setBillNo(StringUtils.blankToDefault(remote.getBillNo(), order.getBillNo()));
+            settled.setMessage("借据已结清");
+            orderService.applyLoanSettled(settled);
         }
         AppRepayPlanVo vo = new AppRepayPlanVo();
         vo.setMallOrderNo(order.getOrderNo());
@@ -675,10 +690,14 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         if (InstallmentJourneyStepEnum.DISBURSEMENT.name().equals(step)) {
             return List.of(InstallmentActionEnum.QUERY_LOAN.name());
         }
-        if (InstallmentJourneyStepEnum.REPAYMENT.name().equals(step)
-            || InstallmentJourneyStepEnum.COMPLETED.name().equals(step)) {
+        if (InstallmentJourneyStepEnum.REPAYMENT.name().equals(step)) {
             return List.of(InstallmentActionEnum.VIEW_REPAYMENT.name(),
                 InstallmentActionEnum.START_REPAYMENT.name(),
+                InstallmentActionEnum.QUERY_PAYMENT.name(),
+                InstallmentActionEnum.RECOVER_PAYMENT.name());
+        }
+        if (InstallmentJourneyStepEnum.COMPLETED.name().equals(step)) {
+            return List.of(InstallmentActionEnum.VIEW_REPAYMENT.name(),
                 InstallmentActionEnum.QUERY_PAYMENT.name(),
                 InstallmentActionEnum.RECOVER_PAYMENT.name());
         }

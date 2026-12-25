@@ -10,7 +10,9 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
+import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
@@ -33,9 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -76,6 +80,7 @@ public class MallOrderServiceImpl implements IMallOrderService {
     @Override
     public PageResult<MallOrderVo> queryPageList(MallOrderBo bo, PageQuery pageQuery) {
         Page<MallOrderVo> result = orderMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
+        reconcileSettlementsOnRead(result.getRecords());
         fillItems(result.getRecords());
         return PageResult.build(result.getRecords(), result.getTotal());
     }
@@ -101,6 +106,7 @@ public class MallOrderServiceImpl implements IMallOrderService {
     public MallOrderVo queryById(Long orderId) {
         MallOrderVo order = orderMapper.selectVoById(orderId);
         if (order != null) {
+            reconcileSettlementOnRead(order);
             fillItems(List.of(order));
         }
         return order;
@@ -135,7 +141,8 @@ public class MallOrderServiceImpl implements IMallOrderService {
         if (order.getPurchaseProcessId() != null) {
             throw new ServiceException("流程订单请使用销售流程交付入口");
         }
-        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            || OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) {
             return true;
         }
         if (isInstallment(order) && order.getDownPayment() != null
@@ -374,11 +381,124 @@ public class MallOrderServiceImpl implements IMallOrderService {
         return result;
     }
 
+    private static final Set<String> SETTLED_LOAN_STATUSES = Set.of("SETTLED", "EARLY_SETTLED");
+
+    @Override
+    public void applyLoanSettled(RemoteInstallmentLoanSettledBo result) {
+        if (result == null || StringUtils.isBlank(result.getOrderNo()) || StringUtils.isBlank(result.getBillNo())) {
+            log.warn("借据结清回写缺少订单号或借据号");
+            return;
+        }
+        MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, result.getOrderNo()).one();
+        if (order == null) {
+            log.warn("借据结清回写未找到订单,orderNo={}", result.getOrderNo());
+            return;
+        }
+        applyLoanSettled(order, result.getBillNo(), result.getSettledTime());
+    }
+
+    @Override
+    public boolean reconcileSettlement(MallOrder order) {
+        if (order == null || !isInstallment(order)
+            || !OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            || StringUtils.isBlank(order.getOrderNo()) || StringUtils.isBlank(order.getBillNo())
+            || order.getUserId() == null) {
+            return false;
+        }
+        try {
+            RemoteRepayPlanVo plan = mallCreditService.getInstallmentRepaymentPlan(
+                order.getOrderNo(), order.getUserId());
+            if (plan == null || !SETTLED_LOAN_STATUSES.contains(
+                StringUtils.blankToDefault(plan.getLoanStatus(), "").toUpperCase(java.util.Locale.ROOT))) {
+                return false;
+            }
+            if (StringUtils.isNotBlank(plan.getBillNo()) && !Objects.equals(plan.getBillNo(), order.getBillNo())) {
+                log.error("结清对账借据不一致,orderNo={},current={},remote={}",
+                    order.getOrderNo(), order.getBillNo(), plan.getBillNo());
+                return false;
+            }
+            return applyLoanSettled(order, order.getBillNo(), null);
+        } catch (RuntimeException exception) {
+            log.warn("分期结清主动对账失败,orderNo={},error={}", order.getOrderNo(), exception.getMessage());
+            return false;
+        }
+    }
+
+    private boolean applyLoanSettled(MallOrder order, String billNo, LocalDateTime settledTime) {
+        if (order == null || StringUtils.isBlank(billNo)) {
+            return false;
+        }
+        if (OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) {
+            if (StringUtils.isNotBlank(order.getBillNo()) && !Objects.equals(order.getBillNo(), billNo)) {
+                log.error("已完成订单收到不同借据结清回写,orderNo={},current={},incoming={}",
+                    order.getOrderNo(), order.getBillNo(), billNo);
+            }
+            return false;
+        }
+        if (!OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
+            log.warn("非还款中订单忽略借据结清回写,orderNo={},status={},billNo={}",
+                order.getOrderNo(), order.getStatus(), billNo);
+            return false;
+        }
+        if (StringUtils.isBlank(order.getBillNo()) || !Objects.equals(order.getBillNo(), billNo)) {
+            log.error("借据结清回写与订单借据不一致,orderNo={},current={},incoming={}",
+                order.getOrderNo(), order.getBillNo(), billNo);
+            return false;
+        }
+        LocalDateTime now = MallTime.now();
+        LocalDateTime finishTime = settledTime == null ? now : settledTime;
+        int updated = orderMapper.update(null,
+            com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                .set(MallOrder::getStatus, OrderStatusEnum.COMPLETED.getCode())
+                .set(MallOrder::getFinishTime, finishTime)
+                .eq(MallOrder::getOrderId, order.getOrderId())
+                .eq(MallOrder::getStatus, OrderStatusEnum.REPAYING.getCode())
+                .eq(MallOrder::getBillNo, billNo));
+        if (updated == 0) {
+            log.warn("订单结清状态并发未更新,orderNo={},billNo={}", order.getOrderNo(), billNo);
+            return false;
+        }
+        order.setStatus(OrderStatusEnum.COMPLETED.getCode());
+        order.setFinishTime(finishTime);
+        return true;
+    }
+
+    void reconcileSettlementsOnRead(List<MallOrderVo> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        for (MallOrderVo record : records) {
+            reconcileSettlementOnRead(record);
+        }
+    }
+
+    private void reconcileSettlementOnRead(MallOrderVo vo) {
+        if (vo == null || !"INSTALLMENT".equals(vo.getPayType())
+            || !OrderStatusEnum.REPAYING.getCode().equals(vo.getStatus())
+            || StringUtils.isBlank(vo.getBillNo()) || vo.getUserId() == null) {
+            return;
+        }
+        MallOrder candidate = new MallOrder();
+        candidate.setOrderId(vo.getOrderId());
+        candidate.setOrderNo(vo.getOrderNo());
+        candidate.setUserId(vo.getUserId());
+        candidate.setPayType(vo.getPayType());
+        candidate.setStatus(vo.getStatus());
+        candidate.setBillNo(vo.getBillNo());
+        if (reconcileSettlement(candidate)) {
+            vo.setStatus(candidate.getStatus());
+            vo.setFinishTime(candidate.getFinishTime());
+        }
+    }
+
     @Override
     public Boolean reconcileLoan(Long orderId) {
         MallOrder order = requireOrder(orderId);
-        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
-            || OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus())) {
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
+            reconcileSettlement(order);
+            return true;
+        }
+        if (OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus())) {
             return true;
         }
         if (!OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())
@@ -415,7 +535,8 @@ public class MallOrderServiceImpl implements IMallOrderService {
     public int reconcileLoans(int batchSize) {
         int limit = Math.max(1, Math.min(batchSize, 500));
         LambdaQueryWrapper<MallOrder> query = QueryBuilder.lambda(MallOrder.class)
-            .eq(true, MallOrder::getStatus, OrderStatusEnum.DISBURSING.getCode())
+            .in(true, MallOrder::getStatus, OrderStatusEnum.DISBURSING.getCode(),
+                OrderStatusEnum.REPAYING.getCode())
             .orderByAsc(MallOrder::getOrderId)
             .build();
         query.last("limit " + limit);

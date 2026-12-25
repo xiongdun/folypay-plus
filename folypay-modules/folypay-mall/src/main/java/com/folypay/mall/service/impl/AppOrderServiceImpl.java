@@ -231,6 +231,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
             .eqIfText(MallOrder::getStatus, status)
             .orderByDesc(MallOrder::getOrderId)
             .build());
+        orderService.reconcileSettlementsOnRead(result.getRecords());
         orderService.fillItems(result.getRecords());
         return PageResult.build(result.getRecords(), result.getTotal());
     }

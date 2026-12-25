@@ -7,6 +7,7 @@ import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.bo.AppOrderCreateBo;
 import com.folypay.mall.domain.vo.MallGoodsVo;
+import org.apache.dubbo.config.annotation.DubboReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -14,10 +15,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -77,6 +81,16 @@ class MallCreditServiceTest {
         assertEquals("LRMO1", captor.getValue().getLoanRequestId());
         assertEquals("ACCEPTED", service.queryInstallmentLoan(order).getStatus());
         verify(remoteCreditService).getLoanApply("MO1", "LRMO1");
+    }
+
+    @Test
+    void creditReferenceAllowsProviderExternalTimeoutToReturnStructuredResult() throws Exception {
+        Field field = MallCreditService.class.getDeclaredField("remoteCreditService");
+        DubboReference reference = field.getAnnotation(DubboReference.class);
+        assertNotNull(reference);
+        assertTrue(reference.timeout() >= 30000,
+            "消费端超时需覆盖信贷侧支付渠道20秒请求超时，避免RPC先超时");
+        assertEquals(0, reference.retries(), "支付创建不得因RPC重试重复发起");
     }
 
     private MallCreditService service() {

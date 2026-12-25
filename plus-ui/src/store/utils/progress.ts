@@ -7,6 +7,7 @@ const STEP_RANK: Record<StoreProgressStep, number> = {
   DELIVERY: 30,
   DISBURSEMENT: 30,
   REPAYMENT: 40,
+  COMPLETED: 50,
   CANCELLED: 100,
   REJECTED: 100
 };
@@ -17,6 +18,7 @@ export function progressStep(status: string): StoreProgressStep {
     CREDIT_APPROVED: 'READY',
     DISBURSING: 'DISBURSEMENT',
     REPAYING: 'REPAYMENT',
+    COMPLETED: 'COMPLETED',
     LOAN_REJECTED: 'REJECTED',
     CREDIT_REJECTED: 'REJECTED',
     CANCELLED: 'CANCELLED'
@@ -66,5 +68,5 @@ export function isDeliveryProcessing(status?: string): boolean {
 }
 
 export function canShowRepayment(order: StoreOrder): boolean {
-  return order.status === 'REPAYING' && order.delivery?.status === 'SUCCESS';
+  return ['REPAYING', 'COMPLETED'].includes(order.status) && order.delivery?.status === 'SUCCESS';
 }

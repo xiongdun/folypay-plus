@@ -37,6 +37,7 @@ public class StoreOrderService {
     private final StoreAccessService accessService;
     private final StoreOrderRequestMapper orderRequestMapper;
     private final MallOrderMapper orderMapper;
+    private final com.folypay.mall.service.IMallOrderService mallOrderService;
     private final AppOrderServiceImpl appOrderService;
     private final StoreAuditService auditService;
     private final StoreWorkbenchProperties properties;
@@ -124,12 +125,16 @@ public class StoreOrderService {
             query.and(wrapper -> wrapper.like(MallOrder::getContactPhone, customer)
                 .or().like(MallOrder::getContactName, customer));
         }
-        return orderMapper.selectList(query).stream().map(this::summary).toList();
+        List<MallOrder> orders = orderMapper.selectList(query);
+        orders.forEach(mallOrderService::reconcileSettlement);
+        return orders.stream().map(this::summary).toList();
     }
 
     public StoreWorkbenchModels.OrderSummary getOrder(String orderNo) {
         StoreSession session = accessService.require("store:order:list");
-        return summary(requireOrder(orderNo, session.storeId()));
+        MallOrder order = requireOrder(orderNo, session.storeId());
+        mallOrderService.reconcileSettlement(order);
+        return summary(order);
     }
 
     public StoreWorkbenchModels.Overview overview() {
@@ -149,12 +154,16 @@ public class StoreOrderService {
     public StoreWorkbenchModels.TimelineResponse timeline(String orderNo) {
         StoreSession session = accessService.require("store:order:list");
         MallOrder order = requireOrder(orderNo, session.storeId());
+        mallOrderService.reconcileSettlement(order);
         int rank = statusRank(order.getStatus());
         List<StoreWorkbenchModels.TimelineEntry> entries = new ArrayList<>();
         entries.add(entry(OrderStatusEnum.PENDING_CREDIT, 10, rank, order.getCreateTime()));
         entries.add(entry(OrderStatusEnum.CREDIT_APPROVED, 20, rank, null));
         entries.add(entry(OrderStatusEnum.DISBURSING, 30, rank, order.getDeliverTime()));
         entries.add(entry(OrderStatusEnum.REPAYING, 40, rank, order.getRepayStartTime()));
+        if (rank >= 50) {
+            entries.add(entry(OrderStatusEnum.COMPLETED, 50, rank, order.getFinishTime()));
+        }
         StoreWorkbenchModels.TimelineResponse response = new StoreWorkbenchModels.TimelineResponse();
         response.setOrderNo(order.getOrderNo());
         response.setCurrentStatus(order.getStatus());
@@ -257,6 +266,7 @@ public class StoreOrderService {
     }
 
     private int statusRank(String status) {
+        if (OrderStatusEnum.COMPLETED.getCode().equals(status)) return 50;
         if (OrderStatusEnum.REPAYING.getCode().equals(status)) return 40;
         if (OrderStatusEnum.DISBURSING.getCode().equals(status)
             || OrderStatusEnum.LOAN_REJECTED.getCode().equals(status)) return 30;

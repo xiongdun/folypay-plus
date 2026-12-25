@@ -18,6 +18,7 @@ import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +48,7 @@ public class RepaymentPostingService {
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
     private final ICreditOutboxEventService outboxEventService;
+    private final MallNotifyService mallNotifyService;
 
     /**
      * 渠道最终成功后先独立持久化“已扣款、待核销”事实；核销事务失败不回滚该事实，也不重复扣款。
@@ -161,7 +163,14 @@ public class RepaymentPostingService {
                 null, null, null, record.getBizStatus(), "REPAY_WRITE_OFF", "system", null,
                 apply.getPaymentTransNo());
         }
-        if (Boolean.TRUE.equals(flowContext.getVariables().get("settled")) && contract != null) {
+        boolean settled = Boolean.TRUE.equals(flowContext.getVariables().get("settled")) && contract != null;
+        if (settled) {
+            Long unpaid = scheduleMapper.selectCount(Wrappers.<RepaySchedule>lambdaQuery()
+                .eq(RepaySchedule::getLoanContractId, contract.getLoanContractId())
+                .in(RepaySchedule::getBizStatus, "NOT_DUE", "DUE", "PARTIAL", "OVERDUE"));
+            settled = unpaid == null || unpaid == 0;
+        }
+        if (settled) {
             String contractFrom = contract.getBizStatus();
             contract.setBizStatus(LoanContractStatusEnum.SETTLED.getCode());
             contract.setSettleTime(LocalDateTime.now());
@@ -169,6 +178,7 @@ public class RepaymentPostingService {
             bizStatusLogService.recordTransition("LOAN_CONTRACT", contract.getLoanContractId(), contract.getBillNo(),
                 contract.getProcessStatus(), contract.getProcessStatus(), contractFrom, contract.getBizStatus(),
                 "LOAN_SETTLED", "system", null, apply.getPaymentTransNo());
+            mallNotifyService.notifyLoanSettled(contract, apply);
         }
         String fromProcess = apply.getProcessStatus();
         String fromBiz = apply.getBizStatus();

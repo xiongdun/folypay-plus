@@ -40,6 +40,8 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     public static final String MALL_CREDIT_RESULT = "MALL_CREDIT_RESULT";
     /** 商城分期用信结果回写事件 */
     public static final String MALL_LOAN_RESULT = "MALL_LOAN_RESULT";
+    /** 商城分期借据结清结果回写事件 */
+    public static final String MALL_LOAN_SETTLED = "MALL_LOAN_SETTLED";
     /** 商城分期首付状态/结果回写事件 */
     public static final String MALL_DOWN_PAYMENT_RESULT = "MALL_DOWN_PAYMENT_RESULT";
     /** 商城回写事件统一场景编码 */
@@ -152,7 +154,7 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
         LocalDateTime now = LocalDateTime.now();
         return outboxEventMapper.selectList(Wrappers.<CreditOutboxEvent>lambdaQuery()
             .notIn(CreditOutboxEvent::getEventType, EVENT_TYPE, MALL_CREDIT_RESULT, MALL_LOAN_RESULT,
-                MALL_DOWN_PAYMENT_RESULT)
+                MALL_DOWN_PAYMENT_RESULT, MALL_LOAN_SETTLED)
             .in(CreditOutboxEvent::getPublishStatus, "PENDING", "PROCESSING", "RETRY")
             .and(wrapper -> wrapper.isNull(CreditOutboxEvent::getNextRetryTime)
                 .or().le(CreditOutboxEvent::getNextRetryTime, now))
@@ -165,7 +167,8 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
         int limit = Math.max(1, Math.min(batchSize, 500));
         LocalDateTime now = LocalDateTime.now();
         return outboxEventMapper.selectList(Wrappers.<CreditOutboxEvent>lambdaQuery()
-            .in(CreditOutboxEvent::getEventType, MALL_CREDIT_RESULT, MALL_LOAN_RESULT, MALL_DOWN_PAYMENT_RESULT)
+            .in(CreditOutboxEvent::getEventType, MALL_CREDIT_RESULT, MALL_LOAN_RESULT, MALL_DOWN_PAYMENT_RESULT,
+                MALL_LOAN_SETTLED)
             .in(CreditOutboxEvent::getPublishStatus, "PENDING", "PROCESSING", "RETRY")
             .and(wrapper -> wrapper.isNull(CreditOutboxEvent::getNextRetryTime)
                 .or().le(CreditOutboxEvent::getNextRetryTime, now))

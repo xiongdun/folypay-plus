@@ -1,17 +1,21 @@
 package com.folypay.credit.notify;
 
 import com.folypay.credit.domain.LoanApply;
+import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.CreditPaymentOrder;
+import com.folypay.credit.domain.RepayApply;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -75,6 +79,28 @@ class MallNotifyServiceTest {
         assertEquals("N", payload.getFinalFlag());
         assertEquals("REF-1", payload.getReferenceNo());
         assertEquals(77L, payload.getCustomerId());
+    }
+
+    @Test
+    void loanSettledUsesStableBillEventKey() {
+        MallNotifyService service = new MallNotifyService(outboxService, deliveryService);
+        LoanContract contract = new LoanContract();
+        contract.setBillNo("LN1");
+        contract.setPartnerReqNo("MO1");
+        LocalDateTime settledAt = LocalDateTime.of(2026, 12, 25, 10, 30);
+        contract.setSettleTime(settledAt);
+        RepayApply apply = new RepayApply();
+        apply.setPartnerReqNo("MO1");
+
+        service.notifyLoanSettled(contract, apply);
+
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService).enqueueMallNotify(
+            eq(CreditOutboxEventServiceImpl.MALL_LOAN_SETTLED), eq("MO1"), eq("LN1:SETTLED"), payload.capture());
+        RemoteInstallmentLoanSettledBo bo = (RemoteInstallmentLoanSettledBo) payload.getValue();
+        assertEquals("MO1", bo.getOrderNo());
+        assertEquals("LN1", bo.getBillNo());
+        assertEquals(settledAt, bo.getSettledTime());
     }
 
     @Test
