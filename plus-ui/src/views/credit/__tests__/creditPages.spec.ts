@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
+import { manualReviewStatusLabel, postingStatusLabel } from '../payment/paymentBusiness';
 
 const pages = [
   'product/index.vue',
@@ -112,10 +113,23 @@ describe('credit 管理页面静态与交互契约', () => {
     for (const token of [
       'cancelCreditRepay', '作废申请', 'canCancelApply', 'postingFailureMessage',
       'retryPaymentOrderPosting', 'recoverPaymentOrder', '重试本地联动', '查单恢复',
+      'manualReviewStatusLabel', 'manualReviewReason', '人工核对',
       "query: businessNo ? { businessNo } : {}"
     ]) {
       expect(page).toContain(token);
     }
+  });
+
+  it('还款详情区分人工核对与实际入账核销成功', () => {
+    const page = readPage('repayment/index.vue');
+    expect(page).toContain('manualReviewStatusLabel(row.manualReviewStatus)');
+    expect(page).toContain('row.manualReviewReason');
+    expect(page).toContain('row.postingError');
+    expect(page).toContain('retryPaymentOrderPosting');
+    expect(page).toContain('recoverPaymentOrder');
+    expect(manualReviewStatusLabel('RESOLVED')).toContain('人工核对');
+    expect(manualReviewStatusLabel('RESOLVED')).not.toMatch(/已入账|已核销/);
+    expect(postingStatusLabel('POSTED')).toBe('已入账/已核销');
   });
 
   it('催收页面明确人工登记不等同供应商发送成功', () => {

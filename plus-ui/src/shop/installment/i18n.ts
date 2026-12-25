@@ -67,7 +67,9 @@ export const installmentEs = {
     repayHint: 'Después del pago, el estado del periodo depende del registro local confirmado por el servidor.',
     channels: { SPEI: 'Transferencia SPEI', OXXO: 'Efectivo OXXO', CARD: 'Tarjeta bancaria', PAY_PAGE: 'Página de pago' },
     statuses: { CREATED: 'Creado', WAIT_PAY: 'Pendiente de pago', PROCESSING: 'En proceso', UNKNOWN: 'Resultado desconocido', RECOVERING: 'Recuperando consulta', SUCCESS: 'Pago exitoso', FAILED: 'Pago fallido', EXPIRED: 'Vencido' },
-    postingStatuses: { PENDING: 'Pendiente', PROCESSING: 'En proceso', POSTED: 'Registrado', SUCCESS: 'Registrado', FAILED: 'Fallido' }
+    postingStatuses: { PENDING: 'Pendiente', PROCESSING: 'En proceso', POSTED: 'Registrado', SUCCESS: 'Registrado', FAILED: 'Fallido' },
+    manualReview: 'Revisión manual', manualReviewResolved: 'Pago revisado manualmente; se levantó el bloqueo del pago anticipado. El fallo de registro original se conserva y el estado final lo confirma el servidor.', manualReviewReason: 'Motivo de revisión manual: {reason}',
+    manualReviewStatuses: { NONE: 'Sin revisar', RESOLVED: 'Revisado manualmente' }
   },
   errors: {
     REQUIRED: 'Este campo es obligatorio', PHONE_MX: 'Ingresa +52 y 10 dígitos', CURP: 'La CURP no tiene un formato válido', RFC: 'El RFC no tiene un formato válido', INE: 'La INE debe tener de 10 a 20 letras o dígitos',
@@ -147,7 +149,9 @@ export const installmentEn = {
     repayHint: 'After payment, the period status still depends on local posting confirmed by the server.',
     channels: { SPEI: 'SPEI transfer', OXXO: 'OXXO cash', CARD: 'Bank card', PAY_PAGE: 'Payment page' },
     statuses: { CREATED: 'Created', WAIT_PAY: 'Awaiting payment', PROCESSING: 'Processing', UNKNOWN: 'Result unknown', RECOVERING: 'Recovering status', SUCCESS: 'Payment successful', FAILED: 'Payment failed', EXPIRED: 'Expired' },
-    postingStatuses: { PENDING: 'Pending', PROCESSING: 'Processing', POSTED: 'Posted', SUCCESS: 'Posted', FAILED: 'Failed' }
+    postingStatuses: { PENDING: 'Pending', PROCESSING: 'Processing', POSTED: 'Posted', SUCCESS: 'Posted', FAILED: 'Failed' },
+    manualReview: 'Manual review', manualReviewResolved: 'Payment manually reviewed; the early payoff block is lifted. The original posting failure is kept and the final status is still confirmed by the server.', manualReviewReason: 'Manual review note: {reason}',
+    manualReviewStatuses: { NONE: 'Not reviewed', RESOLVED: 'Manually reviewed' }
   },
   errors: {
     REQUIRED: 'This field is required', PHONE_MX: 'Enter +52 and 10 digits', CURP: 'Enter a valid CURP format', RFC: 'Enter a valid RFC format', INE: 'INE must contain 10 to 20 letters or digits', EMAIL: 'Enter a valid email', POSTAL_CODE: 'Postal code must contain 5 digits',
@@ -206,7 +210,9 @@ export const installmentZh = {
     repayHint: '支付成功后仍需等待服务端完成核销，期次状态以还款计划为准。',
     channels: { SPEI: 'SPEI 转账', OXXO: 'OXXO 现金', CARD: '银行卡', PAY_PAGE: '支付页' },
     statuses: { CREATED: '已创建', WAIT_PAY: '待支付', PROCESSING: '处理中', UNKNOWN: '结果未知', RECOVERING: '查单恢复中', SUCCESS: '支付成功', FAILED: '支付失败', EXPIRED: '已过期' },
-    postingStatuses: { PENDING: '待入账', PROCESSING: '入账处理中', POSTED: '已入账', SUCCESS: '已入账', FAILED: '入账失败' }
+    postingStatuses: { PENDING: '待入账', PROCESSING: '入账处理中', POSTED: '已入账', SUCCESS: '已入账', FAILED: '入账失败' },
+    manualReview: '人工核对', manualReviewResolved: '该支付已人工核对，提前还款阻塞已解除；原入账失败状态仍保留，最终核销以服务端为准。', manualReviewReason: '人工核对说明：{reason}',
+    manualReviewStatuses: { NONE: '未人工核对', RESOLVED: '已人工核对' }
   },
   errors: {
     REQUIRED: '此项必填', PHONE_MX: '请输入 +52 和 10 位手机号', CURP: 'CURP 格式不正确', RFC: 'RFC 格式不正确', INE: 'INE 必须为 10-20 位字母或数字', EMAIL: '邮箱格式不正确', POSTAL_CODE: '邮编必须为 5 位数字', CONTACT_SAME_AS_CUSTOMER: '联系人手机号不能与客户相同', CONTACT_INFORMED: '请确认已告知联系人', CLABE: 'CLABE 必须为 18 位数字', POSITIVE_AMOUNT: '请输入大于零的金额', REQUIRED_FILE: '请上传此证件',

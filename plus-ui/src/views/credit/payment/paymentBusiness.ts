@@ -25,6 +25,11 @@ export const POSTING_STATUS_OPTIONS = [
   { value: 'SUCCESS', label: '已入账/已核销' }
 ];
 
+export const MANUAL_REVIEW_STATUS_OPTIONS = [
+  { value: 'NONE', label: '未人工核对' },
+  { value: 'RESOLVED', label: '已人工核对（未入账/未核销）' }
+];
+
 export const RECON_DIFF_STATUS_OPTIONS = [
   { value: 'OPEN', label: '待处理' },
   { value: 'MANUAL_REQUIRED', label: '待人工核对' },
@@ -43,6 +48,7 @@ function labelOf(options: Array<{ value: string; label: string }>, value?: strin
 export const paymentTypeLabel = (value?: string) => labelOf(PAYMENT_TYPE_OPTIONS, value);
 export const paymentStatusLabel = (value?: string) => labelOf(PAYMENT_STATUS_OPTIONS, value);
 export const postingStatusLabel = (value?: string) => labelOf(POSTING_STATUS_OPTIONS, value);
+export const manualReviewStatusLabel = (value?: string) => labelOf(MANUAL_REVIEW_STATUS_OPTIONS, value || 'NONE');
 export const reconDiffStatusLabel = (value?: string) => labelOf(RECON_DIFF_STATUS_OPTIONS, value);
 
 const DIFF_TYPE_LABELS: Record<string, string> = {
@@ -101,6 +107,16 @@ export const PAYMENT_ORDER_VIEW_LABELS: Record<PaymentOrderViewState, string> = 
 };
 
 export const paymentOrderViewLabel = (state: PaymentOrderViewState) => PAYMENT_ORDER_VIEW_LABELS[state];
+
+/** 与后端人工核对前置条件一致：仅还款、渠道最终成功、本地入账未完成且尚未人工核对。 */
+export function canManualReviewPayment(
+  order: Pick<CreditPaymentOrderVO, 'paymentType' | 'status' | 'finalFlag' | 'localPostingStatus' | 'manualReviewStatus'>
+): boolean {
+  if (order.paymentType !== 'REPAYMENT') return false;
+  if (!isCreditPaymentChannelSuccess(order)) return false;
+  if (!['PENDING', 'PROCESSING', 'FAILED'].includes(order.localPostingStatus || '')) return false;
+  return order.manualReviewStatus !== 'RESOLVED';
+}
 
 export type PaymentOrderQuickView = 'ALL' | 'PROCESSING' | 'UNPOSTED' | 'UNKNOWN';
 

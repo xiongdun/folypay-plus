@@ -39,6 +39,7 @@ import com.folypay.mall.domain.vo.AppContractContentVo;
 import com.folypay.mall.domain.vo.AppIdentityVerificationVo;
 import com.folypay.mall.domain.vo.AppInstallmentActionVo;
 import com.folypay.mall.domain.vo.AppInstallmentJourneyVo;
+import com.folypay.mall.domain.vo.AppInstallmentPaymentVo;
 import com.folypay.mall.domain.vo.AppInstallmentListItemVo;
 import com.folypay.mall.domain.vo.AppRepayPlanVo;
 import com.folypay.mall.enums.InstallmentSubmissionStatusEnum;
@@ -768,6 +769,33 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("COMPLETED", result.getCurrentStep());
         assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
         assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
+    }
+
+    @Test
+    void paymentListPropagatesManualReviewAlongsideOriginalPostingFailure() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteInstallmentPaymentVo remote = new RemoteInstallmentPaymentVo();
+        remote.setPaymentNo("PAY-MR1");
+        remote.setPaymentType("REPAYMENT");
+        remote.setStatus("SUCCESS");
+        remote.setFinalFlag("Y");
+        remote.setLocalPostingStatus("FAILED");
+        remote.setPostingError("POSTING_FAILED: 待核销还款计划不足");
+        remote.setManualReviewStatus("RESOLVED");
+        remote.setManualReviewReason("已核对重复支付，等待退款处置");
+        when(mallCreditService.listInstallmentPayments("MO1", 7L, "REPAYMENT")).thenReturn(List.of(remote));
+
+        List<AppInstallmentPaymentVo> result = journeyService.listPayments("MO1", "repayment");
+
+        assertEquals(1, result.size());
+        AppInstallmentPaymentVo payment = result.getFirst();
+        assertEquals("SUCCESS", payment.getStatus());
+        assertEquals("Y", payment.getFinalFlag());
+        assertEquals("FAILED", payment.getLocalPostingStatus());
+        assertEquals("POSTING_FAILED: 待核销还款计划不足", payment.getPostingError());
+        assertEquals("RESOLVED", payment.getManualReviewStatus());
+        assertEquals("已核对重复支付，等待退款处置", payment.getManualReviewReason());
     }
 
     @Test

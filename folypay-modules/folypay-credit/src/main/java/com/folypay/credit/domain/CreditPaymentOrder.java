@@ -65,6 +65,11 @@ public class CreditPaymentOrder extends BaseEntity {
     /** NONE/PENDING/PROCESSING/POSTED/FAILED：本地账务/核销/交付联动结果。 */
     private String localPostingStatus;
     private String postingError;
+    /** NONE/RESOLVED：人工核对仅解除客户端阻塞，不代表本地入账完成。 */
+    private String manualReviewStatus;
+    private String manualReviewedBy;
+    private LocalDateTime manualReviewedTime;
+    private String manualReviewReason;
     private Integer recoveryCount;
     private LocalDateTime lastRecoveryTime;
     private LocalDateTime nextRecoveryTime;

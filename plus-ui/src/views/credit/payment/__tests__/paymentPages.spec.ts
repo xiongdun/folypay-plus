@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
 import {
+  canManualReviewPayment,
   canRequestPaymentRecovery,
   canResolvePaymentDiff,
   canReviewPaymentRecovery,
@@ -10,8 +11,10 @@ import {
   IdempotentRequestIds,
   isCreditPaymentChannelSuccess,
   isPaymentDiffMismatchBlocked,
+  manualReviewStatusLabel,
   matchesPaymentOrderView,
   paymentOrderViewState,
+  postingStatusLabel,
   reconDiffStatusLabel,
   reconDiffTypeLabel
 } from '../paymentBusiness';
@@ -61,6 +64,30 @@ describe('支付运营只读状态映射：未确认不成功', () => {
     expect(paymentOrderViewState(makeOrder({ status: 'SUCCESS', finalFlag: 'Y', localPostingStatus: 'POSTED' }))).toBe('success');
     expect(paymentOrderViewState(makeOrder({ status: 'FAILED' }))).toBe('failed');
     expect(paymentOrderViewState(makeOrder({ status: 'EXPIRED' }))).toBe('expired');
+  });
+
+  it('仅还款渠道最终成功且本地入账未完成的支付可人工核对解除阻塞', () => {
+    const eligible = makeOrder({
+      paymentType: 'REPAYMENT',
+      status: 'SUCCESS',
+      finalFlag: 'Y',
+      localPostingStatus: 'FAILED',
+      manualReviewStatus: 'NONE'
+    });
+    expect(canManualReviewPayment(eligible)).toBe(true);
+    expect(canManualReviewPayment({ ...eligible, localPostingStatus: 'PENDING' })).toBe(true);
+    expect(canManualReviewPayment({ ...eligible, localPostingStatus: 'PROCESSING' })).toBe(true);
+    expect(canManualReviewPayment({ ...eligible, localPostingStatus: 'POSTED' })).toBe(false);
+    expect(canManualReviewPayment({ ...eligible, localPostingStatus: 'SUCCESS' })).toBe(false);
+    expect(canManualReviewPayment({ ...eligible, paymentType: 'DOWN_PAYMENT' })).toBe(false);
+    expect(canManualReviewPayment({ ...eligible, status: 'PROCESSING', finalFlag: 'N' })).toBe(false);
+    expect(canManualReviewPayment({ ...eligible, finalFlag: 'N' })).toBe(false);
+    expect(canManualReviewPayment({ ...eligible, manualReviewStatus: 'RESOLVED' })).toBe(false);
+    expect(manualReviewStatusLabel('RESOLVED')).toContain('人工核对');
+    expect(manualReviewStatusLabel('RESOLVED')).not.toMatch(/已入账|已核销/);
+    expect(manualReviewStatusLabel(undefined)).toBe('未人工核对');
+    expect(postingStatusLabel('POSTED')).toBe('已入账/已核销');
+    expect(paymentOrderViewState({ ...eligible, manualReviewStatus: 'RESOLVED' })).toBe('success-unposted');
   });
 
   it('放款处理中、待核销、结果未知视图只按服务端字段匹配', () => {
@@ -176,7 +203,10 @@ describe('支付运营页面静态契约', () => {
   it('页面覆盖差异查看、幂等申请、双人复核、人工核对与审计动作', () => {
     for (const token of [
       'listPaymentOrder', 'listPaymentManualQueue', 'getPaymentOrderMonitoring', 'recoverPaymentOrder',
-      'refreshPaymentOrderInstruction', 'retryPaymentOrderPosting', 'runPaymentRecon', 'listPaymentReconBatches',
+      'refreshPaymentOrderInstruction', 'retryPaymentOrderPosting', 'manualReviewPaymentOrder',
+      'canManualReviewPayment', 'handleManualReview', 'manualReviewStatusLabel', '人工核对解除阻塞',
+      'manualReviewedBy', 'manualReviewedTime', 'manualReviewReason', 'ElMessageBox.prompt',
+      'reloadOrderDetailIfOpen', 'runPaymentRecon', 'listPaymentReconBatches',
       'listPaymentReconBatchDiffs', 'listPaymentReconDiffs', 'listPaymentReconActions', 'requestPaymentDiffRecovery',
       'reviewPaymentDiffRecovery', 'resolvePaymentDiff', 'IdempotentRequestIds', 'requestIds.get', 'requestIds.clear',
       'diffMismatchBlocked', 'isSelfReview', '审计动作', '人工核对结论', '金额或币种不一致'
@@ -187,6 +217,10 @@ describe('支付运营页面静态契约', () => {
     expect(template).toContain('submitRecoveryRequest');
     expect(template).toContain('submitRecoveryReview');
     expect(template).toContain('submitResolve');
+    expect(template).toContain('canManualReviewPayment');
+    expect(template).toContain('handleManualReview');
+    expect(template).toContain('manualReviewedBy');
+    expect(template).toContain('manualReviewReason');
     expect(template).not.toContain('v-html');
   });
 

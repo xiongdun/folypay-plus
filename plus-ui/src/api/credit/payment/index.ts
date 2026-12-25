@@ -12,11 +12,13 @@ import type {
   CreditPaymentReconBatchQuery,
   CreditPaymentReconBatchVO,
   CreditPaymentReconDiffVO,
+  PaymentManualReviewCommand,
   PaymentReconRecoveryRequestCommand,
   PaymentReconRecoveryReviewCommand,
   PaymentReconResolveCommand,
   PaymentReconRunCommand
 } from './types';
+import type { CreditCommandReceiptVO } from '../common/types';
 
 const orderBase = '/credit/payment/order';
 const reconBase = '/credit/payment/recon';
@@ -48,6 +50,14 @@ export const refreshPaymentOrderInstruction = (paymentOrderId: CreditPaymentId):
 
 export const retryPaymentOrderPosting = (paymentOrderId: CreditPaymentId): AxiosPromise<CreditPaymentOrderVO> => {
   return request({ url: `${orderBase}/${paymentOrderId}/retry-posting`, method: 'post', data: {} });
+};
+
+/** 仅记录人工核对结论并解除 H5 提前还款阻塞，不修改渠道状态或本地入账/核销结果。 */
+export const manualReviewPaymentOrder = (
+  paymentOrderId: CreditPaymentId,
+  data: PaymentManualReviewCommand
+): AxiosPromise<CreditCommandReceiptVO> => {
+  return request({ url: `${orderBase}/${paymentOrderId}/manual-review`, method: 'post', data });
 };
 
 export const getPaymentOrderMonitoring = (): AxiosPromise<CreditPaymentMonitoring> => {

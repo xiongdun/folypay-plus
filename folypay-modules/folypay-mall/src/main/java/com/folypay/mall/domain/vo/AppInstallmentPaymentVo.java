@@ -33,6 +33,8 @@ public class AppInstallmentPaymentVo {
     private String failureMessage;
     private String localPostingStatus;
     private String postingError;
+    private String manualReviewStatus;
+    private String manualReviewReason;
     private LocalDateTime acceptedTime;
     private LocalDateTime finalTime;
     private LocalDateTime postedTime;

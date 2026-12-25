@@ -61,6 +61,19 @@ export function needsPaymentPostingRetry(payment?: Pick<InstallmentPayment, 'sta
     && !['POSTED', 'SUCCESS'].includes(payment.localPostingStatus);
 }
 
+/** 还款支付是否阻塞提前还款；人工核对仅解除渠道最终成功且已入账未完成支付的阻塞。 */
+export function isRepaymentPaymentBlocking(
+  payment?: Pick<InstallmentPayment, 'status' | 'finalFlag' | 'localPostingStatus' | 'validUntil' | 'manualReviewStatus'>,
+  now = Date.now()
+): boolean {
+  if (!payment || payment.status === 'FAILED' || isPaymentExpired(payment, now)) return false;
+  if (isPaymentFinalSuccess(payment)) {
+    if (payment.manualReviewStatus === 'RESOLVED') return false;
+    return needsPaymentPostingRetry(payment);
+  }
+  return true;
+}
+
 /** 只对真实中间态轮询；CREATED、终态与未确认成功都不自动轮询。 */
 export function isPaymentPolling(status?: string): boolean {
   return ['WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'].includes(status || '');

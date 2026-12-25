@@ -551,6 +551,8 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         target.setFailureMessage(source.getFailureMessage());
         target.setLocalPostingStatus(source.getLocalPostingStatus());
         target.setPostingError(source.getPostingError());
+        target.setManualReviewStatus(source.getManualReviewStatus());
+        target.setManualReviewReason(source.getManualReviewReason());
         target.setAcceptedTime(source.getAcceptedTime());
         target.setFinalTime(source.getFinalTime());
         target.setPostedTime(source.getPostedTime());

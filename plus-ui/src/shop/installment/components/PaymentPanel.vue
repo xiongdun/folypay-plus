@@ -76,9 +76,17 @@
             <dt>{{ t('shop.installment.payment.localPosting') }}</dt>
             <dd>{{ postingText(payment.localPostingStatus) }}</dd>
           </div>
+          <div v-if="payment.manualReviewStatus">
+            <dt>{{ t('shop.installment.payment.manualReview') }}</dt>
+            <dd>{{ manualReviewText(payment.manualReviewStatus) }}</dd>
+          </div>
         </dl>
 
         <p v-if="postingNotice(payment)" class="payment-panel__warning" role="status">{{ postingNotice(payment) }}</p>
+        <p v-if="manualReviewNotice(payment)" class="payment-panel__manual-review" role="status">{{ manualReviewNotice(payment) }}</p>
+        <p v-if="payment.manualReviewStatus === 'RESOLVED' && payment.manualReviewReason" class="payment-panel__manual-review-reason">
+          {{ t('shop.installment.payment.manualReviewReason', { reason: payment.manualReviewReason }) }}
+        </p>
         <p v-if="payment.failureMessage" class="payment-panel__failure" role="alert">{{ payment.failureMessage }}</p>
 
         <div v-if="payment.referenceNo" class="payment-panel__reference">
@@ -218,6 +226,7 @@ import {
   isPaymentPolling,
   isPaymentRecoverable,
   isPeriodPayable,
+  isRepaymentPaymentBlocking,
   needsPaymentPostingRetry,
   payableOutstanding,
   paymentViewState,
@@ -285,11 +294,8 @@ const repaymentCurrency = computed(() => store.repaymentPlan?.currency || 'MXN')
 const repaymentTotalOutstanding = computed(() => payableOutstanding(repaymentSchedules.value));
 const repaymentLoanSettled = computed(() => ['SETTLED', 'EARLY_SETTLED', 'TERMINATED']
   .includes(store.repaymentPlan?.loanStatus || ''));
-const hasUnsettledRepaymentPayment = computed(() => repaymentPayments.value.some(item => {
-  if (item.status === 'FAILED' || isPaymentExpired(item, now.value)) return false;
-  if (isPaymentFinalSuccess(item)) return needsPaymentPostingRetry(item);
-  return true;
-}));
+const hasUnsettledRepaymentPayment = computed(() => repaymentPayments.value
+  .some(item => isRepaymentPaymentBlocking(item, now.value)));
 const canEarlyRepayment = computed(() => canStartRepayment.value
   && store.journey?.orderStatus === 'REPAYING'
   && !repaymentLoanSettled.value
@@ -357,6 +363,16 @@ function channelText(channel?: string): string {
 function postingText(status: string): string {
   const key = `shop.installment.payment.postingStatuses.${status}`;
   return te(key) ? t(key) : status;
+}
+
+function manualReviewText(status: string): string {
+  const key = `shop.installment.payment.manualReviewStatuses.${status}`;
+  return te(key) ? t(key) : status;
+}
+
+function manualReviewNotice(payment: InstallmentPayment): string {
+  if (!isPaymentFinalSuccess(payment) || payment.manualReviewStatus !== 'RESOLVED') return '';
+  return t('shop.installment.payment.manualReviewResolved');
 }
 
 function postingNotice(payment: InstallmentPayment): string {
@@ -510,6 +526,8 @@ onBeforeUnmount(() => {
   &__hint { margin: 10px 0; color: var(--shop-color-text-sub); font-size: 13px; }
   &__pending,
   &__warning { margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--el-color-warning-light-9); overflow-wrap: anywhere; }
+  &__manual-review { margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--el-color-info-light-9); overflow-wrap: anywhere; }
+  &__manual-review-reason { margin: 8px 0; color: var(--shop-color-text-sub); font-size: 13px; overflow-wrap: anywhere; }
   &__expired { margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--el-color-info-light-9); overflow-wrap: anywhere; }
   &__failure { margin: 8px 0; color: var(--el-color-danger); overflow-wrap: anywhere; }
   &__section { margin-top: 18px; min-width: 0; }

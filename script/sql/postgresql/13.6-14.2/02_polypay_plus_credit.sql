@@ -1970,6 +1970,10 @@ CREATE TABLE "credit_payment_order" (
   "failure_message" varchar(500) DEFAULT NULL,
   "local_posting_status" varchar(24) NOT NULL DEFAULT 'NONE',
   "posting_error" varchar(500) DEFAULT NULL,
+  "manual_review_status" varchar(24) NOT NULL DEFAULT 'NONE',
+  "manual_reviewed_by" varchar(64) DEFAULT NULL,
+  "manual_reviewed_time" timestamp(3) DEFAULT NULL,
+  "manual_review_reason" varchar(500) DEFAULT NULL,
   "recovery_count" integer NOT NULL DEFAULT 0,
   "last_recovery_time" timestamp(3) DEFAULT NULL,
   "next_recovery_time" timestamp(3) DEFAULT NULL,
@@ -2021,6 +2025,10 @@ COMMENT ON COLUMN "credit_payment_order"."failure_code" IS '脱敏失败码';
 COMMENT ON COLUMN "credit_payment_order"."failure_message" IS '脱敏失败摘要';
 COMMENT ON COLUMN "credit_payment_order"."local_posting_status" IS 'NONE/PENDING/PROCESSING/POSTED/FAILED';
 COMMENT ON COLUMN "credit_payment_order"."posting_error" IS '本地账务/核销/交付失败摘要';
+COMMENT ON COLUMN "credit_payment_order"."manual_review_status" IS '人工核对状态(NONE/RESOLVED)';
+COMMENT ON COLUMN "credit_payment_order"."manual_reviewed_by" IS '人工核对操作人';
+COMMENT ON COLUMN "credit_payment_order"."manual_reviewed_time" IS '人工核对时间';
+COMMENT ON COLUMN "credit_payment_order"."manual_review_reason" IS '人工核对原因摘要';
 COMMENT ON COLUMN "credit_payment_order"."recovery_count" IS '查单恢复次数';
 COMMENT ON COLUMN "credit_payment_order"."last_recovery_time" IS '最近查单时间';
 COMMENT ON COLUMN "credit_payment_order"."next_recovery_time" IS '下次查单时间';

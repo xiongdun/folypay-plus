@@ -5,6 +5,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepayApply;
@@ -304,6 +305,29 @@ class InstallmentPaymentServiceImplTest {
         verify(repayApplyMapper, never()).selectById(anyLong());
         verify(repayApplyMapper, never()).insert(any(RepayApply.class));
         verify(paymentApplicationService, never()).create(any());
+    }
+
+    @Test
+    void listPropagatesManualReviewAlongsideOriginalPostingFailure() {
+        when(creditApplyMapper.resolveCustomerIdByMallOrder("MO1", 7L)).thenReturn(100L);
+        CreditPaymentOrder order = new CreditPaymentOrder();
+        order.setPaymentNo("PAY-MR1");
+        order.setPaymentType("REPAYMENT");
+        order.setStatus("SUCCESS");
+        order.setFinalFlag("Y");
+        order.setLocalPostingStatus("FAILED");
+        order.setPostingError("POSTING_FAILED: 待核销还款计划不足");
+        order.setManualReviewStatus("RESOLVED");
+        order.setManualReviewReason("已核对重复支付，等待退款处置");
+        when(orderMapper.selectList(any())).thenReturn(List.of(order));
+
+        List<RemoteInstallmentPaymentVo> result = service.list("MO1", 7L, "repayment");
+
+        assertEquals(1, result.size());
+        assertEquals("FAILED", result.getFirst().getLocalPostingStatus());
+        assertEquals("POSTING_FAILED: 待核销还款计划不足", result.getFirst().getPostingError());
+        assertEquals("RESOLVED", result.getFirst().getManualReviewStatus());
+        assertEquals("已核对重复支付，等待退款处置", result.getFirst().getManualReviewReason());
     }
 
     @Test

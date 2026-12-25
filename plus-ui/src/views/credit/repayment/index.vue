@@ -122,7 +122,7 @@
           </el-table>
           <h4 class="sub-title">支付流水 / 核销明细</h4>
           <el-table :data="detail.paymentOrders" border size="small">
-            <el-table-column label="支付单号" prop="paymentNo" min-width="165" /><el-table-column label="请求号" prop="businessRequestNo" min-width="155" /><el-table-column label="金额" prop="amount" width="105" /><el-table-column label="渠道状态" width="125"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column><el-table-column label="本地核销" prop="localPostingStatus" width="125" /><el-table-column label="入账错误" min-width="180"><template #default="{ row }">{{ row.postingError || '-' }}</template></el-table-column>
+            <el-table-column label="支付单号" prop="paymentNo" min-width="165" /><el-table-column label="请求号" prop="businessRequestNo" min-width="155" /><el-table-column label="金额" prop="amount" width="105" /><el-table-column label="渠道状态" width="125"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column><el-table-column label="本地核销" prop="localPostingStatus" width="125" /><el-table-column label="入账错误" min-width="180"><template #default="{ row }">{{ row.postingError || '-' }}</template></el-table-column><el-table-column label="人工核对" width="170"><template #default="{ row }">{{ manualReviewStatusLabel(row.manualReviewStatus) }}</template></el-table-column><el-table-column label="人工核对原因" min-width="180"><template #default="{ row }">{{ row.manualReviewReason || '-' }}</template></el-table-column>
             <el-table-column label="操作" width="190" fixed="right">
               <template #default="{ row }">
                 <el-button
@@ -177,7 +177,7 @@ import type { RepayApplyVO } from '@/api/credit/common/types';
 import { creditAmount, creditStatusLabel } from '@/views/credit/shared/creditBusiness';
 import { useCreditList } from '@/views/credit/shared/useCreditList';
 import CreditStatusTag from '@/views/credit/shared/components/CreditStatusTag.vue';
-import { IdempotentRequestIds } from '@/views/credit/payment/paymentBusiness';
+import { IdempotentRequestIds, manualReviewStatusLabel } from '@/views/credit/payment/paymentBusiness';
 
 const router = useRouter();
 const { repay_channel, repay_schedule_status, credit_process_status } = toRefs<any>(

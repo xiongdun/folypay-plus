@@ -11,6 +11,7 @@ import {
   isPaymentPostingComplete,
   isPaymentRecoverable,
   isPeriodPayable,
+  isRepaymentPaymentBlocking,
   needsPaymentPostingRetry,
   payableOutstanding,
   paymentViewState,
@@ -96,6 +97,52 @@ describe('客户支付状态以服务端最终确认为准', () => {
     expect(needsPaymentPostingRetry({ ...pendingPosting, localPostingStatus: undefined })).toBe(false);
   });
 
+  it('人工核对仅解除渠道最终成功且入账失败支付的提前还款阻塞', () => {
+    const failedPosting = makePayment({
+      paymentType: 'REPAYMENT',
+      status: 'SUCCESS',
+      finalFlag: 'Y',
+      localPostingStatus: 'FAILED',
+      postingError: 'POSTING_FAILED: 待核销还款计划不足',
+      manualReviewStatus: 'NONE'
+    });
+    expect(needsPaymentPostingRetry(failedPosting)).toBe(true);
+    expect(isRepaymentPaymentBlocking(failedPosting)).toBe(true);
+    expect(isRepaymentPaymentBlocking({ ...failedPosting, manualReviewStatus: 'RESOLVED' })).toBe(false);
+    expect(needsPaymentPostingRetry({ ...failedPosting, manualReviewStatus: 'RESOLVED' })).toBe(true);
+    expect(isRepaymentPaymentBlocking({ ...failedPosting, manualReviewStatus: 'RESOLVED', finalFlag: 'N' })).toBe(true);
+    expect(isRepaymentPaymentBlocking({ ...failedPosting, manualReviewStatus: 'RESOLVED', status: 'PROCESSING' })).toBe(true);
+    expect(isRepaymentPaymentBlocking({ ...failedPosting, localPostingStatus: 'POSTED' })).toBe(false);
+    expect(isRepaymentPaymentBlocking({ ...failedPosting, localPostingStatus: 'PENDING' })).toBe(true);
+    expect(isRepaymentPaymentBlocking(makePayment({ paymentType: 'REPAYMENT', status: 'PROCESSING', finalFlag: 'N' }))).toBe(true);
+    expect(isRepaymentPaymentBlocking({ ...failedPosting, status: 'FAILED' })).toBe(false);
+  });
+
+  it('本地入账失败的还款支付在人工核对后恢复提前还款门禁且保留原失败状态', () => {
+    const failedPosting = makePayment({
+      paymentNo: 'P2136359950581542914',
+      paymentType: 'REPAYMENT',
+      status: 'SUCCESS',
+      finalFlag: 'Y',
+      localPostingStatus: 'FAILED',
+      postingError: 'POSTING_FAILED: 待核销还款计划不足',
+      manualReviewStatus: 'NONE'
+    });
+    expect([failedPosting].some(item => isRepaymentPaymentBlocking(item))).toBe(true);
+
+    const reviewed = {
+      ...failedPosting,
+      manualReviewStatus: 'RESOLVED',
+      manualReviewReason: '已核对原期次由另一笔还款结清，重复支付待退款处置'
+    };
+    expect([reviewed].some(item => isRepaymentPaymentBlocking(item))).toBe(false);
+    expect(reviewed.localPostingStatus).toBe('FAILED');
+    expect(reviewed.postingError).toBe('POSTING_FAILED: 待核销还款计划不足');
+    expect(reviewed.manualReviewStatus).toBe('RESOLVED');
+    expect(reviewed.manualReviewReason).toBe('已核对原期次由另一笔还款结清，重复支付待退款处置');
+    expect(needsPaymentPostingRetry(reviewed)).toBe(true);
+  });
+
   it('提前还款展示金额只汇总服务端仍可还期次并按分取整', () => {
     expect(payableOutstanding()).toBe(0);
     expect(payableOutstanding([])).toBe(0);
@@ -114,6 +161,8 @@ describe('客户支付状态以服务端最终确认为准', () => {
       'payment.earlyRepaymentConfirmAction', 'ElMessageBox.confirm', 'canEarlyRepayment',
       'payableOutstanding', 'hasUnsettledRepaymentPayment', 'shop-confirm-box', 'earlySettlement: true',
       'needsPaymentPostingRetry', 'payment.retryPosting', 'earlyRepaymentDisabledHint',
+      'isRepaymentPaymentBlocking', 'manualReviewNotice', 'manualReviewText', 'manualReviewReason',
+      'manualReviewStatuses', 'payment.manualReviewStatus', 'postingNotice(payment)',
       'earlyRepaymentSettled', 'earlyRepaymentPendingPayment', 'earlyRepaymentNoOutstanding'
     ]) {
       expect(paymentPanel).toContain(token);
@@ -176,6 +225,12 @@ describe('PaymentPanel 与旅程接入静态契约', () => {
       }
       for (const channel of ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE']) expect(locale.payment.channels[channel]).toBeTruthy();
       for (const posting of ['PENDING', 'PROCESSING', 'SUCCESS', 'FAILED']) expect(locale.payment.postingStatuses[posting]).toBeTruthy();
+      for (const key of ['manualReview', 'manualReviewResolved', 'manualReviewReason']) {
+        expect(locale.payment[key]).toBeTruthy();
+      }
+      for (const manualReview of ['NONE', 'RESOLVED']) {
+        expect(locale.payment.manualReviewStatuses[manualReview]).toBeTruthy();
+      }
       for (const key of ['PAYMENT_AMOUNT_INVALID', 'PAYMENT_CHANNEL_INVALID', 'PAYMENT_NOT_ALLOWED', 'REPAYMENT_BILL_UNAVAILABLE']) {
         expect(locale.errors[key]).toBeTruthy();
       }

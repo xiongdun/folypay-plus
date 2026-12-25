@@ -289,6 +289,8 @@ export interface InstallmentPayment {
   failureMessage?: string;
   localPostingStatus?: string;
   postingError?: string;
+  manualReviewStatus?: string;
+  manualReviewReason?: string;
   acceptedTime?: string;
   finalTime?: string;
   postedTime?: string;

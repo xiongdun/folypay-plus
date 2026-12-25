@@ -16,6 +16,7 @@ import com.folypay.credit.admin.controller.CreditRepayAdminController;
 import com.folypay.credit.admin.mapper.CreditCollectionAdminMapper;
 import com.folypay.credit.admin.service.CreditRemoteSummaryService;
 import com.folypay.credit.admin.service.CreditCollectionAdminService;
+import com.folypay.credit.controller.PaymentOrderController;
 import com.folypay.credit.core.impl.DubboRiskServiceImpl;
 import com.folypay.credit.mapper.CollectionRecordMapper;
 import com.folypay.credit.mapper.CreditApplyMapper;
@@ -54,7 +55,7 @@ class CreditAdminSecurityContractTest {
         List<Class<?>> controllers = List.of(CreditProductAdminController.class, CreditCustomerAdminController.class,
             CreditIntakeAdminController.class, CreditGrantAdminController.class, CreditLineAdminController.class,
             CreditLoanAdminController.class, CreditRepayAdminController.class, CreditCollectionAdminController.class,
-            CreditAuditAdminController.class);
+            CreditAuditAdminController.class, PaymentOrderController.class);
         for (Class<?> controller : controllers) {
             RequestMapping root = controller.getAnnotation(RequestMapping.class);
             assertNotNull(root, controller.getSimpleName() + " 缺少 @RequestMapping");
