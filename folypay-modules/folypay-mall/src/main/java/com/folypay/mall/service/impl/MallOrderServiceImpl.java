@@ -8,6 +8,7 @@ import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.core.MallTime;
@@ -324,6 +325,53 @@ public class MallOrderServiceImpl implements IMallOrderService {
                     .eq(MallOrder::getOrderId, order.getOrderId())
                     .ne(MallOrder::getDownPaymentStatus, "SUCCESS"));
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void reconcileDownPayment(MallOrder order) {
+        if (order == null || StringUtils.isBlank(order.getOrderNo())
+            || "SUCCESS".equals(order.getDownPaymentStatus())) {
+            return;
+        }
+        List<RemoteInstallmentPaymentVo> payments;
+        try {
+            payments = mallCreditService.listInstallmentPayments(order.getOrderNo(), order.getUserId(), "DOWN_PAYMENT");
+        } catch (RuntimeException exception) {
+            log.warn("查询信贷首付支付状态失败,orderNo={}: {}", order.getOrderNo(), exception.getMessage());
+            return;
+        }
+        if (payments == null) {
+            return;
+        }
+        payments.stream()
+            .filter(item -> item != null && "SUCCESS".equals(item.getStatus()))
+            .findFirst()
+            .ifPresent(payment -> applyDownPaymentResult(toDownPaymentResult(order.getOrderNo(), payment)));
+    }
+
+    private RemoteInstallmentDownPaymentResultBo toDownPaymentResult(String orderNo,
+                                                                     RemoteInstallmentPaymentVo payment) {
+        RemoteInstallmentDownPaymentResultBo result = new RemoteInstallmentDownPaymentResultBo();
+        result.setOrderNo(orderNo);
+        result.setPaymentNo(payment.getPaymentNo());
+        result.setBusinessRequestNo(payment.getBusinessRequestNo());
+        result.setResult(payment.getStatus());
+        result.setFinalFlag(payment.getFinalFlag());
+        result.setAmount(payment.getAmount());
+        result.setCurrency(payment.getCurrency());
+        result.setReceivedAmount(payment.getReceivedAmount());
+        result.setFeeAmount(payment.getFeeAmount());
+        result.setTaxAmount(payment.getTaxAmount());
+        result.setChannel(payment.getChannel());
+        result.setChannelTradeNo(payment.getChannelTradeNo());
+        result.setReferenceNo(payment.getReferenceNo());
+        result.setPayUrl(payment.getPayUrl());
+        result.setPaymentInstruction(payment.getPaymentInstruction());
+        result.setValidUntil(payment.getValidUntil());
+        result.setPaidTime(payment.getFinalTime());
+        result.setMessage(StringUtils.blankToDefault(payment.getFailureMessage(), payment.getFailureCode()));
+        return result;
     }
 
     @Override

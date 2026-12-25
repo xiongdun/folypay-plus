@@ -61,6 +61,9 @@ public interface IMallOrderService {
     /** 应用 credit 经 Outbox 回写的首付状态；只推进首付事实，不直接推进放款或还款。 */
     void applyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result);
 
+    /** 首付回写滞后时按信贷侧支付事实对账并补齐商城订单首付状态。 */
+    void reconcileDownPayment(com.folypay.mall.domain.MallOrder order);
+
     /**
      * 对账一笔放款处理中的订单。
      *

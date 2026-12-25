@@ -1429,10 +1429,11 @@ class PurchaseOrderAndCollectionH2Test {
                                                       MallCollectionRefundMapper refundMapper,
                                                       PurchaseProcessLifecycleService lifecycleService,
                                                       MallPurchaseOutboxService outboxService,
-                                                      MallCreditService mallCreditService, JsonMapper jsonMapper) {
+                                                      MallCreditService mallCreditService,
+                                                      MallOrderServiceImpl orderDomain, JsonMapper jsonMapper) {
             return new PurchaseFulfillmentService(properties, accessService, orderMapper, itemMapper, goodsMapper,
                 profileMapper, deliveryMapper, collectionMapper, refundMapper, lifecycleService, outboxService,
-                mallCreditService, jsonMapper);
+                mallCreditService, orderDomain, jsonMapper);
         }
 
         @Bean

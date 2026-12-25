@@ -40,19 +40,35 @@ public class MallNotifyDeliveryService {
         List<CreditOutboxEvent> pending = outboxService.listPendingMall(batchSize);
         int completed = 0;
         for (CreditOutboxEvent event : pending) {
-            try {
-                if (!EncryptUtils.encryptBySha256(event.getPayloadData()).equals(event.getPayloadHash())) {
-                    throw new IllegalStateException("商城回写事件报文哈希校验失败");
-                }
-                outboxService.markProcessing(event.getOutboxId());
-                dispatch(event);
-                outboxService.markCompleted(event.getOutboxId());
+            if (deliver(event)) {
                 completed++;
-            } catch (RuntimeException exception) {
-                safeRetry(event.getOutboxId(), exception.getMessage());
             }
         }
         return completed;
+    }
+
+    /** 提交后立即投递单个待发事件，失败仍保留 Outbox 由补偿作业重试。 */
+    public boolean dispatchById(Long outboxId) {
+        CreditOutboxEvent event = outboxId == null ? null : outboxService.queryById(outboxId);
+        if (event == null || !List.of("PENDING", "RETRY").contains(event.getPublishStatus())) {
+            return false;
+        }
+        return deliver(event);
+    }
+
+    private boolean deliver(CreditOutboxEvent event) {
+        try {
+            if (!EncryptUtils.encryptBySha256(event.getPayloadData()).equals(event.getPayloadHash())) {
+                throw new IllegalStateException("商城回写事件报文哈希校验失败");
+            }
+            outboxService.markProcessing(event.getOutboxId());
+            dispatch(event);
+            outboxService.markCompleted(event.getOutboxId());
+            return true;
+        } catch (RuntimeException exception) {
+            safeRetry(event.getOutboxId(), exception.getMessage());
+            return false;
+        }
     }
 
     private void dispatch(CreditOutboxEvent event) {
