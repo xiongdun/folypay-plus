@@ -83,6 +83,14 @@ export const SHOP_LABEL_GROUPS = {
     prefix: 'shop.installment.labels.scheduleStatus',
     codes: ['NOT_DUE', 'DUE', 'PARTIAL', 'PAID', 'OVERDUE', 'SETTLED', 'UNPAID', 'CANCELLED']
   },
+  installmentLoanStatus: {
+    prefix: 'shop.installment.labels.loanStatus',
+    codes: ['EFFECTIVE', 'REPAYING', 'SETTLED', 'EARLY_SETTLED', 'OVERDUE', 'TERMINATED', 'NOT_DISBURSED', 'DISBURSING']
+  },
+  installmentRepayMethod: {
+    prefix: 'shop.installment.labels.repayMethod',
+    codes: ['EQUAL_INSTALLMENT', 'EQUAL_PRINCIPAL', 'INTEREST_FIRST', 'DAILY']
+  },
   installmentSubmissionStatus: {
     prefix: 'shop.installment.labels.submissionStatus',
     codes: ['PENDING', 'ACCEPTED', 'PROCESSING', 'REJECTED', 'UNKNOWN']

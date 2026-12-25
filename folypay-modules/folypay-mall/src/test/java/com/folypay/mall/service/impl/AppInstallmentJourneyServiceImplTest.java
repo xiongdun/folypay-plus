@@ -536,6 +536,7 @@ class AppInstallmentJourneyServiceImplTest {
         remote.setBillNo("B1");
         remote.setLoanStatus("REPAYING");
         remote.setCurrency("MXN");
+        remote.setPrincipal(new BigDecimal("10999.00"));
         remote.setSchedules(List.of(schedule()));
         when(mallCreditService.getInstallmentRepaymentPlan("MO1", 7L)).thenReturn(remote);
 
@@ -543,6 +544,45 @@ class AppInstallmentJourneyServiceImplTest {
 
         assertEquals("NOT_DISBURSED", result.getLoanStatus());
         assertTrue(result.getSchedules().isEmpty());
+        assertNull(result.getPrincipal());
+    }
+
+    @Test
+    void repaymentPlanMapsDisbursedLoanSummary() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("B1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        LocalDateTime disburseTime = LocalDateTime.now().minusHours(1);
+        RemoteRepayPlanVo remote = new RemoteRepayPlanVo();
+        remote.setBillNo("B1");
+        remote.setLoanStatus("REPAYING");
+        remote.setCurrency("MXN");
+        remote.setPrincipal(new BigDecimal("10999.00"));
+        remote.setLoanTerm(12);
+        remote.setInterestRate(new BigDecimal("0.12"));
+        remote.setCatRate(new BigDecimal("0.15"));
+        remote.setRepayMethod("EQUAL_INSTALLMENT");
+        remote.setDisburseTime(disburseTime);
+        remote.setTotalInterest(new BigDecimal("730.00"));
+        remote.setTotalTax(new BigDecimal("116.80"));
+        remote.setTotalAmount(new BigDecimal("11845.80"));
+        remote.setSchedules(List.of(schedule()));
+        when(mallCreditService.getInstallmentRepaymentPlan("MO1", 7L)).thenReturn(remote);
+
+        AppRepayPlanVo result = journeyService.getRepaymentPlan("MO1");
+
+        assertEquals("B1", result.getBillNo());
+        assertEquals("REPAYING", result.getLoanStatus());
+        assertEquals(0, new BigDecimal("10999.00").compareTo(result.getPrincipal()));
+        assertEquals(12, result.getLoanTerm());
+        assertEquals(0, new BigDecimal("0.12").compareTo(result.getInterestRate()));
+        assertEquals(0, new BigDecimal("0.15").compareTo(result.getCatRate()));
+        assertEquals("EQUAL_INSTALLMENT", result.getRepayMethod());
+        assertEquals(disburseTime, result.getDisburseTime());
+        assertEquals(0, new BigDecimal("730.00").compareTo(result.getTotalInterest()));
+        assertEquals(0, new BigDecimal("116.80").compareTo(result.getTotalTax()));
+        assertEquals(0, new BigDecimal("11845.80").compareTo(result.getTotalAmount()));
+        assertEquals(1, result.getSchedules().size());
     }
 
     @Test
@@ -669,6 +709,62 @@ class AppInstallmentJourneyServiceImplTest {
         assertTrue(result.getAllowedActions().isEmpty());
         assertEquals("NOT_STARTED", result.getDownPaymentStatus());
         verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void purchaseFlowRepayingJourneyExposesRepaymentViewAndActions() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setPurchaseProcessId(99L);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectById(99L)).thenReturn(process);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("P1", result.getProcessNo());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("REPAYMENT", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().containsAll(List.of(
+            "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void purchaseFlowRepayingJourneyWithoutBillDoesNotAllowRepaymentStart() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setPurchaseProcessId(99L);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectById(99L)).thenReturn(process);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("REPAYMENT", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
+        assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
+    }
+
+    @Test
+    void purchaseFlowCompletedJourneyExposesRepaymentViewOnly() {
+        MallOrder order = order(OrderStatusEnum.COMPLETED.getCode());
+        order.setPurchaseProcessId(99L);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectById(99L)).thenReturn(process);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("COMPLETED", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
+        assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
     }
 
     private MallOrder order(String status) {

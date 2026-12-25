@@ -131,6 +131,15 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain("codeLabel('purchaseLoanStatus', 'DISBURSING')");
   });
 
+  it('links repaying and completed flow orders to the loan repayment view', () => {
+    const processView = readFileSync(new URL('../purchase/views/process.vue', import.meta.url), 'utf8');
+    expect(processView).toContain('canViewLoanRepayment(order)');
+    expect(processView).toContain('openLoanRepayment(order)');
+    expect(processView).toContain("['REPAYING', 'COMPLETED']");
+    expect(processView).toContain("name: 'ShopInstallmentEntry'");
+    expect(processView).toContain('shop.purchase.viewLoanRepayment');
+  });
+
   it('covers rejection, manual review, supplement, technical failure and unavailable offer results', () => {
     const panel = readFileSync(new URL('../purchase/components/CreditResultPanel.vue', import.meta.url), 'utf8');
     for (const token of ['MANUAL', 'SUPPLEMENT', 'REJECTED', 'TECHNICAL_FAILURE', 'BLOCKED', 'OFFER_UNAVAILABLE',

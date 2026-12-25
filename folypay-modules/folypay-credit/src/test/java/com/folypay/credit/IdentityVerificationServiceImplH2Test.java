@@ -605,6 +605,68 @@ class IdentityVerificationServiceImplH2Test {
     }
 
     @Test
+    void versionedRepaymentPlanResolvesMallUserAndProjectsLoanSummary() {
+        CreditApply apply = applyMapper.selectById(1L);
+        apply.setMallUserId(7L);
+        applyMapper.updateById(apply);
+        LoanApply loanApply = new LoanApply();
+        loanApply.setLoanApplyId(11L);
+        loanApply.setPartnerReqNo("MO1");
+        loanApply.setCustomerId(100L);
+        loanApply.setProcessStatus("SUCCESS");
+        loanApply.setCurrency("MXN");
+        loanApplyMapper.insert(loanApply);
+        LocalDateTime disburseTime = LocalDateTime.now().minusHours(1);
+        LoanContract loan = new LoanContract();
+        loan.setLoanContractId(21L);
+        loan.setLoanApplyId(11L);
+        loan.setCustomerId(100L);
+        loan.setBillNo("BILL-21");
+        loan.setCurrency("MXN");
+        loan.setPrincipal(new BigDecimal("10999.00"));
+        loan.setLoanTerm(12);
+        loan.setInterestRate(new BigDecimal("0.12"));
+        loan.setCatRate(new BigDecimal("0.15"));
+        loan.setRepayMethod("EQUAL_INSTALLMENT");
+        loan.setDisburseTime(disburseTime);
+        loan.setTotalInterest(new BigDecimal("730.00"));
+        loan.setTotalTax(new BigDecimal("116.80"));
+        loan.setTotalAmount(new BigDecimal("11845.80"));
+        loan.setBizStatus("REPAYING");
+        loanContractMapper.insert(loan);
+        RepaySchedule schedule = new RepaySchedule();
+        schedule.setScheduleId(31L);
+        schedule.setLoanContractId(21L);
+        schedule.setPeriod(1);
+        schedule.setPrincipal(new BigDecimal("916.58"));
+        schedule.setRemainAmount(new BigDecimal("987.15"));
+        schedule.setBizStatus("NOT_DUE");
+        repayScheduleMapper.insert(schedule);
+
+        RemoteRepayPlanVo ownerPlan = journeyService.getRepaymentPlan("MO1", 7L);
+
+        assertEquals("BILL-21", ownerPlan.getBillNo());
+        assertEquals("REPAYING", ownerPlan.getLoanStatus());
+        assertEquals(0, new BigDecimal("10999.00").compareTo(ownerPlan.getPrincipal()));
+        assertEquals(12, ownerPlan.getLoanTerm());
+        assertEquals(0, new BigDecimal("0.12").compareTo(ownerPlan.getInterestRate()));
+        assertEquals(0, new BigDecimal("0.15").compareTo(ownerPlan.getCatRate()));
+        assertEquals("EQUAL_INSTALLMENT", ownerPlan.getRepayMethod());
+        assertEquals(disburseTime, ownerPlan.getDisburseTime());
+        assertEquals(0, new BigDecimal("730.00").compareTo(ownerPlan.getTotalInterest()));
+        assertEquals(0, new BigDecimal("116.80").compareTo(ownerPlan.getTotalTax()));
+        assertEquals(0, new BigDecimal("11845.80").compareTo(ownerPlan.getTotalAmount()));
+        assertEquals(1, ownerPlan.getSchedules().size());
+
+        RemoteRepayPlanVo otherCustomerPlan = journeyService.getRepaymentPlan("MO1", 8L);
+
+        assertEquals("NOT_DISBURSED", otherCustomerPlan.getLoanStatus());
+        assertNull(otherCustomerPlan.getBillNo());
+        assertNull(otherCustomerPlan.getPrincipal());
+        assertTrue(otherCustomerPlan.getSchedules().isEmpty());
+    }
+
+    @Test
     void contractRevisionRejectsUnsignedExpiredAndOwnershipConflicts() {
         CreditContract contract = new CreditContract();
         contract.setContractId(99L);

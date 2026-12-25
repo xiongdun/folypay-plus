@@ -70,19 +70,23 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
             throw new ServiceException("客户支付仅支持首付或还款");
         }
         PaymentCreateBo payment = "DOWN_PAYMENT".equals(type)
-            ? downPayment(request) : repayment(request);
+            ? downPayment(request)
+            : repayment(request, creditApplyMapper.resolveCustomerIdByMallOrder(request.getMallOrderNo(),
+                request.getCustomerId()));
         return toRemote(paymentApplicationService.create(payment));
     }
 
     @Override
     public RemoteInstallmentPaymentVo get(String mallOrderNo, Long customerId, String paymentNo) {
-        CreditPaymentOrderVo order = owned(mallOrderNo, resolvePaymentCustomerId(mallOrderNo, customerId), paymentNo);
+        CreditPaymentOrderVo order = owned(mallOrderNo,
+            creditApplyMapper.resolveCustomerIdByMallOrder(mallOrderNo, customerId), paymentNo);
         return toRemote(order);
     }
 
     @Override
     public RemoteInstallmentPaymentVo recover(String mallOrderNo, Long customerId, String paymentNo) {
-        CreditPaymentOrderVo order = owned(mallOrderNo, resolvePaymentCustomerId(mallOrderNo, customerId), paymentNo);
+        CreditPaymentOrderVo order = owned(mallOrderNo,
+            creditApplyMapper.resolveCustomerIdByMallOrder(mallOrderNo, customerId), paymentNo);
         return toRemote(paymentApplicationService.recover(order.getPaymentOrderId()));
     }
 
@@ -93,7 +97,7 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         }
         String type = StringUtils.isBlank(paymentType) ? null
             : paymentType.trim().toUpperCase(java.util.Locale.ROOT);
-        Long paymentCustomerId = resolvePaymentCustomerId(mallOrderNo, customerId);
+        Long paymentCustomerId = creditApplyMapper.resolveCustomerIdByMallOrder(mallOrderNo, customerId);
         return orderMapper.selectList(Wrappers.<CreditPaymentOrder>lambdaQuery()
                 .eq(CreditPaymentOrder::getMallOrderNo, mallOrderNo)
                 .eq(CreditPaymentOrder::getCustomerId, paymentCustomerId)
@@ -145,11 +149,11 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         return payment;
     }
 
-    private PaymentCreateBo repayment(RemoteInstallmentPaymentBo request) {
+    private PaymentCreateBo repayment(RemoteInstallmentPaymentBo request, Long creditCustomerId) {
         RepayApply apply;
         if (request.getRepayApplyId() != null) {
             apply = repayApplyMapper.selectById(request.getRepayApplyId());
-            if (apply == null || !Objects.equals(apply.getCustomerId(), request.getCustomerId())) {
+            if (apply == null || !Objects.equals(apply.getCustomerId(), creditCustomerId)) {
                 throw new ServiceException("还款申请归属不匹配");
             }
             if (request.getAmount() != null && apply.getRepayAmount() != null
@@ -157,10 +161,10 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
                 throw new ServiceException("还款金额与原申请不一致");
             }
         } else {
-            apply = createRepaymentApply(request);
+            apply = createRepaymentApply(request, creditCustomerId);
         }
         LoanContract contract = loanContractMapper.selectById(apply.getLoanContractId());
-        if (contract == null || !Objects.equals(contract.getCustomerId(), request.getCustomerId())) {
+        if (contract == null || !Objects.equals(contract.getCustomerId(), creditCustomerId)) {
             throw new ServiceException("还款借据归属不匹配");
         }
         LoanApply loanApply = loanApplyMapper.selectById(contract.getLoanApplyId());
@@ -184,14 +188,14 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         return payment;
     }
 
-    private RepayApply createRepaymentApply(RemoteInstallmentPaymentBo request) {
+    private RepayApply createRepaymentApply(RemoteInstallmentPaymentBo request, Long creditCustomerId) {
         if (StringUtils.isBlank(request.getBillNo()) || request.getAmount() == null
             || request.getAmount().signum() <= 0) {
             throw new ServiceException("还款需提供借据号与大于零的金额");
         }
         LoanContract contract = loanContractMapper.selectOne(Wrappers.<LoanContract>lambdaQuery()
             .eq(LoanContract::getBillNo, request.getBillNo())
-            .eq(LoanContract::getCustomerId, request.getCustomerId()));
+            .eq(LoanContract::getCustomerId, creditCustomerId));
         if (contract == null) {
             throw new ServiceException("借据不存在或归属不匹配");
         }
@@ -221,7 +225,7 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
         apply.setApplyNo("RA" + IdWorker.getId());
         apply.setLoanContractId(contract.getLoanContractId());
         apply.setCreditContractId(contract.getCreditContractId());
-        apply.setCustomerId(request.getCustomerId());
+        apply.setCustomerId(creditCustomerId);
         apply.setRepayType(request.getAmount().compareTo(outstanding) >= 0 ? "EARLY_SETTLEMENT" : "PARTIAL");
         apply.setRepayAmount(request.getAmount().setScale(2, RoundingMode.UNNECESSARY));
         apply.setCurrency(StringUtils.blankToDefault(contract.getCurrency(), "MXN"));
@@ -250,16 +254,6 @@ public class InstallmentPaymentServiceImpl implements IInstallmentPaymentService
             throw new ServiceException("支付交易不存在或归属不匹配");
         }
         return order;
-    }
-
-    private Long resolvePaymentCustomerId(String mallOrderNo, Long callerCustomerId) {
-        if (StringUtils.isBlank(mallOrderNo) || callerCustomerId == null) {
-            return callerCustomerId;
-        }
-        CreditApply versioned = creditApplyMapper.selectOne(Wrappers.<CreditApply>lambdaQuery()
-            .eq(CreditApply::getMallOrderNo, mallOrderNo)
-            .eq(CreditApply::getMallUserId, callerCustomerId));
-        return versioned == null ? callerCustomerId : versioned.getCustomerId();
     }
 
     private RemoteInstallmentPaymentVo toRemote(CreditPaymentOrderVo source) {

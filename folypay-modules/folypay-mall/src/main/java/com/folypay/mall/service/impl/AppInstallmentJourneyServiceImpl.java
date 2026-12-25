@@ -136,7 +136,23 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         AppInstallmentJourneyVo vo = baseProjection(order, submission);
         if (order.getPurchaseProcessId() != null) {
             vo.setCreditAvailability(PURCHASE_FLOW);
-            vo.setAllowedActions(List.of());
+            if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
+                vo.setCurrentStep(InstallmentJourneyStepEnum.REPAYMENT.name());
+                List<String> actions = new ArrayList<>();
+                actions.add(InstallmentActionEnum.VIEW_REPAYMENT.name());
+                if (StringUtils.isNotBlank(order.getBillNo())) {
+                    actions.add(InstallmentActionEnum.START_REPAYMENT.name());
+                }
+                actions.add(InstallmentActionEnum.QUERY_PAYMENT.name());
+                actions.add(InstallmentActionEnum.RECOVER_PAYMENT.name());
+                vo.setAllowedActions(actions);
+            } else if (OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) {
+                vo.setCurrentStep(InstallmentJourneyStepEnum.COMPLETED.name());
+                vo.setAllowedActions(List.of(InstallmentActionEnum.VIEW_REPAYMENT.name(),
+                    InstallmentActionEnum.QUERY_PAYMENT.name(), InstallmentActionEnum.RECOVER_PAYMENT.name()));
+            } else {
+                vo.setAllowedActions(List.of());
+            }
             return vo;
         }
         RemoteCreditJourneyVo credit;
@@ -359,6 +375,15 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             vo.setBillNo(remote.getBillNo());
         }
         vo.setLoanStatus(StringUtils.blankToDefault(remote.getLoanStatus(), UNKNOWN));
+        vo.setPrincipal(remote.getPrincipal());
+        vo.setLoanTerm(remote.getLoanTerm());
+        vo.setInterestRate(remote.getInterestRate());
+        vo.setCatRate(remote.getCatRate());
+        vo.setRepayMethod(remote.getRepayMethod());
+        vo.setDisburseTime(remote.getDisburseTime());
+        vo.setTotalInterest(remote.getTotalInterest());
+        vo.setTotalTax(remote.getTotalTax());
+        vo.setTotalAmount(remote.getTotalAmount());
         vo.setSchedules(copy(remote.getSchedules()).stream().map(this::toScheduleVo).toList());
         return vo;
     }

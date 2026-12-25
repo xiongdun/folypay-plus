@@ -2,6 +2,8 @@ export const installmentEs = {
   labels: {
     progress: { requestId: 'ID de solicitud', loanRequestId: 'ID de solicitud de desembolso' },
     scheduleStatus: { NOT_DUE: 'Aún no vence', DUE: 'Por pagar', PARTIAL: 'Pago parcial', PAID: 'Pagado', OVERDUE: 'Vencido', SETTLED: 'Liquidado', UNPAID: 'Sin pagar', CANCELLED: 'Cancelado' },
+    loanStatus: { EFFECTIVE: 'Vigente', REPAYING: 'En pagos', SETTLED: 'Liquidado', EARLY_SETTLED: 'Liquidación anticipada', OVERDUE: 'Vencido', TERMINATED: 'Terminado', NOT_DISBURSED: 'Sin desembolsar', DISBURSING: 'Desembolso en proceso' },
+    repayMethod: { EQUAL_INSTALLMENT: 'Cuota fija (capital e interés)', EQUAL_PRINCIPAL: 'Capital fijo', INTEREST_FIRST: 'Interés primero', DAILY: 'Pago diario / flexible' },
     submissionStatus: { PENDING: 'Registrado localmente, pendiente de recepción', ACCEPTED: 'Solicitud recibida', PROCESSING: 'En proceso', REJECTED: 'Rechazado', UNKNOWN: 'Resultado desconocido; consulta con el mismo folio' },
     contractStatus: { SIGNING: 'Firma en proceso', SIGNED: 'Firmado', DISBURSED: 'Desembolsado', REVISION_PENDING: 'Revisión pendiente', FAILED: 'Firma fallida', TECHNICAL_FAILURE: 'No se pudo confirmar la firma', PROCESSING: 'En proceso', PENDING: 'Pendiente' },
     supplementStatus: { PENDING: 'Pendiente de asignación', CLAIMED: 'Asignada', IN_REVIEW: 'En revisión', WAITING_SUPPLEMENT: 'Esperando documentos', PENDING_SECOND_REVIEW: 'Pendiente de segunda revisión', APPROVED: 'Aprobada', REJECTED: 'Rechazada', CLOSED: 'Cerrada', TIMEOUT: 'Vencida' },
@@ -10,6 +12,7 @@ export const installmentEs = {
   title: 'Solicitud a plazos', listTitle: 'Mis plazos', viewJourney: 'Ver solicitud a plazos', orderNo: 'Pedido', applicationNo: 'Solicitud',
   backAccount: 'Volver a mi cuenta', refresh: 'Actualizar', retry: 'Reintentar', loading: 'Consultando el estado...', saved: 'Borrador guardado',
   saveDraft: 'Guardar borrador', submit: 'Enviar solicitud', next: 'Continuar', previous: 'Anterior', empty: 'Aún no tienes solicitudes a plazos',
+  listHint: { credit: 'Continuar con la solicitud a plazos', process: 'Ver progreso del desembolso', repayment: 'Ver pagaré y pagos', journey: 'Ver detalle de la solicitud' },
   step: { draft: 'Datos', identity: 'Identidad', risk: 'Evaluación', plan: 'Plan', contract: 'Contrato', down_payment: 'Enganche', delivery: 'Entrega', submitting: 'Enviando', supplement: 'Documentos', disbursement: 'Desembolso', repayment: 'Pagos', completed: 'Completado', rejected: 'Rechazado', cancelled: 'Cancelado', unknown: 'No disponible' },
   section: { personal: 'Datos personales', address: 'Domicilio', employment: 'Empleo e ingresos', contacts: 'Contacto', bank: 'Cuenta CLABE', documents: 'Documentos', consents: 'Autorizaciones' },
   form: {
@@ -48,8 +51,9 @@ export const installmentEs = {
   },
   progress: {
     title: 'Progreso del pedido', order: 'Estado del pedido', delivery: 'Entrega', disbursing: 'Desembolso en proceso', disbursed: 'Desembolso confirmado', failed: 'El desembolso no se completó',
-    notStarted: 'Aún no iniciado', receipt: 'Ver pagaré', repayment: 'Calendario de pagos', paymentProcessing: 'El pago aún no está confirmado por el servidor', notRepaying: 'El desembolso sigue en proceso; el crédito aún no está en etapa de pagos',
-    billNo: 'Pagare / factura', principal: 'Capital', interest: 'Interés', fees: 'Comisiones', taxes: 'Impuestos', total: 'Total', status: 'Estado'
+    notStarted: 'Aún no iniciado', repayment: 'Calendario de pagos', paymentProcessing: 'El pago aún no está confirmado por el servidor', notRepaying: 'El desembolso sigue en proceso; el crédito aún no está en etapa de pagos',
+    billNo: 'Pagare / factura', principal: 'Capital', interest: 'Interés', fees: 'Comisiones', taxes: 'Impuestos', total: 'Total', status: 'Estado',
+    loanSummary: 'Datos del pagaré', loanStatus: 'Estado del pagaré', loanPrincipal: 'Capital del pagaré', loanTerm: 'Plazo', annualRate: 'Tasa anual', catRate: 'CAT', repayMethod: 'Forma de pago', disburseTime: 'Fecha de desembolso', totalInterest: 'Interés total', totalTax: 'Impuestos totales', totalAmount: 'Total a pagar'
   },
   payment: {
     title: 'Pagos de enganche y cuotas', downPaymentTitle: 'Pago de enganche', repaymentTitle: 'Pago de cuota', amount: 'Importe a pagar', fee: 'Comisión', tax: 'Impuesto (IVA)', received: 'Importe recibido', currency: 'Moneda',
@@ -84,6 +88,8 @@ export const installmentEn = {
   labels: {
     progress: { requestId: 'Request ID', loanRequestId: 'Disbursement request ID' },
     scheduleStatus: { NOT_DUE: 'Not due yet', DUE: 'Due', PARTIAL: 'Partially paid', PAID: 'Paid', OVERDUE: 'Overdue', SETTLED: 'Settled', UNPAID: 'Unpaid', CANCELLED: 'Cancelled' },
+    loanStatus: { EFFECTIVE: 'Effective', REPAYING: 'Repaying', SETTLED: 'Settled', EARLY_SETTLED: 'Early settled', OVERDUE: 'Overdue', TERMINATED: 'Terminated', NOT_DISBURSED: 'Not disbursed', DISBURSING: 'Disbursing' },
+    repayMethod: { EQUAL_INSTALLMENT: 'Equal installment', EQUAL_PRINCIPAL: 'Equal principal', INTEREST_FIRST: 'Interest first', DAILY: 'Daily / flexible' },
     submissionStatus: { PENDING: 'Recorded locally, awaiting acceptance', ACCEPTED: 'Application received', PROCESSING: 'Processing', REJECTED: 'Rejected', UNKNOWN: 'Result unknown; recover with the same request ID' },
     contractStatus: { SIGNING: 'Signing in progress', SIGNED: 'Signed', DISBURSED: 'Disbursed', REVISION_PENDING: 'Revision pending', FAILED: 'Signing failed', TECHNICAL_FAILURE: 'Signing could not be confirmed', PROCESSING: 'Processing', PENDING: 'Pending' },
     supplementStatus: { PENDING: 'Awaiting assignment', CLAIMED: 'Claimed', IN_REVIEW: 'In review', WAITING_SUPPLEMENT: 'Awaiting documents', PENDING_SECOND_REVIEW: 'Awaiting second review', APPROVED: 'Approved', REJECTED: 'Rejected', CLOSED: 'Closed', TIMEOUT: 'Expired' },
@@ -92,6 +98,7 @@ export const installmentEn = {
   title: 'Installment application', listTitle: 'My installments', viewJourney: 'View installment application', orderNo: 'Order', applicationNo: 'Application',
   backAccount: 'Back to my account', refresh: 'Refresh', retry: 'Retry', loading: 'Checking status...', saved: 'Draft saved', saveDraft: 'Save draft', submit: 'Submit application',
   next: 'Continue', previous: 'Previous', empty: 'You have no installment applications yet',
+  listHint: { credit: 'Continue installment application', process: 'View disbursement progress', repayment: 'View loan and repayment', journey: 'View installment details' },
   step: { draft: 'Details', identity: 'Identity', risk: 'Assessment', plan: 'Plan', contract: 'Contract', down_payment: 'Down payment', delivery: 'Delivery', submitting: 'Submitting', supplement: 'Documents', disbursement: 'Disbursement', repayment: 'Repayment', completed: 'Completed', rejected: 'Rejected', cancelled: 'Cancelled', unknown: 'Unavailable' },
   section: { personal: 'Personal details', address: 'Address', employment: 'Employment and income', contacts: 'Contact', bank: 'CLABE account', documents: 'Documents', consents: 'Authorizations' },
   form: {
@@ -124,8 +131,9 @@ export const installmentEn = {
     technicalFailure: 'We could not confirm the signature; the contract is not signed', externalPending: 'Returning from an external page does not confirm signing. We will check the server.', readOnly: 'The contract is signed. Details and the plan cannot be changed through the normal flow.'
   },
   progress: {
-    title: 'Order progress', order: 'Order status', delivery: 'Delivery', disbursing: 'Disbursement in progress', disbursed: 'Disbursement confirmed', failed: 'Disbursement was not completed', notStarted: 'Not started', receipt: 'View loan document',
-    repayment: 'Repayment schedule', paymentProcessing: 'The server has not confirmed the payment', notRepaying: 'Disbursement is still processing; the loan is not yet in repayment', billNo: 'Bill', principal: 'Principal', interest: 'Interest', fees: 'Fees', taxes: 'Taxes', total: 'Total', status: 'Status'
+    title: 'Order progress', order: 'Order status', delivery: 'Delivery', disbursing: 'Disbursement in progress', disbursed: 'Disbursement confirmed', failed: 'Disbursement was not completed', notStarted: 'Not started',
+    repayment: 'Repayment schedule', paymentProcessing: 'The server has not confirmed the payment', notRepaying: 'Disbursement is still processing; the loan is not yet in repayment', billNo: 'Bill', principal: 'Principal', interest: 'Interest', fees: 'Fees', taxes: 'Taxes', total: 'Total', status: 'Status',
+    loanSummary: 'Loan details', loanStatus: 'Loan status', loanPrincipal: 'Loan principal', loanTerm: 'Term', annualRate: 'Annual rate', catRate: 'CAT', repayMethod: 'Repayment method', disburseTime: 'Disbursement time', totalInterest: 'Total interest', totalTax: 'Total taxes', totalAmount: 'Total payable'
   },
   payment: {
     title: 'Down payment and installment payments', downPaymentTitle: 'Down payment', repaymentTitle: 'Installment payment', amount: 'Amount due', fee: 'Fee', tax: 'Tax (VAT)', received: 'Amount received', currency: 'Currency',
@@ -158,6 +166,8 @@ export const installmentZh = {
   labels: {
     progress: { requestId: '请求号', loanRequestId: '放款申请号' },
     scheduleStatus: { NOT_DUE: '未到期', DUE: '待还款', PARTIAL: '部分还款', PAID: '已还清', OVERDUE: '逾期', SETTLED: '已结清', UNPAID: '未还款', CANCELLED: '已取消' },
+    loanStatus: { EFFECTIVE: '生效', REPAYING: '还款中', SETTLED: '已结清', EARLY_SETTLED: '提前结清', OVERDUE: '逾期', TERMINATED: '已终止', NOT_DISBURSED: '未放款', DISBURSING: '放款处理中' },
+    repayMethod: { EQUAL_INSTALLMENT: '等额本息', EQUAL_PRINCIPAL: '等额本金', INTEREST_FIRST: '先息后本', DAILY: '随借随还' },
     submissionStatus: { PENDING: '已登记，等待受理', ACCEPTED: '已受理', PROCESSING: '处理中', REJECTED: '已拒绝', UNKNOWN: '结果未知，请按原请求号恢复' },
     contractStatus: { SIGNING: '签约处理中', SIGNED: '已签署', DISBURSED: '已放款', REVISION_PENDING: '待修订', FAILED: '签约失败', TECHNICAL_FAILURE: '无法确认签约结果', PROCESSING: '处理中', PENDING: '待处理' },
     supplementStatus: { PENDING: '待领取', CLAIMED: '已领取', IN_REVIEW: '复审中', WAITING_SUPPLEMENT: '等待补件', PENDING_SECOND_REVIEW: '待双人复核', APPROVED: '已通过', REJECTED: '已拒绝', CLOSED: '已关闭', TIMEOUT: '已超时' },
@@ -165,6 +175,7 @@ export const installmentZh = {
   },
   title: '分期申请', listTitle: '我的分期', viewJourney: '查看分期申请', orderNo: '订单号', applicationNo: '申请编号', backAccount: '返回我的账户', refresh: '刷新', retry: '重试', loading: '正在查询状态...',
   saved: '草稿已保存', saveDraft: '保存草稿', submit: '正式提交申请', next: '下一步', previous: '上一步', empty: '暂无分期申请',
+  listHint: { credit: '继续办理授信', process: '查看放款进度', repayment: '查看借据与还款', journey: '查看分期详情' },
   step: { draft: '资料', identity: '核身', risk: '风险评估', plan: '分期方案', contract: '合同', down_payment: '首付', delivery: '交付', submitting: '提交中', supplement: '补件', disbursement: '放款', repayment: '还款', completed: '已完成', rejected: '已拒绝', cancelled: '已取消', unknown: '暂不可用' },
   section: { personal: '个人资料', address: '居住地址', employment: '工作与收入', contacts: '联系人', bank: '银行账户', documents: '证件资料', consents: '授权' },
   form: {
@@ -182,7 +193,7 @@ export const installmentZh = {
   risk: { title: '风险评估结果', processing: '申请评估中', pass: '评估通过', reject: '申请已拒绝', manual: '申请正在人工复审', supplement: '需要补充资料', technicalFailure: '评估暂未完成，请重新查询', due: '补件期限', submitSupplement: '提交补件', structuredContent: '可选补充字段，使用 JSON 对象，例如 {"备注":"..."}', submitted: '补件已提交，重新评估结果以服务端为准', pollStopped: '自动查询已停止，申请仍在处理中，可稍后重新查询。' },
   plan: { title: '选择分期方案', select: '选择', selected: '已选择', principal: '本金', term: '期数', months: '{n} 期', annualRate: '年利率', interest: '利息', fees: '费用', taxes: '税费', total: '应还总额', installment: '每期金额', expires: '有效期至', confirm: '确认方案', expired: '方案已过期，请刷新获取最新方案', schedule: '还款计划', period: '期次', dueDate: '到期日', amount: '金额', noPlans: '暂无有效方案', amountMismatch: '方案金额不一致，不能确认' },
   contract: { title: '合同签署', view: '查看合同', sign: '签署合同', continue: '继续签署', selectSignature: '上传签名影像', signatureReady: '签名证据已受控上传，可以签署合同', revise: '申请受控修订', revisionPending: '修订已受理，请重新确认方案并签署新版本', revisionReasonPlaceholder: '请填写修订原因', signing: '签约处理中，请在此查询结果', signed: '合同已签署', rejected: '签约未完成', technicalFailure: '暂无法确认签约结果，不能视为已签署', externalPending: '从外部页面返回不代表签约成功，将以服务端查询为准。', readOnly: '合同已签署，不能通过普通流程修改资料或方案。' },
-  progress: { title: '订单进度', order: '订单状态', delivery: '交付状态', disbursing: '放款处理中', disbursed: '放款已确认', failed: '放款未完成', notStarted: '尚未开始', receipt: '查看借据', repayment: '还款计划', paymentProcessing: '服务端尚未确认支付结果', notRepaying: '放款仍在处理中，当前不显示还款中', billNo: '账单号', principal: '本金', interest: '利息', fees: '费用', taxes: '税费', total: '合计', status: '状态' },
+  progress: { title: '订单进度', order: '订单状态', delivery: '交付状态', disbursing: '放款处理中', disbursed: '放款已确认', failed: '放款未完成', notStarted: '尚未开始', repayment: '还款计划', paymentProcessing: '服务端尚未确认支付结果', notRepaying: '放款仍在处理中，当前不显示还款中', billNo: '账单号', principal: '本金', interest: '利息', fees: '费用', taxes: '税费', total: '合计', status: '状态', loanSummary: '借据信息', loanStatus: '借据状态', loanPrincipal: '借据本金', loanTerm: '借款期数', annualRate: '年利率', catRate: '综合年化成本（CAT）', repayMethod: '还款方式', disburseTime: '放款时间', totalInterest: '总利息', totalTax: '总税费', totalAmount: '总应还' },
   payment: {
     title: '首付与还款支付', downPaymentTitle: '首付支付', repaymentTitle: '还款支付', amount: '应付本金', fee: '手续费', tax: '税费（IVA）', received: '实收金额', currency: '币种',
     channel: '支付渠道', selectChannel: '请选择支付渠道', status: '支付状态', paymentNo: '支付单号', referenceNo: '参考号', copy: '复制', copied: '已复制', paymentInstruction: '支付指引',

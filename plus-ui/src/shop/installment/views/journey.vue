@@ -39,7 +39,7 @@ import ProgressPanel from '../components/ProgressPanel.vue';
 import PaymentPanel from '../components/PaymentPanel.vue';
 import JourneyStatePanel from '../components/JourneyStatePanel.vue';
 import { useInstallmentStore } from '@/shop/store/installment';
-import { canonicalInstallmentPath, installmentEntryTarget, routeStepOf } from '@/shop/installment/routing';
+import { canonicalInstallmentPath, purchaseFlowTargetOf, routeStepOf } from '@/shop/installment/routing';
 import { isPaymentRecoverable } from '@/shop/installment/presentation';
 
 const { t } = useI18n();
@@ -58,8 +58,7 @@ function currentOrder(): string {
 
 /** 旧旅程收到流程订单时，按服务端给出的关联流程信息跳转到版本化授信页或流程详情页 */
 function purchaseFlowTarget() {
-  const journey = store.journey;
-  return journey?.processNo ? installmentEntryTarget(journey) : null;
+  return purchaseFlowTargetOf(store.journey);
 }
 
 async function synchronizeRoute() {

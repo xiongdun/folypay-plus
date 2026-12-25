@@ -61,6 +61,40 @@ describe('分期 Vue SFC 编译与业务安全契约', () => {
     for (const sensitive of ['customerInfo', 'curp', 'fileUrl', 'verification', 'currentStep', 'token', 'document']) expect(uiStorage).not.toContain(sensitive);
   });
 
+  it('借据信息区块展示借据摘要并复用服务端还款计划', () => {
+    const panel = read(join(root, 'components/ProgressPanel.vue'));
+    const parsed = parse(panel, { filename: 'ProgressPanel.vue' });
+    expect(parsed.errors).toEqual([]);
+    expect(() => compileScript(parsed.descriptor, { id: 'progress-panel' })).not.toThrow();
+    if (parsed.descriptor.template) {
+      expect(compileTemplate({ source: parsed.descriptor.template.content, filename: 'ProgressPanel.vue', id: 'progress-panel' }).errors).toEqual([]);
+    }
+    for (const token of [
+      'progress.loanSummary', 'progress.billNo', 'progress.loanStatus', 'progress.loanPrincipal', 'progress.loanTerm',
+      'progress.annualRate', 'progress.catRate', 'progress.repayMethod', 'progress.disburseTime',
+      'progress.totalInterest', 'progress.totalTax', 'progress.totalAmount',
+      "codeLabel('installmentLoanStatus'", "codeLabel('installmentRepayMethod'",
+      'store.repaymentPlan?.principal', 'store.repaymentPlan?.loanTerm', 'store.repaymentPlan?.interestRate',
+      'store.repaymentPlan?.repayMethod', 'store.repaymentPlan?.disburseTime', 'store.repaymentPlan?.totalAmount',
+      'store.repaymentPlan?.schedules'
+    ]) expect(panel).toContain(token);
+    for (const locale of [installmentEs, installmentEn, installmentZh]) {
+      for (const key of ['loanSummary', 'loanStatus', 'loanPrincipal', 'loanTerm', 'annualRate', 'repayMethod', 'disburseTime', 'totalInterest', 'totalTax', 'totalAmount']) {
+        expect(locale.progress[key]).toBeTruthy();
+      }
+      for (const method of ['EQUAL_INSTALLMENT', 'EQUAL_PRINCIPAL', 'INTEREST_FIRST', 'DAILY']) {
+        expect(locale.labels.repayMethod[method]).toBeTruthy();
+      }
+      for (const status of ['EFFECTIVE', 'REPAYING', 'SETTLED', 'EARLY_SETTLED', 'OVERDUE', 'TERMINATED', 'NOT_DISBURSED', 'DISBURSING']) {
+        expect(locale.labels.loanStatus[status]).toBeTruthy();
+      }
+      for (const hint of ['credit', 'process', 'repayment', 'journey']) expect(locale.listHint[hint]).toBeTruthy();
+    }
+    const journey = read(join(root, 'views/journey.vue'));
+    expect(journey).toContain('<PaymentPanel />');
+    expect(journey).toContain('<ProgressPanel />');
+  });
+
   it('移动端与桌面使用可收缩网格、44px 目标和仅鼠标 hover', () => {
     const theme = read(fileURLToPath(new URL('../../styles/theme.scss', import.meta.url)));
     expect(theme).toContain('--shop-touch-min-height: 44px');

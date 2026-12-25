@@ -45,6 +45,9 @@
               <el-button v-if="order.status === 'DISBURSING'" class="shop-tap" type="primary" :loading="retryingOrderNo === order.orderNo" @click="retryLoan(order)">
                 {{ t('shop.purchase.retryLoan') }}
               </el-button>
+              <el-button v-if="canViewLoanRepayment(order)" class="shop-tap" type="primary" @click="openLoanRepayment(order)">
+                {{ t('shop.purchase.viewLoanRepayment') }}
+              </el-button>
             </template>
             <template v-else-if="state.credit[order.orderNo]">
               <el-alert :title="t('shop.purchase.creditStep')" :description="state.credit[order.orderNo].nextStep ? codeLabel('purchaseCreditNextStep', state.credit[order.orderNo].nextStep) : '-'" :closable="false" />
@@ -109,6 +112,7 @@ const formatDateTime = (value: string) => new Date(value).toLocaleString();
 const hasSuccess = (orderNo: string) => (state.collections[orderNo] || []).some(item => item.status === 'SUCCESS');
 const isPostDelivery = (order: PurchaseOrder) =>
   ['DISBURSING', 'LOAN_REJECTED', 'REPAYING', 'COMPLETED'].includes(order.status);
+const canViewLoanRepayment = (order: PurchaseOrder) => ['REPAYING', 'COMPLETED'].includes(order.status);
 
 async function load() {
   loading.value = true;
@@ -195,6 +199,10 @@ function openCredit(orderNo: string) {
 
 function openInstallments() {
   router.push({ name: 'ShopInstallments' });
+}
+
+function openLoanRepayment(order: PurchaseOrder) {
+  router.push({ name: 'ShopInstallmentEntry', params: { orderNo: order.orderNo } });
 }
 
 onMounted(load);
