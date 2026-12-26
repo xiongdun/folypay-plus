@@ -13,8 +13,11 @@ import com.folypay.credit.admin.domain.vo.CreditAdminReviewVo;
 import com.folypay.credit.admin.domain.vo.CreditCommandReceiptVo;
 import com.folypay.credit.admin.domain.vo.CreditLineAdminDetailVo;
 import com.folypay.credit.admin.service.CreditLineAdminService;
+import com.folypay.credit.service.CreditLimitAdjustService;
 import com.folypay.credit.admin.support.CreditAdminActor;
+import com.folypay.credit.domain.bo.CreditLimitAdjustBo;
 import com.folypay.credit.domain.bo.CreditLineBo;
+import com.folypay.credit.domain.vo.CreditLimitAdjustVo;
 import com.folypay.credit.domain.vo.CreditLineLogVo;
 import com.folypay.credit.domain.vo.CreditLineVo;
 import jakarta.validation.Valid;
@@ -39,6 +42,7 @@ import java.util.List;
 public class CreditLineAdminController extends BaseController {
 
     private final CreditLineAdminService lineAdminService;
+    private final CreditLimitAdjustService limitAdjustService;
 
     @SaCheckPermission("credit:grant:line:list")
     @GetMapping("/list")
@@ -72,6 +76,19 @@ public class CreditLineAdminController extends BaseController {
     public R<CreditAdminReviewVo> decideAdjustment(@PathVariable Long reviewId,
                                                    @Valid @RequestBody CreditReviewDecisionBo bo) {
         return R.ok(lineAdminService.decideAdjustment(reviewId, bo, CreditAdminActor.current()));
+    }
+
+    @SaCheckPermission("credit:grant:line:adjust:request")
+    @Log(title = "额度调整风险决策", businessType = BusinessType.UPDATE)
+    @PostMapping("/limit-adjust")
+    public R<CreditLimitAdjustVo> limitAdjust(@Valid @RequestBody CreditLimitAdjustBo bo) {
+        return R.ok(limitAdjustService.adjust(bo, CreditAdminActor.current()));
+    }
+
+    @SaCheckPermission("credit:grant:line:query")
+    @GetMapping("/limit-adjust/{requestId}")
+    public R<CreditLimitAdjustVo> limitAdjustResult(@PathVariable String requestId) {
+        return R.ok(limitAdjustService.query(requestId));
     }
 
     @SaCheckPermission("credit:grant:line:freeze")

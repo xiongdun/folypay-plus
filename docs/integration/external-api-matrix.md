@@ -180,6 +180,18 @@
 | EventBus 异常监控与外部上报 | `UNKNOWN` | `sulu-len/.../EventBusSubscriberBeanPostProcessor.java`、`NotificationService.java`、`MonitorService.java` | 目标优先复用日志、Prometheus 和 monitor；确有外部上报再配置 URL，不默认启用 |
 | 指标 cron 与动态任务注册 | `UNKNOWN` | `SirenJobConfig`、`JobScheduler`、`CronService`、`XxlJobConfig`；存在共用 cron 键和未启用实现的历史记录 | 后续任务迁移逐项核对真实开关、实例数、锁和时区；源码存在不等于任务启用 |
 
+### 信贷风控增强外部能力（默认关闭）
+
+以下能力在 `folypay-risk` / `folypay-credit` 中提供适配器框架、配置门禁与离线测试，默认全部关闭；真实供应商地址、凭证、沙箱和生产联通均未验证，因此不做 `ACTIVE` 判定。
+
+| 能力 / 操作 | 分类 | 旧调用/参考证据 | 目标配置与验证 / 后续 |
+|---|---|---|---|
+| 外部征信、名单、多头、设备指纹与行为数据查询 | `UNKNOWN` | 旧第三方风险数据与 `DataSourceGateway` 框架 | 归属 `folypay-risk` + `folypay-risk.yml`；前缀 `risk.external-data.providers.<provider>.*`，环境变量 `RISK_EXTERNAL_DATA_<PROVIDER>_*`；需 `RISK_EXTERNAL_DATA_ENABLED=true`；真实供应商未确认、未联通，未标 ACTIVE |
+| 机器学习模型评分服务（PMML/ML 网关） | `UNKNOWN` | `ModelExecutor` / `risk.model-service.*` | 归属 `folypay-risk` + `folypay-risk.yml`；`RISK_MODEL_SERVICE_*`；默认关闭，启用需 provider/HTTPS/token/超时；超时不采用默认分数；生产拒绝 Mock |
+| 设备指纹供应商采集 | `UNKNOWN` | 旧 Sulu Harvester 设备采集 | 归属 `folypay-credit` + `folypay-credit.yml`；前缀 `credit.device.*`；默认关闭，启用需 provider/哈希密钥/凭证；仅存哈希与脱敏摘要，未联通 |
+| 催收自动触达（SMS/WhatsApp/电话/机器人） | `UNKNOWN` | 资源服务短信与历史催收触达 | 归属 `folypay-credit` + `folypay-credit.yml`；前缀 `credit.collection.*`；默认关闭，受时段、时区、频次、退订与真实回执约束；外部渠道联通待验证 |
+| 催收委外服务与外部回执 | `UNKNOWN` | 历史委外流程 | 前缀 `credit.collection.outsourcing-enabled`；默认关闭，必须 `outsourcing-approved=true` 且填写批准引用；未确认外部委外目标，未标 ACTIVE |
+
 ### 目标项目现有调用与配置修正
 
 这些条目用于连接当前实现与后续迁移，不代表外部供应商已经联通。
@@ -227,6 +239,9 @@
 | mall/credit/risk 内部调用 | `RemoteCreditService`、`RemoteMallService`、`RemoteRiskService`，不配置外部 HTTP 地址 | `ExternalIntegrationBoundaryTest`、`RiskClientModeConfigurationTest`、`DubboRiskServiceImplTest` | 现有 Dubbo 追踪、Outbox 和 SnailJob 保持职责；生产 Mock 被拒绝 | 仅内部契约，不计为外部供应商联通证据 |
 | `folypay-mall` 的 `integration.foal` 包 | `mall.integration.foal.*` 与全部 `FOAL_*`；关联本节商品/门店/员工/订单/交付/OAuth/通知/事件/对账 | `FoalIntegrationPropertiesTest`、`FoalClientContractTest`、`FoalChannelServiceTest`、`FoalMasterDataSyncServiceTest`、`FoalInboundEventServiceTest`、`FoalOutboxServiceTest`、`FoalReconcileServiceTest`、H2 约束测试 | 请求事实、外部映射、事件、Outbox、对账差异和 SnailJob 恢复；配置组版本、操作、trace/request、attempt、耗时、结果、恢复类别可审计，报文字段加密且日志脱敏 | 仅离线实现与合成样本验证；默认关闭，沙箱/生产未验证、非 ACTIVE |
 | `folypay-credit` 的 `core.payment`/`service.impl.Payment*`/`RepaymentPostingService` | `credit.payment.*` 与 `CREDIT_PAYMENT_*`；关联 Cashier/首付/放款/还款/通知/对账条目 | `PaymentStateMachineTest`、`CashierPaymentContractTest`、`PaymentCoreIntegrationTest`、`MallCreditOfflineFaultIntegrationTest`、`LoanApplyServiceImplTest`、`RepayApplyServiceImplTest`、`MallNotifyServiceTest`、`MallNotifyDeliveryServiceTest` | 统一交易/技术尝试/通知/对账批次差异/双人恢复审计；金额/币种/归属门禁、终态不可倒退、加密事件、脱敏日志、只读监控与 SLA 队列/告警；SnailJob 查单与每日对账入口 | 仅离线实现与合成样本；provider/商户/真实凭证待确认，默认关闭，非 ACTIVE |
+
+| `folypay-risk` 增强适配层 | `risk.latency.*`、`risk.external-data.*`、`risk.model-service.*`、`risk.fraud.*`、`risk.blacklist.*`、`risk.postloan.*`、`risk.operations.*` 与对应 `RISK_*` | `ExternalVariableAdapterContractTest`、`ExternalBudgetCacheDedupeTest`、`RemoteModelServiceExecutorTest`、`DecisionSceneLatencyTest`、`RelationNetworkQueryServiceTest`、`RiskEnhancementConfigurationTest`、`RiskEnhancementSchemaTest` | 外部数据缺失/超时进入缺失语义，模型超时按批准降级，关系查询有界，Outbox/回放/预算可审计；脱敏日志且生产拒绝 Mock | 仅离线框架与合成数据验证；真实外部供应商未联通，默认关闭，非 ACTIVE |
+| `folypay-credit` 增强采集与催收 | `credit.device.*`、`credit.behavior.*`、`credit.collection.*`、`credit.risk-step-up.*`、`credit.loan.*` 与对应 `CREDIT_*` | `CreditEnhancementConfigurationTest`、`CreditEnhancementSchemaTest`、`CreditCollectionCaseServiceTest`、`CreditCollectionPromiseAndStructuredServiceTest`、`CreditCollectionPerformanceServiceTest`、`CreditProductRiskConfigServiceTest` | 设备/行为只存哈希与加密证据，催收触达校验授权/时段/频次与真实回执，加验失败不默认通过，放款前复检阻断失效/不一致 | 仅离线与合成数据验证；真实设备/触达供应商未联通，默认关闭，非 ACTIVE |
 
 FOAL 与支付 domain 已有上述离线调用方，但没有真实供应商联通证据。Kynect/YLJZ 的既有离线契约、WhatsApp、Harvester 协议及监控渠道仍按各自变更处理；不得创建空适配器，也不得在验收记录中写成“已联通”。
 

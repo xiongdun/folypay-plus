@@ -88,6 +88,16 @@ describe('门店选择与到店入口续接', () => {
     expect(source).toContain('parsePurchaseEntry(route.query.entry)');
   });
 
+  it('商品页立即购买复用销售流程入口且不回退旧直接下单', () => {
+    const source = read('../views/goods.vue');
+    expect(source).toContain('@click="handleBuy"');
+    expect(source).toContain("const handleBuy = () => startPurchase('BUY_IN_STORE')");
+    expect(source).not.toContain("name: 'ShopCheckout'");
+    expect(source).not.toContain('createOrder(');
+    expect(source).toContain("t('shop.purchase.startFailed')");
+    expect(source).not.toContain('router.push({ name: \'ShopCheckout\'');
+  });
+
   it('登录后保留合法到店入口参数', () => {
     const source = read('../views/login.vue');
     expect(source).toContain('parsePurchaseEntry(route.query.entry)');

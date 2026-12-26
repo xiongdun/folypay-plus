@@ -1,3 +1,5 @@
+import type { CreditCommand, CreditCommandReceiptVO } from '../common/types';
+
 export type CreditPaymentId = string | number;
 
 /** 与后端 PaymentOrderController / PaymentReconciliationController 的只读投影对齐。 */
@@ -39,6 +41,10 @@ export interface CreditPaymentOrderVO extends BaseEntity {
   failureMessage?: string;
   localPostingStatus?: string;
   postingError?: string;
+  manualReviewStatus?: string;
+  manualReviewedBy?: string;
+  manualReviewedTime?: string;
+  manualReviewReason?: string;
   recoveryCount?: number;
   nextRecoveryTime?: string;
   acceptedTime?: string;
@@ -186,3 +192,9 @@ export interface PaymentReconResolveCommand {
   requestId: string;
   note: string;
 }
+
+export interface PaymentManualReviewCommand extends CreditCommand {
+  reason: string;
+}
+
+export type PaymentManualReviewReceipt = CreditCommandReceiptVO;

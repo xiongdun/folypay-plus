@@ -7,7 +7,7 @@ import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.purchase.domain.MallOrderDelivery;
 import com.folypay.mall.purchase.domain.MallPurchaseProcess;
 import com.folypay.mall.purchase.domain.vo.DeliveryVo;
-import com.folypay.mall.purchase.domain.vo.PurchaseOrderVo;
+import com.folypay.mall.purchase.domain.vo.PurchaseOrderCustomerVo;
 import com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper;
 import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,17 +25,20 @@ public class AppPurchaseQueryService {
     private final MallPurchaseProcessMapper processMapper;
     private final MallOrderMapper orderMapper;
     private final MallOrderDeliveryMapper deliveryMapper;
+    private final com.folypay.mall.service.IMallOrderService orderService;
     private final JsonMapper jsonMapper;
 
-    public List<PurchaseOrderVo> orders(String processNo) {
+    public List<PurchaseOrderCustomerVo> orders(String processNo) {
         Long userId = currentUserId();
         MallPurchaseProcess process = processMapper.lambda()
             .eq(MallPurchaseProcess::getProcessNo, processNo).one();
         if (process == null || !userId.equals(process.getCustomerUserId())) {
             throw new ServiceException("流程不存在");
         }
-        return orderMapper.lambda().eq(MallOrder::getPurchaseProcessId, process.getProcessId())
-            .orderByDesc(MallOrder::getOrderId).list().stream().map(order -> toVo(order, processNo)).toList();
+        List<MallOrder> orders = orderMapper.lambda().eq(MallOrder::getPurchaseProcessId, process.getProcessId())
+            .orderByDesc(MallOrder::getOrderId).list();
+        orders.forEach(orderService::reconcileSettlement);
+        return orders.stream().map(order -> toVo(order, processNo)).toList();
     }
 
     public List<DeliveryVo> deliveries(String orderNo) {
@@ -48,8 +51,8 @@ public class AppPurchaseQueryService {
             .orderByDesc(MallOrderDelivery::getDeliveryId).list().stream().map(this::toVo).toList();
     }
 
-    private PurchaseOrderVo toVo(MallOrder order, String processNo) {
-        PurchaseOrderVo vo = new PurchaseOrderVo();
+    private PurchaseOrderCustomerVo toVo(MallOrder order, String processNo) {
+        PurchaseOrderCustomerVo vo = new PurchaseOrderCustomerVo();
         vo.setOrderId(order.getOrderId());
         vo.setOrderNo(order.getOrderNo());
         vo.setProcessNo(processNo);
@@ -64,6 +67,8 @@ public class AppPurchaseQueryService {
         vo.setInstallmentAmount(order.getInstallmentAmount());
         vo.setInstallmentTerm(order.getInstallmentTerm());
         vo.setCreditApplyNo(order.getCreditApplyNo());
+        vo.setLoanResultMessage(order.getLoanResultMessage());
+        vo.setPickupCode(order.getPickupCode());
         return vo;
     }
 

@@ -600,6 +600,7 @@ class DecisionEvidenceTransactionTest {
         assertAll(
             () -> assertEquals(1, countWhere("risk_review_action", "action_type = 'REQUEST_SUPPLEMENT'")),
             () -> assertEquals(1, countWhere("risk_review_action", "action_type = 'SUBMIT_SUPPLEMENT'")),
+            () -> assertEquals(1, countWhere("risk_outbox_event", "event_type = 'SUPPLEMENT_REQUEST'")),
             () -> assertEquals("PASS", result.getRiskResult()),
             () -> assertEquals(result.getDecisionId(), repeated.getDecisionId()),
             () -> assertEquals(machine.getDecisionId(),

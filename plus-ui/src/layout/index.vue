@@ -63,6 +63,8 @@ const settingRef = ref<InstanceType<typeof Settings>>();
 onMounted(async () => {
   try {
     await initMessageBox();
+  } catch {
+    // 消息盒子失败由首页/顶栏重试，不阻塞推送连接初始化
   } finally {
     initPush();
   }

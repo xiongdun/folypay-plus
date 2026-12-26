@@ -5,11 +5,14 @@ import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditOutboxEvent;
 import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.LoanApply;
+import com.folypay.credit.domain.LoanContract;
+import com.folypay.credit.domain.RepayApply;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -66,6 +69,27 @@ public class MallNotifyService {
         bo.setMessage(message);
         enqueueAndDispatch(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT,
             apply.getPartnerReqNo(), apply.getLoanRequestId() + ":" + result, bo);
+    }
+
+    /**
+     * 回写借据结清事实。只推进对应还款中订单，不从结清通知推导资金或核销结论。
+     */
+    public void notifyLoanSettled(LoanContract contract, RepayApply apply) {
+        if (contract == null || StringUtils.isBlank(contract.getBillNo())) {
+            return;
+        }
+        String orderNo = StringUtils.blankToDefault(contract.getPartnerReqNo(),
+            apply == null ? null : apply.getPartnerReqNo());
+        if (StringUtils.isBlank(orderNo)) {
+            return;
+        }
+        RemoteInstallmentLoanSettledBo bo = new RemoteInstallmentLoanSettledBo();
+        bo.setOrderNo(orderNo);
+        bo.setBillNo(contract.getBillNo());
+        bo.setSettledTime(contract.getSettleTime());
+        bo.setMessage("借据已结清");
+        enqueueAndDispatch(CreditOutboxEventServiceImpl.MALL_LOAN_SETTLED,
+            orderNo, contract.getBillNo() + ":SETTLED", bo);
     }
 
     /**

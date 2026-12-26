@@ -121,6 +121,18 @@
                             type="warning"
                             @click="openStatus(scope.row as RiskAlertVO)"
                             >升级/关闭</el-button
+                        ><el-button
+                            v-if="scope.row.alertStatus !== 'CLOSED'"
+                            v-hasPermi="['risk:alert:close', 'risk:alert:closure']"
+                            link
+                            type="success"
+                            @click="openClosure(scope.row as RiskAlertVO)"
+                            >闭环处理</el-button
+                        ><el-button
+                            v-hasPermi="['risk:alert:query']"
+                            link
+                            @click="openClosureDetail(scope.row as RiskAlertVO)"
+                            >闭环轨迹</el-button
                         ></template
                     ></el-table-column
                 >
@@ -317,22 +329,108 @@
                 ><el-button type="primary" @click="submitStatus">确认流转</el-button></template
             ></el-dialog
         >
+        <el-dialog v-model="closureVisible" title="告警确认、定位、处理、恢复复核与复盘" width="640px" append-to-body>
+            <el-alert
+                title="告警闭环必须按确认、定位、处理、恢复复核、复盘顺序执行，自动记录处理人与时间。"
+                type="info"
+                :closable="false"
+                class="mb-3"
+            />
+            <el-form :model="closureForm" label-width="110px">
+                <el-form-item label="闭环阶段">
+                    <el-select v-model="closureStage">
+                        <el-option label="确认（类别）" value="confirm" />
+                        <el-option label="定位（原因/版本）" value="locate" />
+                        <el-option label="处理（动作）" value="handle" />
+                        <el-option label="恢复复核" value="recover" />
+                        <el-option label="复盘结论" value="review" />
+                    </el-select>
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'confirm'" label="告警类别" required>
+                    <el-select v-model="closureForm.category">
+                        <el-option label="系统" value="SYSTEM" />
+                        <el-option label="业务" value="BUSINESS" />
+                        <el-option label="欺诈" value="FRAUD" />
+                        <el-option label="数据质量" value="DATA_QUALITY" />
+                    </el-select>
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'confirm'" label="确认备注">
+                    <el-input v-model="closureForm.note" />
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'locate'" label="定位原因" required>
+                    <el-input v-model="closureForm.reason" type="textarea" :rows="2" />
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'locate'" label="定位版本">
+                    <el-input v-model="closureForm.locatedVersion" placeholder="如 S1:2 / M1:3" />
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'handle'" label="处理动作" required>
+                    <el-input v-model="closureForm.action" type="textarea" :rows="2" />
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'recover'" label="是否恢复">
+                    <el-switch v-model="closureForm.recovered" />
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'recover'" label="复核结果" required>
+                    <el-input v-model="closureForm.result" type="textarea" :rows="2" />
+                </el-form-item>
+                <el-form-item v-if="closureStage === 'review'" label="复盘结论" required>
+                    <el-input v-model="closureForm.conclusion" type="textarea" :rows="3" />
+                </el-form-item>
+            </el-form>
+            <el-descriptions v-if="closureAlert" :column="2" border>
+                <el-descriptions-item label="当前状态">{{ closureAlert.alertStatus }}</el-descriptions-item>
+                <el-descriptions-item label="告警类别">{{ closureAlert.alertCategory || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="确认人/时间">{{ closureAlert.confirmedByName || "-" }} / {{ parseTime(closureAlert.confirmedTime) || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="定位人/版本">{{ closureAlert.locatedByName || "-" }} / {{ closureAlert.locatedVersion || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="处理人/时间">{{ closureAlert.handledByName || "-" }} / {{ parseTime(closureAlert.handledTime) || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="恢复复核人">{{ closureAlert.recoveredByName || "-" }} / {{ closureAlert.recoveredFlag || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="复盘人/结论" :span="2">{{ closureAlert.reviewedByName || "-" }} / {{ closureAlert.reviewConclusion || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="闭环审计轨迹" :span="2">
+                    <pre class="json-block">{{ closureAlert.closureHistory || "[]" }}</pre>
+                </el-descriptions-item>
+            </el-descriptions>
+            <template #footer>
+                <el-button @click="closureVisible = false">关闭</el-button>
+                <el-button type="primary" :loading="buttonLoading" @click="submitClosure">提交闭环动作</el-button>
+            </template>
+        </el-dialog>
+
+        <el-dialog v-model="closureDetailVisible" title="告警闭环审计轨迹" width="640px" append-to-body>
+            <template v-if="closureAlert">
+                <el-descriptions :column="2" border class="mb-3">
+                    <el-descriptions-item label="状态">{{ closureAlert.alertStatus }}</el-descriptions-item>
+                    <el-descriptions-item label="类别">{{ closureAlert.alertCategory || "-" }}</el-descriptions-item>
+                    <el-descriptions-item label="确认">{{ closureAlert.confirmedByName || "-" }} / {{ parseTime(closureAlert.confirmedTime) || "-" }}</el-descriptions-item>
+                    <el-descriptions-item label="定位">{{ closureAlert.locatedByName || "-" }} / {{ closureAlert.locatedReason || "-" }}</el-descriptions-item>
+                    <el-descriptions-item label="处理">{{ closureAlert.handledByName || "-" }} / {{ closureAlert.handledAction || "-" }}</el-descriptions-item>
+                    <el-descriptions-item label="恢复">{{ closureAlert.recoveredByName || "-" }} / {{ closureAlert.recoveredResult || "-" }}</el-descriptions-item>
+                    <el-descriptions-item label="复盘" :span="2">{{ closureAlert.reviewedByName || "-" }} / {{ closureAlert.reviewConclusion || "-" }}</el-descriptions-item>
+                </el-descriptions>
+                <pre class="json-block">{{ closureAlert.closureHistory || "[]" }}</pre>
+            </template>
+        </el-dialog>
     </div>
 </template>
 
 <script setup name="RiskAlert" lang="ts">
 import {
+    confirmAlert,
     createRiskAction,
     getAlert,
+    getAlertClosure,
+    handleAlert,
     listAlert,
     listAlertActions,
+    locateAlert,
     reconcileRiskAction,
+    recoverAlert,
     retryRiskAction,
+    reviewAlert,
     updateAlertStatus,
 } from "@/api/risk/alert";
 import type {
     RiskActionForm,
     RiskActionVO,
+    RiskAlertClosureForm,
     RiskAlertQuery,
     RiskAlertStatusForm,
     RiskAlertVO,
@@ -358,6 +456,20 @@ const actionList = ref<RiskActionVO[]>([]);
 const detailVisible = ref(false);
 const actionsLoading = ref(false);
 const actionVisible = ref(false);
+const closureVisible = ref(false);
+const closureDetailVisible = ref(false);
+const closureStage = ref<"confirm" | "locate" | "handle" | "recover" | "review">("confirm");
+const closureAlert = ref<RiskAlertVO>();
+const closureForm = ref<RiskAlertClosureForm>({
+    category: "SYSTEM",
+    reason: "",
+    locatedVersion: "",
+    action: "",
+    recovered: true,
+    result: "",
+    conclusion: "",
+    note: "",
+});
 const statusVisible = ref(false);
 const buttonLoading = ref(false);
 const actionForm = reactive<RiskActionForm>({
@@ -451,6 +563,52 @@ const submitStatus = async () => {
     modal.msgSuccess("预警状态已流转");
     statusVisible.value = false;
     await getList();
+};
+const openClosure = (row: RiskAlertVO) => {
+    closureAlert.value = row;
+    closureStage.value =
+        row.alertStatus === "OPEN" || !row.alertStatus
+            ? "confirm"
+            : row.locatedTime
+              ? row.handledTime
+                  ? row.recoveredTime
+                      ? "review"
+                      : "recover"
+                  : "handle"
+              : "locate";
+    closureVisible.value = true;
+};
+const openClosureDetail = async (row: RiskAlertVO) => {
+    const res = await getAlertClosure(row.alertId);
+    closureAlert.value = res.data;
+    closureDetailVisible.value = true;
+};
+const submitClosure = async () => {
+    if (!closureAlert.value) return;
+    const alertId = closureAlert.value.alertId;
+    const form = closureForm.value;
+    if (closureStage.value === "locate" && !form.reason?.trim()) return modal.msgError("定位原因不能为空");
+    if (closureStage.value === "handle" && !form.action?.trim()) return modal.msgError("处理动作不能为空");
+    if (closureStage.value === "recover" && !form.result?.trim()) return modal.msgError("恢复复核结果不能为空");
+    if (closureStage.value === "review" && !form.conclusion?.trim()) return modal.msgError("复盘结论不能为空");
+    buttonLoading.value = true;
+    try {
+        const res =
+            closureStage.value === "confirm"
+                ? await confirmAlert(alertId, form)
+                : closureStage.value === "locate"
+                  ? await locateAlert(alertId, form)
+                  : closureStage.value === "handle"
+                    ? await handleAlert(alertId, form)
+                    : closureStage.value === "recover"
+                      ? await recoverAlert(alertId, form)
+                      : await reviewAlert(alertId, form);
+        closureAlert.value = res.data;
+        modal.msgSuccess("告警闭环动作已记录");
+        await getList();
+    } finally {
+        buttonLoading.value = false;
+    }
 };
 const handleRetry = async (row: RiskActionVO) => {
     await modal.confirm(

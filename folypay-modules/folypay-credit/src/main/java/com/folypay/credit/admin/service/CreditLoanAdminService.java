@@ -94,8 +94,14 @@ public class CreditLoanAdminService {
                 .eq(RepayApply::getLoanContractId, contract.getLoanContractId())
                 .orderByDesc(RepayApply::getRepayApplyId).build()));
         }
+        Long loanContractId = contract == null ? null : contract.getLoanContractId();
         vo.setPaymentOrders(paymentOrderMapper.selectVoList(QueryBuilder.lambda(CreditPaymentOrder.class)
-            .eq(CreditPaymentOrder::getLoanApplyId, loanApplyId)
+            .and(wrapper -> {
+                wrapper.eq(CreditPaymentOrder::getLoanApplyId, loanApplyId);
+                if (loanContractId != null) {
+                    wrapper.or().eq(CreditPaymentOrder::getLoanContractId, loanContractId);
+                }
+            })
             .orderByDesc(CreditPaymentOrder::getPaymentOrderId).build()));
         List<CreditContract> creditContracts = creditContractMapper.selectList(Wrappers.<CreditContract>lambdaQuery()
             .eq(CreditContract::getContractId, apply.getCreditContractId())

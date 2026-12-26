@@ -94,6 +94,23 @@ class RiskRemoteContractSerializationTest {
         response.setVersions(versions);
         response.setDegradeCode("NO_DEGRADE");
         response.setTotalCostMs(128L);
+        response.setOriginalDecisionId(50000L);
+        RemoteRiskDisposition disposition = new RemoteRiskDisposition();
+        disposition.setCode("REDUCE_LIMIT");
+        disposition.setTarget("LOAN");
+        disposition.setPriority(20);
+        disposition.setReasonCode("HIGH_DEBT_RATIO");
+        disposition.setRequiredVerifications(List.of("FACE_MATCH"));
+        disposition.getParameters().put("limitRatio", new BigDecimal("0.5000"));
+        response.getDispositions().add(disposition);
+        RemoteRiskSuggestion suggestion = new RemoteRiskSuggestion();
+        suggestion.setAmount(new BigDecimal("25000.00"));
+        suggestion.setCurrency("MXN");
+        suggestion.setTerm(12);
+        suggestion.setRate(new BigDecimal("0.156000"));
+        suggestion.setDownPaymentRate(new BigDecimal("0.200000"));
+        suggestion.setEarliestDisburseTime(LocalDateTime.of(2026, 12, 16, 9, 0));
+        response.setSuggestion(suggestion);
         response.getExtensions().put("manualReview", false);
 
         String json = MAPPER.writeValueAsString(response);
@@ -106,6 +123,13 @@ class RiskRemoteContractSerializationTest {
         assertEquals(new BigDecimal("50000.00"), actual.getSuggestAmount());
         assertEquals(new BigDecimal("0.123456"), actual.getSuggestRate());
         assertEquals(versions, actual.getVersions());
+        assertEquals(50000L, actual.getOriginalDecisionId());
+        assertEquals(1, actual.getDispositions().size());
+        assertEquals("REDUCE_LIMIT", actual.getDispositions().getFirst().getCode());
+        assertEquals(List.of("FACE_MATCH"), actual.getDispositions().getFirst().getRequiredVerifications());
+        assertEquals(new BigDecimal("25000.00"), actual.getSuggestion().getAmount());
+        assertEquals(12, actual.getSuggestion().getTerm());
+        assertEquals(new BigDecimal("0.200000"), actual.getSuggestion().getDownPaymentRate());
         assertEquals(false, actual.getExtensions().get("manualReview"));
         assertEquals(new BigDecimal("50000.00"), MAPPER.readTree(json).get("suggestAmount").decimalValue());
     }
@@ -167,11 +191,18 @@ class RiskRemoteContractSerializationTest {
         assertTrue(request.getContextSnapshot().isEmpty());
         assertNotNull(request.getExtensions());
         assertTrue(request.getExtensions().isEmpty());
+        assertNull(request.getOriginalDecisionId());
+        assertNull(request.getDecisionDomain());
         assertFalse(response.getFinalFlag());
         assertNotNull(response.getReasonCodes());
         assertTrue(response.getReasonCodes().isEmpty());
         assertNotNull(response.getExtensions());
+        assertTrue(response.getExtensions().isEmpty());
         assertNull(response.getVersions());
+        assertNotNull(response.getDispositions());
+        assertTrue(response.getDispositions().isEmpty());
+        assertNull(response.getSuggestion());
+        assertNull(response.getOriginalDecisionId());
         assertNotNull(versions.getModelVersions());
         assertTrue(versions.getModelVersions().isEmpty());
         assertEquals("1.0", event.getSchemaVersion());

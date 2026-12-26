@@ -1,181 +1,209 @@
-<img src="https://foruda.gitee.com/images/1679673780944866919/d908a86f_1766278.png" width="56%" height="56%">
-<div style="height: 10px; clear: both;"></div>
+# FolyPay Plus
 
-- - -
-## 平台简介
+FolyPay Plus 是一套基于 Spring Cloud 的微服务业务平台，在通用后台管理能力之上，包含零售信贷、风控决策、商城与门店工作台、工作流等业务模块，配套 Vue 3 管理端 `plus-ui`。
 
-[![码云Gitee](https://gitee.com/dromara/FolyPay-Cloud-Plus/badge/star.svg?theme=blue)](https://gitee.com/dromara/FolyPay-Cloud-Plus)
-[![GitHub](https://img.shields.io/github/stars/dromara/FolyPay-Cloud-Plus?style=social&label=Github%20Stars)](https://github.com/dromara/FolyPay-Cloud-Plus)
-[![Star](https://gitcode.com/dromara/FolyPay-Cloud-Plus/star/badge.svg)](https://gitcode.com/dromara/FolyPay-Cloud-Plus)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://gitee.com/dromara/FolyPay-Cloud-Plus/blob/6.X/LICENSE)
-<br>
-[![FolyPay-Cloud-Plus](https://img.shields.io/badge/FolyPay_Cloud_Plus-6.1.0-success.svg)](https://gitee.com/dromara/FolyPay-Cloud-Plus)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-blue.svg)]()
-[![JDK-21](https://img.shields.io/badge/JDK-21-green.svg)]()
-[![JDK-25](https://img.shields.io/badge/JDK-25-green.svg)]()
+项目当前版本为 `6.1.0`，采用 Java 21、Spring Boot 4.1.2、Spring Cloud 2025.1.4、Dubbo 3.3.6、Nacos 3.x 与 Sa-Token；后端按业务域拆分服务，数据库按域分库，服务间通过 `folypay-api` 中的 Dubbo 契约协作。
 
-> Dromara folypay-plus `微服务通用权限管理系统` 重写 FolyPay-Cloud 全方位升级(不兼容原框架)
+## 业务能力
 
-> 项目代码、文档 均开源免费可商用 遵循开源协议在项目中保留开源协议文件即可<br>
-活到老写到老 为兴趣而开源 为学习而开源 为让大家真正可以学到技术而开源
+| 领域 | 主要能力 |
+| --- | --- |
+| 系统与权限 | 用户、部门、角色、菜单、岗位、字典、参数、通知公告、客户端、操作/登录日志、在线用户、缓存监控 |
+| 信贷 `credit` | 进件、信贷申请与版本化方案、客户、授信额度、合同、放款、还款计划与还款、催收、身份核验（KYC）、首付/放款/还款支付渠道与对账、回调处理 |
+| 风控 `risk` | 决策引擎、策略及版本发布、变量/变量集/血缘、模型与模型验证、名单、样本标注、实验、人工复核、风险预警、决策记录与监控 |
+| 商城 `mall` | 商品、分类、门店、员工、促销、横幅、C 端商城 `/app/**`、门店工作台 `/store/workbench/**`、线上线下成交流程、全款收款/退款、履约交付、分期导流、FOAL 渠道集成 |
+| 工作流 `workflow` | 基于 WarmFlow 的流程定义、分类、实例、任务、事件等待、SpEL 规则，结合 LiteFlow 编排 |
+| 资源 `resource` | 文件/OSS 配置与上传、短信、邮件、站内消息、统一消息推送（SSE/WebSocket）及门店证据文件 |
+| 平台支撑 | 认证授权（`auth`）、网关（`gateway`）、代码生成（`gen`）、任务调度（`job`）、AI 接入（`ai`）、监控与调度控制台（`visual`） |
 
-> 系统演示: [传送门](https://plus-doc.dromara.org/#/common/demo_system)
+## 技术栈
 
-> 官方前端项目地址: 基于 Vue + ElementPlus 版本前端项目 [gitee](https://gitee.com/JavaLionLi/plus-ui) - [github](https://github.com/CrazyLionCat/plus-ui) - [gitcode](https://gitcode.com/dromara/plus-ui)<br>
-> 官方前端项目地址: 基于 React + Ant Design 版本前端项目 [plus-ui-react](https://gitee.com/JavaLionLi/plus-ui/tree/6.X-React/)
-> 成员前端项目地址: 基于vben5 [folypay-plus-vben5](https://gitee.com/dapppp/folypay-plus-vben5)<br>
-> 成员前端项目地址: 基于soybean [folypay-plus-soybean](https://gitee.com/xlsea/folypay-plus-soybean)<br>
-> 成员项目地址: 删除多租户与工作流 [FolyPay-Vue-Plus-Single](https://gitee.com/ColorDreams/FolyPay-Vue-Plus-Single)<br>
+**后端**
 
-> 文档地址: [plus-doc](https://plus-doc.dromara.org) 国内加速: [plus-doc.top](https://plus-doc.top)
+- Java 21、Maven 多模块、Spring Boot 4.1.2、Spring Cloud 2025.1.4、Spring Cloud Alibaba 2025.1.0.0
+- Spring Cloud Gateway Server Web MVC + Jetty
+- Apache Dubbo 3.3.6、Nacos 3.3.0（注册/配置中心）、Seata 2.6.0
+- Sa-Token 1.46.0、MyBatis-Plus 3.5.18 + MyBatis-Plus-Join 1.5.9 + dynamic-datasource 4.6.0、HikariCP
+- Redisson 4.8.0、Spring Cache、Lock4j、Hutool、MapStruct-Plus、Jackson
+- WarmFlow 2.1.1、LiteFlow 2.16.3.1、SnailJob 2.0.2
+- SpringDoc 3.1.1、Apache Fesod（Excel）、AWS S3 SDK、SMS4J、Spring AI 2.0.2
+- 可选中间件：RocketMQ、RabbitMQ、Kafka、Elasticsearch 8.x、Logstash、SkyWalking、Prometheus/Grafana、ShardingSphere-Proxy
 
-## 赞助商
+**前端 `plus-ui`**
 
-MaxKey 业界领先单点登录产品 - https://gitee.com/dromara/MaxKey <br>
-CCFlow 驰聘低代码-流程-表单 - https://gitee.com/opencc/FolyPay-JFlow <br>
-数舵科技 软件定制开发APP小程序等 - https://www.shuduokeji.com/ <br>
-Mall4J 高质量Java商城系统 - https://www.mall4j.com/cn/?statId=11 <br>
-aizuda flowlong 工作流 - https://gitee.com/aizuda/flowlong <br>
-Ruoyi-Plus-Uniapp - https://folypay.plus <br>
-Topiam IAM/IDaaS身份管理平台 - https://www.topiam.cn/ <br>
-稳定低价的大模型中转站 - https://aicodelink.top/register?aff=pHeG <br>
+- Vue 3.5 + TypeScript 6 + Vite 8 + Element Plus 2.14 + Pinia 4 + Vue Router 5
+- ECharts 6、vxe-table、UnoCSS、vue-i18n、axios
+- Node `^22.12.0 || ^24.0.0 || >=26.0.0`、pnpm `>=10`（`packageManager` 为 `pnpm@10.34.5`）
+- 校验与测试：oxlint、oxfmt、vue-tsc、Vitest 5、Playwright 1.66（E2E 使用本机 Chrome）
 
-[如何成为赞助商 加群联系作者详谈 每日PV2500-3000 IP1700-2500](https://plus-doc.dromara.org/#/common/add_group)
+## 仓库结构
 
-# 本框架与FolyPay的功能差异
+```text
+folypay-plus/
+├── folypay-gateway/          网关，统一入口与鉴权白名单、路由转发
+├── folypay-auth/             认证授权中心（登录、注册、验证码、社交登录等）
+├── folypay-api/              Dubbo 服务契约（credit/mall/risk/system/workflow/resource）
+├── folypay-common/           公共基础能力（core/web/mybatis/redis/satoken/security/
+│                             sensitive/translation/encrypt/json/excel/oss/sms/mail/
+│                             dubbo/seata/nacos/bus/log/push/liteflow/mqtt/ai/mcp 等）
+├── folypay-modules/
+│   ├── folypay-system/       系统管理服务
+│   ├── folypay-resource/     资源、消息与文件服务
+│   ├── folypay-workflow/     工作流服务
+│   ├── folypay-credit/       信贷服务
+│   ├── folypay-risk/         风控服务
+│   ├── folypay-mall/         商城与门店服务
+│   ├── folypay-gen/          代码生成服务
+│   ├── folypay-job/          SnailJob 执行器与任务
+│   └── folypay-ai/           SnailAI 接入服务
+├── folypay-visual/           监控与调度控制台（monitor/snailjob-server/snailai-server）
+├── folypay-example/          示例服务（demo/test-mq）
+├── plus-ui/                  管理端前端（含角色自适应首页、信贷/风控/商城/工作流页面）
+├── docs/                     业务与外部集成文档
+├── script/                   SQL 重建脚本、Docker 编排、Nacos/Grafana 配置模板
+├── openspec/                 OpenSpec 变更与规格记录
+└── AGENTS.md                 仓库编码约定入口
+```
 
-| 功能          | 本框架                                                                                                               | FolyPay                                                                              |
-|-------------|-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| 前端项目        | 采用 Vue3 + TS + ElementPlus 重写                                                                                     | 基于Vue2/Vue3 + JS                                                                   | 
-| 后端项目结构      | 采用插件化 + 扩展包形式 结构解耦 易于扩展                                                                                           | 模块相互注入耦合严重难以扩展                                                                     | 
-| 后端代码风格      | 参考 Alibaba 规范与项目统一配置的代码格式化                                                                                        | 代码书写与常规结构不同阅读障碍大                                                                   |
-| 分布式注册中心     | 采用 Alibaba Nacos                                                                                                  | 采用 Alibaba Nacos                                                                   | 
-| 分布式配置中心     | 采用 Alibaba Nacos                                                                                                  | 采用 Alibaba Nacos                                                                   | 
-| 服务网关        | 采用 SpringCloud Gateway 框架扩展了多种功能<br/>例如:内网鉴权、请求体缓存、跨域配置、请求响应日志等                                                   | 采用 SpringCloud Gateway                                                             | 
-| 负载均衡        | 采用 SpringCloud Loadbalancer 扩展支持了开发团队路由 便于多团队开发调试                                                                 | 采用 SpringCloud Loadbalancer                                                        |
-| RPC远程调用     | 采用 全新 Apache Dubbo 3.X 历史悠远不用多说                                                                                   | 采用 feign 功能有限编写方式 网络波动大 不稳定                                                        | 
-| 分布式事务       | 采用 Apache Seata                                                                                                   | 采用 Apache Seata                                                                    |
-| Web容器       | 采用 Jetty 基于 Netty 的高性能容器                                                                                          | 采用 Tomcat                                                                          |
-| 权限认证        | 采用 Sa-Token、Jwt 静态使用功能齐全 低耦合 高扩展                                                                                  | Spring Security 配置繁琐扩展性极差                                                          |
-| 权限注解        | 采用 Sa-Token 支持注解 登录校验、角色校验、权限校验、二级认证校验、HttpBasic校验、忽略校验<br/>角色与权限校验支持多种条件 如 `AND` `OR` 或 `权限 OR 角色` 等复杂表达式        | 只支持是否存在匹配                                                                          |
-| 关系数据库支持     | 原生支持 MySQL、Oracle、PostgreSQL、SQLServer<br/>可同时使用异构切换(支持其他 mybatis-plus 支持的所有数据库 只需要增加jdbc依赖即可使用 达梦金仓等均有成功案例)      | 支持 Mysql、Oracle 不支持同时使用、不支持异构切换                                                    |
-| 缓存数据库       | 支持 Redis >= 6 支持大部分新功能特性 如 分布式限流、分布式队列                                                                            | Redis 简单 get set 支持                                                                |
-| Redis客户端    | 采用 Redisson Redis官方推荐 基于Netty的客户端工具<br/>支持Redis 90%以上的命令 底层优化规避很多不正确的用法 例如: keys被转换为scan<br/>支持单机、哨兵、单主集群、多主集群等模式 | Lettuce + RedisTemplate 支持模式少 工具使用繁琐<br/>连接池采用 common-pool Bug多经常性出问题              |
-| 缓存注解        | 采用 Spring-Cache 注解 对其扩展了实现支持了更多功能<br/>例如 过期时间 最大空闲时间 组最大长度等 只需一个注解即可完成数据自动缓存                                      | 需手动编写Redis代码逻辑                                                                     |
-| ORM框架       | 采用 Mybatis-Plus 基于对象几乎不用写SQL全java操作 功能强大插件众多<br/>例如多租户插件 分页插件 乐观锁插件等等                                             | 采用 Mybatis 基于XML需要手写SQL                                                            |
-| SQL监控       | 内置 MyBatis 完整 SQL 输出工具，可输出完整SQL、Mapper ID与执行时间监控                                                                  | log输出 需手动拼接sql与参数无法快速查看调试问题                                                        |
-| 数据分页        | 采用 Mybatis-Plus 分页插件<br/>框架对其进行了扩展 对象化分页对象 支持多种方式传参 支持前端多排序 复杂排序                                                  | 采用 PageHelper 仅支持单查询分页 参数只能从param传 只能单排序 功能扩展性差 体验不好                               |
-| 数据权限        | 采用 Mybatis-Plus 插件 自行分析拼接SQL 无感式过滤<br/>只需为Mapper设置好注解条件 支持多种自定义 不限于部门角色                                           | 采用 注解+aop 实现 基于部门角色 生成的sql兼容性差 不支持其他业务扩展<br/>生成sql后需手动拼接到具体业务sql上 对于多个Mapper查询不起作用 |
-| 数据脱敏        | 采用 注解 + jackson 序列化期间脱敏 支持不同模块不同的脱敏条件<br/>支持多种策略 如身份证、手机号、地址、邮箱、银行卡等 可自行扩展                                        | 无                                                                                  |
-| 数据加解密       | 采用 注解 + mybatis 拦截器 对存取数据期间自动加解密<br/>支持多种策略 如BASE64、AES、RSA、SM2、SM4等                                              | 无                                                                                  |
-| 数据翻译        | 采用 注解 + jackson 序列化期间动态修改数据 数据进行翻译<br/>支持多种模式: `映射翻译` `直接翻译` `其他扩展条件翻译` 接口化两步即可完成自定义扩展 内置多种翻译实现                   | 无                                                                                  |
-| 多数据源框架      | 采用 dynamic-datasource 支持市面大部分数据库<br/>通过yml配置即可动态管理异构不同种类的数据库 也可通过前端页面添加数据源<br/>支持spel表达式从请求头参数等条件切换数据源            | 基于 druid 手动编写代码配置数据源 配置繁琐 支持性差                                                     |
-| 多数据源事务      | 采用 dynamic-datasource 支持多数据源不同种类的数据库事务回滚                                                                          | 不支持                                                                                |
-| 数据库连接池      | 采用 HikariCP Spring官方内置连接池 配置简单 以性能与稳定性闻名天下                                                                        | 采用 druid bug众多 社区维护差 活跃度低 配置众多繁琐性能一般                                               |
-| 数据库主键       | 采用 雪花ID 基于时间戳的 有序增长 唯一ID 再也不用为分库分表 数据合并主键冲突重复而发愁                                                                  | 采用 数据库自增ID 支持数据量有限 不支持多数据源主键唯一                                                     |
-| WebSocket协议 | 基于 Spring 封装的 WebSocket 协议 扩展了Token鉴权与分布式会话同步 不再只是基于单机的废物                                                         | 无                                                                                  |
-| SSE推送       | 采用 Spring SSE 实现 扩展了Token鉴权与分布式会话同步                                                                               | 无                                                                                  |
-| 序列化         | 采用 Jackson Spring官方内置序列化 靠谱!!!                                                                                    | 采用 fastjson bugjson 远近闻名                                                           | 
-| 分布式幂等       | 参考美团GTIS防重系统简化实现(细节可看文档)                                                                                          | 手动编写注解基于aop实现                                                                      |
-| 分布式任务调度     | 采用 SnailJob 天生支持分布式 统一的管理中心 支持多种数据库 支持分片重试DAG任务流等                                                                 | 采用 Quartz 基于数据库锁性能差 集群需要做很多配置与改造                                                   | 
-| 分布式日志中心     | 采用 ELK 业界成熟解决方案 实时收集所有服务的运行日志 快速发现定位问题                                                                            | 无                                                                                  | 
-| 分布式搜索引擎     | 采用 ElasticSearch、Easy-Es 以 Mybatis-Plus 方式操作 ElasticSearch                                                        | 无                                                                                  | 
-| 分布式消息队列     | 采用 支持 Kafka、RocketMQ、RabbitMQ 各种 延迟消息 事务消息 流消息                                                                    | 无                                                                                  | 
-| 分布式消息总线     | 采用 SpringCloud Bus 实现事件总线 跨服务通知 支持 Kafka、RocketMQ、RabbitMQ                                                        | 无                                                                                  |
-| 分库分表功能      | 采用 Apache Sharding-Proxy 代理服务无入侵支持分库分表 只需编写分库分表规则即可                                                               | 无                                                                                  |
-| 文件存储        | 采用 Minio、RustFS 等分布式文件存储 天生支持多机、多硬盘、多分片、多副本存储<br/>支持权限管理 安全可靠 文件可加密存储                                             | 采用 本机文件存储 文件裸漏 易丢失泄漏 不支持集群有单点效应                                                    |
-| 云存储         | 采用 AWS S3 协议客户端 支持 七牛、阿里、腾讯 等一切支持S3协议的厂家                                                                          | 不支持                                                                                |
-| 短信          | 支持 阿里、腾讯 只需在yml配置好厂家密钥即可使用 接口化支持扩展其他厂家                                                                            | 不支持                                                                                |
-| 邮件          | 采用 mail-api 通用协议支持大部分邮件厂商                                                                                         | 不支持                                                                                |
-| 接口文档        | 采用 SpringDoc、javadoc 无注解零入侵基于java注释<br/>只需把注释写好 无需再写一大堆的文档注解了                                                     | 采用 Springfox 已停止维护 需要编写大量的注解来支持文档生成                                                | 
-| 校验框架        | 采用 Validation 支持注解与工具类校验 注解支持国际化                                                                                  | 仅支持注解 且注解不支持国际化                                                                    |
-| Excel框架     | 采用 Apache Fesod(原Alibaba EasyExcel) 基于插件化<br/>框架对其增加了很多功能 例如 自动合并相同内容 自动排列布局 字典翻译等                                | 基于 POI 手写实现 功能有限 复杂 扩展性差                                                           |
-| 工作流支持       | 采用 WarmFlow 支持各种复杂审批 转办 委派 加减签 会签 或签 票签 等功能                                                                       | 无                                                                                  |
-| 工具类框架       | 采用 Hutool、Lombok 上百种工具覆盖90%的使用需求 基于注解自动生成 get set 等简化框架大量代码                                                       | 手写工具稳定性差易出问题 工具数量有限 代码臃肿需自己手写 get set 等                                            | 
-| 服务监控框架      | 采用 SpringBoot-Admin 基于SpringBoot官方 actuator 探针机制<br/>实时监控服务状态 框架还为其扩展了在线日志查看监控                                    | 无                                                                                  | 
-| 全方位监控报警     | 采用 Prometheus、Grafana 多样化采集 多模板大屏展示 实时报警监控 提供详细的搭建文档                                                              | 无                                                                                  | 
-| 链路追踪        | 采用 Apache SkyWalking 还在为请求不知道去哪了 到哪出了问题而烦恼吗<br/>用了它即可实时查看请求经过的每一处每一个节点                                            | 无                                                                                  |
-| 代码生成器       | 只需设计好表结构 一键生成所有crud代码与页面<br/>降低80%的开发量 把精力都投入到业务设计上<br/>框架为其适配MP、SpringDoc规范化代码 同时支持动态多数据源代码生成                    | 代码生成原生结构 只支持单数据源生成                                                                 |
-| 部署方式        | 支持 Docker 编排 一键搭建所有环境 让开发人员从此不再为搭建环境而烦恼                                                                           | 原生jar部署 其他环境需手动下载安装 自行搭建                                                           | 
-| 项目路径修改      | 提供详细的修改方案文档 并为其做了一些改动 非常简单即可修改成自己想要的                                                                              | 需要做很多改造 文档说明有限                                                                     |
-| 国际化         | 基于请求头动态返回不同语种的文本内容 开发难度低 有对应的工具类 支持大部分注解内容国际化                                                                     | 只提供基础功能 其他需自行编写扩展                                                                  |
-| 代码单例测试      | 提供单例测试 使用方式编写方法与maven多环境单测插件                                                                                      | 只提供基础功能 其他需自行编写扩展                                                                  |
-| Demo案例      | 提供框架功能的实际使用案例 单独一个模块提供了很多很全                                                                                       | 无                                                                                  |
+## 服务与端口
 
-## 本框架与FolyPay的业务差异
+各服务端口来自 `application.yml`，开发/生产 profile 通过根 `pom.xml` 的资源过滤注入。
 
-| 业务     | 功能说明                                                                 | 本框架 | FolyPay            |
-|--------|----------------------------------------------------------------------|-----|------------------|
-| 客户端管理  | 系统内对接的所有客户端管理 如: pc端、小程序端等<br>支持动态授权登录方式 如: 短信登录、密码登录等 支持动态控制token时效 | 支持  | 无                |
-| 用户管理   | 用户的管理配置 如:新增用户、分配用户所属部门、角色、岗位等                                       | 支持  | 支持               |
-| 部门管理   | 配置系统组织机构（公司、部门、小组） 树结构展现支持数据权限                                       | 支持  | 支持               |
-| 岗位管理   | 配置系统用户所属担任职务                                                         | 支持  | 支持               |
-| 菜单管理   | 配置系统菜单、操作权限、按钮权限标识等                                                  | 支持  | 支持               |
-| 角色管理   | 角色菜单权限分配、设置角色按机构进行数据范围权限划分                                           | 支持  | 支持               |
-| 字典管理   | 对系统中经常使用的一些较为固定的数据进行维护                                               | 支持  | 支持               |
-| 参数管理   | 对系统动态配置常用参数                                                          | 支持  | 支持               |
-| 通知公告   | 系统通知公告信息发布维护                                                         | 支持  | 支持               |
-| 操作日志   | 系统正常操作日志记录和查询 系统异常信息日志记录和查询                                          | 支持  | 支持               |
-| 登录日志   | 系统登录日志记录查询包含登录异常                                                     | 支持  | 支持               |
-| 文件管理   | 系统文件展示、上传、下载、删除等管理                                                   | 支持  | 无                |
-| 文件配置管理 | 系统文件上传、下载所需要的配置信息动态添加、修改、删除等管理                                       | 支持  | 无                |
-| 在线用户管理 | 已登录系统的在线用户信息监控与强制踢出操作                                                | 支持  | 支持               |
-| 定时任务   | 运行报表、任务管理(添加、修改、删除)、日志管理、执行器管理等                                      | 支持  | 仅支持任务与日志管理       |
-| 代码生成   | 多数据源前后端代码的生成（java、html、xml、sql）支持CRUD下载                              | 支持  | 仅支持单数据源          |
-| 系统接口   | 根据业务代码自动生成相关的api接口文档                                                 | 支持  | 支持               |
-| 服务监控   | 监视集群系统CPU、内存、磁盘、堆栈、在线日志、Spring相关配置等                                  | 支持  | 仅支持单机CPU、内存、磁盘监控 |
-| 缓存监控   | 对系统的缓存信息查询，命令统计等。                                                    | 支持  | 支持               |
-| 使用案例   | 系统的一些功能案例                                                            | 支持  | 不支持              |
+| 服务 | 端口 | 网关路径 | 说明 |
+| --- | --- | --- | --- |
+| `folypay-gateway` | 9200 | - | 统一网关 |
+| `folypay-auth` | 9210 | `/auth/**` | 认证授权中心 |
+| `folypay-system` | 9220 | `/system/**`、`/monitor/**` | 系统管理、监控接口 |
+| `folypay-mall` | 9230 | `/mall/**` | 商城、门店工作台、由 `mall.integration.*` 控制的外部渠道 |
+| `folypay-credit` | 9240 | `/credit/**` | 信贷与支付 |
+| `folypay-risk` | 9250 | `/risk/**` | 风控决策与模型策略 |
+| `folypay-job` | 9260 | - | SnailJob 执行器 |
+| `folypay-resource` | 9272 | `/resource/**` | 文件、消息、短信、邮件 |
+| `folypay-workflow` | 9274 | `/workflow/**`、`/warm-flow/**`、`/warm-flow-ui/**` | 工作流 |
+| `folypay-gen` | 9276 | `/tool/**` | 代码生成 |
+| `folypay-ai` | 9278 | `/snail-ai/**` | AI 接入 |
+| `folypay-monitor` | 9280 | - | Spring Boot Admin 监控 |
+| `folypay-snailai-server` | 9282 | - | SnailAI 服务端 |
+| `folypay-snailjob-server` | 9284 | - | SnailJob 调度中心 |
+| `folypay-demo` / `folypay-test-mq` | 9401 / 9402 | `/demo/**`、`/test-mq/**` | 示例服务 |
+| `plus-ui`（Vite dev） | 9300 | - | 管理端前端，代理 `/dev-api` 到网关 |
 
-## 参考文档
+网关路由定义见 `script/config/nacos/folypay-gateway.yml`：除 `/warm-flow/**` 类路径外，其余业务前缀转发时均 `StripPrefix=1`。
 
-使用框架前请仔细阅读文档重点注意事项
-<br>
->[初始化项目 必看](https://plus-doc.dromara.org/#/folypay-cloud-plus/quickstart/init)
->>[https://plus-doc.dromara.org/#/folypay-cloud-plus/quickstart/init](https://plus-doc.dromara.org/#/folypay-cloud-plus/quickstart/init)
->
->[专栏与视频 入门必看](https://plus-doc.dromara.org/#/common/column)
->>[https://plus-doc.dromara.org/#/common/column](https://plus-doc.dromara.org/#/common/column)
->
->[部署项目 必看](https://plus-doc.dromara.org/#/folypay-cloud-plus/quickstart/deploy)
->>[https://plus-doc.dromara.org/#/folypay-cloud-plus/quickstart/deploy](https://plus-doc.dromara.org/#/folypay-cloud-plus/quickstart/deploy)
->
->[如何加群](https://plus-doc.dromara.org/#/common/add_group)
->>[https://plus-doc.dromara.org/#/common/add_group](https://plus-doc.dromara.org/#/common/add_group)
->
->[参考文档 Wiki](https://plus-doc.dromara.org)
->>[https://plus-doc.dromara.org](https://plus-doc.dromara.org)
+## 快速开始
 
+### 1. 环境准备
 
-## 软件架构图
+- JDK 21、Maven 3.9+（仓库也提供 `mvnw`）
+- Node 22/24/26、pnpm 10+
+- MySQL 8.4.9（或 PostgreSQL 13.6/14.2、Oracle 12c R2+）
+- Nacos 3.x、Redis 8.x
+- 可选：MinIO（文件存储）、Seata（分布式事务）、RocketMQ/RabbitMQ/Kafka、Elasticsearch/Logstash、SnailJob/SnailAI 控制台、监控组件
 
-![Plus部署架构图](https://foruda.gitee.com/images/1678980131147747524/5c2d5a5c_1766278.png "Plus部署架构图.png")
+仓库中的 `application.yml`、Nacos 配置模板和 `plus-ui/.env.*` 带有开发联调地址与示例凭证，启动前请替换为你的本地或独立环境参数，切勿把真实生产凭证提交到仓库。
 
-## 贡献代码
+### 2. 初始化数据库
 
-[参与贡献的方式 https://plus-doc.dromara.org/#/common/contribution](https://plus-doc.dromara.org/#/common/contribution)
+`script/sql/` 提供三套方言的**全量重建脚本**（会删除并重建其管理的表及数据，执行前请确认目标库并备份），每个方言四个库：
 
-## 捐献作者
+```sql
+-- MySQL 8.4 示例：先创建四个 utf8mb4 库
+CREATE DATABASE polypay_plus_system CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE DATABASE polypay_plus_credit CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE DATABASE polypay_plus_mall   CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE DATABASE polypay_plus_risk   CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+```
 
-作者为兼职做开源,平时还需要工作,如果帮到了您可以请作者吃个盒饭  
-<img src="https://foruda.gitee.com/images/1678975784848381069/d8661ed9_1766278.png" width="300px" height="450px" />
-<img src="https://foruda.gitee.com/images/1678975801230205215/6f96229d_1766278.png" width="300px" height="450px" />
+```bash
+# 在 script/sql/mysql/8.4/ 下按编号执行，01 system 必须最先
+mysql --default-character-set=utf8mb4 -h <host> -u <user> -p polypay_plus_system < 01_polypay_plus_system.sql
+mysql --default-character-set=utf8mb4 -h <host> -u <user> -p polypay_plus_credit < 02_polypay_plus_credit.sql
+mysql --default-character-set=utf8mb4 -h <host> -u <user> -p polypay_plus_mall   < 03_polypay_plus_mall.sql
+mysql --default-character-set=utf8mb4 -h <host> -u <user> -p polypay_plus_risk   < 04_polypay_plus_risk.sql
+```
 
-## 演示图例
+- PostgreSQL 与 Oracle 的执行方式、类型转换与数据口径见 [script/sql/README.md](script/sql/README.md)。
+- `script/sql/legacy/` 仅作历史追溯，**不要**作为初始化入口。
+- `script/sql/seed/` 提供可选的商品目录与分期产品种子数据。
 
-|                                                                                            |                                                                                            |
-|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| ![输入图片说明](https://foruda.gitee.com/images/1780299033689126697/868ef1ea_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299052163404649/8d94165d_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299074949590692/27f5bfb5_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299108816841231/619a7c57_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299089818500856/862ba805_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299173744267947/95cb0cd3_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299193694706123/28257dc1_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299147525013883/ebcd9dfe_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299220007761523/dc7e27c9_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299235966983519/35b047e1_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299250884681522/e5731314_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299267028602229/230d5428_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299293149732467/19abcf6c_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299311267192779/e665c668_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299327888096947/283a177f_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299348897579356/caac864e_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299376680669014/452585fb_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299843158459866/ceebbb63_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299432356918392/07abdf6a_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299465584172180/a2b2be12_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299491233431530/d88bfa35_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299513358913413/f2f90032_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299527419238776/549cb852_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299553918371792/43bd3bff_1766278.png "屏幕截图") |
-| ![输入图片说明](https://foruda.gitee.com/images/1780299586662735625/1107a3ee_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1780299613342135530/526d7859_1766278.png "屏幕截图") |
+### 3. 启动基础中间件
 
+`script/docker/docker-compose.yml` 汇总了 MySQL、Nacos、Redis、MinIO、Seata、消息队列、监控等中间件与 14 个后端服务的容器定义（卷挂载到 `/docker/...`，部分服务使用 `network_mode: host`，按所在环境调整）。开发时可按需启动基础设施，例如：
+
+```bash
+docker compose -f script/docker/docker-compose.yml up -d mysql nacos redis minio
+```
+
+### 4. 导入 Nacos 配置
+
+1. 在 Nacos 创建命名空间，或在各服务 `application.yml` 中改用你的命名空间 ID。
+2. 将 `script/config/nacos/` 下的配置导入 Nacos，Data ID 与文件名一致（`application-common.yml`、`datasource.yml` 及各 `folypay-*.yml`）；`seata-server.properties` 供 Seata 服务端使用。
+3. 修改 `datasource.yml` 中的四个数据源（`system`、`credit`、`mall`、`risk`）、`application-common.yml` 中的 Redis/Dubbo 等公共配置，以及各业务服务的集成配置前缀。外部集成配置键与环境变量约定见 [docs/integration/configuration.md](docs/integration/configuration.md)。
+4. Nacos 地址、用户名和密码在根 `pom.xml` 的 `dev`/`prod` profile 中通过 Maven 资源过滤注入（`nacos.server`、`nacos.username`、`nacos.password`）。
+
+### 5. 启动后端
+
+使用 IDE 时可直接运行 `.run/` 下已有的 Spring Boot 启动配置；命令行可先打包再启动：
+
+```bash
+# 打包（跳过测试）
+mvn -DskipTests package
+
+# 启动单个服务示例；按需启动 system/auth/resource/workflow/credit/risk/mall 等
+java -jar folypay-gateway/target/folypay-gateway.jar
+java -jar folypay-modules/folypay-credit/target/folypay-credit.jar
+```
+
+建议先启动基础服务与业务依赖服务（`system`、`auth`、`resource`、`workflow` 及相应的 `credit`/`risk`/`mall`），再启动 `gateway`。接口文档由 SpringDoc 提供，各服务运行后可访问对应 `/v3/api-docs`。
+
+### 6. 启动前端
+
+```bash
+cd plus-ui
+pnpm install
+pnpm dev
+```
+
+开发服务端口来自 `plus-ui/.env.development` 的 `VITE_APP_PORT`（默认 `9300`）。`vite.config.ts` 将 `/dev-api` 代理到网关；本地联调时请把代理 `target` 改为 `http://localhost:9200`。接口加密开关 `VITE_APP_ENCRYPT` 需与后端 `api-decrypt` 配置保持一致。
+
+## 构建与测试
+
+```bash
+# 后端全量测试；单独模块可加 -pl 与 -am
+mvn test
+mvn -pl folypay-modules/folypay-risk -am test -Dtest='com.folypay.risk.**.*Test' -Dsurefire.failIfNoSpecifiedTests=false
+
+# 前端类型检查、Lint、单元测试与构建
+cd plus-ui
+pnpm exec vue-tsc --noEmit
+pnpm lint
+pnpm vitest run src
+pnpm build:dev
+pnpm build:prod
+
+# 前端 Playwright E2E（默认使用本机 Chrome，自动拉起 Vite 5173）
+pnpm exec playwright test e2e/dashboard.spec.ts
+```
+
+## 部署
+
+- 一键打包并构建/推送/重建镜像：使用 `script/docker/release.sh`，默认构建 14 个后端服务镜像，具体参数、可选服务与 `.github/workflows/docker-publish.yml` 自动发布流程见 [script/docker/README.md](script/docker/README.md)。
+  ```bash
+  # 本地构建并重建指定服务容器
+  bash script/docker/release.sh --services folypay-credit,folypay-mall --up
+  ```
+- 容器编排参考 `script/docker/docker-compose.yml`；前端镜像定义在 `plus-ui/Dockerfile`，Nginx 配置在 `plus-ui/nginx.conf`。
+
+## 文档与开发约定
+
+- [script/sql/README.md](script/sql/README.md)：数据库重建脚本与三方言执行说明
+- [script/docker/README.md](script/docker/README.md)：镜像构建、推送与自动发布
+- [docs/integration/configuration.md](docs/integration/configuration.md)：外部集成配置、环境变量与回调节奏约束
+- [docs/mall-online-offline-purchase.md](docs/mall-online-offline-purchase.md)：商城线上线下成交流程设计
+- [plus-ui/README.md](plus-ui/README.md)：前端项目说明
+- [AGENTS.md](AGENTS.md) 与 `.codex/skills/folypay-plus-ai-coding/SKILL.md`：代码生成模板、分层约定、公共能力复用与自检要求
+- `openspec/`：需求变更提案、规格与任务记录；可用 `openspec validate <change> --strict` 校验
+
+## 许可证
+
+[MIT](LICENSE)

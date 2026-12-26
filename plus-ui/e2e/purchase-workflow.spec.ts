@@ -56,7 +56,7 @@ async function installShopApi(page: Page, stage = 'AT_STORE') {
     };
     else if (path === '/mall/app/purchase-process/P1/orders') data = [{
       orderId: 21, orderNo: 'O1', processNo: 'P1', customerUserId: 7, payType: 'FULL', status: 'UNPAID',
-      totalAmount: 12000, storeId: 301, employeeId: 55,
+      totalAmount: 12000, storeId: 301, employeeId: 55, pickupCode: 'PK-482913',
     }];
     else if (path === '/auth/code') data = { captchaEnabled: false };
     else if (path === '/auth/login') data = { access_token: 'e2e-login-token', tokenType: 'Bearer', expiresIn: 3600 };
@@ -88,6 +88,9 @@ test('H5 375px and desktop: keyboard confirmation, server result persists after 
   await page.goto('/shop/purchase/P1');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expectNoSeriousAccessibilityIssues(page);
+  await expect(page.getByText('PK-482913')).toBeVisible();
+  await expect(page.getByText('取货码')).toBeVisible();
+  await expect(page.getByText('门店已登记收款，请确认是否已付款')).toBeVisible();
   await expect(page.getByText('确认已收款')).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const button = page.getByRole('button', { name: '确认已收款' });
@@ -135,7 +138,7 @@ test('H5 visit pass generation uses one stable request and displays once', async
   const generate = page.getByRole('button', { name: /生成到店凭证|重新生成凭证/ });
   await expect(generate).toBeVisible();
   await generate.click();
-  await expect(page.getByText('482913')).toBeVisible();
+  await expect(page.getByText('482913', { exact: true })).toBeVisible();
   expect(api.passRequests).toHaveLength(1);
   expect(await page.evaluate(() => document.body.innerText.includes('482913'))).toBe(true);
   expect(browserLogs.join('\n')).not.toContain('482913');
@@ -264,6 +267,7 @@ test('Store workbench clears stale order context when verifying a different proc
   await storeSession(page);
   await page.addInitScript(() => {
     sessionStorage.setItem('store-purchase-resume', JSON.stringify({ processNo: 'P_OLD', verified: true, orderNo: 'MP-OLD' }));
+    sessionStorage.setItem('store-purchase-request-ids', JSON.stringify({ 'visit:P_OLD': 'old-visit', 'collect:MP-OLD': 'old-collect' }));
   });
   let verifiedNew = false;
   let orderCreated = false;
@@ -307,6 +311,8 @@ test('Store workbench clears stale order context when verifying a different proc
   await inputs.nth(0).fill('P_NEW');
   await expect(page.getByText('订单：MP-OLD')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '2. 发起订单' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/store\/purchase\?processNo=P_NEW$/);
+  expect(await page.evaluate(() => sessionStorage.getItem('store-purchase-request-ids'))).toBeNull();
   await inputs.nth(1).fill('654321');
   await page.getByRole('button', { name: '核验并开始接待' }).click();
 
@@ -318,4 +324,97 @@ test('Store workbench clears stale order context when verifying a different proc
   await page.getByRole('button', { name: '创建订单' }).click();
   await expect(page.getByText('订单：MP-NEW')).toBeVisible();
   await expect(page.getByRole('button', { name: '创建订单' })).toBeDisabled();
+});
+
+
+test('Store workbench restores verified state and active order from process query on a new session', async ({ page }) => {
+  await storeSession(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route('**/dev-api/mall/store/workbench/**', async route => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/dev-api\/mall\/store\/workbench/, '');
+    let data: unknown = {};
+    if (path === '/purchase-processes/P1/status') {
+      data = { processNo: 'P1', code: 'PROCESSING', label: '处理中', orderNo: 'MP-Q1' };
+    } else if (path === '/purchase-goods/options') {
+      data = [{ goodsId: 9001, nameZh: 'FolyPay Phone X', price: 12999, stockQuantity: 3 }];
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto('/store/purchase?processNo=P1');
+  await expect(page.getByRole('heading', { name: '2. 发起订单' })).toBeVisible();
+  await expect(page.getByText('订单：MP-Q1')).toBeVisible();
+  await expect(page.getByRole('button', { name: '创建订单' })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: '3. 全款线下收款登记' })).toBeVisible();
+});
+
+test('Store workbench flow order detail shows real progress and continue handling; legacy cash shows fallback', async ({ page }) => {
+  await storeSession(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const legacyCalls: string[] = [];
+  await page.route('**/dev-api/mall/store/workbench/**', async route => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/dev-api\/mall\/store\/workbench/, '');
+    let data: unknown = {};
+    if (path === '/orders/MP1') {
+      data = {
+        orderId: 21, orderNo: 'MP1', status: 'UNPAID', customerName: 'A*', customerPhone: '555****67',
+        storeId: 301, employeeId: 55, source: 'PURCHASE_FLOW', vin: '***', purchaseProcessId: 11,
+        processNo: 'PP1', payType: 'FULL', goodsNameZh: 'FolyPay Phone X', goodsNameEs: 'FolyPay Phone X',
+        goodsNameEn: 'FolyPay Phone X', goodsQuantity: 1, createTime: '2026-12-20T10:00:00Z'
+      };
+    } else if (path === '/orders/MP1/timeline') {
+      data = {
+        orderNo: 'MP1', currentStatus: 'UNPAID', currentStep: 'COLLECTION_PENDING', currentRank: 30,
+        entries: [
+          { code: 'VISITED', label: '已核验到店', rank: 10, reached: true, occurredAt: '2026-12-20T09:50:00Z' },
+          { code: 'CREATED', label: '已建单', rank: 20, reached: true, occurredAt: '2026-12-20T10:00:00Z' },
+          { code: 'COLLECTION_PENDING', label: '收款待客户确认', rank: 30, reached: true, occurredAt: '2026-12-20T10:05:00Z' }
+        ]
+      };
+    } else if (path === '/orders/MO1') {
+      data = {
+        orderId: 22, orderNo: 'MO1', status: 'UNPAID', customerName: 'B*', customerPhone: '555****88',
+        storeId: 301, employeeId: 55, source: 'CUSTOMER', vin: '***', purchaseProcessId: null,
+        processNo: null, payType: 'CASH_ON_PICKUP', goodsNameZh: '旧款手机', goodsNameEs: 'Teléfono antiguo',
+        goodsNameEn: 'Legacy phone', goodsQuantity: 1, createTime: '2026-12-19T10:00:00Z'
+      };
+    } else if (path === '/orders/MO1/timeline') {
+      data = {
+        orderNo: 'MO1', currentStatus: 'UNPAID', currentStep: 'PENDING_PAYMENT', currentRank: 10,
+        entries: [{ code: 'PENDING_PAYMENT', label: '待付款', rank: 10, reached: true, occurredAt: '2026-12-19T10:00:00Z' }]
+      };
+    } else if (path.includes('/evidence') || path.includes('/delivery')) {
+      legacyCalls.push(path);
+      data = {};
+    } else if (path === '/purchase-processes/PP1/status') {
+      data = { processNo: 'PP1', code: 'PROCESSING', label: '处理中', orderNo: 'MP1' };
+    } else if (path === '/purchase-goods/options') {
+      data = [{ goodsId: 9001, nameZh: 'FolyPay Phone X', price: 12999, stockQuantity: 3 }];
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+  });
+
+  await page.goto('/store/orders/MP1');
+  await expect(page.getByText('FolyPay Phone X').first()).toBeVisible();
+  await expect(page.getByText('PP1')).toBeVisible();
+  await expect(page.getByText('全款')).toBeVisible();
+  await expect(page.getByText('收款待客户确认').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '手机上传二维码' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '车辆证据' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '交付确认' })).toHaveCount(0);
+  expect(legacyCalls).toEqual([]);
+
+  await page.getByRole('button', { name: '继续办理' }).click();
+  await expect(page).toHaveURL(/\/store\/purchase\?processNo=PP1$/);
+  await expect(page.getByRole('heading', { name: '2. 发起订单' })).toBeVisible();
+  await expect(page.getByText('订单：MP1')).toBeVisible();
+
+  await page.goto('/store/orders/MO1');
+  await expect(page.getByText('旧版到店付款订单')).toBeVisible();
+  await expect(page.getByText(/请到后台/)).toBeVisible();
+  await expect(page.getByText('待付款').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '手机上传二维码' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '车辆证据' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '交付确认' })).toHaveCount(0);
+  expect(legacyCalls).toEqual([]);
 });

@@ -20,6 +20,9 @@ export const purchaseEs = {
       IDENTITY: 'Verificación de identidad', SUBMIT: 'Completa y envía la solicitud', RISK: 'Esperando evaluación de riesgo', CONFIRM: 'Confirma la oferta de crédito', SIGN: 'Firma el contrato',
       DOWNLOAD_CONTRACT: 'Descargar el contrato', DOWN_PAYMENT: 'Pagar el enganche', DELIVERY: 'Esperando entrega en sucursal', OFFER_UNAVAILABLE: 'Oferta no disponible', REJECTED: 'Rechazado', UNKNOWN: 'Resultado desconocido'
     },
+    loanStatus: {
+      DISBURSING: 'Esperando el resultado del desembolso', REPAYING: 'Desembolso completado, en pagos', COMPLETED: 'Desembolsado y liquidado', LOAN_REJECTED: 'Desembolso rechazado, excepción pendiente de revisión'
+    },
     exception: { DELIVERED_LOAN_REJECTED: 'Entregado pero uso de crédito rechazado', DUPLICATE_COLLECTION_SUCCESS: 'Se detectó un cobro exitoso duplicado' },
     riskResult: { PASS: 'Aprobado', REJECT: 'Rechazado', MANUAL: 'Revisión manual', SUPPLEMENT: 'Documentos adicionales', PROCESSING: 'En evaluación', TECHNICAL_FAILURE: 'Error técnico en la evaluación' },
     versionStatus: { DRAFT: 'Borrador', FROZEN: 'Congelada', OFFERED: 'Oferta disponible', CONFIRMED: 'Oferta confirmada', SIGNED: 'Firmada', REJECTED: 'Rechazada', BLOCKED: 'Bloqueada', SUPERSEDED: 'Reemplazada' }
@@ -131,12 +134,25 @@ export const purchaseEs = {
   order: 'Pedido', full: 'Pago completo', installment: 'Pago a plazos', status: 'Estado',
   offline: 'En sucursal', online: 'En línea', confirmReceipt: 'Confirmar cobro', reject: 'Rechazar',
   refreshStatus: 'Actualizar estado', payOnline: 'Pagar en línea',
-  creditStep: 'Siguiente paso de financiamiento', confirmOffer: 'Confirmar oferta', fillProfile: 'Completar solicitud',
+  creditStep: 'Siguiente paso de financiamiento', loanStep: 'Progreso del desembolso', confirmOffer: 'Confirmar oferta', fillProfile: 'Completar solicitud',
   payDownPayment: 'Pagar enganche', delivery: 'Entrega', confirmDelivery: 'Confirmar recepción',
   refund: 'Reembolso', confirmRefund: 'Confirmar reembolso', refresh: 'Actualizar',
   loadFailed: 'No se pudo cargar el proceso', operationFailed: 'No se pudo completar la acción',
+  retryLoan: 'Reintentar desembolso', loanRetrySubmitted: 'Desembolso reintentado; actualiza en unos momentos',
+  viewLoanRepayment: 'Ver pagaré y plan de pagos',
   followProvider: 'Continúa en la página de pago y actualiza aquí el estado.',
   selectStore: 'Primero elige una sucursal', appointment: 'Visitar sucursal', buyInStore: 'Comprar en sucursal',
+  startFailed: 'No se pudo iniciar el proceso de compra. Inténtalo de nuevo más tarde.',
+  orderPickupCode: 'Código de recogida', orderPickupCodeHint: 'Muestra este código al personal de la sucursal al recoger tu pedido.',
+  customerNextStep: {
+    title: 'Siguiente paso',
+    WAIT_STAFF_COLLECTION: 'Esperando a que la sucursal registre el cobro o elige pago en línea',
+    CONFIRM_COLLECTION: 'La sucursal registró un cobro. Confirma si ya pagaste',
+    WAIT_STAFF_DELIVERY: 'Cobro confirmado. Esperando a que la sucursal registre la entrega',
+    CONFIRM_DELIVERY: 'La sucursal registró la entrega. Confirma que recibiste el producto',
+    COMPLETED: 'El pedido y el proceso están completados',
+    CANCELLED: 'El pedido fue cancelado'
+  },
   creditNextHint: 'Completa la verificación, solicitud, firma o enganche según el siguiente paso. El personal no puede hacerlo por ti.',
   stage: { INTENT: 'Por visitar', AT_STORE: 'En sucursal', IN_TRADE: 'En proceso', EXCEPTION: 'Requiere revisión' }
 };
@@ -162,6 +178,9 @@ export const purchaseEn = {
     creditNextStep: {
       IDENTITY: 'Identity verification', SUBMIT: 'Complete and submit the application', RISK: 'Awaiting risk assessment', CONFIRM: 'Confirm credit offer', SIGN: 'Sign the contract',
       DOWNLOAD_CONTRACT: 'Download the contract', DOWN_PAYMENT: 'Pay the down payment', DELIVERY: 'Waiting for store delivery', OFFER_UNAVAILABLE: 'Offer unavailable', REJECTED: 'Rejected', UNKNOWN: 'Result unknown'
+    },
+    loanStatus: {
+      DISBURSING: 'Waiting for the disbursement result', REPAYING: 'Disbursed, in repayment', COMPLETED: 'Disbursed and fully repaid', LOAN_REJECTED: 'Disbursement rejected, exception requires review'
     },
     exception: { DELIVERED_LOAN_REJECTED: 'Delivered but credit utilization rejected', DUPLICATE_COLLECTION_SUCCESS: 'Duplicate successful collection detected' },
     riskResult: { PASS: 'Approved', REJECT: 'Rejected', MANUAL: 'Manual review', SUPPLEMENT: 'More documents required', PROCESSING: 'Assessing', TECHNICAL_FAILURE: 'Assessment technical failure' },
@@ -274,12 +293,25 @@ export const purchaseEn = {
   order: 'Order', full: 'Full payment', installment: 'Installments', status: 'Status',
   offline: 'In store', online: 'Online', confirmReceipt: 'Confirm receipt of payment', reject: 'Reject',
   refreshStatus: 'Refresh status', payOnline: 'Pay online',
-  creditStep: 'Next financing step', confirmOffer: 'Confirm offer', fillProfile: 'Complete application',
+  creditStep: 'Next financing step', loanStep: 'Disbursement progress', confirmOffer: 'Confirm offer', fillProfile: 'Complete application',
   payDownPayment: 'Pay down payment', delivery: 'Delivery', confirmDelivery: 'Confirm receipt',
   refund: 'Refund', confirmRefund: 'Confirm refund', refresh: 'Refresh',
   loadFailed: 'Could not load this process', operationFailed: 'Could not complete this action',
+  retryLoan: 'Retry disbursement', loanRetrySubmitted: 'Disbursement retried; refresh in a moment',
+  viewLoanRepayment: 'View loan and repayment plan',
   followProvider: 'Continue on the payment page and refresh the status here.',
   selectStore: 'Choose a store first', appointment: 'Visit a store', buyInStore: 'Buy in store',
+  startFailed: 'Could not start the purchase flow. Please try again later.',
+  orderPickupCode: 'Pickup code', orderPickupCodeHint: 'Show this pickup code to store staff when collecting your order.',
+  customerNextStep: {
+    title: 'Next step',
+    WAIT_STAFF_COLLECTION: 'Waiting for the store to register payment, or choose online payment',
+    CONFIRM_COLLECTION: 'The store registered a payment. Please confirm whether you have paid',
+    WAIT_STAFF_DELIVERY: 'Payment confirmed. Waiting for the store to register delivery',
+    CONFIRM_DELIVERY: 'The store registered delivery. Please confirm that you received the goods',
+    COMPLETED: 'The order and process are complete',
+    CANCELLED: 'The order was cancelled'
+  },
   creditNextHint: 'Complete identity verification, application, signing or down payment as indicated. Store staff cannot do these for you.',
   stage: { INTENT: 'Planned visit', AT_STORE: 'At store', IN_TRADE: 'In progress', EXCEPTION: 'Needs review' }
 };
@@ -305,6 +337,9 @@ export const purchaseZh = {
     creditNextStep: {
       IDENTITY: '身份验证', SUBMIT: '填写并提交资料', RISK: '等待风险评估', CONFIRM: '确认授信方案', SIGN: '签署合同',
       DOWNLOAD_CONTRACT: '下载合同', DOWN_PAYMENT: '支付首付', DELIVERY: '等待门店交付', OFFER_UNAVAILABLE: '方案不可用', REJECTED: '已拒绝', UNKNOWN: '结果未知'
+    },
+    loanStatus: {
+      DISBURSING: '等待放款结果', REPAYING: '放款成功，进入还款中', COMPLETED: '已放款并结清', LOAN_REJECTED: '放款被拒，异常待处理'
     },
     exception: { DELIVERED_LOAN_REJECTED: '已交付但用信被拒', DUPLICATE_COLLECTION_SUCCESS: '检测到重复成功收款' },
     riskResult: { PASS: '评估通过', REJECT: '评估拒绝', MANUAL: '人工复审', SUPPLEMENT: '需要补充资料', PROCESSING: '评估中', TECHNICAL_FAILURE: '评估异常' },
@@ -417,12 +452,25 @@ export const purchaseZh = {
   order: '订单', full: '全款', installment: '分期', status: '状态',
   offline: '线下', online: '线上', confirmReceipt: '确认已收款', reject: '拒绝',
   refreshStatus: '刷新状态', payOnline: '线上支付',
-  creditStep: '下一步授信操作', confirmOffer: '确认核准方案', fillProfile: '填写授信资料',
+  creditStep: '下一步授信操作', loanStep: '放款进度', confirmOffer: '确认核准方案', fillProfile: '填写授信资料',
   payDownPayment: '支付首付', delivery: '交付', confirmDelivery: '确认收到商品',
   refund: '退款', confirmRefund: '确认收到退款', refresh: '刷新',
   loadFailed: '流程加载失败', operationFailed: '操作失败',
+  retryLoan: '重新发起放款', loanRetrySubmitted: '已重新发起放款，请稍后刷新查看结果',
+  viewLoanRepayment: '查看借据与还款计划',
   followProvider: '请在支付页面继续支付，返回后刷新状态。',
   selectStore: '请先选择门店', appointment: '预约到店', buyInStore: '到店购买',
+  startFailed: '暂未开放或发起失败，请稍后重试',
+  orderPickupCode: '取货码', orderPickupCodeHint: '到店交付时请向员工出示取货码。',
+  customerNextStep: {
+    title: '下一步',
+    WAIT_STAFF_COLLECTION: '等待门店登记收款，或选择线上支付',
+    CONFIRM_COLLECTION: '门店已登记收款，请确认是否已付款',
+    WAIT_STAFF_DELIVERY: '已收款，等待门店登记交付',
+    CONFIRM_DELIVERY: '门店已登记交付，请确认收到商品',
+    COMPLETED: '订单与流程已完成',
+    CANCELLED: '订单已取消'
+  },
   creditNextHint: '请按下一步完成客户本人身份验证、资料提交、合同签署或首付，员工不能代做。',
   stage: { INTENT: '意向中', AT_STORE: '已到店', IN_TRADE: '成交处理中', EXCEPTION: '异常待处理' }
 };

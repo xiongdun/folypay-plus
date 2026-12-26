@@ -18,9 +18,14 @@ import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
+import com.folypay.credit.notify.MallNotifyService;
+import com.folypay.credit.service.CreditCollectionPromiseService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditOutboxEventService;
+import com.folypay.risk.api.domain.RemoteRiskEventBo;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
@@ -36,6 +41,7 @@ import java.util.Objects;
 /**
  * 还款核销统一事务：手动核销与支付最终成功复用同一顺序冲销、额度恢复、结清和风险事件实现。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RepaymentPostingService {
@@ -47,6 +53,10 @@ public class RepaymentPostingService {
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
     private final ICreditOutboxEventService outboxEventService;
+    private final MallNotifyService mallNotifyService;
+
+    @Autowired(required = false)
+    private CreditCollectionPromiseService collectionPromiseService;
 
     /**
      * 渠道最终成功后先独立持久化“已扣款、待核销”事实；核销事务失败不回滚该事实，也不重复扣款。
@@ -80,7 +90,7 @@ public class RepaymentPostingService {
 
     @Transactional(rollbackFor = Exception.class)
     public void verify(Long repayApplyId, CreditPaymentOrder paymentOrder) {
-        RepayApply apply = applyMapper.selectById(repayApplyId);
+        RepayApply apply = applyMapper.selectByIdForUpdate(repayApplyId);
         if (apply == null) {
             throw new ServiceException("还款申请不存在");
         }
@@ -103,6 +113,7 @@ public class RepaymentPostingService {
             .lambda(RepaySchedule.class)
             .eq(RepaySchedule::getLoanContractId, apply.getLoanContractId())
             .in(RepaySchedule::getBizStatus, Arrays.asList("NOT_DUE", "DUE", "PARTIAL", "OVERDUE"))
+            .eq(apply.getPeriodNo() != null, RepaySchedule::getPeriod, apply.getPeriodNo())
             .orderByAsc(RepaySchedule::getPeriod)
             .build());
         LoanContract contract = loanContractMapper.selectById(apply.getLoanContractId());
@@ -122,6 +133,9 @@ public class RepaymentPostingService {
         flowChainExecutor.execute(CreditFlowChainExecutor.REPAY_CHAIN, flowContext);
         if (!(flowContext.getResult() instanceof WriteOffResult result)) {
             throw new ServiceException("还款链未生成有效核销结果");
+        }
+        if (apply.getRepayAmount() == null || result.total().compareTo(apply.getRepayAmount()) != 0) {
+            throw new ServiceException("待核销还款计划不足以完整核销本次还款金额");
         }
         schedules.forEach(schedule -> {
             scheduleMapper.updateById(schedule);
@@ -157,7 +171,14 @@ public class RepaymentPostingService {
                 null, null, null, record.getBizStatus(), "REPAY_WRITE_OFF", "system", null,
                 apply.getPaymentTransNo());
         }
-        if (Boolean.TRUE.equals(flowContext.getVariables().get("settled")) && contract != null) {
+        boolean settled = Boolean.TRUE.equals(flowContext.getVariables().get("settled")) && contract != null;
+        if (settled) {
+            Long unpaid = scheduleMapper.selectCount(Wrappers.<RepaySchedule>lambdaQuery()
+                .eq(RepaySchedule::getLoanContractId, contract.getLoanContractId())
+                .in(RepaySchedule::getBizStatus, "NOT_DUE", "DUE", "PARTIAL", "OVERDUE"));
+            settled = unpaid == null || unpaid == 0;
+        }
+        if (settled) {
             String contractFrom = contract.getBizStatus();
             contract.setBizStatus(LoanContractStatusEnum.SETTLED.getCode());
             contract.setSettleTime(LocalDateTime.now());
@@ -165,6 +186,7 @@ public class RepaymentPostingService {
             bizStatusLogService.recordTransition("LOAN_CONTRACT", contract.getLoanContractId(), contract.getBillNo(),
                 contract.getProcessStatus(), contract.getProcessStatus(), contractFrom, contract.getBizStatus(),
                 "LOAN_SETTLED", "system", null, apply.getPaymentTransNo());
+            mallNotifyService.notifyLoanSettled(contract, apply);
         }
         String fromProcess = apply.getProcessStatus();
         String fromBiz = apply.getBizStatus();
@@ -174,8 +196,17 @@ public class RepaymentPostingService {
         bizStatusLogService.recordTransition("REPAY", apply.getRepayApplyId(), apply.getApplyNo(),
             fromProcess, apply.getProcessStatus(), fromBiz, apply.getBizStatus(),
             "REPAY_VERIFY_SUCCESS", "system", null, apply.getPaymentTransNo());
-        outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.repaymentVerified(
-            apply, contract, schedules, result, paymentOrder));
+        RemoteRiskEventBo repaymentEvent = CreditRiskEventFactory.repaymentVerified(
+            apply, contract, schedules, result, paymentOrder);
+        outboxEventService.enqueuePostloanEvent(repaymentEvent);
+        if (collectionPromiseService != null) {
+            try {
+                collectionPromiseService.applyRepaymentVerified(repaymentEvent);
+            } catch (RuntimeException exception) {
+                log.warn("credit collection promise repayment matching skipped, repayApplyId={}",
+                    apply == null ? null : apply.getRepayApplyId());
+            }
+        }
         if (contract != null && LoanContractStatusEnum.SETTLED.getCode().equals(contract.getBizStatus())) {
             outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.settled(contract, paymentOrder));
         }

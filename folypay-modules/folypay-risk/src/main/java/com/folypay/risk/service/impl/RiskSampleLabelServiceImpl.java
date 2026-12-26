@@ -35,7 +35,7 @@ import java.util.Set;
 public class RiskSampleLabelServiceImpl extends ServiceImpl<RiskSampleLabelMapper, RiskSampleLabel>
     implements IRiskSampleLabelService {
 
-    private static final Set<String> REAL_LABEL_TYPES = Set.of("GOOD", "BAD", "INDETERMINATE");
+    private static final Set<String> REAL_LABEL_TYPES = Set.of("GOOD", "BAD", "INDETERMINATE", "FRAUD");
     private final RiskSampleLabelMapper sampleLabelMapper;
     private final RiskSampleMapper sampleMapper;
     private final RiskYDefMapper yDefMapper;
@@ -97,12 +97,13 @@ public class RiskSampleLabelServiceImpl extends ServiceImpl<RiskSampleLabelMappe
             throw new ServiceException("样本标签必须绑定已发布或历史已退役的Y定义");
         }
         boolean rejected = "Y".equals(sample.getRejectFlag());
-        if (rejected && (!"REJECT_INFERENCE".equals(bo.getLabelType())
+        boolean fraud = "FRAUD".equals(bo.getLabelType());
+        if (rejected && !fraud && (!"REJECT_INFERENCE".equals(bo.getLabelType())
             || StringUtils.isBlank(sample.getRejectInferenceMethod()))) {
             throw new ServiceException("拒绝样本不得擅自标记GOOD/BAD；拒绝推断必须登记独立口径和权重");
         }
         if (!rejected && !REAL_LABEL_TYPES.contains(bo.getLabelType())) {
-            throw new ServiceException("真实表现样本标签只能为GOOD、BAD或INDETERMINATE");
+            throw new ServiceException("真实表现样本标签只能为GOOD、BAD、FRAUD或INDETERMINATE");
         }
         int nextVersion = labels(sample.getSampleId()).stream()
             .filter(label -> label.getYDefId().equals(yDef.getYDefId()))
@@ -111,10 +112,15 @@ public class RiskSampleLabelServiceImpl extends ServiceImpl<RiskSampleLabelMappe
         label.setLabelType(bo.getLabelType());
         label.setLabelValue(bo.getLabelValue());
         label.setNumericValue(bo.getNumericValue());
-        label.setLabelStatus("IMMATURE");
+        label.setLabelStatus(fraud ? "MATURE" : "IMMATURE");
         label.setSourceEventId(bo.getSourceEventId());
-        label.setRejectInferenceFlag(rejected ? "Y" : "N");
+        label.setRejectInferenceFlag(rejected && !fraud ? "Y" : "N");
         label.setRemark(bo.getRemark());
+        if (fraud) {
+            label.setNumericValue(java.math.BigDecimal.ONE);
+            label.setMatureTime(LocalDateTime.now());
+            label.setMaturityCheckTime(LocalDateTime.now());
+        }
         if (sampleLabelMapper.insert(label) <= 0) {
             throw new ServiceException("样本标签新版本保存失败");
         }

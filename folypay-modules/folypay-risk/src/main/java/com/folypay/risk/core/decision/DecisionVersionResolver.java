@@ -2,6 +2,7 @@ package com.folypay.risk.core.decision;
 
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.risk.core.strategy.StrategyArtifactDegradeException;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
 import com.folypay.risk.core.strategy.StrategyRouteContext;
 import com.folypay.risk.domain.RiskDecision;
@@ -40,7 +41,26 @@ public class DecisionVersionResolver {
         }
         StrategyRouteContext route = new StrategyRouteContext(decision.getSceneCode(), decision.getProductId(),
             decision.getChannel(), decision.getCustomerGroup(), stableRouteKey(decision), decision.getDecisionTime());
-        StrategyExecutionSession session = strategyReleaseService.beginDecision(strategy.getStrategyId(), route);
+        StrategyExecutionSession session;
+        try {
+            session = strategyReleaseService.beginDecision(strategy.getStrategyId(), route);
+        } catch (StrategyArtifactDegradeException exception) {
+            RiskStrategyVersion degradedVersion = strategyVersionMapper.selectById(exception.strategyVersionId());
+            if (degradedVersion == null) {
+                throw new ServiceException("策略制品降级缺少固定版本记录: " + exception.strategyVersionId(), exception);
+            }
+            String degradedOfflineVersion = text(context.getRequest().getContextSnapshot().get("offlineDataVersion"));
+            if (degradedOfflineVersion == null) {
+                throw new ServiceException("请求缺少固定的离线数据版本: offlineDataVersion");
+            }
+            context.setArtifactDegrade(exception);
+            decision.setStrategyId(strategy.getStrategyId());
+            decision.setVariableSetId(exception.variableSetId());
+            decision.setExecutionMode("REAL");
+            return new DecisionVersion(exception.strategyVersion(), exception.releaseId(),
+                exception.variableSetVersion(), degradedOfflineVersion, exception.engineVersion(),
+                exception.artifactHash());
+        }
         if (session == null) {
             throw new ServiceException("发布路由未返回固定执行会话: " + decision.getSceneCode());
         }
@@ -55,6 +75,8 @@ public class DecisionVersionResolver {
             throw new ServiceException("请求缺少固定的离线数据版本: offlineDataVersion");
         }
         context.setStrategySession(session);
+        context.setExperimentId(session.experimentId());
+        context.setExperimentGroup(session.experimentGroup());
         decision.setStrategyId(strategy.getStrategyId());
         decision.setVariableSetId(version.getVariableSetId());
         decision.setExecutionMode("REAL");

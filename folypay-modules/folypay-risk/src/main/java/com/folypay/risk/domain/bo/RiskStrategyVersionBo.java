@@ -46,6 +46,8 @@ public class RiskStrategyVersionBo implements Serializable {
     private Long variableSetId;
     /** 固定变量集版本 */
     private String variableSetVersion;
+    /** 策略级异常降级路径配置(JSON) */
+    private String degradePolicyJson;
     /** 版本变更说明 */
     @Size(max = 1000, message = "版本变更说明长度不能超过1000")
     private String changeSummary;

@@ -8,10 +8,18 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.MallOrderItem;
 import com.folypay.mall.domain.bo.AppOrderCreateBo;
 import com.folypay.mall.enums.OrderStatusEnum;
 import com.folypay.mall.enums.PayTypeEnum;
+import com.folypay.mall.mapper.MallOrderItemMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.purchase.domain.MallCollectionOrder;
+import com.folypay.mall.purchase.domain.MallOrderDelivery;
+import com.folypay.mall.purchase.domain.MallPurchaseProcess;
+import com.folypay.mall.purchase.mapper.MallCollectionOrderMapper;
+import com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper;
+import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import com.folypay.mall.service.impl.AppOrderServiceImpl;
 import com.folypay.mall.store.domain.StoreOrderRequest;
 import com.folypay.mall.store.mapper.StoreOrderRequestMapper;
@@ -26,8 +34,14 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** 代客下单、门店工作列表和只前进时间线。 */
 @Service
@@ -37,6 +51,11 @@ public class StoreOrderService {
     private final StoreAccessService accessService;
     private final StoreOrderRequestMapper orderRequestMapper;
     private final MallOrderMapper orderMapper;
+    private final MallPurchaseProcessMapper purchaseProcessMapper;
+    private final MallOrderItemMapper orderItemMapper;
+    private final MallCollectionOrderMapper collectionMapper;
+    private final MallOrderDeliveryMapper deliveryMapper;
+    private final com.folypay.mall.service.IMallOrderService mallOrderService;
     private final AppOrderServiceImpl appOrderService;
     private final StoreAuditService auditService;
     private final StoreWorkbenchProperties properties;
@@ -63,7 +82,7 @@ public class StoreOrderService {
             if (!payloadHash.equals(existing.getPayloadHash())) {
                 throw new ServiceException("相同下单请求号不能提交不同内容");
             }
-            return summary(requireOrder(existing.getOrderId(), session.storeId()));
+            return summarize(List.of(requireOrder(existing.getOrderId(), session.storeId()))).getFirst();
         }
         if ("FOAL".equals(channel())) {
             channelAdapter("FOAL").validateOrderPrerequisites(request.getGoodsId(), session.storeId(),
@@ -104,7 +123,7 @@ public class StoreOrderService {
         auditService.record(session, orderId, request.getRequestId(), "ORDER_CREATE", null,
             null, order.getStatus(), null, "source=" + channel());
         registerChannelOrderAfterCommit(order.getOrderNo(), request.getRequestId());
-        return summary(order);
+        return summarize(List.of(order)).getFirst();
     }
 
     public List<StoreWorkbenchModels.OrderSummary> listOrders(String status, String orderNo, boolean pickupOnly,
@@ -124,12 +143,16 @@ public class StoreOrderService {
             query.and(wrapper -> wrapper.like(MallOrder::getContactPhone, customer)
                 .or().like(MallOrder::getContactName, customer));
         }
-        return orderMapper.selectList(query).stream().map(this::summary).toList();
+        List<MallOrder> orders = orderMapper.selectList(query);
+        orders.forEach(mallOrderService::reconcileSettlement);
+        return summarize(orders);
     }
 
     public StoreWorkbenchModels.OrderSummary getOrder(String orderNo) {
         StoreSession session = accessService.require("store:order:list");
-        return summary(requireOrder(orderNo, session.storeId()));
+        MallOrder order = requireOrder(orderNo, session.storeId());
+        mallOrderService.reconcileSettlement(order);
+        return summarize(List.of(order)).getFirst();
     }
 
     public StoreWorkbenchModels.Overview overview() {
@@ -145,22 +168,180 @@ public class StoreOrderService {
         return result;
     }
 
-    /** 时间线完全由服务端当前事实重建，旧流水不能把有效状态倒退。 */
+    /** 时间线完全由服务端当前事实重建，只输出已发生或当前真实待办节点，旧流水不能把有效状态倒退。 */
     public StoreWorkbenchModels.TimelineResponse timeline(String orderNo) {
         StoreSession session = accessService.require("store:order:list");
         MallOrder order = requireOrder(orderNo, session.storeId());
+        mallOrderService.reconcileSettlement(order);
+        MallPurchaseProcess process = order.getPurchaseProcessId() == null ? null
+            : purchaseProcessMapper.selectById(order.getPurchaseProcessId());
+        if (order.getPurchaseProcessId() != null) {
+            return PayTypeEnum.FULL.getCode().equals(order.getPayType())
+                ? flowFullTimeline(order, process) : installmentTimeline(order, process);
+        }
+        return PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
+            ? installmentTimeline(order, null) : directOrderTimeline(order);
+    }
+
+    private StoreWorkbenchModels.TimelineResponse directOrderTimeline(MallOrder order) {
+        List<StoreWorkbenchModels.TimelineEntry> entries = new ArrayList<>();
+        entries.add(timelineEntry("PENDING_PAYMENT", "待付款", 10, order.getCreateTime()));
+        String currentStep = "PENDING_PAYMENT";
+        int currentRank = 10;
+        if (OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) {
+            entries.add(timelineEntry("COMPLETED", OrderStatusEnum.COMPLETED.getLabel(), 50, order.getFinishTime()));
+            currentStep = "COMPLETED";
+            currentRank = 50;
+        } else if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            entries.add(timelineEntry("CANCELLED", OrderStatusEnum.CANCELLED.getLabel(), 50,
+                order.getCancelTime() != null ? order.getCancelTime() : order.getUpdateTime()));
+            currentStep = "CANCELLED";
+            currentRank = 50;
+        }
+        return timelineResponse(order, currentStep, currentRank, entries);
+    }
+
+    private StoreWorkbenchModels.TimelineResponse flowFullTimeline(MallOrder order, MallPurchaseProcess process) {
+        List<StoreWorkbenchModels.TimelineEntry> entries = new ArrayList<>();
+        if (process != null && (process.getVisitId() != null || process.getArrivedAt() != null)) {
+            entries.add(timelineEntry("VISITED", "已核验到店", 10, process.getArrivedAt()));
+        }
+        entries.add(timelineEntry("CREATED", "已建单", 20, order.getCreateTime()));
+        List<MallCollectionOrder> collections = collectionMapper.selectList(QueryBuilder.lambda(MallCollectionOrder.class)
+            .eq(true, MallCollectionOrder::getOrderId, order.getOrderId())
+            .orderByDesc(MallCollectionOrder::getCollectionId).build());
+        MallCollectionOrder success = collections.stream()
+            .filter(item -> "SUCCESS".equals(item.getStatus())).findFirst().orElse(null);
+        MallCollectionOrder pending = collections.stream()
+            .filter(item -> "WAIT_CONFIRM".equals(item.getStatus())).findFirst().orElse(null);
+        if (success != null) {
+            LocalDateTime at = success.getConfirmedAt() != null ? success.getConfirmedAt() : success.getPaidAt();
+            entries.add(timelineEntry("PAID", "已收款，待交付", 30, at));
+        } else if (pending != null) {
+            LocalDateTime at = pending.getRegisteredAt() != null ? pending.getRegisteredAt() : pending.getCreateTime();
+            entries.add(timelineEntry("COLLECTION_PENDING", "收款待客户确认", 30, at));
+        }
+        List<MallOrderDelivery> deliveries = deliveryMapper.selectList(QueryBuilder.lambda(MallOrderDelivery.class)
+            .eq(true, MallOrderDelivery::getOrderId, order.getOrderId())
+            .orderByDesc(MallOrderDelivery::getDeliveryId).build());
+        MallOrderDelivery confirmed = deliveries.stream()
+            .filter(item -> "CONFIRMED".equals(item.getStatus())).findFirst().orElse(null);
+        MallOrderDelivery pendingDelivery = deliveries.stream()
+            .filter(item -> "WAIT_CUSTOMER_CONFIRM".equals(item.getStatus())).findFirst().orElse(null);
+        if (confirmed != null) {
+            LocalDateTime at = confirmed.getConfirmedAt() != null ? confirmed.getConfirmedAt() : confirmed.getRegisteredAt();
+            entries.add(timelineEntry("DELIVERY_CONFIRMED", "交付已确认", 40, at));
+        } else if (pendingDelivery != null) {
+            entries.add(timelineEntry("DELIVERY_PENDING", "交付待客户确认", 40, pendingDelivery.getRegisteredAt()));
+        }
+        String currentStep;
+        int currentRank;
+        if (OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())
+            || (process != null && "WON".equals(process.getLifecycleStatus()))) {
+            LocalDateTime at = order.getFinishTime() != null ? order.getFinishTime()
+                : confirmed != null && confirmed.getConfirmedAt() != null ? confirmed.getConfirmedAt() : null;
+            entries.add(timelineEntry("COMPLETED", OrderStatusEnum.COMPLETED.getLabel(), 50, at));
+            currentStep = "COMPLETED";
+            currentRank = 50;
+        } else if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            entries.add(timelineEntry("CANCELLED", OrderStatusEnum.CANCELLED.getLabel(), 60,
+                order.getCancelTime() != null ? order.getCancelTime() : order.getUpdateTime()));
+            currentStep = "CANCELLED";
+            currentRank = 60;
+        } else if (process != null && ("EXCEPTION".equals(process.getCurrentStage())
+            || StringUtils.isNotBlank(process.getExceptionCode()))) {
+            entries.add(timelineEntry("EXCEPTION", "异常待处理", 60, order.getUpdateTime()));
+            currentStep = "EXCEPTION";
+            currentRank = 60;
+        } else if (pendingDelivery != null) {
+            currentStep = "DELIVERY_PENDING";
+            currentRank = 40;
+        } else if (confirmed != null) {
+            currentStep = "DELIVERY_CONFIRMED";
+            currentRank = 40;
+        } else if (success != null) {
+            currentStep = "PAID";
+            currentRank = 30;
+        } else if (pending != null) {
+            currentStep = "COLLECTION_PENDING";
+            currentRank = 30;
+        } else {
+            entries.add(timelineEntry("PENDING_PAYMENT", "待付款或待登记收款", 30, order.getCreateTime()));
+            currentStep = "PENDING_PAYMENT";
+            currentRank = 30;
+        }
+        return timelineResponse(order, currentStep, currentRank, entries);
+    }
+
+    private StoreWorkbenchModels.TimelineResponse installmentTimeline(MallOrder order, MallPurchaseProcess process) {
         int rank = statusRank(order.getStatus());
         List<StoreWorkbenchModels.TimelineEntry> entries = new ArrayList<>();
-        entries.add(entry(OrderStatusEnum.PENDING_CREDIT, 10, rank, order.getCreateTime()));
-        entries.add(entry(OrderStatusEnum.CREDIT_APPROVED, 20, rank, null));
-        entries.add(entry(OrderStatusEnum.DISBURSING, 30, rank, order.getDeliverTime()));
-        entries.add(entry(OrderStatusEnum.REPAYING, 40, rank, order.getRepayStartTime()));
+        entries.add(timelineEntry(OrderStatusEnum.PENDING_CREDIT.getCode(),
+            OrderStatusEnum.PENDING_CREDIT.getLabel(), 10, order.getCreateTime()));
+        if (rank >= 20) {
+            entries.add(timelineEntry(OrderStatusEnum.CREDIT_APPROVED.getCode(),
+                OrderStatusEnum.CREDIT_APPROVED.getLabel(), 20, null));
+        }
+        if (rank >= 30) {
+            entries.add(timelineEntry(OrderStatusEnum.DISBURSING.getCode(),
+                OrderStatusEnum.DISBURSING.getLabel(), 30, order.getDeliverTime()));
+        }
+        if (rank >= 40) {
+            entries.add(timelineEntry(OrderStatusEnum.REPAYING.getCode(),
+                OrderStatusEnum.REPAYING.getLabel(), 40, order.getRepayStartTime()));
+        }
+        if (rank >= 50) {
+            entries.add(timelineEntry(OrderStatusEnum.COMPLETED.getCode(),
+                OrderStatusEnum.COMPLETED.getLabel(), 50, order.getFinishTime()));
+        }
+        String currentStep = legacyStep(order.getStatus());
+        int currentRank = entries.getLast().getRank();
+        if (OrderStatusEnum.CREDIT_REJECTED.getCode().equals(order.getStatus())) {
+            entries.add(timelineEntry(OrderStatusEnum.CREDIT_REJECTED.getCode(),
+                OrderStatusEnum.CREDIT_REJECTED.getLabel(), 20, order.getUpdateTime()));
+            currentStep = "REJECTED";
+            currentRank = 20;
+        } else if (OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus())) {
+            entries.add(timelineEntry(OrderStatusEnum.LOAN_REJECTED.getCode(),
+                OrderStatusEnum.LOAN_REJECTED.getLabel(), 35, order.getDeliverTime()));
+            currentStep = process != null && ("EXCEPTION".equals(process.getCurrentStage())
+                || StringUtils.isNotBlank(process.getExceptionCode())) ? "EXCEPTION" : "REJECTED";
+            currentRank = 35;
+        } else if (OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            entries.add(timelineEntry(OrderStatusEnum.CANCELLED.getCode(), OrderStatusEnum.CANCELLED.getLabel(),
+                50, order.getCancelTime() != null ? order.getCancelTime() : order.getUpdateTime()));
+            currentStep = "CANCELLED";
+            currentRank = 50;
+        } else if (process != null && ("EXCEPTION".equals(process.getCurrentStage())
+            || StringUtils.isNotBlank(process.getExceptionCode()))) {
+            entries.add(timelineEntry("EXCEPTION", "异常待处理", 45, order.getUpdateTime()));
+            currentStep = "EXCEPTION";
+            currentRank = 45;
+        }
+        return timelineResponse(order, currentStep, currentRank, entries);
+    }
+
+    private StoreWorkbenchModels.TimelineResponse timelineResponse(MallOrder order, String currentStep, int currentRank,
+                                                                  List<StoreWorkbenchModels.TimelineEntry> entries) {
         StoreWorkbenchModels.TimelineResponse response = new StoreWorkbenchModels.TimelineResponse();
         response.setOrderNo(order.getOrderNo());
         response.setCurrentStatus(order.getStatus());
-        response.setCurrentRank(rank);
+        response.setCurrentStep(currentStep);
+        response.setCurrentRank(currentRank);
         response.setEntries(entries);
         return response;
+    }
+
+    private String legacyStep(String status) {
+        if (OrderStatusEnum.PENDING_CREDIT.getCode().equals(status)) return "CREATED";
+        if (OrderStatusEnum.CREDIT_APPROVED.getCode().equals(status)) return "READY";
+        if (OrderStatusEnum.DISBURSING.getCode().equals(status)) return "DISBURSEMENT";
+        if (OrderStatusEnum.REPAYING.getCode().equals(status)) return "REPAYMENT";
+        if (OrderStatusEnum.COMPLETED.getCode().equals(status)) return "COMPLETED";
+        if (OrderStatusEnum.CREDIT_REJECTED.getCode().equals(status)
+            || OrderStatusEnum.LOAN_REJECTED.getCode().equals(status)) return "REJECTED";
+        if (OrderStatusEnum.CANCELLED.getCode().equals(status)) return "CANCELLED";
+        return "UNKNOWN";
     }
 
     public MallOrder requireOrder(Long orderId, Long storeId) {
@@ -180,7 +361,54 @@ public class StoreOrderService {
         return order;
     }
 
-    private StoreWorkbenchModels.OrderSummary summary(MallOrder order) {
+    private List<StoreWorkbenchModels.OrderSummary> summarize(List<MallOrder> orders) {
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> processNos = loadProcessNos(orders);
+        Map<Long, List<MallOrderItem>> items = loadOrderItems(orders);
+        List<StoreWorkbenchModels.OrderSummary> result = new ArrayList<>();
+        for (MallOrder order : orders) {
+            result.add(summary(order, processNos.get(order.getPurchaseProcessId()),
+                items.getOrDefault(order.getOrderId(), List.of())));
+        }
+        return result;
+    }
+
+    private Map<Long, String> loadProcessNos(List<MallOrder> orders) {
+        List<Long> processIds = orders.stream().map(MallOrder::getPurchaseProcessId)
+            .filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> result = new HashMap<>();
+        if (processIds.isEmpty()) {
+            return result;
+        }
+        for (MallPurchaseProcess process : purchaseProcessMapper.selectList(
+            QueryBuilder.lambda(MallPurchaseProcess.class)
+                .in(true, MallPurchaseProcess::getProcessId, processIds).build())) {
+            if (process.getProcessId() != null && StringUtils.isNotBlank(process.getProcessNo())) {
+                result.put(process.getProcessId(), process.getProcessNo());
+            }
+        }
+        return result;
+    }
+
+    private Map<Long, List<MallOrderItem>> loadOrderItems(List<MallOrder> orders) {
+        List<Long> orderIds = orders.stream().map(MallOrder::getOrderId)
+            .filter(Objects::nonNull).distinct().toList();
+        Map<Long, List<MallOrderItem>> result = new HashMap<>();
+        if (orderIds.isEmpty()) {
+            return result;
+        }
+        for (MallOrderItem item : orderItemMapper.selectList(QueryBuilder.lambda(MallOrderItem.class)
+            .in(true, MallOrderItem::getOrderId, orderIds).build())) {
+            if (item.getOrderId() != null) {
+                result.computeIfAbsent(item.getOrderId(), key -> new ArrayList<>()).add(item);
+            }
+        }
+        return result;
+    }
+
+    private StoreWorkbenchModels.OrderSummary summary(MallOrder order, String processNo, List<MallOrderItem> items) {
         StoreWorkbenchModels.OrderSummary result = new StoreWorkbenchModels.OrderSummary();
         result.setOrderId(order.getOrderId());
         result.setOrderNo(order.getOrderNo());
@@ -191,10 +419,26 @@ public class StoreOrderService {
         result.setEmployeeId(order.getEmployeeId());
         result.setSource(order.getSource());
         result.setVin(maskVin(order.getVehicleVin()));
+        result.setPurchaseProcessId(order.getPurchaseProcessId());
+        result.setProcessNo(processNo);
+        result.setPayType(order.getPayType());
+        if (!items.isEmpty()) {
+            result.setGoodsNameZh(joinGoodsNames(items, MallOrderItem::getGoodsNameZh));
+            result.setGoodsNameEs(joinGoodsNames(items, MallOrderItem::getGoodsNameEs));
+            result.setGoodsNameEn(joinGoodsNames(items, MallOrderItem::getGoodsNameEn));
+            result.setGoodsQuantity(items.stream().filter(item -> item.getQuantity() != null)
+                .mapToInt(MallOrderItem::getQuantity).sum());
+        }
         result.setLoanRequestId(order.getLoanRequestId());
         result.setBillNo(order.getBillNo());
         result.setCreateTime(order.getCreateTime());
         return result;
+    }
+
+    private String joinGoodsNames(List<MallOrderItem> items, Function<MallOrderItem, String> getter) {
+        String names = items.stream().map(getter).filter(StringUtils::isNotBlank).distinct()
+            .collect(Collectors.joining(", "));
+        return StringUtils.isBlank(names) ? null : names;
     }
 
     private String channel() {
@@ -257,6 +501,7 @@ public class StoreOrderService {
     }
 
     private int statusRank(String status) {
+        if (OrderStatusEnum.COMPLETED.getCode().equals(status)) return 50;
         if (OrderStatusEnum.REPAYING.getCode().equals(status)) return 40;
         if (OrderStatusEnum.DISBURSING.getCode().equals(status)
             || OrderStatusEnum.LOAN_REJECTED.getCode().equals(status)) return 30;
@@ -264,14 +509,14 @@ public class StoreOrderService {
         return 10;
     }
 
-    private StoreWorkbenchModels.TimelineEntry entry(OrderStatusEnum status, int entryRank, int currentRank,
-                                                      java.time.LocalDateTime occurredAt) {
+    private StoreWorkbenchModels.TimelineEntry timelineEntry(String code, String label, int rank,
+                                                              LocalDateTime occurredAt) {
         StoreWorkbenchModels.TimelineEntry entry = new StoreWorkbenchModels.TimelineEntry();
-        entry.setCode(status.getCode());
-        entry.setLabel(status.getLabel());
-        entry.setRank(entryRank);
-        entry.setReached(entryRank <= currentRank);
-        entry.setOccurredAt(entryRank <= currentRank ? occurredAt : null);
+        entry.setCode(code);
+        entry.setLabel(label);
+        entry.setRank(rank);
+        entry.setReached(true);
+        entry.setOccurredAt(occurredAt);
         return entry;
     }
 

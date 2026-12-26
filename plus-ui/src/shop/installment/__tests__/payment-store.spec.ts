@@ -277,6 +277,50 @@ describe('首付/还款支付 store', () => {
     stop(store);
   });
 
+  it('提前结清携带显式意图与全部未还金额且不携带期次，重试复用 requestId，普通还款使用新请求号', async () => {
+    mocks.getJourney.mockResolvedValue(journeyResponse(repaymentJourney));
+    const store = useInstallmentStore();
+    store.activate('ORDER-1');
+    await store.load();
+    await store.loadRepaymentPlan();
+
+    mocks.startRepayment.mockRejectedValueOnce(new Error('timeout'));
+    expect(await store.startRepayment({ amount: '468', channel: 'SPEI', earlySettlement: true })).toBe(false);
+    expect(mocks.startRepayment.mock.calls[0][1]).toMatchObject({
+      channel: 'SPEI', amount: 468, billNo: 'BILL-1', earlySettlement: true
+    });
+    expect(mocks.startRepayment.mock.calls[0][1]).not.toHaveProperty('periodNo');
+    mocks.startRepayment.mockResolvedValueOnce({
+      data: makePayment({ paymentNo: 'PAY-E1', paymentType: 'REPAYMENT', status: 'WAIT_PAY', finalFlag: 'N', amount: 468 })
+    });
+    expect(await store.startRepayment({ amount: 468, channel: 'SPEI', earlySettlement: true })).toBe(true);
+    const earlyId = mocks.startRepayment.mock.calls[1][1].requestId;
+    expect(earlyId).toBe(mocks.startRepayment.mock.calls[0][1].requestId);
+    expect(earlyId).toMatch(/^repay-/);
+
+    mocks.startRepayment.mockResolvedValueOnce({
+      data: makePayment({ paymentNo: 'PAY-N1', paymentType: 'REPAYMENT', status: 'WAIT_PAY', finalFlag: 'N', amount: 468, periodNo: 1 })
+    });
+    expect(await store.startRepayment({ amount: 468, channel: 'SPEI', periodNo: 1 })).toBe(true);
+    const normalCommand = mocks.startRepayment.mock.calls[2][1];
+    expect(normalCommand.requestId).not.toBe(earlyId);
+    expect(normalCommand.periodNo).toBe(1);
+    expect(normalCommand).not.toHaveProperty('earlySettlement');
+    stop(store);
+  });
+
+  it('提前结清不可同时指定期次', async () => {
+    mocks.getJourney.mockResolvedValue(journeyResponse(repaymentJourney));
+    const store = useInstallmentStore();
+    store.activate('ORDER-1');
+    await store.load();
+
+    expect(await store.startRepayment({ amount: '468', channel: 'SPEI', periodNo: 1, earlySettlement: true })).toBe(false);
+    expect(store.errorCode).toBe('EARLY_REPAYMENT_PERIOD_INVALID');
+    expect(mocks.startRepayment).not.toHaveBeenCalled();
+    stop(store);
+  });
+
   it('还款发起前校验金额、渠道和借据号，不合法时不发起请求', async () => {
     mocks.getJourney.mockResolvedValue(journeyResponse({ currentStep: 'REPAYMENT', orderStatus: 'REPAYING', allowedActions: ['START_REPAYMENT'], version: 2 }));
     const store = useInstallmentStore();
@@ -291,6 +335,8 @@ describe('首付/还款支付 store', () => {
     expect(store.errorCode).toBe('PAYMENT_CHANNEL_INVALID');
     expect(await store.startRepayment({ amount: 10, channel: 'SPEI' })).toBe(false);
     expect(store.errorCode).toBe('REPAYMENT_BILL_UNAVAILABLE');
+    expect(await store.startRepayment({ amount: '468', channel: 'SPEI', periodNo: 1, earlySettlement: true })).toBe(false);
+    expect(store.errorCode).toBe('EARLY_REPAYMENT_PERIOD_INVALID');
     expect(mocks.startRepayment).not.toHaveBeenCalled();
   });
 });

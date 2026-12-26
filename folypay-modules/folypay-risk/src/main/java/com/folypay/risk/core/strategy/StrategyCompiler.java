@@ -33,6 +33,9 @@ public final class StrategyCompiler {
         .comparing(StrategyEdge::fromNodeId)
         .thenComparing(StrategyEdge::toNodeId);
 
+    /** 默认允许的最大子策略嵌套深度。 */
+    public static final int DEFAULT_MAX_SUB_STRATEGY_DEPTH = 5;
+
     private final JsonMapper jsonMapper;
 
     /** 离线算法测试使用的独立 JSON 编解码器。 */
@@ -53,30 +56,124 @@ public final class StrategyCompiler {
      * @return 不可变编译策略
      */
     public CompiledStrategy compile(StrategyDefinition definition) {
+        return compile(definition, null, DEFAULT_MAX_SUB_STRATEGY_DEPTH);
+    }
+
+    /**
+     * 编译策略并按固定版本解析子策略，校验循环依赖与最大嵌套深度。
+     *
+     * @param definition 策略 DAG 定义
+     * @param resolver   外部固定版本子策略解析器，可空
+     * @param maxDepth   最大子策略嵌套深度
+     * @return 不可变编译策略
+     */
+    public CompiledStrategy compile(StrategyDefinition definition, SubStrategyResolver resolver, int maxDepth) {
+        if (maxDepth < 0) {
+            throw new StrategyValidationException("子策略最大嵌套深度不能为负数");
+        }
+        List<String> path = new ArrayList<>();
+        return compile(definition, resolver, maxDepth, path, 0);
+    }
+
+    private CompiledStrategy compile(StrategyDefinition definition, SubStrategyResolver resolver,
+                                     int maxDepth, List<String> path, int depth) {
         if (definition == null) {
             throw new StrategyValidationException("策略定义不能为 null");
         }
         String strategyId = requireText(definition.strategyId(), "策略标识");
         String version = requireText(definition.version(), "策略版本");
         String entryNodeId = requireText(definition.entryNodeId(), "策略入口节点");
-        Map<String, StrategyNode> nodes = validateNodes(definition.nodes());
-        if (!nodes.containsKey(entryNodeId)) {
-            throw new StrategyValidationException("策略入口节点不存在: " + entryNodeId);
+        String referenceKey = strategyId + ":" + version;
+        if (path.contains(referenceKey)) {
+            List<String> cycle = new ArrayList<>(path);
+            cycle.add(referenceKey);
+            throw new StrategyValidationException("策略子策略循环依赖: " + String.join(" -> ", cycle));
         }
-        List<StrategyEdge> edges = validateEdges(definition.edges(), nodes);
-        Map<String, List<StrategyEdge>> outgoing = buildOutgoing(nodes.keySet(), edges);
-        List<String> topologicalOrder = topologicalSort(nodes.keySet(), outgoing);
-        validateReachability(entryNodeId, nodes.keySet(), outgoing);
+        if (depth > maxDepth) {
+            List<String> chain = new ArrayList<>(path);
+            chain.add(referenceKey);
+            throw new StrategyValidationException("策略子策略超过最大嵌套深度(" + maxDepth + "): "
+                + String.join(" -> ", chain));
+        }
+        path.add(referenceKey);
+        try {
+            Map<String, StrategyNode> nodes = validateNodes(definition.nodes());
+            if (!nodes.containsKey(entryNodeId)) {
+                throw new StrategyValidationException("策略入口节点不存在: " + entryNodeId);
+            }
+            List<StrategyEdge> edges = validateEdges(definition.edges(), nodes);
+            Map<String, List<StrategyEdge>> outgoing = buildOutgoing(nodes.keySet(), edges);
+            List<String> topologicalOrder = topologicalSort(nodes.keySet(), outgoing);
+            validateReachability(entryNodeId, nodes.keySet(), outgoing);
 
-        List<StrategyNode> canonicalNodes = new ArrayList<>(nodes.values());
-        canonicalNodes.sort(NODE_ORDER);
-        List<StrategyEdge> canonicalEdges = new ArrayList<>(edges);
-        canonicalEdges.sort(EDGE_ORDER);
-        String normalizedContent = normalizedContent(strategyId, version, entryNodeId,
-            canonicalNodes, canonicalEdges);
-        String artifactHash = EncryptUtils.encryptBySha256(normalizedContent);
-        return new CompiledStrategy(strategyId, version, entryNodeId, canonicalNodes, canonicalEdges,
-            topologicalOrder, outgoing, normalizedContent, artifactHash);
+            List<StrategyNode> canonicalNodes = new ArrayList<>(nodes.values());
+            canonicalNodes.sort(NODE_ORDER);
+            List<StrategyEdge> canonicalEdges = new ArrayList<>(edges);
+            canonicalEdges.sort(EDGE_ORDER);
+            Map<String, CompiledStrategy> subStrategies = new TreeMap<>();
+            for (StrategyNode node : canonicalNodes) {
+                if ("SUB_STRATEGY".equals(node.nodeType())) {
+                    ResolvedSubStrategy resolved = resolveSubStrategy(node, resolver);
+                    if (resolved == null) {
+                        throw new StrategyValidationException("子策略节点必须固定引用已发布版本: " + node.nodeId());
+                    }
+                    subStrategies.put(node.nodeId(), compile(resolved.definition(), resolver, maxDepth,
+                        path, depth + 1));
+                }
+                if ("DECISION_TREE".equals(node.nodeType())) {
+                    validateDecisionTree(node);
+                }
+            }
+            String normalizedContent = normalizedContent(strategyId, version, entryNodeId,
+                canonicalNodes, canonicalEdges, subStrategies);
+            String artifactHash = EncryptUtils.encryptBySha256(normalizedContent);
+            return new CompiledStrategy(strategyId, version, entryNodeId, canonicalNodes, canonicalEdges,
+                topologicalOrder, outgoing, subStrategies, normalizedContent, artifactHash);
+        } finally {
+            path.removeLast();
+        }
+    }
+
+    private ResolvedSubStrategy resolveSubStrategy(StrategyNode node, SubStrategyResolver resolver) {
+        Map<String, Object> configuration = node.configuration();
+        Object inline = configuration.get("definition") != null ? configuration.get("definition")
+            : configuration.get("subStrategy");
+        if (inline != null) {
+            StrategyDefinition definition;
+            if (inline instanceof String content) {
+                definition = new StrategyDefinitionCodec(jsonMapper).parse(content);
+            } else {
+                definition = new StrategyDefinitionCodec(jsonMapper).parse(jsonMapper.writeValueAsString(inline));
+            }
+            return new ResolvedSubStrategy(definition.strategyId() + ":" + definition.version(), definition);
+        }
+        if (resolver == null) {
+            throw new StrategyValidationException("子策略节点必须固定引用已发布版本或内联定义: " + node.nodeId());
+        }
+        ResolvedSubStrategy resolved = resolver.resolve(node);
+        if (resolved == null) {
+            throw new StrategyValidationException("子策略节点引用的固定版本不存在: " + node.nodeId());
+        }
+        return resolved;
+    }
+
+    private void validateDecisionTree(StrategyNode node) {
+        Map<String, Object> configuration = node.configuration();
+        if (configuration.isEmpty()) {
+            throw new StrategyValidationException("决策树节点配置不能为空: " + node.nodeId());
+        }
+        Object root = configuration.containsKey("root") ? configuration.get("root")
+            : configuration.containsKey("rootNodeId") ? configuration.get("rootNodeId")
+            : configuration.containsKey("entry") ? configuration.get("entry") : configuration;
+        if (root == null) {
+            throw new StrategyValidationException("决策树节点缺少根节点: " + node.nodeId());
+        }
+        if (root instanceof String reference) {
+            Object nodes = configuration.get("nodes");
+            if (!(nodes instanceof Map<?, ?> map) || !map.containsKey(reference)) {
+                throw new StrategyValidationException("决策树根节点不存在: " + reference);
+            }
+        }
     }
 
     private Map<String, StrategyNode> validateNodes(List<StrategyNode> definitions) {
@@ -91,11 +188,32 @@ public final class StrategyCompiler {
             String nodeId = requireText(definition.nodeId(), "策略节点标识");
             String nodeType = StrategyNodeType.from(definition.nodeType()).name();
             StrategyNode normalized = new StrategyNode(nodeId, nodeType, definition.configuration());
+            validateNodeFailureConfig(nodeId, normalized.configuration());
             if (result.putIfAbsent(nodeId, normalized) != null) {
                 throw new StrategyValidationException("策略节点标识重复: " + nodeId);
             }
         }
         return result;
+    }
+
+    private void validateNodeFailureConfig(String nodeId, Map<String, Object> configuration) {
+        try {
+            StrategyDegradePolicy.nodePath(configuration);
+        } catch (StrategyValidationException exception) {
+            throw new StrategyValidationException("节点 " + nodeId + " 降级配置非法: " + exception.getMessage(),
+                exception);
+        }
+        Object timeout = configuration.get("timeoutMs") != null ? configuration.get("timeoutMs")
+            : configuration.get("timeoutMillis");
+        if (timeout != null) {
+            try {
+                if (new BigDecimal(timeout.toString()).signum() < 0) {
+                    throw new StrategyValidationException("节点 " + nodeId + " 超时预算不能为负数");
+                }
+            } catch (NumberFormatException exception) {
+                throw new StrategyValidationException("节点 " + nodeId + " 超时预算必须为数值", exception);
+            }
+        }
     }
 
     private List<StrategyEdge> validateEdges(List<StrategyEdge> definitions,
@@ -193,7 +311,8 @@ public final class StrategyCompiler {
     }
 
     private String normalizedContent(String strategyId, String version, String entryNodeId,
-                                     List<StrategyNode> nodes, List<StrategyEdge> edges) {
+                                     List<StrategyNode> nodes, List<StrategyEdge> edges,
+                                     Map<String, CompiledStrategy> subStrategies) {
         Map<String, Object> canonical = new TreeMap<>();
         canonical.put("strategyId", strategyId);
         canonical.put("version", version);
@@ -217,6 +336,11 @@ public final class StrategyCompiler {
             canonicalEdges.add(item);
         }
         canonical.put("edges", canonicalEdges);
+        if (!subStrategies.isEmpty()) {
+            Map<String, String> subHashes = new TreeMap<>();
+            subStrategies.forEach((nodeId, compiled) -> subHashes.put(nodeId, compiled.artifactHash()));
+            canonical.put("subStrategies", subHashes);
+        }
         return jsonMapper.writeValueAsString(canonical);
     }
 

@@ -271,7 +271,8 @@ public class StoreDeliveryService {
     }
 
     private String status(MallOrder order) {
-        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) return "SUCCESS";
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            || OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) return "SUCCESS";
         if (OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus())
             || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())
             || OrderStatusEnum.CREDIT_REJECTED.getCode().equals(order.getStatus())) return "FAILED";

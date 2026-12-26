@@ -3,6 +3,7 @@ package com.folypay.mall.api;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 
 /**
@@ -35,6 +36,15 @@ public interface RemoteMallService {
      * @param result 用信结果(订单号/借据编号/成功或失败)
      */
     void notifyLoanResult(RemoteInstallmentLoanResultBo result);
+
+    /**
+     * 借据结清结果回写(credit -> mall)。只把对应还款中订单推进为已完成，幂等且不回退终态。
+     *
+     * @param result 结清结果(订单号/借据编号/结清时间)
+     */
+    default void notifyLoanSettled(RemoteInstallmentLoanSettledBo result) {
+        throw new UnsupportedOperationException("Loan settled callback is not implemented");
+    }
 
     /**
      * 首付结果回写(credit -> mall)。只保存首付事实，不因渠道受理把交付置为可交付。

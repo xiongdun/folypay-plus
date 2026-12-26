@@ -39,16 +39,29 @@ public class StrategyGuardrailEvaluator {
         List<String> violations = new ArrayList<>();
         BigDecimal minPassRate = decimal(guardrail.get("minPassRate"));
         BigDecimal maxErrorRate = decimal(guardrail.get("maxErrorRate"));
+        BigDecimal minHitRate = decimal(guardrail.get("minHitRate"));
+        BigDecimal maxHitRate = decimal(guardrail.get("maxHitRate"));
         Long maxLatencyMillis = longValue(guardrail.get("maxLatencyMillis"));
         if ((minPassRate != null && !validRate(minPassRate)) || (maxErrorRate != null && !validRate(maxErrorRate))
+            || (minHitRate != null && !validRate(minHitRate)) || (maxHitRate != null && !validRate(maxHitRate))
             || (maxLatencyMillis != null && maxLatencyMillis < 0)) {
             throw new StrategyValidationException("发布护栏阈值取值不合法");
+        }
+        if ((minHitRate != null || maxHitRate != null) && (metrics.hitRate() == null
+            || !validRate(metrics.hitRate()))) {
+            throw new StrategyValidationException("护栏观察指标缺少合法命中率");
         }
         if (minPassRate != null && metrics.passRate().compareTo(minPassRate) < 0) {
             violations.add("通过率低于护栏: " + metrics.passRate() + " < " + minPassRate);
         }
         if (maxErrorRate != null && metrics.errorRate().compareTo(maxErrorRate) > 0) {
             violations.add("错误率超过护栏: " + metrics.errorRate() + " > " + maxErrorRate);
+        }
+        if (minHitRate != null && metrics.hitRate().compareTo(minHitRate) < 0) {
+            violations.add("命中率低于护栏: " + metrics.hitRate() + " < " + minHitRate);
+        }
+        if (maxHitRate != null && metrics.hitRate().compareTo(maxHitRate) > 0) {
+            violations.add("命中率超过护栏: " + metrics.hitRate() + " > " + maxHitRate);
         }
         if (maxLatencyMillis != null && metrics.p99LatencyMillis() > maxLatencyMillis) {
             violations.add("P99时延超过护栏: " + metrics.p99LatencyMillis() + " > " + maxLatencyMillis);

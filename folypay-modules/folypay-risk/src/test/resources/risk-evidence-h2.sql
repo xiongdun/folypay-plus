@@ -70,6 +70,14 @@ CREATE TABLE risk_decision (
   update_time TIMESTAMP,
   remark VARCHAR(500),
   del_flag CHAR(1) DEFAULT '0',
+  decision_domain VARCHAR(32),
+  disposition_json CLOB,
+  suggest_down_payment_rate DECIMAL(10,6),
+  suggest_down_payment_amount DECIMAL(18,2),
+  earliest_disburse_time TIMESTAMP,
+  latency_budget_ms BIGINT,
+  wait_reason VARCHAR(64),
+  store_code VARCHAR(64),
   CONSTRAINT uk_risk_decision_request UNIQUE (scene_code, request_id)
 );
 
@@ -185,6 +193,9 @@ CREATE TABLE risk_decision_rule_hit (
   hit_result VARCHAR(32),
   reason_code VARCHAR(64),
   customer_message_key VARCHAR(128),
+  rule_priority INT,
+  mutex_group VARCHAR(64),
+  disposition_json CLOB,
   evidence_data CLOB,
   hard_stop_flag CHAR(1),
   override_allowed_flag CHAR(1),
@@ -222,6 +233,8 @@ CREATE TABLE risk_decision_model (
   risk_level VARCHAR(16),
   model_status VARCHAR(16),
   reason_code VARCHAR(64),
+  contribution_json CLOB,
+  degrade_code VARCHAR(64),
   error_msg VARCHAR(1000),
   start_time TIMESTAMP,
   end_time TIMESTAMP,

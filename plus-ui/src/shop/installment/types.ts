@@ -246,6 +246,15 @@ export interface InstallmentRepayPlan {
   billNo?: string;
   loanStatus: string;
   currency?: string;
+  principal?: number | string;
+  loanTerm?: number | string;
+  interestRate?: number | string;
+  catRate?: number | string;
+  repayMethod?: string;
+  disburseTime?: string;
+  totalInterest?: number | string;
+  totalTax?: number | string;
+  totalAmount?: number | string;
   schedules: RepaymentScheduleItem[];
   queriedAt: string;
 }
@@ -280,6 +289,8 @@ export interface InstallmentPayment {
   failureMessage?: string;
   localPostingStatus?: string;
   postingError?: string;
+  manualReviewStatus?: string;
+  manualReviewReason?: string;
   acceptedTime?: string;
   finalTime?: string;
   postedTime?: string;
@@ -298,6 +309,7 @@ export interface StartRepaymentCommand {
   billNo?: string;
   periodNo?: number;
   repayApplyId?: number;
+  earlySettlement?: boolean;
 }
 
 export interface InstallmentListItem {

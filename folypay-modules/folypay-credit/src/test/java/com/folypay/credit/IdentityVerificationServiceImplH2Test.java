@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.injector.DefaultSqlInjector;
 import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
@@ -13,6 +14,7 @@ import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInt
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.encrypt.annotation.EncryptField;
+import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
 import com.folypay.credit.api.domain.RemoteIdentityOcrFieldVo;
@@ -29,6 +31,7 @@ import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.config.properties.CreditBehaviorProperties;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
+import com.folypay.credit.config.properties.CreditRiskStepUpProperties;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
@@ -38,7 +41,12 @@ import com.folypay.credit.core.identity.IdentityProviderResult;
 import com.folypay.credit.core.identity.IdentityVerificationProvider;
 import com.folypay.credit.core.impl.MockIdentityVerificationProvider;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyPayload;
+import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditLine;
+import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.domain.CreditRiskStepUp;
 import com.folypay.credit.domain.CreditCustomer;
 import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditIdentityVerification;
@@ -51,9 +59,13 @@ import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyPayloadMapper;
+import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditIdentityCallbackEventMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
+import com.folypay.credit.mapper.CreditLineMapper;
+import com.folypay.credit.mapper.CreditRiskStepUpMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.mapper.CreditInstallmentCommandMapper;
 import com.folypay.credit.mapper.CreditInstallmentSupplementMapper;
@@ -63,8 +75,12 @@ import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationResultMapper;
+import com.folypay.credit.service.IIdentityVerificationService;
+import com.folypay.credit.service.CreditRiskStepUpService;
+import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.impl.CreditConsentServiceImpl;
 import com.folypay.credit.service.IdentityCallbackService;
+import com.folypay.credit.service.impl.CreditRiskDecisionService;
 import com.folypay.credit.service.impl.IdentityVerificationServiceImpl;
 import com.folypay.credit.service.impl.InstallmentJourneyServiceImpl;
 import com.folypay.risk.api.domain.RemoteRiskSupplementResultVo;
@@ -73,14 +89,17 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -132,6 +151,15 @@ class IdentityVerificationServiceImplH2Test {
     private RepayScheduleMapper repayScheduleMapper;
     private RiskService riskService;
     private CreditInstallmentSupplementMapper supplementMapper;
+    private CreditRiskStepUpMapper stepUpMapper;
+    private CreditApplyVersionMapper versionMapper;
+    private CreditApplyPayloadMapper payloadMapper;
+    private CreditLineMapper lineMapper;
+    private CreditRiskStepUpProperties stepUpProperties;
+    private CreditRiskStepUpService riskStepUpService;
+    private ICreditOutboxEventService outboxService;
+    private CreditRiskDecisionService riskDecisionService;
+    private ObjectProvider<CreditRiskDecisionService> riskDecisionProvider;
 
     @BeforeEach
     void setUp() {
@@ -169,6 +197,25 @@ class IdentityVerificationServiceImplH2Test {
             new CreditConsentServiceImpl(consentMapper, new CreditBehaviorProperties()), properties,
             new RepayPlanEngine(), evidenceStorage, supplementMapper, new JsonMapper(), riskService,
             context.getBean(PlatformTransactionManager.class));
+        stepUpMapper = context.getBean(CreditRiskStepUpMapper.class);
+        versionMapper = context.getBean(CreditApplyVersionMapper.class);
+        payloadMapper = context.getBean(CreditApplyPayloadMapper.class);
+        lineMapper = context.getBean(CreditLineMapper.class);
+        stepUpProperties = new CreditRiskStepUpProperties();
+        stepUpProperties.setCooldown(Duration.ZERO);
+        outboxService = Mockito.mock(ICreditOutboxEventService.class);
+        CreditOutboxEvent outbox = new CreditOutboxEvent();
+        outbox.setOutboxId(901L);
+        Mockito.when(outboxService.enqueueCreditReevaluation(Mockito.any(), Mockito.any(), Mockito.anyString(),
+            Mockito.anyLong(), Mockito.anyMap())).thenReturn(outbox);
+        riskDecisionService = Mockito.mock(CreditRiskDecisionService.class);
+        riskDecisionProvider = Mockito.mock(ObjectProvider.class);
+        Mockito.when(riskDecisionProvider.getObject()).thenReturn(riskDecisionService);
+        riskStepUpService = new CreditRiskStepUpService(stepUpMapper, verificationMapper, applyMapper, versionMapper,
+            payloadMapper, lineMapper, contractMapper, loanContractMapper, loanApplyMapper, outboxService,
+            riskDecisionProvider, stepUpProperties, new JsonMapper(),
+            context.getBean(PlatformTransactionManager.class));
+        ReflectionTestUtils.setField(service, "riskStepUpService", riskStepUpService);
         seedApply(1L, "CA1", "MO1", 100L);
         seedApply(2L, "CA2", "MO2", 100L);
     }
@@ -605,6 +652,68 @@ class IdentityVerificationServiceImplH2Test {
     }
 
     @Test
+    void versionedRepaymentPlanResolvesMallUserAndProjectsLoanSummary() {
+        CreditApply apply = applyMapper.selectById(1L);
+        apply.setMallUserId(7L);
+        applyMapper.updateById(apply);
+        LoanApply loanApply = new LoanApply();
+        loanApply.setLoanApplyId(11L);
+        loanApply.setPartnerReqNo("MO1");
+        loanApply.setCustomerId(100L);
+        loanApply.setProcessStatus("SUCCESS");
+        loanApply.setCurrency("MXN");
+        loanApplyMapper.insert(loanApply);
+        LocalDateTime disburseTime = LocalDateTime.now().minusHours(1);
+        LoanContract loan = new LoanContract();
+        loan.setLoanContractId(21L);
+        loan.setLoanApplyId(11L);
+        loan.setCustomerId(100L);
+        loan.setBillNo("BILL-21");
+        loan.setCurrency("MXN");
+        loan.setPrincipal(new BigDecimal("10999.00"));
+        loan.setLoanTerm(12);
+        loan.setInterestRate(new BigDecimal("0.12"));
+        loan.setCatRate(new BigDecimal("0.15"));
+        loan.setRepayMethod("EQUAL_INSTALLMENT");
+        loan.setDisburseTime(disburseTime);
+        loan.setTotalInterest(new BigDecimal("730.00"));
+        loan.setTotalTax(new BigDecimal("116.80"));
+        loan.setTotalAmount(new BigDecimal("11845.80"));
+        loan.setBizStatus("REPAYING");
+        loanContractMapper.insert(loan);
+        RepaySchedule schedule = new RepaySchedule();
+        schedule.setScheduleId(31L);
+        schedule.setLoanContractId(21L);
+        schedule.setPeriod(1);
+        schedule.setPrincipal(new BigDecimal("916.58"));
+        schedule.setRemainAmount(new BigDecimal("987.15"));
+        schedule.setBizStatus("NOT_DUE");
+        repayScheduleMapper.insert(schedule);
+
+        RemoteRepayPlanVo ownerPlan = journeyService.getRepaymentPlan("MO1", 7L);
+
+        assertEquals("BILL-21", ownerPlan.getBillNo());
+        assertEquals("REPAYING", ownerPlan.getLoanStatus());
+        assertEquals(0, new BigDecimal("10999.00").compareTo(ownerPlan.getPrincipal()));
+        assertEquals(12, ownerPlan.getLoanTerm());
+        assertEquals(0, new BigDecimal("0.12").compareTo(ownerPlan.getInterestRate()));
+        assertEquals(0, new BigDecimal("0.15").compareTo(ownerPlan.getCatRate()));
+        assertEquals("EQUAL_INSTALLMENT", ownerPlan.getRepayMethod());
+        assertEquals(disburseTime, ownerPlan.getDisburseTime());
+        assertEquals(0, new BigDecimal("730.00").compareTo(ownerPlan.getTotalInterest()));
+        assertEquals(0, new BigDecimal("116.80").compareTo(ownerPlan.getTotalTax()));
+        assertEquals(0, new BigDecimal("11845.80").compareTo(ownerPlan.getTotalAmount()));
+        assertEquals(1, ownerPlan.getSchedules().size());
+
+        RemoteRepayPlanVo otherCustomerPlan = journeyService.getRepaymentPlan("MO1", 8L);
+
+        assertEquals("NOT_DISBURSED", otherCustomerPlan.getLoanStatus());
+        assertNull(otherCustomerPlan.getBillNo());
+        assertNull(otherCustomerPlan.getPrincipal());
+        assertTrue(otherCustomerPlan.getSchedules().isEmpty());
+    }
+
+    @Test
     void contractRevisionRejectsUnsignedExpiredAndOwnershipConflicts() {
         CreditContract contract = new CreditContract();
         contract.setContractId(99L);
@@ -960,6 +1069,233 @@ class IdentityVerificationServiceImplH2Test {
         assertEquals(0, verificationMapper.selectCount(null));
     }
 
+    @Test
+    void stepUpDuplicateInstructionSharesOrderAndDuplicateStartDoesNotCallProviderAgain() {
+        seedContractAndLine();
+        RemoteCreditActionBo command = new RemoteCreditActionBo();
+        command.setActionRequestId("RA-STEP-1");
+        command.setActionType("STEP_UP");
+        command.setDecisionId(88L);
+        command.setCustomerId(100L);
+        command.setCreditContractId(500L);
+        command.setVerificationTypes(List.of("LIVENESS"));
+        command.setAttemptLimit(2);
+        command.setExpiresAt(LocalDateTime.now().plusDays(1));
+
+        CreditRiskStepUpService.StepUpCreationResult first = riskStepUpService.createFromAction(command);
+        CreditRiskStepUpService.StepUpCreationResult duplicated = riskStepUpService.createFromAction(command);
+
+        assertEquals(first.verificationOrderIds(), duplicated.verificationOrderIds());
+        assertEquals(1, stepUpMapper.selectByApplyId(1L).size());
+        whenResult("LIVENESS", "PROCESSING", "0.90");
+        int startsBefore = provider.startCount.get();
+        RemoteIdentityVerificationVo started = service.start(
+            request("REQ-STEP-DUP-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        RemoteIdentityVerificationVo replay = service.start(
+            request("REQ-STEP-DUP-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+
+        assertTrue(replay.getDuplicated());
+        assertEquals(88L, started.getDecisionId());
+        assertEquals(first.verificationOrderIds().getFirst(), started.getStepUpId());
+        assertEquals(2, started.getAttemptLimit());
+        assertEquals(1, started.getAttemptNo());
+        assertEquals(startsBefore + 1, provider.startCount.get());
+        CreditRiskStepUp stored = stepUpMapper.selectById(started.getStepUpId());
+        assertEquals(1, stored.getAttemptCount());
+        assertEquals("SENT", stored.getStepUpStatus());
+        assertNotNull(stored.getVerificationOrderId());
+        CreditIdentityVerification order = verificationMapper.lambda()
+            .eq(CreditIdentityVerification::getVerificationRequestId, "REQ-STEP-DUP-1").one();
+        assertEquals(88L, order.getDecisionId());
+        assertEquals(stored.getStepUpId(), order.getStepUpId());
+    }
+
+    @Test
+    void stepUpAttemptLimitRejectsFurtherAttemptsAndMovesToManualReview() {
+        seedStepUp(88L, "LIVENESS", 2, LocalDateTime.now().plusDays(1));
+        whenResult("LIVENESS", "PROCESSING", "0.90");
+
+        service.start(request("REQ-STEP-LIMIT-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        service.start(request("REQ-STEP-LIMIT-2", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        ServiceException error = assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-STEP-LIMIT-3", "MO1", "CA1", "LIVENESS", DOC_HASH)));
+
+        assertTrue(error.getMessage().contains("超过允许加验次数"));
+        assertEquals(2, provider.startCount.get());
+        CreditRiskStepUp stored = stepUpMapper.selectByApplyId(1L).getFirst();
+        assertEquals("MANUAL_REVIEW", stored.getStepUpStatus());
+        assertEquals("OVER_LIMIT_MANUAL_REVIEW", stored.getRemark());
+        assertEquals(2, stored.getAttemptCount());
+        assertEquals(2, verificationMapper.selectCount(null));
+    }
+
+    @Test
+    void stepUpCooldownAndWindowRejectNewAttempts() {
+        seedStepUp(88L, "LIVENESS", 10, LocalDateTime.now().plusDays(1));
+        stepUpProperties.setCooldown(Duration.ofSeconds(60));
+        whenResult("LIVENESS", "PROCESSING", "0.90");
+
+        service.start(request("REQ-STEP-COOL-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        ServiceException cooldown = assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-STEP-COOL-2", "MO1", "CA1", "LIVENESS", DOC_HASH)));
+        assertTrue(cooldown.getMessage().contains("冷却"));
+        assertEquals(1, stepUpMapper.selectByApplyId(1L).getFirst().getAttemptCount());
+
+        stepUpProperties.setCooldown(Duration.ZERO);
+        stepUpProperties.setMaxAttemptsPerWindow(1);
+        ServiceException window = assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-STEP-COOL-3", "MO1", "CA1", "LIVENESS", DOC_HASH)));
+        assertTrue(window.getMessage().contains("超过允许加验次数"));
+        assertEquals("MANUAL_REVIEW", stepUpMapper.selectByApplyId(1L).getFirst().getStepUpStatus());
+    }
+
+    @Test
+    void stepUpProviderFailureIsRecoverableAndPassTriggersLinkedReevaluation() {
+        seedVersion("CA1-V1");
+        seedStepUp(88L, "LIVENESS", 2, LocalDateTime.now().plusDays(1));
+        provider.startFailure = true;
+
+        RemoteIdentityVerificationVo failed = service.start(
+            request("REQ-STEP-TECH-1", "MO1", "CA1", "LIVENESS", DOC_HASH));
+        assertEquals("TECHNICAL_FAILURE", failed.getStatus());
+        CreditRiskStepUp recoverable = stepUpMapper.selectByApplyId(1L).getFirst();
+        assertEquals("SENT", recoverable.getStepUpStatus());
+        assertEquals("PROVIDER_TECHNICAL_FAILURE_RECOVERABLE", recoverable.getRemark());
+        Mockito.verify(outboxService, Mockito.never()).enqueueCreditReevaluation(Mockito.any(), Mockito.any(),
+            Mockito.anyString(), Mockito.anyLong(), Mockito.anyMap());
+
+        provider.startFailure = false;
+        whenResult("LIVENESS", "PASS", "0.90");
+        RemoteIdentityVerificationVo recovered = service.recover("MO1", "CA1", 100L, "REQ-STEP-TECH-1");
+        assertEquals("PASS", recovered.getStatus());
+
+        ArgumentCaptor<String> requestIdCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Long> originalDecisionCaptor = ArgumentCaptor.forClass(Long.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> evidenceCaptor = ArgumentCaptor.forClass(Map.class);
+        Mockito.verify(outboxService, Mockito.times(1)).enqueueCreditReevaluation(Mockito.any(), Mockito.any(),
+            requestIdCaptor.capture(), originalDecisionCaptor.capture(), evidenceCaptor.capture());
+        assertEquals("SU-88-1-R", requestIdCaptor.getValue());
+        assertFalse("CA1-V1".equals(requestIdCaptor.getValue()));
+        assertEquals(88L, originalDecisionCaptor.getValue());
+        List<?> verificationOrders = (List<?>) evidenceCaptor.getValue().get("verificationOrders");
+        assertEquals(1, verificationOrders.size());
+        Map<?, ?> evidence = (Map<?, ?>) verificationOrders.getFirst();
+        assertEquals("LIVENESS", evidence.get("verificationType"));
+        assertNotNull(evidence.get("verificationOrderId"));
+        assertNotNull(evidence.get("resultVersion"));
+        assertEquals("PASS", evidence.get("resultStatus"));
+        Mockito.verify(riskDecisionService).triggerAfterCommit(901L);
+
+        CreditRiskStepUp passed = stepUpMapper.selectById(recoverable.getStepUpId());
+        assertEquals("PASSED", passed.getStepUpStatus());
+        assertNotNull(passed.getCompletedTime());
+        assertTrue(passed.getResultJson().contains("\"reassessmentRequestId\":\"SU-88-1-R\""));
+        assertTrue(passed.getResultJson().contains("\"sourceDecisionId\":88"));
+        assertTrue(passed.getResultJson().contains("\"channel\":\"MALL\""));
+        assertTrue(passed.getResultJson().contains("\"deviceHash\":\""));
+        CreditApplyVersion version = versionMapper.selectLatestByApplyId(1L);
+        assertEquals("SU-88-1-R", version.getRiskRequestId());
+        assertEquals("FROZEN", version.getStatus());
+        CreditApply updatedApply = applyMapper.selectById(1L);
+        assertEquals("APPLYING", updatedApply.getBizStatus());
+        assertEquals("PROCESSING", updatedApply.getProcessStatus());
+
+        service.recover("MO1", "CA1", 100L, "REQ-STEP-TECH-1");
+        Mockito.verify(outboxService, Mockito.times(1)).enqueueCreditReevaluation(Mockito.any(), Mockito.any(),
+            Mockito.anyString(), Mockito.anyLong(), Mockito.anyMap());
+    }
+
+    @Test
+    void stepUpBoundaryResultRequiresManualReviewAndApprovalTriggersReevaluation() {
+        properties.setFaceBoundaryMargin(new BigDecimal("0.05"));
+        seedVersion("CA1-V1");
+        seedStepUp(88L, "FACE_MATCH", 3, LocalDateTime.now().plusDays(1));
+        whenResult("FACE_MATCH", "PASS", "0.82");
+
+        RemoteIdentityVerificationVo boundary = service.start(
+            request("REQ-STEP-BOUNDARY-1", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
+
+        assertEquals("PENDING_REVIEW", boundary.getStatus());
+        CreditRiskStepUp manual = stepUpMapper.selectByApplyId(1L).getFirst();
+        assertEquals("MANUAL_REVIEW", manual.getStepUpStatus());
+        assertEquals("BOUNDARY_MANUAL_REVIEW", manual.getRemark());
+        Mockito.verify(outboxService, Mockito.never()).enqueueCreditReevaluation(Mockito.any(), Mockito.any(),
+            Mockito.anyString(), Mockito.anyLong(), Mockito.anyMap());
+        ServiceException autoAgain = assertThrows(ServiceException.class,
+            () -> service.start(request("REQ-STEP-BOUNDARY-2", "MO1", "CA1", "FACE_MATCH", DOC_HASH)));
+        assertTrue(autoAgain.getMessage().contains("人工复核"));
+
+        RemoteIdentityVerificationVo approved = service.reviewManual("MO1", "CA1", 100L,
+            "REQ-STEP-BOUNDARY-1", true, "reviewer-1", "boundary-approved");
+
+        assertEquals("PASS", approved.getStatus());
+        CreditRiskStepUp passed = stepUpMapper.selectById(manual.getStepUpId());
+        assertEquals("PASSED", passed.getStepUpStatus());
+        Mockito.verify(outboxService, Mockito.times(1)).enqueueCreditReevaluation(Mockito.any(), Mockito.any(),
+            Mockito.eq("SU-88-1-R"), Mockito.eq(88L), Mockito.anyMap());
+        assertTrue(passed.getResultJson().contains("\"operator\":\"reviewer-1\""));
+        assertTrue(passed.getResultJson().contains("\"channel\":\"ADMIN\""));
+    }
+
+    private void seedStepUp(Long decisionId, String type, int attemptLimit, LocalDateTime expireTime) {
+        CreditRiskStepUp stepUp = new CreditRiskStepUp();
+        stepUp.setStepUpId(IdWorker.getId());
+        stepUp.setStepUpNo("SU-" + stepUp.getStepUpId());
+        stepUp.setRequestId("SUP-" + decisionId + "-1-" + type);
+        stepUp.setDecisionId(decisionId);
+        stepUp.setApplyId(1L);
+        stepUp.setCustomerId(100L);
+        stepUp.setRiskDispositionCode("STEP_UP");
+        stepUp.setVerificationType(type);
+        stepUp.setAttemptLimit(attemptLimit);
+        stepUp.setAttemptCount(0);
+        stepUp.setStepUpStatus("PENDING");
+        stepUp.setRequiredFlag("Y");
+        stepUp.setExpireTime(expireTime);
+        stepUp.setResultJson("{\"decisionId\":" + decisionId + ",\"attempts\":[]}");
+        stepUp.setCreateTime(LocalDateTime.now());
+        stepUp.setUpdateTime(LocalDateTime.now());
+        stepUp.setDelFlag("0");
+        stepUpMapper.insert(stepUp);
+    }
+
+    private void seedVersion(String riskRequestId) {
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(IdWorker.getId());
+        version.setApplyId(1L);
+        version.setVersionNo(1);
+        version.setStatus("FROZEN");
+        version.setRequestId("REQ-DRAFT-1");
+        version.setRequestHash("hash");
+        version.setPayloadData("{}");
+        version.setPayloadHash("hash");
+        version.setFrozenRequestId("REQ-FROZEN-1");
+        version.setFrozenRequestHash("hash");
+        version.setFrozenAt(LocalDateTime.now().minusMinutes(5));
+        version.setRiskRequestId(riskRequestId);
+        version.setRiskDecisionId(88L);
+        version.setRiskFinalFlag("N");
+        version.setCreateTime(LocalDateTime.now());
+        versionMapper.insert(version);
+    }
+
+    private void seedContractAndLine() {
+        CreditContract contract = new CreditContract();
+        contract.setContractId(500L);
+        contract.setContractNo("CTR-500");
+        contract.setApplyId(1L);
+        contract.setCustomerId(100L);
+        contract.setBizStatus("EFFECTIVE");
+        contractMapper.insert(contract);
+        CreditLine line = new CreditLine();
+        line.setLineId(300L);
+        line.setCreditContractId(500L);
+        line.setCustomerId(100L);
+        line.setBizStatus("NORMAL");
+        lineMapper.insert(line);
+    }
+
     private RemoteIdentityVerificationBo request(String requestId, String orderNo, String applyNo, String type,
                                                  String documentHash) {
         RemoteIdentityVerificationBo request = new RemoteIdentityVerificationBo();
@@ -999,6 +1335,8 @@ class IdentityVerificationServiceImplH2Test {
         apply.setApplyNo(applyNo);
         apply.setMallOrderNo(orderNo);
         apply.setCustomerId(customerId);
+        apply.setApplyChannel("MALL");
+        apply.setDeviceId("device-1");
         apply.setProcessStatus("PENDING");
         apply.setBizStatus("APPLYING");
         applyMapper.insert(apply);
@@ -1032,7 +1370,8 @@ class IdentityVerificationServiceImplH2Test {
         List<Class<?>> entities = List.of(CreditApply.class, CreditCustomer.class, CreditCustomerConsent.class,
             CreditContract.class, CreditProduct.class, LoanApply.class, LoanContract.class, RepaySchedule.class,
             CreditIdentityVerification.class, CreditIdentityVerificationResult.class, CreditInstallmentCommand.class,
-            CreditInstallmentSupplement.class, CreditIdentityCallbackEvent.class);
+            CreditInstallmentSupplement.class, CreditIdentityCallbackEvent.class, CreditRiskStepUp.class,
+            CreditApplyVersion.class, CreditApplyPayload.class, CreditLine.class);
         entities.forEach(type -> createTable(jdbc, type));
         jdbc.execute("ALTER TABLE credit_identity_verification ADD CONSTRAINT uk_h2_identity_request UNIQUE (verification_request_id)");
         jdbc.execute("ALTER TABLE credit_identity_verification ADD CONSTRAINT uk_h2_identity_active UNIQUE (active_key)");

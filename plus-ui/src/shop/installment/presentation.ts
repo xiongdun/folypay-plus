@@ -55,6 +55,25 @@ export function isPaymentFinalSuccess(payment?: Pick<InstallmentPayment, 'status
   return payment?.status === 'SUCCESS' && payment?.finalFlag === 'Y';
 }
 
+/** 渠道最终成功但本地入账尚未完成，需要按原支付单重试本地联动。 */
+export function needsPaymentPostingRetry(payment?: Pick<InstallmentPayment, 'status' | 'finalFlag' | 'localPostingStatus'>): boolean {
+  return isPaymentFinalSuccess(payment) && !!payment?.localPostingStatus
+    && !['POSTED', 'SUCCESS'].includes(payment.localPostingStatus);
+}
+
+/** 还款支付是否阻塞提前还款；人工核对仅解除渠道最终成功且已入账未完成支付的阻塞。 */
+export function isRepaymentPaymentBlocking(
+  payment?: Pick<InstallmentPayment, 'status' | 'finalFlag' | 'localPostingStatus' | 'validUntil' | 'manualReviewStatus'>,
+  now = Date.now()
+): boolean {
+  if (!payment || payment.status === 'FAILED' || isPaymentExpired(payment, now)) return false;
+  if (isPaymentFinalSuccess(payment)) {
+    if (payment.manualReviewStatus === 'RESOLVED') return false;
+    return needsPaymentPostingRetry(payment);
+  }
+  return true;
+}
+
 /** 只对真实中间态轮询；CREATED、终态与未确认成功都不自动轮询。 */
 export function isPaymentPolling(status?: string): boolean {
   return ['WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'].includes(status || '');
@@ -100,6 +119,15 @@ export function isPaymentPostingComplete(payment?: InstallmentPayment): boolean 
 export function isPeriodPayable(item?: Pick<RepaymentScheduleItem, 'remainAmount' | 'bizStatus'>): boolean {
   if (!item || !Number.isFinite(Number(item.remainAmount)) || Number(item.remainAmount) <= 0) return false;
   return !['SETTLED', 'PAID', 'CLEARED', 'CANCELLED'].includes((item.bizStatus || '').toUpperCase());
+}
+
+/** 提前结清展示金额只汇总服务端计划中仍可还的期次。 */
+export function payableOutstanding(schedules?: Pick<RepaymentScheduleItem, 'remainAmount' | 'bizStatus'>[]): number {
+  if (!schedules?.length) return 0;
+  const total = schedules
+    .filter(item => isPeriodPayable(item))
+    .reduce((sum, item) => sum + Number(item.remainAmount), 0);
+  return Math.round(total * 100) / 100;
 }
 
 /** 合同与借据只打开 HTTPS 或当前站点相对地址，拒绝脚本和凭据 URL。 */

@@ -36,6 +36,12 @@ public class RiskStrategyNode extends BaseEntity {
     private String configJson;
     /** 节点输出及动作配置(JSON) */
     private String outputConfig;
+    /** 节点语义扩展(矩阵默认行、子树版本等JSON) */
+    private String nodeSemanticsJson;
+    /** 节点异常降级路径(FAIL/MANUAL/WAITING_DATA) */
+    private String degradePath;
+    /** 节点超时预算(毫秒) */
+    private Long timeoutMs;
     /** 规则制品SHA-256哈希 */
     private String ruleArtifactHash;
     /** 节点状态 */

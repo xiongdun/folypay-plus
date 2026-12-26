@@ -9,6 +9,7 @@ import com.folypay.risk.core.variable.VariableQualityBatch;
 import com.folypay.risk.core.variable.VariableQualityCalculator;
 import com.folypay.risk.core.variable.VariableQualityReport;
 import com.folypay.risk.monitoring.RiskOperationalMetrics;
+import com.folypay.risk.service.VariableQualityReportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -29,6 +30,9 @@ public class RiskVariableQualityJob {
     @Autowired(required = false)
     private RiskOperationalMetrics operationalMetrics;
 
+    @Autowired(required = false)
+    private VariableQualityReportService reportService;
+
     public ExecuteResult jobExecute(JobArgs jobArgs) {
         try {
             VariableQualityBatch batch = jsonMapper.readValue(Convert.toStr(jobArgs.getJobParams()),
@@ -45,8 +49,9 @@ public class RiskVariableQualityJob {
      * 计算一个固定批次，越界时只发布监控告警，不自动修改变量版本。
      */
     public VariableQualityReport execute(VariableQualityBatch batch) {
-        VariableQualityReport report = calculator.evaluate(batch);
-        if (!report.alerts().isEmpty()) {
+        VariableQualityReport report = reportService != null ? reportService.evaluate(batch)
+            : calculator.evaluate(batch);
+        if (reportService == null && !report.alerts().isEmpty()) {
             alertPublisher.publish(report);
         }
         if (operationalMetrics != null) {

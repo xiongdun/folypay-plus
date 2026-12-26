@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class RiskVariableControllerContractTest {
 
-    private static final List<Class<?>> CONTROLLERS = List.of(RiskVariableController.class,
+    private static final List<Class<?>> CONTROLLERS = List.of(RiskVariableController.class, RiskVariableCatalogController.class,
         RiskVariableVersionController.class, RiskVariableLineageController.class,
         RiskVariableSetController.class, RiskVariableSetItemController.class);
 

@@ -5,6 +5,7 @@ import lombok.Data;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * 进件设备/行为信息
@@ -97,5 +98,45 @@ public class DeviceInfo implements Serializable {
      * 网络类型(wifi/4g)
      */
     private String networkType;
+
+    /**
+     * 是否使用代理/VPN网络
+     */
+    private Boolean proxy;
+
+    /**
+     * 是否检测到改机/多开/注入等篡改环境
+     */
+    private Boolean tampered;
+
+    /**
+     * 是否检测到 hook 框架
+     */
+    private Boolean hook;
+
+    /**
+     * 传感器数据是否一致(模拟器/群控常出现传感器缺失或不一致)
+     */
+    private Boolean sensorConsistent;
+
+    /**
+     * 设备采集组件版本
+     */
+    private String captureVersion;
+
+    /**
+     * 设备采集来源(SDK/H5/VENDOR)
+     */
+    private String captureSource;
+
+    /**
+     * 设备首次安装时间
+     */
+    private LocalDateTime installTime;
+
+    /**
+     * 设备最近活跃时间
+     */
+    private LocalDateTime lastActiveTime;
 
 }

@@ -75,6 +75,7 @@ async function denyGeolocation(page: Page) {
 async function installApi(page: Page) {
   const created: Array<Record<string, unknown>> = [];
   const preferences: Array<Record<string, unknown>> = [];
+  const legacyOrders: Array<Record<string, unknown>> = [];
   await page.route('**/dev-api/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
@@ -121,7 +122,7 @@ async function installApi(page: Page) {
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
   });
-  return { created, preferences };
+  return { created, preferences, legacyOrders };
 }
 
 test('定位失败后在门店页设为目标门店并自动续接到店购买', async ({ page }) => {
@@ -166,4 +167,34 @@ test('未登录客户登录后继续到店购买，选完门店自动建单', as
   await expect(page).toHaveURL(/\/shop\/purchase\/P2$/);
   expect(created).toHaveLength(1);
   expect(created[0]).toMatchObject({ entryType: 'BUY_IN_STORE', targetStoreId: 301, targetGoodsId: 9001 });
+});
+
+
+test('已登录客户点击立即购买统一进入销售流程，不调用旧直接下单', async ({ page }) => {
+  await denyGeolocation(page);
+  await page.addInitScript(() => localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token'));
+  const { created, legacyOrders } = await installApi(page);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/shop/goods/9001');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('FolyPay Phone X');
+
+  await page.getByRole('button', { name: '立即购买' }).click();
+  await expect(page).toHaveURL(/\/shop\/stores\?.*entry=BUY_IN_STORE/);
+  await page.getByRole('button', { name: '设为目标门店' }).first().click();
+
+  await expect(page).toHaveURL(/\/shop\/purchase\/P2$/);
+  expect(created).toHaveLength(1);
+  expect(created[0]).toMatchObject({ entryType: 'BUY_IN_STORE', targetStoreId: 301, targetGoodsId: 9001 });
+  expect(legacyOrders).toHaveLength(0);
+});
+
+test('旧 checkout 书签重定向到商品详情，不再创建直接订单', async ({ page }) => {
+  await denyGeolocation(page);
+  const { legacyOrders } = await installApi(page);
+
+  await page.goto('/shop/checkout/9001');
+  await expect(page).toHaveURL(/\/shop\/goods\/9001$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('FolyPay Phone X');
+  expect(legacyOrders).toHaveLength(0);
 });

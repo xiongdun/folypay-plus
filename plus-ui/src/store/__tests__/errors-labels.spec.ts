@@ -5,6 +5,7 @@ import {
   STORE_DELIVERY_STATUS_CODES,
   STORE_MISSING_CODES,
   STORE_STATUS_CODES,
+  STORE_PAY_TYPE_CODES,
   STORE_STEP_CODES,
   storeLabelKey
 } from '@/store/utils/labels';
@@ -46,6 +47,7 @@ describe('门店状态/缺失项三语映射完整性', () => {
   const groups = [
     ['status', STORE_STATUS_CODES],
     ['step', STORE_STEP_CODES],
+    ['payType', STORE_PAY_TYPE_CODES],
     ['missing', STORE_MISSING_CODES],
     ['blocker', STORE_BLOCKER_CODES],
     ['deliveryStatus', STORE_DELIVERY_STATUS_CODES]

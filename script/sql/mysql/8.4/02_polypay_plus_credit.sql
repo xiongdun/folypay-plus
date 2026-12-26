@@ -60,6 +60,15 @@ DROP TABLE IF EXISTS `collection_record`;
 DROP TABLE IF EXISTS `biz_status_log`;
 DROP TABLE IF EXISTS `approve_log`;
 
+--
+-- risk control enhancement new tables
+DROP TABLE IF EXISTS `credit_product_risk_config`;
+DROP TABLE IF EXISTS `credit_collection_case`;
+DROP TABLE IF EXISTS `credit_collection_assignment`;
+DROP TABLE IF EXISTS `credit_collection_promise`;
+DROP TABLE IF EXISTS `credit_behavior_event`;
+DROP TABLE IF EXISTS `credit_risk_step_up`;
+
 -- 2. Final tables and indexes
 CREATE TABLE `approve_log` (
   `log_id` BIGINT NOT NULL COMMENT '记录ID',
@@ -343,6 +352,22 @@ CREATE TABLE `credit_approved_offer` (
   `contract_id` BIGINT NOT NULL COMMENT '待签/生效授信合同ID',
   `contract_version` INT NOT NULL COMMENT '合同版本',
   `replaced_at` DATETIME(6) DEFAULT NULL COMMENT '被替换或取消时间',
+
+  `risk_grade` varchar(32) default '' COMMENT '风险等级',
+  `disposition_code` varchar(64) default '' COMMENT '风险处置码',
+  `risk_decision_id` bigint(20) default null COMMENT '风险决策ID',
+  `risk_suggest_amount` decimal(18,2) default null COMMENT '风险建议额度',
+  `risk_suggest_term` int(11) default null COMMENT '风险建议期限',
+  `risk_suggest_rate` decimal(10,6) default null COMMENT '风险建议利率',
+  `customer_message_key` varchar(128) default '' COMMENT '客户可见文案键',
+  `risk_config_id` bigint(20) default null COMMENT '采用的产品风险配置版本ID',
+  `risk_config_version` int(11) default null COMMENT '采用的产品风险配置版本号',
+  `cat_rate` decimal(10,6) default null COMMENT '重算后的CAT总年化成本',
+  `cat_calc_version` varchar(32) default '' COMMENT 'CAT计算口径版本',
+  `earliest_disburse_time` datetime(3) default null COMMENT '最早可放款时间(毫秒)',
+  `trial_flag` char(1) default 'N' COMMENT '低额试放标志',
+  `down_payment_amount` decimal(18,2) default null COMMENT '首付金额',
+  `down_payment_rate` decimal(10,6) default null COMMENT '首付比例',
   `create_dept` BIGINT DEFAULT NULL COMMENT '创建部门',
   `create_by` BIGINT DEFAULT NULL COMMENT '创建者',
   `create_time` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
@@ -1158,6 +1183,10 @@ CREATE TABLE `credit_payment_order` (
   `failure_message` VARCHAR(500) DEFAULT NULL COMMENT '脱敏失败摘要',
   `local_posting_status` VARCHAR(24) NOT NULL DEFAULT 'NONE' COMMENT 'NONE/PENDING/PROCESSING/POSTED/FAILED',
   `posting_error` VARCHAR(500) DEFAULT NULL COMMENT '本地账务/核销/交付失败摘要',
+  `manual_review_status` VARCHAR(24) NOT NULL DEFAULT 'NONE' COMMENT '人工核对状态(NONE/RESOLVED)',
+  `manual_reviewed_by` VARCHAR(64) DEFAULT NULL COMMENT '人工核对操作人',
+  `manual_reviewed_time` DATETIME(3) DEFAULT NULL COMMENT '人工核对时间',
+  `manual_review_reason` VARCHAR(500) DEFAULT NULL COMMENT '人工核对原因摘要',
   `recovery_count` INT NOT NULL DEFAULT 0 COMMENT '查单恢复次数',
   `last_recovery_time` DATETIME(3) DEFAULT NULL COMMENT '最近查单时间',
   `next_recovery_time` DATETIME(3) DEFAULT NULL COMMENT '下次查单时间',
@@ -1421,6 +1450,13 @@ CREATE TABLE `loan_apply` (
   `risk_process_status` VARCHAR(32) DEFAULT NULL COMMENT '风险处理状态',
   `risk_final_flag` CHAR(1) DEFAULT 'N' COMMENT '风险最终结论标记(Y/N)',
   `risk_reason_summary` VARCHAR(1000) DEFAULT NULL COMMENT '必要风险原因摘要',
+  `risk_snapshot` LONGTEXT DEFAULT NULL COMMENT '风险决策开始时固定的用信快照(JSON)',
+  `risk_snapshot_hash` VARCHAR(64) DEFAULT '' COMMENT '用信快照SHA-256',
+  `risk_snapshot_time` DATETIME(3) DEFAULT NULL COMMENT '用信快照固定时间',
+  `risk_decision_expire_time` DATETIME(3) DEFAULT NULL COMMENT '风险决策有效期截止时间',
+  `approved_amount` DECIMAL(18,2) DEFAULT NULL COMMENT '风险最终批准金额',
+  `approved_term` INT DEFAULT NULL COMMENT '风险最终批准期限',
+  `approved_rate` DECIMAL(10,6) DEFAULT NULL COMMENT '风险最终批准利率',
   PRIMARY KEY (`loan_apply_id`),
   KEY `idx_loan_apply_no` (`apply_no`),
   KEY `idx_loan_apply_contract` (`credit_contract_id`),
@@ -1567,6 +1603,242 @@ CREATE TABLE `repay_schedule` (
   KEY `idx_repay_schedule_due_status` (`biz_status`, `due_date`),
   KEY `idx_repay_schedule_loan_period` (`loan_contract_id`, `period`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='还款计划表';
+-- ----------------------------
+-- Risk control enhancement schema (incremental merged)
+-- ----------------------------
+alter table credit_product add column current_risk_config_id bigint(20) default null comment '当前生效风险配置版本ID';
+alter table collection_record add column case_id bigint(20) default null comment '关联催收案件ID';
+alter table collection_record add column structured_result varchar(64) default '' comment '结构化催收结果';
+alter table collection_record add column structured_payload text default null comment '结构化结果报文(JSON)';
+alter table collection_record add column promise_amount decimal(18,2) default null comment '承诺还款金额';
+alter table collection_record add column contact_channel varchar(32) default '' comment '触达渠道';
+alter table collection_record add column receipt_no varchar(64) default '' comment '外部触达回执号';
+alter table credit_customer_device add column device_hash varchar(64) default '' comment '设备标识哈希';
+alter table credit_customer_device add column proxy_flag char(1) default '0' comment '是否代理/VPN(0否 1是)';
+alter table credit_customer_device add column sensor_consistent char(1) default 'Y' comment '传感器一致性(Y一致 N异常)';
+alter table credit_customer_device add column capture_version varchar(32) default '' comment '采集SDK版本';
+alter table credit_customer_device add column device_risk_summary text default null comment '设备风险摘要(JSON)';
+alter table credit_customer_device add column missing_reason varchar(64) default '' comment '设备标识缺失原因';
+alter table credit_identity_verification add column decision_id bigint(20) default null comment '关联风险决策ID';
+alter table credit_identity_verification add column step_up_id bigint(20) default null comment '关联风险加验指令ID';
+alter table credit_identity_verification add column attempt_limit int(11) default null comment '允许尝试次数';
+alter table credit_identity_verification add column attempt_no int(11) default 0 comment '当前尝试序号';
+alter table credit_risk_action add column decision_id bigint(20) default null comment '关联风险决策ID';
+alter table credit_risk_action add column structured_result text default null comment '结构化处置结果(JSON)';
+alter table credit_risk_action add column earliest_disburse_time datetime(3) default null comment '最早放款时间(毫秒)';
+alter table credit_risk_action add column previous_amount decimal(18,2) default null comment '调整前额度或金额';
+alter table credit_risk_action add column adjusted_amount decimal(18,2) default null comment '调整后额度或金额';
+alter table credit_risk_action add column previous_term int(11) default null comment '调整前期限';
+alter table credit_risk_action add column adjusted_term int(11) default null comment '调整后期限';
+alter table credit_risk_action add column previous_rate decimal(10,6) default null comment '调整前利率';
+alter table credit_risk_action add column adjusted_rate decimal(10,6) default null comment '调整后利率';
+alter table credit_risk_action add column line_change_type varchar(32) default '' comment '额度变动类型';
+alter table credit_risk_action add column collection_case_id bigint(20) default null comment '关联催收案件ID';
+alter table credit_risk_action add column promise_id bigint(20) default null comment '关联还款承诺ID';
+alter table collection_record add index idx_collection_record_case (case_id);
+alter table credit_customer_device add index idx_credit_device_hash (device_hash);
+alter table credit_identity_verification add index idx_credit_identity_decision (decision_id);
+alter table credit_risk_action add index idx_credit_risk_action_decision (decision_id);
+create table credit_product_risk_config (
+  risk_config_id bigint(20) not null comment '风险配置版本ID',
+  product_id bigint(20) not null comment '产品ID',
+  version_no int(11) not null comment '配置版本号',
+  config_status varchar(32) default 'DRAFT' comment '配置状态(DRAFT草稿 PENDING_APPROVAL待审批 APPROVED已批准 ACTIVE生效中 REJECTED已拒绝 ROLLED_BACK已回滚)',
+  base_rate decimal(10,6) default null comment '基础年利率',
+  min_interest_rate decimal(10,6) default null comment '允许最低执行年利率',
+  max_interest_rate decimal(10,6) default null comment '允许最高执行年利率',
+  risk_premium_cap decimal(10,6) default null comment '风险溢价上限',
+  risk_grade_rates_json text default null comment '风险等级对应利率档位(JSON)',
+  cat_calc_version varchar(32) default '' comment 'CAT计算口径版本',
+  min_amount decimal(18,2) default null comment '风险建议最小额度',
+  max_amount decimal(18,2) default null comment '风险建议最大额度',
+  trial_min_amount decimal(18,2) default null comment '低额试放下限',
+  term_options_json text default null comment '允许期限档位(JSON)',
+  min_down_payment_rate decimal(10,6) default null comment '分期最低首付比例',
+  max_dti_rate decimal(10,6) default null comment '月供收入比上限',
+  auto_effective_flag char(1) default 'N' comment '风险通过后允许自动生效(Y/N)',
+  change_summary varchar(1000) default '' comment '变更摘要',
+  submitted_by varchar(128) default '' comment '提交人',
+  submitted_time datetime(3) default null comment '提交时间(毫秒)',
+  approved_by varchar(128) default '' comment '审批人',
+  approved_time datetime(3) default null comment '审批时间(毫秒)',
+  effective_time datetime(3) default null comment '生效时间(毫秒)',
+  expire_time datetime(3) default null comment '失效时间(毫秒)',
+  config_hash varchar(64) default '' comment '配置摘要SHA-256',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (risk_config_id),
+  unique key uk_credit_product_risk_config (product_id, version_no),
+  key idx_credit_product_risk_status (product_id, config_status, effective_time)
+) engine=innodb comment = '信贷产品风险配置版本表';
+
+create table credit_collection_case (
+  case_id bigint(20) not null comment '催收案件ID',
+  case_no varchar(64) not null comment '案件编号',
+  loan_contract_id bigint(20) not null comment '借据ID',
+  customer_id bigint(20) not null comment '客户ID',
+  apply_id bigint(20) default null comment '授信申请ID',
+  product_id bigint(20) default null comment '产品ID',
+  admin_case_id bigint(20) default null comment '兼容既有催收领取案件ID',
+  overdue_days int(11) default 0 comment '逾期天数',
+  overdue_amount decimal(18,2) default 0.00 comment '逾期金额',
+  remaining_periods int(11) default 0 comment '剩余期数',
+  region_code varchar(32) default '' comment '地区编码',
+  risk_level varchar(16) default '' comment '风险等级',
+  behavior_score decimal(18,6) default null comment '行为评分',
+  channel varchar(32) default '' comment '来源渠道',
+  case_status varchar(32) default 'NEW' comment '案件状态(NEW新建 ASSIGNED已分派 IN_PROGRESS跟进中 PROMISED已承诺 CLOSED已结案 REASSIGNED已重分配)',
+  priority int(11) default 0 comment '处理优先级',
+  strategy_version varchar(32) default '' comment '分案策略版本',
+  queue_code varchar(64) default '' comment '催收队列编码',
+  owner_id varchar(128) default '' comment '当前负责人或委外机构编码',
+  owner_type varchar(16) default '' comment '负责人类型(INTERNAL内部 OUTSOURCED委外)',
+  assigned_time datetime(3) default null comment '分派时间(毫秒)',
+  next_follow_time datetime(3) default null comment '下次跟进时间(毫秒)',
+  closed_time datetime(3) default null comment '结案时间(毫秒)',
+  version int(11) default 0 comment '乐观锁',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (case_id),
+  unique key uk_credit_collection_case_no (case_no),
+  key idx_credit_collection_case_loan (loan_contract_id),
+  key idx_credit_collection_case_queue (case_status, queue_code, priority),
+  key idx_credit_collection_case_owner (owner_id, case_status),
+  key idx_credit_collection_case_overdue (overdue_days)
+) engine=innodb comment = '催收案件表';
+
+create table credit_collection_assignment (
+  assignment_id bigint(20) not null comment '分派记录ID',
+  case_id bigint(20) not null comment '催收案件ID',
+  assignment_type varchar(16) default 'AUTO' comment '分派类型(AUTO自动 MANUAL手动 REASSIGN重分配)',
+  from_owner_id varchar(128) default '' comment '原负责人',
+  from_queue_code varchar(64) default '' comment '原队列',
+  to_owner_id varchar(128) default '' comment '目标负责人或机构',
+  to_queue_code varchar(64) default '' comment '目标队列',
+  to_owner_type varchar(16) default '' comment '目标负责人类型(INTERNAL OUTSOURCED)',
+  strategy_version varchar(32) default '' comment '分案策略版本',
+  reason_code varchar(64) default '' comment '分派原因码',
+  reason varchar(500) default '' comment '分派原因说明',
+  assigned_by varchar(128) default '' comment '操作人或任务标识',
+  assigned_time datetime(3) not null comment '分派时间(毫秒)',
+  receipt_no varchar(64) default '' comment '分派回执号',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (assignment_id),
+  key idx_credit_collection_assign_case (case_id, assigned_time),
+  key idx_credit_collection_assign_owner (to_owner_id, assigned_time)
+) engine=innodb comment = '催收案件分派记录表';
+
+create table credit_collection_promise (
+  promise_id bigint(20) not null comment '还款承诺ID',
+  promise_no varchar(64) not null comment '承诺编号',
+  case_id bigint(20) not null comment '催收案件ID',
+  loan_contract_id bigint(20) not null comment '借据ID',
+  customer_id bigint(20) not null comment '客户ID',
+  promise_date date not null comment '承诺还款日期',
+  promise_amount decimal(18,2) not null comment '承诺还款金额',
+  currency char(3) default 'MXN' comment '币种',
+  contact_channel varchar(32) default '' comment '承诺渠道',
+  promise_status varchar(16) default 'ACTIVE' comment '承诺状态(ACTIVE履约中 KEPT已履约 BROKEN已违约 CANCELLED已取消)',
+  collector_id varchar(128) default '' comment '催收员或机构编码',
+  kept_time datetime(3) default null comment '履约时间(毫秒)',
+  broken_time datetime(3) default null comment '违约时间(毫秒)',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (promise_id),
+  unique key uk_credit_collection_promise_no (promise_no),
+  key idx_credit_collection_promise_case (case_id, promise_status),
+  key idx_credit_collection_promise_date (promise_status, promise_date)
+) engine=innodb comment = '催收还款承诺表';
+
+create table credit_behavior_event (
+  event_id bigint(20) not null comment '事件ID',
+  event_no varchar(128) not null comment '事件编号(幂等键)',
+  batch_no varchar(128) default '' comment '批次号',
+  apply_id bigint(20) default null comment '授信申请ID',
+  customer_id bigint(20) default null comment '客户ID',
+  session_id varchar(128) default '' comment '会话编号',
+  event_type varchar(64) not null comment '事件类型',
+  page_code varchar(128) default '' comment '页面编码',
+  field_code varchar(128) default '' comment '字段编码',
+  event_time datetime(3) not null comment '客户端事件发生时间(毫秒)',
+  received_time datetime(3) not null comment '服务端接收时间(毫秒)',
+  client_time datetime(3) default null comment '客户端原始时间(毫秒)',
+  device_id_hash varchar(64) default '' comment '设备标识哈希',
+  ip_hash varchar(64) default '' comment 'IP哈希',
+  attributes_json text default null comment '脱敏事件属性(JSON)',
+  consent_id bigint(20) default null comment '授权记录ID',
+  source_platform varchar(32) default '' comment '来源平台(ANDROID IOS H5)',
+  sdk_version varchar(32) default '' comment '采集SDK版本',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (event_id),
+  unique key uk_credit_behavior_event_no (event_no),
+  key idx_credit_behavior_event_apply (apply_id, event_time),
+  key idx_credit_behavior_event_customer (customer_id, received_time),
+  key idx_credit_behavior_event_type (event_type, event_time),
+  key idx_credit_behavior_event_batch (batch_no)
+) engine=innodb comment = '结构化申请行为事件表';
+
+create table credit_risk_step_up (
+  step_up_id bigint(20) not null comment '加验指令ID',
+  step_up_no varchar(64) not null comment '加验单号',
+  request_id varchar(128) not null comment '稳定加验请求号',
+  decision_id bigint(20) not null comment '来源风险决策ID',
+  apply_id bigint(20) not null comment '授信申请ID',
+  customer_id bigint(20) not null comment '客户ID',
+  risk_disposition_code varchar(64) default 'STEP_UP' comment '来源处置编码',
+  verification_type varchar(32) not null comment '加验类型(OCR LIVENESS FACE_MATCH DEVICE_BIND MANUAL_REVIEW)',
+  verification_order_id bigint(20) default null comment '关联身份验证记录ID',
+  attempt_limit int(11) default 1 comment '最大尝试次数',
+  attempt_count int(11) default 0 comment '已尝试次数',
+  step_up_status varchar(32) default 'PENDING' comment '加验状态(PENDING待发起 SENT已发送 PASSED已通过 FAILED未通过 EXPIRED已过期 CANCELLED已取消 MANUAL_REVIEW待人工)',
+  required_flag char(1) default 'Y' comment '业务推进必需标志(Y/N)',
+  earliest_disburse_time datetime(3) default null comment '通过后最早放款时间(毫秒)',
+  expire_time datetime(3) default null comment '加验过期时间(毫秒)',
+  completed_time datetime(3) default null comment '完成时间(毫秒)',
+  result_json text default null comment '加验结果摘要(JSON)',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (step_up_id),
+  unique key uk_credit_risk_step_up_no (step_up_no),
+  unique key uk_credit_risk_step_up_request (request_id),
+  key idx_credit_risk_step_up_decision (decision_id),
+  key idx_credit_risk_step_up_apply (apply_id, step_up_status),
+  key idx_credit_risk_step_up_order (verification_order_id)
+) engine=innodb comment = '风险触发加验指令表';
+
+
 -- 4. Business test data: exactly 10 deterministic rows per table
 -- Rows use the reserved TEST ID range 910000000000000000+; no real customer data.
 -- store_employee rows are DISABLE with an invalid placeholder credential.
@@ -2146,4 +2418,190 @@ INSERT INTO `repay_schedule` (`schedule_id`, `loan_contract_id`, `credit_contrac
 INSERT INTO `repay_schedule` (`schedule_id`, `loan_contract_id`, `credit_contract_id`, `biz_status`, `del_flag`) VALUES (910000000000004808, 910000000000004508, 910000000000001008, 'NOT_DUE', '0');
 INSERT INTO `repay_schedule` (`schedule_id`, `loan_contract_id`, `credit_contract_id`, `biz_status`, `del_flag`) VALUES (910000000000004809, 910000000000004509, 910000000000001009, 'NOT_DUE', '0');
 
+
+-- credit_product_risk_config (10 test rows)
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009000, 910000000000004000, 1, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_1', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_1', 'TEST_SUBMITTED_BY_1', NULL, 'TEST_APPROVED_BY_1', NULL, NULL, '2026-01-01 00:00:00', 'TEST_CONFIG_HASH_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009001, 910000000000004001, 2, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_2', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_2', 'TEST_SUBMITTED_BY_2', NULL, 'TEST_APPROVED_BY_2', NULL, NULL, '2026-01-02 00:00:00', 'TEST_CONFIG_HASH_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009002, 910000000000004002, 3, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_3', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_3', 'TEST_SUBMITTED_BY_3', NULL, 'TEST_APPROVED_BY_3', NULL, NULL, '2026-01-03 00:00:00', 'TEST_CONFIG_HASH_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009003, 910000000000004003, 4, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_4', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_4', 'TEST_SUBMITTED_BY_4', NULL, 'TEST_APPROVED_BY_4', NULL, NULL, '2026-01-04 00:00:00', 'TEST_CONFIG_HASH_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009004, 910000000000004004, 5, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_5', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_5', 'TEST_SUBMITTED_BY_5', NULL, 'TEST_APPROVED_BY_5', NULL, NULL, '2026-01-05 00:00:00', 'TEST_CONFIG_HASH_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009005, 910000000000004005, 6, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_6', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_6', 'TEST_SUBMITTED_BY_6', NULL, 'TEST_APPROVED_BY_6', NULL, NULL, '2026-01-06 00:00:00', 'TEST_CONFIG_HASH_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009006, 910000000000004006, 7, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_7', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_7', 'TEST_SUBMITTED_BY_7', NULL, 'TEST_APPROVED_BY_7', NULL, NULL, '2026-01-07 00:00:00', 'TEST_CONFIG_HASH_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009007, 910000000000004007, 8, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_8', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_8', 'TEST_SUBMITTED_BY_8', NULL, 'TEST_APPROVED_BY_8', NULL, NULL, '2026-01-08 00:00:00', 'TEST_CONFIG_HASH_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009008, 910000000000004008, 9, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_9', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_9', 'TEST_SUBMITTED_BY_9', NULL, 'TEST_APPROVED_BY_9', NULL, NULL, '2026-01-09 00:00:00', 'TEST_CONFIG_HASH_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_product_risk_config` (`risk_config_id`, `product_id`, `version_no`, `config_status`, `base_rate`, `min_interest_rate`, `max_interest_rate`, `risk_premium_cap`, `risk_grade_rates_json`, `cat_calc_version`, `min_amount`, `max_amount`, `trial_min_amount`, `term_options_json`, `min_down_payment_rate`, `max_dti_rate`, `auto_effective_flag`, `change_summary`, `submitted_by`, `submitted_time`, `approved_by`, `approved_time`, `effective_time`, `expire_time`, `config_hash`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009009, 910000000000004009, 10, 'DRAFT', NULL, NULL, NULL, NULL, NULL, 'TEST_CAT_CALC_VERSION_10', NULL, NULL, NULL, NULL, NULL, NULL, 'N', 'TEST_CHANGE_SUMMARY_10', 'TEST_SUBMITTED_BY_10', NULL, 'TEST_APPROVED_BY_10', NULL, NULL, '2026-01-10 00:00:00', 'TEST_CONFIG_HASH_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- credit_collection_case (10 test rows)
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009100, 'TEST_CREDIT_COLLECTION_CASE_1', 910000000000000000, 910000000000000000, NULL, NULL, NULL, 0, 0.00, 0, 'TEST_REGION_CODE_1', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_1', 'NEW', 0, 'TEST_STRATEGY_VERSION_1', 'QUEUE_1', 'TEST_OWNER_ID_1', 'TEST_OWNER_TYPE_', '2025-01-01 00:00:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009101, 'TEST_CREDIT_COLLECTION_CASE_2', 910000000000000001, 910000000000000001, NULL, NULL, NULL, 1, 0.00, 0, 'TEST_REGION_CODE_2', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_2', 'NEW', 0, 'TEST_STRATEGY_VERSION_2', 'QUEUE_1', 'TEST_OWNER_ID_2', 'TEST_OWNER_TYPE_', '2025-01-01 00:01:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009102, 'TEST_CREDIT_COLLECTION_CASE_3', 910000000000000002, 910000000000000002, NULL, NULL, NULL, 2, 0.00, 0, 'TEST_REGION_CODE_3', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_3', 'NEW', 0, 'TEST_STRATEGY_VERSION_3', 'QUEUE_1', 'TEST_OWNER_ID_3', 'TEST_OWNER_TYPE_', '2025-01-01 00:02:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009103, 'TEST_CREDIT_COLLECTION_CASE_4', 910000000000000003, 910000000000000003, NULL, NULL, NULL, 3, 0.00, 0, 'TEST_REGION_CODE_4', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_4', 'NEW', 0, 'TEST_STRATEGY_VERSION_4', 'QUEUE_1', 'TEST_OWNER_ID_4', 'TEST_OWNER_TYPE_', '2025-01-01 00:03:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009104, 'TEST_CREDIT_COLLECTION_CASE_5', 910000000000000004, 910000000000000004, NULL, NULL, NULL, 4, 0.00, 0, 'TEST_REGION_CODE_5', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_5', 'NEW', 0, 'TEST_STRATEGY_VERSION_5', 'QUEUE_1', 'TEST_OWNER_ID_5', 'TEST_OWNER_TYPE_', '2025-01-01 00:04:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009105, 'TEST_CREDIT_COLLECTION_CASE_6', 910000000000000005, 910000000000000005, NULL, NULL, NULL, 5, 0.00, 0, 'TEST_REGION_CODE_6', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_6', 'NEW', 0, 'TEST_STRATEGY_VERSION_6', 'QUEUE_1', 'TEST_OWNER_ID_6', 'TEST_OWNER_TYPE_', '2025-01-01 00:05:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009106, 'TEST_CREDIT_COLLECTION_CASE_7', 910000000000000006, 910000000000000006, NULL, NULL, NULL, 6, 0.00, 0, 'TEST_REGION_CODE_7', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_7', 'NEW', 0, 'TEST_STRATEGY_VERSION_7', 'QUEUE_1', 'TEST_OWNER_ID_7', 'TEST_OWNER_TYPE_', '2025-01-01 00:06:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009107, 'TEST_CREDIT_COLLECTION_CASE_8', 910000000000000007, 910000000000000007, NULL, NULL, NULL, 7, 0.00, 0, 'TEST_REGION_CODE_8', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_8', 'NEW', 0, 'TEST_STRATEGY_VERSION_8', 'QUEUE_1', 'TEST_OWNER_ID_8', 'TEST_OWNER_TYPE_', '2025-01-01 00:07:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009108, 'TEST_CREDIT_COLLECTION_CASE_9', 910000000000000008, 910000000000000008, NULL, NULL, NULL, 8, 0.00, 0, 'TEST_REGION_CODE_9', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_9', 'NEW', 0, 'TEST_STRATEGY_VERSION_9', 'QUEUE_1', 'TEST_OWNER_ID_9', 'TEST_OWNER_TYPE_', '2025-01-01 00:08:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_case` (`case_id`, `case_no`, `loan_contract_id`, `customer_id`, `apply_id`, `product_id`, `admin_case_id`, `overdue_days`, `overdue_amount`, `remaining_periods`, `region_code`, `risk_level`, `behavior_score`, `channel`, `case_status`, `priority`, `strategy_version`, `queue_code`, `owner_id`, `owner_type`, `assigned_time`, `next_follow_time`, `closed_time`, `version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009109, 'TEST_CREDIT_COLLECTION_CASE_10', 910000000000000009, 910000000000000009, NULL, NULL, NULL, 9, 0.00, 0, 'TEST_REGION_CODE_10', 'TEST_RISK_LEVEL_', NULL, 'TEST_CHANNEL_10', 'NEW', 0, 'TEST_STRATEGY_VERSION_10', 'QUEUE_1', 'TEST_OWNER_ID_10', 'TEST_OWNER_TYPE_', '2025-01-01 00:09:00', NULL, NULL, 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- credit_collection_assignment (10 test rows)
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009200, 910000000000000000, 'AUTO', 'TEST_FROM_OWNER_ID_1', 'TEST_FROM_QUEUE_CODE_1', 'TEST_TO_OWNER_ID_1', 'TEST_TO_QUEUE_CODE_1', 'INTERNAL', 'TEST_STRATEGY_VERSION_1', 'TEST_REASON_CODE_1', 'TEST_REASON_1', 'TEST_ASSIGNED_BY_1', '2025-01-01', 'TEST_RECEIPT_NO_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009201, 910000000000000001, 'AUTO', 'TEST_FROM_OWNER_ID_2', 'TEST_FROM_QUEUE_CODE_2', 'TEST_TO_OWNER_ID_2', 'TEST_TO_QUEUE_CODE_2', 'INTERNAL', 'TEST_STRATEGY_VERSION_2', 'TEST_REASON_CODE_2', 'TEST_REASON_2', 'TEST_ASSIGNED_BY_2', '2025-01-02', 'TEST_RECEIPT_NO_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009202, 910000000000000002, 'AUTO', 'TEST_FROM_OWNER_ID_3', 'TEST_FROM_QUEUE_CODE_3', 'TEST_TO_OWNER_ID_3', 'TEST_TO_QUEUE_CODE_3', 'INTERNAL', 'TEST_STRATEGY_VERSION_3', 'TEST_REASON_CODE_3', 'TEST_REASON_3', 'TEST_ASSIGNED_BY_3', '2025-01-03', 'TEST_RECEIPT_NO_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009203, 910000000000000003, 'AUTO', 'TEST_FROM_OWNER_ID_4', 'TEST_FROM_QUEUE_CODE_4', 'TEST_TO_OWNER_ID_4', 'TEST_TO_QUEUE_CODE_4', 'INTERNAL', 'TEST_STRATEGY_VERSION_4', 'TEST_REASON_CODE_4', 'TEST_REASON_4', 'TEST_ASSIGNED_BY_4', '2025-01-04', 'TEST_RECEIPT_NO_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009204, 910000000000000004, 'AUTO', 'TEST_FROM_OWNER_ID_5', 'TEST_FROM_QUEUE_CODE_5', 'TEST_TO_OWNER_ID_5', 'TEST_TO_QUEUE_CODE_5', 'INTERNAL', 'TEST_STRATEGY_VERSION_5', 'TEST_REASON_CODE_5', 'TEST_REASON_5', 'TEST_ASSIGNED_BY_5', '2025-01-05', 'TEST_RECEIPT_NO_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009205, 910000000000000005, 'AUTO', 'TEST_FROM_OWNER_ID_6', 'TEST_FROM_QUEUE_CODE_6', 'TEST_TO_OWNER_ID_6', 'TEST_TO_QUEUE_CODE_6', 'INTERNAL', 'TEST_STRATEGY_VERSION_6', 'TEST_REASON_CODE_6', 'TEST_REASON_6', 'TEST_ASSIGNED_BY_6', '2025-01-06', 'TEST_RECEIPT_NO_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009206, 910000000000000006, 'AUTO', 'TEST_FROM_OWNER_ID_7', 'TEST_FROM_QUEUE_CODE_7', 'TEST_TO_OWNER_ID_7', 'TEST_TO_QUEUE_CODE_7', 'INTERNAL', 'TEST_STRATEGY_VERSION_7', 'TEST_REASON_CODE_7', 'TEST_REASON_7', 'TEST_ASSIGNED_BY_7', '2025-01-07', 'TEST_RECEIPT_NO_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009207, 910000000000000007, 'AUTO', 'TEST_FROM_OWNER_ID_8', 'TEST_FROM_QUEUE_CODE_8', 'TEST_TO_OWNER_ID_8', 'TEST_TO_QUEUE_CODE_8', 'INTERNAL', 'TEST_STRATEGY_VERSION_8', 'TEST_REASON_CODE_8', 'TEST_REASON_8', 'TEST_ASSIGNED_BY_8', '2025-01-08', 'TEST_RECEIPT_NO_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009208, 910000000000000008, 'AUTO', 'TEST_FROM_OWNER_ID_9', 'TEST_FROM_QUEUE_CODE_9', 'TEST_TO_OWNER_ID_9', 'TEST_TO_QUEUE_CODE_9', 'INTERNAL', 'TEST_STRATEGY_VERSION_9', 'TEST_REASON_CODE_9', 'TEST_REASON_9', 'TEST_ASSIGNED_BY_9', '2025-01-09', 'TEST_RECEIPT_NO_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_assignment` (`assignment_id`, `case_id`, `assignment_type`, `from_owner_id`, `from_queue_code`, `to_owner_id`, `to_queue_code`, `to_owner_type`, `strategy_version`, `reason_code`, `reason`, `assigned_by`, `assigned_time`, `receipt_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009209, 910000000000000009, 'AUTO', 'TEST_FROM_OWNER_ID_10', 'TEST_FROM_QUEUE_CODE_10', 'TEST_TO_OWNER_ID_10', 'TEST_TO_QUEUE_CODE_10', 'INTERNAL', 'TEST_STRATEGY_VERSION_10', 'TEST_REASON_CODE_10', 'TEST_REASON_10', 'TEST_ASSIGNED_BY_10', '2025-01-10', 'TEST_RECEIPT_NO_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- credit_collection_promise (10 test rows)
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009300, 'TEST_CREDIT_COLLECTION_PROMISE_1', 910000000000000000, 910000000000000000, 910000000000000000, '2025-01-01', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009301, 'TEST_CREDIT_COLLECTION_PROMISE_2', 910000000000000001, 910000000000000001, 910000000000000001, '2025-01-02', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009302, 'TEST_CREDIT_COLLECTION_PROMISE_3', 910000000000000002, 910000000000000002, 910000000000000002, '2025-01-03', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009303, 'TEST_CREDIT_COLLECTION_PROMISE_4', 910000000000000003, 910000000000000003, 910000000000000003, '2025-01-04', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009304, 'TEST_CREDIT_COLLECTION_PROMISE_5', 910000000000000004, 910000000000000004, 910000000000000004, '2025-01-05', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009305, 'TEST_CREDIT_COLLECTION_PROMISE_6', 910000000000000005, 910000000000000005, 910000000000000005, '2025-01-06', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009306, 'TEST_CREDIT_COLLECTION_PROMISE_7', 910000000000000006, 910000000000000006, 910000000000000006, '2025-01-07', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009307, 'TEST_CREDIT_COLLECTION_PROMISE_8', 910000000000000007, 910000000000000007, 910000000000000007, '2025-01-08', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009308, 'TEST_CREDIT_COLLECTION_PROMISE_9', 910000000000000008, 910000000000000008, 910000000000000008, '2025-01-09', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_collection_promise` (`promise_id`, `promise_no`, `case_id`, `loan_contract_id`, `customer_id`, `promise_date`, `promise_amount`, `currency`, `contact_channel`, `promise_status`, `collector_id`, `kept_time`, `broken_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009309, 'TEST_CREDIT_COLLECTION_PROMISE_10', 910000000000000009, 910000000000000009, 910000000000000009, '2025-01-10', 100.00, 'MXN', 'CALL', 'ACTIVE', 'COLLECTOR_1', NULL, NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- credit_behavior_event (10 test rows)
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009400, 'TEST_CREDIT_BEHAVIOR_EVENT_1', 'TEST_BATCH_NO_1', NULL, NULL, 'TEST_SESSION_ID_1', 'APP_FORM', 'TEST_PAGE_CODE_1', 'TEST_FIELD_CODE_1', '2025-01-01', '2025-01-01', '2025-01-01 00:00:00', 'TEST_DEVICE_ID_HASH_1', 'TEST_IP_HASH_1', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009401, 'TEST_CREDIT_BEHAVIOR_EVENT_2', 'TEST_BATCH_NO_2', NULL, NULL, 'TEST_SESSION_ID_2', 'APP_FORM', 'TEST_PAGE_CODE_2', 'TEST_FIELD_CODE_2', '2025-01-02', '2025-01-02', '2025-01-01 00:01:00', 'TEST_DEVICE_ID_HASH_2', 'TEST_IP_HASH_2', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009402, 'TEST_CREDIT_BEHAVIOR_EVENT_3', 'TEST_BATCH_NO_3', NULL, NULL, 'TEST_SESSION_ID_3', 'APP_FORM', 'TEST_PAGE_CODE_3', 'TEST_FIELD_CODE_3', '2025-01-03', '2025-01-03', '2025-01-01 00:02:00', 'TEST_DEVICE_ID_HASH_3', 'TEST_IP_HASH_3', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009403, 'TEST_CREDIT_BEHAVIOR_EVENT_4', 'TEST_BATCH_NO_4', NULL, NULL, 'TEST_SESSION_ID_4', 'APP_FORM', 'TEST_PAGE_CODE_4', 'TEST_FIELD_CODE_4', '2025-01-04', '2025-01-04', '2025-01-01 00:03:00', 'TEST_DEVICE_ID_HASH_4', 'TEST_IP_HASH_4', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009404, 'TEST_CREDIT_BEHAVIOR_EVENT_5', 'TEST_BATCH_NO_5', NULL, NULL, 'TEST_SESSION_ID_5', 'APP_FORM', 'TEST_PAGE_CODE_5', 'TEST_FIELD_CODE_5', '2025-01-05', '2025-01-05', '2025-01-01 00:04:00', 'TEST_DEVICE_ID_HASH_5', 'TEST_IP_HASH_5', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009405, 'TEST_CREDIT_BEHAVIOR_EVENT_6', 'TEST_BATCH_NO_6', NULL, NULL, 'TEST_SESSION_ID_6', 'APP_FORM', 'TEST_PAGE_CODE_6', 'TEST_FIELD_CODE_6', '2025-01-06', '2025-01-06', '2025-01-01 00:05:00', 'TEST_DEVICE_ID_HASH_6', 'TEST_IP_HASH_6', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009406, 'TEST_CREDIT_BEHAVIOR_EVENT_7', 'TEST_BATCH_NO_7', NULL, NULL, 'TEST_SESSION_ID_7', 'APP_FORM', 'TEST_PAGE_CODE_7', 'TEST_FIELD_CODE_7', '2025-01-07', '2025-01-07', '2025-01-01 00:06:00', 'TEST_DEVICE_ID_HASH_7', 'TEST_IP_HASH_7', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009407, 'TEST_CREDIT_BEHAVIOR_EVENT_8', 'TEST_BATCH_NO_8', NULL, NULL, 'TEST_SESSION_ID_8', 'APP_FORM', 'TEST_PAGE_CODE_8', 'TEST_FIELD_CODE_8', '2025-01-08', '2025-01-08', '2025-01-01 00:07:00', 'TEST_DEVICE_ID_HASH_8', 'TEST_IP_HASH_8', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009408, 'TEST_CREDIT_BEHAVIOR_EVENT_9', 'TEST_BATCH_NO_9', NULL, NULL, 'TEST_SESSION_ID_9', 'APP_FORM', 'TEST_PAGE_CODE_9', 'TEST_FIELD_CODE_9', '2025-01-09', '2025-01-09', '2025-01-01 00:08:00', 'TEST_DEVICE_ID_HASH_9', 'TEST_IP_HASH_9', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_behavior_event` (`event_id`, `event_no`, `batch_no`, `apply_id`, `customer_id`, `session_id`, `event_type`, `page_code`, `field_code`, `event_time`, `received_time`, `client_time`, `device_id_hash`, `ip_hash`, `attributes_json`, `consent_id`, `source_platform`, `sdk_version`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009409, 'TEST_CREDIT_BEHAVIOR_EVENT_10', 'TEST_BATCH_NO_10', NULL, NULL, 'TEST_SESSION_ID_10', 'APP_FORM', 'TEST_PAGE_CODE_10', 'TEST_FIELD_CODE_10', '2025-01-10', '2025-01-10', '2025-01-01 00:09:00', 'TEST_DEVICE_ID_HASH_10', 'TEST_IP_HASH_10', NULL, NULL, 'ANDROID', 'TEST_SDK_VERSION_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- credit_risk_step_up (10 test rows)
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009500, 'TEST_CREDIT_RISK_STEP_UP_1', 'TEST_CREDIT_RISK_STEP_UP_1', 910000000000000000, 910000000000000000, 910000000000000000, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:00:00', '2026-01-01 00:00:00', '2025-01-01 00:00:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009501, 'TEST_CREDIT_RISK_STEP_UP_2', 'TEST_CREDIT_RISK_STEP_UP_2', 910000000000000001, 910000000000000001, 910000000000000001, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:01:00', '2026-01-02 00:00:00', '2025-01-01 00:01:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009502, 'TEST_CREDIT_RISK_STEP_UP_3', 'TEST_CREDIT_RISK_STEP_UP_3', 910000000000000002, 910000000000000002, 910000000000000002, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:02:00', '2026-01-03 00:00:00', '2025-01-01 00:02:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009503, 'TEST_CREDIT_RISK_STEP_UP_4', 'TEST_CREDIT_RISK_STEP_UP_4', 910000000000000003, 910000000000000003, 910000000000000003, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:03:00', '2026-01-04 00:00:00', '2025-01-01 00:03:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009504, 'TEST_CREDIT_RISK_STEP_UP_5', 'TEST_CREDIT_RISK_STEP_UP_5', 910000000000000004, 910000000000000004, 910000000000000004, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:04:00', '2026-01-05 00:00:00', '2025-01-01 00:04:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009505, 'TEST_CREDIT_RISK_STEP_UP_6', 'TEST_CREDIT_RISK_STEP_UP_6', 910000000000000005, 910000000000000005, 910000000000000005, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:05:00', '2026-01-06 00:00:00', '2025-01-01 00:05:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009506, 'TEST_CREDIT_RISK_STEP_UP_7', 'TEST_CREDIT_RISK_STEP_UP_7', 910000000000000006, 910000000000000006, 910000000000000006, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:06:00', '2026-01-07 00:00:00', '2025-01-01 00:06:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009507, 'TEST_CREDIT_RISK_STEP_UP_8', 'TEST_CREDIT_RISK_STEP_UP_8', 910000000000000007, 910000000000000007, 910000000000000007, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:07:00', '2026-01-08 00:00:00', '2025-01-01 00:07:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009508, 'TEST_CREDIT_RISK_STEP_UP_9', 'TEST_CREDIT_RISK_STEP_UP_9', 910000000000000008, 910000000000000008, 910000000000000008, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:08:00', '2026-01-09 00:00:00', '2025-01-01 00:08:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `credit_risk_step_up` (`step_up_id`, `step_up_no`, `request_id`, `decision_id`, `apply_id`, `customer_id`, `risk_disposition_code`, `verification_type`, `verification_order_id`, `attempt_limit`, `attempt_count`, `step_up_status`, `required_flag`, `earliest_disburse_time`, `expire_time`, `completed_time`, `result_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000009509, 'TEST_CREDIT_RISK_STEP_UP_10', 'TEST_CREDIT_RISK_STEP_UP_10', 910000000000000009, 910000000000000009, 910000000000000009, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:09:00', '2026-01-10 00:00:00', '2025-01-01 00:09:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
 COMMIT;
+
+-- 版本化催收分案策略
+CREATE TABLE IF NOT EXISTS `credit_collection_assign_strategy` (
+  `strategy_id` bigint primary key,
+  `strategy_code` varchar(64) not null,
+  `strategy_name` varchar(128) not null,
+  `version_no` varchar(32) not null,
+  `condition_json` text,
+  `target_owner_type` varchar(16) default 'INTERNAL',
+  `target_queue_code` varchar(64) default '',
+  `target_owner_id` varchar(128) default '',
+  `max_capacity` int default 0,
+  `priority` int default 100,
+  `strategy_status` varchar(16) default 'DRAFT',
+  `effective_time` datetime(3),
+  `remark` varchar(500) default '',
+  `create_dept` bigint,
+  `create_by` bigint,
+  `create_time` datetime(3),
+  `update_by` bigint,
+  `update_time` datetime(3),
+  `del_flag` char(1) default '0',
+  unique key `uk_credit_collection_assign_strategy` (`strategy_code`, `version_no`),
+  key `idx_credit_collection_assign_strategy_status` (`strategy_status`, `priority`)
+);
+
+CREATE TABLE IF NOT EXISTS `credit_collection_contact_task` (
+  `task_id` bigint primary key,
+  `task_no` varchar(64) not null,
+  `request_no` varchar(64) not null,
+  `case_id` bigint,
+  `loan_contract_id` bigint,
+  `customer_id` bigint not null,
+  `channel` varchar(16) not null,
+  `recipient_hash` varchar(64) not null,
+  `recipient_value` text,
+  `recipient_masked` varchar(64) default '',
+  `template_code` varchar(64) default '',
+  `content` varchar(500) default '',
+  `timezone` varchar(64) default 'America/Mexico_City',
+  `scheduled_time` datetime(3) not null,
+  `task_status` varchar(16) default 'PENDING',
+  `attempt_count` int default 0,
+  `last_attempt_time` datetime(3),
+  `external_request_no` varchar(64) default '',
+  `external_message_id` varchar(128) default '',
+  `receipt_status` varchar(32) default '',
+  `receipt_code` varchar(64) default '',
+  `receipt_message` varchar(500) default '',
+  `receipt_time` datetime(3),
+  `delay_reason` varchar(64) default '',
+  `stop_reason` varchar(64) default '',
+  `payload_json` text,
+  `create_dept` bigint,
+  `create_by` bigint,
+  `create_time` datetime(3),
+  `update_by` bigint,
+  `update_time` datetime(3),
+  `del_flag` char(1) default '0',
+  unique key `uk_credit_collection_contact_request` (`request_no`),
+  key `idx_credit_collection_contact_due` (`task_status`, `scheduled_time`),
+  key `idx_credit_collection_contact_frequency` (`customer_id`, `recipient_hash`, `create_time`)
+);
+CREATE TABLE IF NOT EXISTS `credit_collection_contact_consent` (
+  `consent_id` bigint primary key,
+  `customer_id` bigint not null,
+  `channel` varchar(16) not null,
+  `recipient_hash` varchar(64) default '',
+  `consent_status` varchar(16) not null,
+  `source` varchar(64) default '',
+  `effective_time` datetime(3),
+  `expire_time` datetime(3),
+  `remark` varchar(500) default '',
+  `create_dept` bigint,
+  `create_by` bigint,
+  `create_time` datetime(3),
+  `update_by` bigint,
+  `update_time` datetime(3),
+  `del_flag` char(1) default '0',
+  key `idx_credit_collection_consent_lookup` (`customer_id`, `channel`, `recipient_hash`)
+);
+
+-- 新增表测试数据（每表 10 条）
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001001, 'TEST_COLLECTION_STRATEGY_01', '测试分案策略01', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001002, 'TEST_COLLECTION_STRATEGY_02', '测试分案策略02', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001003, 'TEST_COLLECTION_STRATEGY_03', '测试分案策略03', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001004, 'TEST_COLLECTION_STRATEGY_04', '测试分案策略04', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001005, 'TEST_COLLECTION_STRATEGY_05', '测试分案策略05', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001006, 'TEST_COLLECTION_STRATEGY_06', '测试分案策略06', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001007, 'TEST_COLLECTION_STRATEGY_07', '测试分案策略07', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001008, 'TEST_COLLECTION_STRATEGY_08', '测试分案策略08', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001009, 'TEST_COLLECTION_STRATEGY_09', '测试分案策略09', 'V1');
+INSERT INTO `credit_collection_assign_strategy` (`strategy_id`, `strategy_code`, `strategy_name`, `version_no`) VALUES (924000000000001010, 'TEST_COLLECTION_STRATEGY_10', '测试分案策略10', 'V1');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001001, 'TEST_CONTACT_TASK_01', 'TEST_CONTACT_REQ_01', 925000000000001001, 'SMS', 'HASH_01', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001002, 'TEST_CONTACT_TASK_02', 'TEST_CONTACT_REQ_02', 925000000000001002, 'SMS', 'HASH_02', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001003, 'TEST_CONTACT_TASK_03', 'TEST_CONTACT_REQ_03', 925000000000001003, 'SMS', 'HASH_03', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001004, 'TEST_CONTACT_TASK_04', 'TEST_CONTACT_REQ_04', 925000000000001004, 'SMS', 'HASH_04', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001005, 'TEST_CONTACT_TASK_05', 'TEST_CONTACT_REQ_05', 925000000000001005, 'SMS', 'HASH_05', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001006, 'TEST_CONTACT_TASK_06', 'TEST_CONTACT_REQ_06', 925000000000001006, 'SMS', 'HASH_06', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001007, 'TEST_CONTACT_TASK_07', 'TEST_CONTACT_REQ_07', 925000000000001007, 'SMS', 'HASH_07', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001008, 'TEST_CONTACT_TASK_08', 'TEST_CONTACT_REQ_08', 925000000000001008, 'SMS', 'HASH_08', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001009, 'TEST_CONTACT_TASK_09', 'TEST_CONTACT_REQ_09', 925000000000001009, 'SMS', 'HASH_09', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_task` (`task_id`, `task_no`, `request_no`, `customer_id`, `channel`, `recipient_hash`, `scheduled_time`) VALUES (925000000000001010, 'TEST_CONTACT_TASK_10', 'TEST_CONTACT_REQ_10', 925000000000001010, 'SMS', 'HASH_10', '2025-01-01 00:00:00');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001001, 926000000000001001, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001002, 926000000000001002, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001003, 926000000000001003, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001004, 926000000000001004, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001005, 926000000000001005, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001006, 926000000000001006, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001007, 926000000000001007, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001008, 926000000000001008, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001009, 926000000000001009, 'SMS', 'ACTIVE');
+INSERT INTO `credit_collection_contact_consent` (`consent_id`, `customer_id`, `channel`, `consent_status`) VALUES (926000000000001010, 926000000000001010, 'SMS', 'ACTIVE');

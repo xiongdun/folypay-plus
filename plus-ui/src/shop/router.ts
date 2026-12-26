@@ -45,8 +45,8 @@ export const shopRoutes: RouteRecordRaw[] = [
       {
         path: 'checkout/:goodsId',
         name: 'ShopCheckout',
-        component: () => import('@/shop/views/checkout.vue'),
-        meta: { requiresAuth: true }
+        hidden: true,
+        redirect: to => ({ name: 'ShopGoods', params: { goodsId: to.params.goodsId } })
       },
       {
         path: 'orders',

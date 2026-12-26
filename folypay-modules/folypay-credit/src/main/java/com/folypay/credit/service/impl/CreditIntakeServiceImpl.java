@@ -49,6 +49,7 @@ import com.folypay.credit.mapper.CreditCustomerDocumentMapper;
 import com.folypay.credit.mapper.CreditCustomerEmploymentMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.mapper.CreditInstallmentIntakeMapper;
+import com.folypay.credit.service.ICreditDeviceSignalService;
 import com.folypay.credit.service.ICreditIntakeExtraService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICreditIntakeService;
@@ -96,6 +97,9 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
 
     @Autowired(required = false)
     private CreditApplyVersionMapper creditApplyVersionMapper;
+
+    @Autowired(required = false)
+    private ICreditDeviceSignalService deviceSignalService;
 
     /**
      * 进件受理主流程
@@ -511,6 +515,10 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
             return;
         }
         CustomerBasicInfo basic = message.getCustomerInfo();
+        if (deviceSignalService != null && deviceSignalService.isEnabled()) {
+            deviceSignalService.receive(applyId, customerId, basic, item);
+            return;
+        }
         CreditCustomerDevice entity = new CreditCustomerDevice();
         entity.setApplyId(applyId);
         entity.setCustomerId(customerId);

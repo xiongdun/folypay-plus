@@ -128,11 +128,12 @@ class CreditLifecycleTest {
         // 构造真实核销服务，验证手动核销与统一支付成功复用同一事务实现。
         RepaymentPostingService repaymentPostingService = new RepaymentPostingService(repayApplyMapper,
             scheduleMapper, recordMapper, loanContractMapper, flowChainExecutor, bizStatusLogService,
-            outboxEventService);
+            outboxEventService, mallNotifyService);
         repayApplyService = new RepayApplyServiceImpl(repayApplyMapper, bizStatusLogService,
             paymentApplicationService, repaymentPostingService);
         org.mockito.Mockito.lenient().when(loanApplyMapper.update(
             org.mockito.ArgumentMatchers.isNull(), any())).thenReturn(1);
+        org.mockito.Mockito.lenient().when(lineMapper.updateById(any(CreditLine.class))).thenReturn(1);
         org.mockito.Mockito.lenient().when(flowChainExecutor.execute(
             org.mockito.ArgumentMatchers.anyString(), any(CreditFlowContext.class))).thenAnswer(invocation -> {
             String chain = invocation.getArgument(0);
@@ -264,19 +265,21 @@ class CreditLifecycleTest {
         repayApply.setCurrency("MXN");
         repayApply.setProcessStatus("SUCCESS");
         repayApply.setBizStatus("TO_VERIFY");
-        when(repayApplyMapper.selectById(4L)).thenReturn(repayApply);
+        when(repayApplyMapper.selectByIdForUpdate(4L)).thenReturn(repayApply);
         List<RepaySchedule> schedules = new ArrayList<>();
         RepaySchedule schedule = new RepaySchedule();
+        schedule.setPeriod(1);
         schedule.setFee(BigDecimal.ZERO);
         schedule.setOverdueFee(BigDecimal.ZERO);
         schedule.setInterest(BigDecimal.ZERO);
         schedule.setTax(BigDecimal.ZERO);
-        schedule.setPrincipal(BigDecimal.ZERO);
+        schedule.setPrincipal(new BigDecimal("12000"));
         schedule.setPaidFee(BigDecimal.ZERO);
         schedule.setPaidInterest(BigDecimal.ZERO);
         schedule.setPaidTax(BigDecimal.ZERO);
         schedule.setPaidPrincipal(BigDecimal.ZERO);
-        schedule.setRemainAmount(BigDecimal.ZERO);
+        schedule.setRemainAmount(new BigDecimal("12000"));
+        schedule.setBizStatus("NOT_DUE");
         schedules.add(schedule);
         when(scheduleMapper.selectList(any())).thenReturn(schedules);
         LoanContract contract = new LoanContract();

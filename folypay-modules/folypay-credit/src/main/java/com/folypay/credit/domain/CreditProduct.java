@@ -148,6 +148,11 @@ public class CreditProduct extends BaseEntity {
     private String riskAutoGrant;
 
     /**
+     * 当前生效风险配置版本ID
+     */
+    private Long currentRiskConfigId;
+
+    /**
      * 备注
      */
     private String remark;

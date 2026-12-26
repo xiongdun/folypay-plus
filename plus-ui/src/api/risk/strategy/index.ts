@@ -14,6 +14,10 @@ import type {
     RiskStrategyVersionForm,
     RiskStrategyVersionQuery,
     RiskStrategyVersionVO,
+    RiskExperimentForm,
+    RiskExperimentQuery,
+    RiskExperimentVO,
+    ExperimentEvaluationForm,
     StrategyGuardrailMetrics,
     StrategyGuardrailResult,
     StrategyRegressionReport,
@@ -173,4 +177,94 @@ export const evaluateStrategyGuardrail = (
     data: StrategyGuardrailMetrics,
 ): AxiosPromise<StrategyGuardrailResult> => {
     return request({ url: `/risk/strategy/release/${releaseId}/guardrail`, method: "post", data });
+};
+
+
+export const listStrategyExperiment = (
+    query: RiskExperimentQuery,
+): AxiosPromise<PageResult<RiskExperimentVO>> => {
+    return request({ url: "/risk/strategy/experiment/list", method: "get", params: query });
+};
+
+export const getStrategyExperiment = (
+    experimentId: RiskId,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({ url: `/risk/strategy/experiment/${experimentId}`, method: "get" });
+};
+
+export const addStrategyExperiment = (
+    data: RiskExperimentForm,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({ url: "/risk/strategy/experiment", method: "post", data });
+};
+
+export const updateStrategyExperiment = (
+    data: RiskExperimentForm,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({ url: "/risk/strategy/experiment", method: "put", data });
+};
+
+export const startStrategyExperiment = (
+    experimentId: RiskId,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({ url: `/risk/strategy/experiment/${experimentId}/start`, method: "post" });
+};
+
+export const pauseStrategyExperiment = (
+    experimentId: RiskId,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({ url: `/risk/strategy/experiment/${experimentId}/pause`, method: "post" });
+};
+
+export const terminateStrategyExperiment = (
+    experimentId: RiskId,
+    data: { operator: string; reason: string },
+): AxiosPromise<RiskExperimentVO> => {
+    return request({
+        url: `/risk/strategy/experiment/${experimentId}/terminate`,
+        method: "post",
+        data,
+    });
+};
+
+export const recordStrategyExperimentEvaluation = (
+    experimentId: RiskId,
+    data: ExperimentEvaluationForm,
+): AxiosPromise<Record<string, unknown>> => {
+    return request({
+        url: `/risk/strategy/experiment/${experimentId}/evaluation`,
+        method: "post",
+        data,
+    });
+};
+
+export const requestStrategyExperimentPromotion = (
+    experimentId: RiskId,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({
+        url: `/risk/strategy/experiment/${experimentId}/promotion-request`,
+        method: "post",
+    });
+};
+
+export const approveStrategyExperimentPromotion = (
+    experimentId: RiskId,
+    data: RiskStrategyApprovalForm,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({
+        url: `/risk/strategy/experiment/${experimentId}/promotion-approve`,
+        method: "put",
+        data,
+    });
+};
+
+export const rejectStrategyExperimentPromotion = (
+    experimentId: RiskId,
+    data: RiskStrategyApprovalForm,
+): AxiosPromise<RiskExperimentVO> => {
+    return request({
+        url: `/risk/strategy/experiment/${experimentId}/promotion-reject`,
+        method: "put",
+        data,
+    });
 };

@@ -617,8 +617,9 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
     public RemoteRepayPlanVo getRepaymentPlan(String mallOrderNo, Long customerId) {
         RemoteRepayPlanVo result = new RemoteRepayPlanVo();
         result.setLoanStatus("NOT_DISBURSED");
+        Long resolvedCustomerId = applyMapper.resolveCustomerIdByMallOrder(mallOrderNo, customerId);
         LoanApply loanApply = loanApplyMapper.lambda().eq(LoanApply::getPartnerReqNo, mallOrderNo)
-            .eq(LoanApply::getCustomerId, customerId).one();
+            .eq(LoanApply::getCustomerId, resolvedCustomerId).one();
         if (loanApply == null) {
             return result;
         }
@@ -634,6 +635,15 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
         result.setBillNo(loan.getBillNo());
         result.setCurrency(loan.getCurrency());
         result.setLoanStatus(loan.getBizStatus());
+        result.setPrincipal(loan.getPrincipal());
+        result.setLoanTerm(loan.getLoanTerm());
+        result.setInterestRate(loan.getInterestRate());
+        result.setCatRate(loan.getCatRate());
+        result.setRepayMethod(loan.getRepayMethod());
+        result.setDisburseTime(loan.getDisburseTime());
+        result.setTotalInterest(loan.getTotalInterest());
+        result.setTotalTax(loan.getTotalTax());
+        result.setTotalAmount(loan.getTotalAmount());
         result.getSchedules().addAll(repayScheduleMapper.lambda()
             .eq(RepaySchedule::getLoanContractId, loan.getLoanContractId())
             .orderByAsc(RepaySchedule::getPeriod).list().stream().map(this::scheduleVo).toList());

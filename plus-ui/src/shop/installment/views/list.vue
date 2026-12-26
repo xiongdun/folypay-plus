@@ -7,6 +7,7 @@
           <span class="installment-list__order">{{ t('shop.installment.orderNo') }}: {{ item.mallOrderNo }}</span>
           <strong>{{ orderStatusLabel(item.orderStatus) }}</strong>
           <span class="shop-price">{{ formatPrice(item.totalAmount) }}</span>
+          <span class="installment-list__hint">{{ t(installmentEntryHintKey(item)) }} <span aria-hidden="true">→</span></span>
           <small>{{ formatDateTime(item.createTime) }}</small>
         </button>
         <el-empty v-if="!loading && !rows.length && !loadFailed" :description="t('shop.installment.empty')" />
@@ -25,7 +26,7 @@
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { getMyInstallments } from '@/shop/installment/api';
-import { installmentEntryTarget } from '@/shop/installment/routing';
+import { installmentEntryHintKey, installmentEntryTarget } from '@/shop/installment/routing';
 import type { InstallmentListItem } from '@/shop/installment/types';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
@@ -74,6 +75,7 @@ onMounted(() => load(1));
   &__items { display: grid; gap: 12px; min-height: 120px; }
   &__item { display: grid; grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) minmax(80px, 1fr); align-items: center; gap: 8px 16px; box-sizing: border-box; width: 100%; min-width: 0; padding: 16px; border: 0; color: var(--shop-color-text); text-align: left; cursor: pointer; }
   &__item > * { min-width: 0; overflow-wrap: anywhere; }
+  &__hint { grid-column: 1 / -1; color: var(--shop-color-brand); font-weight: 600; }
   &__item small { grid-column: 1 / -1; color: var(--shop-color-text-sub); }
   &__order { font-weight: 600; }
   &__more { display: flex; margin: 16px auto 0; }

@@ -116,19 +116,27 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     if (!silent) pending.value += 1;
     errorCode.value = '';
     try {
-      const [orderResponse, timelineResponse, evidenceResponse, precheckResponse] = await Promise.all([
+      const [orderResponse, timelineResponse] = await Promise.all([
         getStoreOrder(orderNo),
-        getStoreTimeline(orderNo),
-        getStoreEvidence(orderNo),
-        getDeliveryPrecheck(orderNo)
+        getStoreTimeline(orderNo)
       ]);
       if (sequence !== orderSequence) return false;
       if (!contextMatches(storeId) || String(orderResponse.data.storeId) !== String(storeId) || timelineResponse.data.orderNo !== orderNo) {
         errorCode.value = 'FORBIDDEN';
         return false;
       }
+      const legacyInstallment = orderResponse.data.purchaseProcessId == null && orderResponse.data.payType === 'INSTALLMENT';
+      let evidenceResponse: Awaited<ReturnType<typeof getStoreEvidence>> | undefined;
+      let precheckResponse: Awaited<ReturnType<typeof getDeliveryPrecheck>> | undefined;
+      if (legacyInstallment) {
+        [evidenceResponse, precheckResponse] = await Promise.all([
+          getStoreEvidence(orderNo),
+          getDeliveryPrecheck(orderNo)
+        ]);
+        if (sequence !== orderSequence) return false;
+      }
       let delivery: StoreDelivery | undefined;
-      if (orderResponse.data.loanRequestId) {
+      if (legacyInstallment && orderResponse.data.loanRequestId) {
         cacheDeliveryRequest(storeId, orderNo, orderResponse.data.loanRequestId);
         try {
           delivery = (await getStoreDelivery(orderNo, orderResponse.data.loanRequestId)).data;
@@ -139,12 +147,16 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
       if (sequence !== orderSequence) return false;
       const incoming = {
         ...projectStoreOrder(orderResponse.data, timelineResponse.data),
-        evidence: normalizeEvidenceDraft(evidenceResponse.data),
-        deliveryCheck: precheckResponse.data,
-        delivery
+        ...(legacyInstallment
+          ? {
+              evidence: evidenceResponse ? normalizeEvidenceDraft(evidenceResponse.data) : undefined,
+              deliveryCheck: precheckResponse?.data,
+              delivery
+            }
+          : { evidence: undefined, deliveryCheck: undefined, delivery: undefined })
       };
       order.value = mergeServerProgress(order.value, incoming);
-      precheck.value = precheckResponse.data;
+      precheck.value = legacyInstallment ? precheckResponse?.data ?? null : null;
       deliveryMissing.value = false;
       return true;
     } finally {
@@ -240,8 +252,10 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
   function applyDelivery(incoming: StoreDelivery): void {
     if (!order.value || incoming.orderNo !== order.value.orderNo) return;
     const delivery = mergeDelivery(order.value.delivery, incoming);
-    // 后端仅在订单已进入 REPAYING 时返回 SUCCESS；据此同步最终投影，不把处理中当成功。
-    const finalProjection = delivery.status === 'SUCCESS' ? { status: 'REPAYING', currentStep: 'REPAYMENT' as const, version: Math.max(40, order.value.version) } : {};
+    // 后端仅在订单已进入 REPAYING 或已完成时返回 SUCCESS；已结清订单不能被旧交付响应退回还款中。
+    const finalProjection = delivery.status === 'SUCCESS' && order.value.status !== 'COMPLETED'
+      ? { status: 'REPAYING', currentStep: 'REPAYMENT' as const, version: Math.max(40, order.value.version) }
+      : {};
     order.value = { ...order.value, ...finalProjection, delivery };
     const storeId = session.currentStore?.storeId;
     if (storeId !== undefined && (delivery.status === 'FAILED' || delivery.status === 'SUCCESS')) {

@@ -66,7 +66,8 @@ public class PurchaseProcessLifecycleService {
                     List.of("REGISTERED", "PROCESSING", "SUCCESS")).count();
             won = delivered && collected == 1 && refundedOrOpen == 0;
         } else if (PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType()) && delivered) {
-            if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            if ((OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+                || OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus()))
                 && "SUCCESS".equals(order.getDownPaymentStatus())
                 && org.apache.commons.lang3.StringUtils.isNotBlank(order.getBillNo())) {
                 won = true;

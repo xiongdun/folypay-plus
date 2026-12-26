@@ -36,10 +36,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -146,6 +148,11 @@ class LoanApplyServiceImplTest {
         apply.setRiskProcessStatus("SUCCESS");
         apply.setRiskFinalFlag("Y");
         apply.setRiskReasonSummary("L001");
+        apply.setApproveTime(LocalDateTime.now());
+        apply.setRiskDecisionExpireTime(LocalDateTime.now().plusMinutes(30));
+        apply.setApprovedAmount(apply.getLoanAmount());
+        apply.setApprovedTerm(apply.getLoanTerm());
+        apply.setApprovedRate(apply.getInterestRate());
     }
 
     private CreditLine stubValidLine() {
@@ -259,6 +266,40 @@ class LoanApplyServiceImplTest {
     }
 
     @Test
+    void testApproveTechnicalFailureTruncatesLongRemoteMessage() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenThrow(new ServiceException("x".repeat(900)));
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        ArgumentCaptor<String> opinion = ArgumentCaptor.forClass(String.class);
+        verify(approveLogService).recordRisk(eq("LOAN"), eq(1L), eq("LA001"), eq("LOAN_RISK"),
+            any(), eq("RISK_FAIL"), opinion.capture(), any());
+        assertTrue(opinion.getValue().length() <= 500);
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), apply.getProcessStatus());
+    }
+
+    @Test
+    void testApproveRejectTruncatesApproveOpinionToColumnLength() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        RiskResult result = riskResult("REJECT", true);
+        result.setReasons(List.of("R".repeat(800)));
+        stubRiskEvaluation(result);
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.REJECTED.getCode(), apply.getBizStatus());
+        assertEquals(500, apply.getApproveOpinion().length());
+    }
+
+    @Test
     void testRecoveryUsesOriginalDecisionAndDoesNotEvaluateAgain() {
         LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
         apply.setRiskDecisionId(88L);
@@ -334,6 +375,86 @@ class LoanApplyServiceImplTest {
         assertTrue(error.getMessage().contains("不一致"));
         verify(lineService, never()).occupy(any(), any(), any(), any(), any());
         verify(loanContractMapper, never()).insert(any(LoanContract.class));
+    }
+
+    @Test
+    void testFixedSnapshotReusedWhenDataChangesDuringDecision() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        RemoteRiskDecisionBo first = new RemoteRiskDecisionBo();
+        first.setRequestId("LA001");
+        first.getContextSnapshot().put("marker", "first-snapshot");
+        RemoteRiskDecisionBo changed = new RemoteRiskDecisionBo();
+        changed.setRequestId("LA001");
+        changed.getContextSnapshot().put("marker", "changed-after-start");
+        when(requestFactory.loanSnapshot(any())).thenReturn(first, changed);
+        when(riskService.evaluate(any())).thenThrow(new ServiceException("timeout"))
+            .thenReturn(riskResult("PASS", true));
+        stubValidBusiness();
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), apply.getProcessStatus());
+        assertNotNull(apply.getRiskSnapshot());
+        assertNotNull(apply.getRiskSnapshotHash());
+        assertEquals(64, apply.getRiskSnapshotHash().length());
+        String firstSnapshot = apply.getRiskSnapshot();
+        assertTrue(firstSnapshot.contains("first-snapshot"));
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.TO_DISBURSE.getCode(), apply.getBizStatus());
+        assertEquals(firstSnapshot, apply.getRiskSnapshot());
+        ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService, times(2)).evaluate(requests.capture());
+        assertEquals("first-snapshot", requests.getAllValues().get(0).getContextSnapshot().get("marker"));
+        assertEquals("first-snapshot", requests.getAllValues().get(1).getContextSnapshot().get("marker"));
+        verify(requestFactory, times(1)).loanSnapshot(any());
+    }
+
+    @Test
+    void testDisburseBlockedWhenDecisionExpired() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+        storeFinalPass(apply);
+        apply.setRiskDecisionExpireTime(LocalDateTime.now().minusMinutes(1));
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> applyService.disburse(1L));
+
+        assertTrue(error.getMessage().contains("风险决策已过期"));
+        verify(paymentApplicationService, never()).create(any());
+        verify(approveLogService).recordIndependent(any(), any(), any(), eq("DISBURSE_PRECHECK"),
+            any(), eq("DISBURSE_BLOCK"), contains("过期"), eq(88L));
+    }
+
+    @Test
+    void testDisburseBlockedWhenApprovedConditionsDiffer() {
+        LoanApply amountChanged = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+        storeFinalPass(amountChanged);
+        amountChanged.setLoanAmount(new BigDecimal("9000"));
+        when(applyMapper.selectById(1L)).thenReturn(amountChanged);
+        ServiceException amountError = assertThrows(ServiceException.class, () -> applyService.disburse(1L));
+        assertTrue(amountError.getMessage().contains("金额") && amountError.getMessage().contains("不一致"));
+
+        LoanApply termChanged = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+        storeFinalPass(termChanged);
+        termChanged.setLoanTerm(24);
+        when(applyMapper.selectById(1L)).thenReturn(termChanged);
+        ServiceException termError = assertThrows(ServiceException.class, () -> applyService.disburse(1L));
+        assertTrue(termError.getMessage().contains("期限") && termError.getMessage().contains("不一致"));
+
+        LoanApply rateChanged = buildApply(LoanBizStatusEnum.TO_DISBURSE.getCode());
+        storeFinalPass(rateChanged);
+        rateChanged.setInterestRate(new BigDecimal("0.18"));
+        when(applyMapper.selectById(1L)).thenReturn(rateChanged);
+        ServiceException rateError = assertThrows(ServiceException.class, () -> applyService.disburse(1L));
+        assertTrue(rateError.getMessage().contains("利率") && rateError.getMessage().contains("不一致"));
+
+        verify(paymentApplicationService, never()).create(any());
+        verify(approveLogService, times(3)).recordIndependent(any(), any(), any(), eq("DISBURSE_PRECHECK"),
+            any(), eq("DISBURSE_BLOCK"), contains("不一致"), eq(88L));
     }
 
     @Test

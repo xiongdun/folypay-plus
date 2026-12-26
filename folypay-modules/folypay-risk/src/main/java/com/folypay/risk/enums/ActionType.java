@@ -14,6 +14,8 @@ public enum ActionType {
     OBSERVE("OBSERVE", "观察"),
     /** 人工核查 */
     MANUAL_CHECK("MANUAL_CHECK", "人工核查"),
+    /** 提高额度 */
+    INCREASE_LIMIT("INCREASE_LIMIT", "提高额度"),
     /** 降低额度 */
     REDUCE_LIMIT("REDUCE_LIMIT", "降低额度"),
     /** 冻结额度 */

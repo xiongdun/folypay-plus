@@ -19,7 +19,9 @@ import com.folypay.risk.enums.ProcessStatus;
 import com.folypay.risk.enums.RiskResult;
 import com.folypay.risk.mapper.RiskDecisionMapper;
 import com.folypay.risk.service.IRiskDecisionService;
+import com.folypay.risk.service.DecisionSampleFlowService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -35,6 +37,9 @@ import java.util.Map;
 public class RiskDecisionServiceImpl extends ServiceImpl<RiskDecisionMapper, RiskDecision> implements IRiskDecisionService {
 
     private final RiskDecisionMapper decisionMapper;
+
+    @Autowired(required = false)
+    private DecisionSampleFlowService decisionSampleFlowService;
 
     @Override
     public RiskDecisionVo queryById(Long decisionId) {
@@ -136,6 +141,19 @@ public class RiskDecisionServiceImpl extends ServiceImpl<RiskDecisionMapper, Ris
     }
 
     @Override
+    public RiskDecision queryLatestByOriginalDecisionId(Long originalDecisionId) {
+        if (originalDecisionId == null) {
+            return null;
+        }
+        List<RiskDecision> decisions = decisionMapper.selectList(QueryBuilder.lambda(RiskDecision.class)
+            .eq(RiskDecision::getOriginalDecisionId, originalDecisionId)
+            .eq(RiskDecision::getArchiveStatus, "ONLINE")
+            .orderByDesc(RiskDecision::getDecisionId)
+            .build());
+        return decisions.isEmpty() ? null : decisions.getFirst();
+    }
+
+    @Override
     public Boolean insertDecision(RiskDecision decision) {
         return decisionMapper.insert(decision) > 0;
     }
@@ -146,7 +164,8 @@ public class RiskDecisionServiceImpl extends ServiceImpl<RiskDecisionMapper, Ris
             .eq(RiskDecision::getDecisionId, decisionId)
             .eq(RiskDecision::getFinalFlag, FinalFlag.N.getCode())
             .and(status -> status.in(RiskDecision::getProcessStatus,
-                    ProcessStatus.PENDING.getCode(), ProcessStatus.FAIL.getCode())
+                    ProcessStatus.PENDING.getCode(), ProcessStatus.FAIL.getCode(),
+                    ProcessStatus.WAITING_DATA.getCode())
                 .or(recovering -> recovering.eq(RiskDecision::getProcessStatus, ProcessStatus.PROCESSING.getCode())
                     .and(started -> started.lt(RiskDecision::getStartTime, recoverableBefore)
                         .or().isNull(RiskDecision::getStartTime))))
@@ -174,8 +193,17 @@ public class RiskDecisionServiceImpl extends ServiceImpl<RiskDecisionMapper, Ris
             .set(RiskDecision::getFraudScore, decision.getFraudScore())
             .set(RiskDecision::getRiskLevel, decision.getRiskLevel())
             .set(RiskDecision::getReasonCodes, decision.getReasonCodes())
+            .set(RiskDecision::getDecisionDomain, decision.getDecisionDomain())
             .set(RiskDecision::getSuggestAmount, decision.getSuggestAmount())
             .set(RiskDecision::getSuggestInterestRate, decision.getSuggestInterestRate())
+            .set(RiskDecision::getSuggestTerm, decision.getSuggestTerm())
+            .set(RiskDecision::getSuggestCatRate, decision.getSuggestCatRate())
+            .set(RiskDecision::getSuggestDownPaymentRate, decision.getSuggestDownPaymentRate())
+            .set(RiskDecision::getSuggestDownPaymentAmount, decision.getSuggestDownPaymentAmount())
+            .set(RiskDecision::getEarliestDisburseTime, decision.getEarliestDisburseTime())
+            .set(RiskDecision::getDispositionJson, decision.getDispositionJson())
+            .set(RiskDecision::getLatencyBudgetMs, decision.getLatencyBudgetMs())
+            .set(RiskDecision::getWaitReason, decision.getWaitReason())
             .set(RiskDecision::getStrategyId, decision.getStrategyId())
             .set(RiskDecision::getStrategyVersion, decision.getStrategyVersion())
             .set(RiskDecision::getReleaseId, decision.getReleaseId())
@@ -192,7 +220,11 @@ public class RiskDecisionServiceImpl extends ServiceImpl<RiskDecisionMapper, Ris
             .set(RiskDecision::getDegradeDetail, decision.getDegradeDetail())
             .set(RiskDecision::getEndTime, decision.getEndTime())
             .set(RiskDecision::getCostTime, decision.getCostTime());
-        return decisionMapper.update(null, update) > 0;
+        boolean updated = decisionMapper.update(null, update) > 0;
+        if (updated && decisionSampleFlowService != null) {
+            decisionSampleFlowService.generateFromDecision(decision);
+        }
+        return updated;
     }
 
     @Override

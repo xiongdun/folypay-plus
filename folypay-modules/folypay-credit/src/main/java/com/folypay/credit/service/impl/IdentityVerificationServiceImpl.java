@@ -24,8 +24,11 @@ import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationResultMapper;
+import com.folypay.credit.service.CreditRiskStepUpService;
 import com.folypay.credit.service.IIdentityVerificationService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -44,6 +47,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /** 身份验证应用服务，技术状态与KYC业务结论严格分离。 */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class IdentityVerificationServiceImpl implements IIdentityVerificationService {
@@ -64,6 +68,9 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
     private final IdentityEvidenceStorage evidenceStorage;
     private final JsonMapper jsonMapper;
     private final PlatformTransactionManager transactionManager;
+
+    @Autowired(required = false)
+    private CreditRiskStepUpService riskStepUpService;
 
     @Override
     public RemoteIdentityVerificationVo start(RemoteIdentityVerificationBo request) {
@@ -141,6 +148,25 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
     }
 
     @Override
+    public RemoteIdentityVerificationVo reviewManual(String mallOrderNo, String creditApplyNo, Long customerId,
+                                                     String verificationRequestId, boolean approved,
+                                                     String reviewer, String reason) {
+        if (StringUtils.isBlank(reviewer)) {
+            throw new ServiceException("人工复核人不能为空");
+        }
+        CreditIdentityVerification saved = transaction().execute(status -> {
+            CreditIdentityVerification verification = requireOwnedRequest(mallOrderNo, creditApplyNo, customerId,
+                verificationRequestId);
+            if (!"PENDING_REVIEW".equals(verification.getStatus())
+                || !"Y".equals(verification.getValidFlag())) {
+                throw new ServiceException("当前验证不允许人工复核");
+            }
+            return applyManualReview(verification, approved, reviewer, reason, "MANUAL_REVIEW_REJECT");
+        });
+        return toVo(saved, false);
+    }
+
+    @Override
     public RemoteIdentityVerificationVo reviewOcr(String mallOrderNo, String creditApplyNo, Long customerId,
                                                   String verificationRequestId, boolean approved,
                                                   String reviewer, String reason) {
@@ -154,18 +180,24 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
                 || !"Y".equals(verification.getValidFlag())) {
                 throw new ServiceException("当前验证不允许人工核对");
             }
-            verification.setStatus(approved ? "PASS" : "REJECT");
-            verification.setManualReviewStatus(approved ? "PASS" : "FAIL");
-            verification.setManualReviewer(reviewer);
-            verification.setManualReviewReason(reason);
-            verification.setManualReviewTime(LocalDateTime.now());
-            verification.setCompletedTime(verification.getManualReviewTime());
-            verification.setFailureCode(approved ? null : "OCR_MANUAL_REJECT");
-            updateAndAppend(verification, "MANUAL_REVIEW", reviewer, reason);
-            updateKycStatus(verification.getApplyId());
-            return verification;
+            return applyManualReview(verification, approved, reviewer, reason, "OCR_MANUAL_REJECT");
         });
         return toVo(saved, false);
+    }
+
+    private CreditIdentityVerification applyManualReview(CreditIdentityVerification verification, boolean approved,
+                                                         String reviewer, String reason, String rejectCode) {
+        verification.setStatus(approved ? "PASS" : "REJECT");
+        verification.setManualReviewStatus(approved ? "PASS" : "FAIL");
+        verification.setManualReviewer(reviewer);
+        verification.setManualReviewReason(reason);
+        verification.setManualReviewTime(LocalDateTime.now());
+        verification.setCompletedTime(verification.getManualReviewTime());
+        verification.setFailureCode(approved ? null : rejectCode);
+        updateAndAppend(verification, "MANUAL_REVIEW", reviewer, reason);
+        updateKycStatus(verification.getApplyId());
+        notifyStepUp(verification, "MANUAL_REVIEW", reviewer, verification.getManualReviewTime());
+        return verification;
     }
 
     @Override
@@ -216,9 +248,6 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
             CreditIdentityVerification activeOcr = activeOfType(apply.getApplyId(), "OCR");
             documentChanged = activeOcr != null && !Objects.equals(activeOcr.getDocumentHash(), request.getDocumentHash());
         }
-        invalidateAttempts(apply.getApplyId(), request.getVerificationType(), documentChanged,
-            request.getVerificationRequestId());
-
         LocalDateTime now = LocalDateTime.now();
         String documentHash = request.getDocumentHash();
         if (!"OCR".equals(request.getVerificationType())) {
@@ -229,13 +258,25 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
                 throw new ServiceException("当前申请缺少有效证件资料，不能发起后续身份验证");
             }
         }
+        Long verificationId = IdWorker.getId();
+        CreditRiskStepUpService.StepUpAttempt stepUpAttempt = riskStepUpService == null ? null
+            : riskStepUpService.prepareAttempt(apply, request, verificationId);
+        invalidateAttempts(apply.getApplyId(), request.getVerificationType(), documentChanged,
+            request.getVerificationRequestId());
+
         CreditIdentityVerification verification = new CreditIdentityVerification();
-        verification.setVerificationId(IdWorker.getId());
+        verification.setVerificationId(verificationId);
         verification.setVerificationRequestId(request.getVerificationRequestId());
         verification.setApplyId(apply.getApplyId());
         verification.setCreditApplyNo(apply.getApplyNo());
         verification.setMallOrderNo(apply.getMallOrderNo());
         verification.setCustomerId(apply.getCustomerId());
+        if (stepUpAttempt != null) {
+            verification.setDecisionId(stepUpAttempt.decisionId());
+            verification.setStepUpId(stepUpAttempt.stepUpId());
+            verification.setAttemptLimit(stepUpAttempt.attemptLimit());
+            verification.setAttemptNo(stepUpAttempt.attemptNo());
+        }
         verification.setVerificationType(request.getVerificationType());
         verification.setRequestHash(requestHash);
         verification.setProvider(provider.providerCode());
@@ -248,6 +289,7 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         verification.setEvidenceSha256(request.getEvidenceSha256());
         verification.setEvidenceRetainUntil(now.plus(properties.getEvidenceRetention()));
         verification.setManualReviewStatus("OCR".equals(request.getVerificationType()) ? "PENDING" : "NOT_REQUIRED");
+        verification.setCreateTime(now);
         verification.setVersion(0);
         verificationMapper.insert(verification);
         updateKycStatus(apply.getApplyId());
@@ -324,6 +366,8 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         }
         updateAndAppend(verification, observationType, "provider", null);
         updateKycStatus(verification.getApplyId());
+        notifyStepUp(verification, observationType, "provider",
+            verification.getCompletedTime() != null ? verification.getCompletedTime() : LocalDateTime.now());
         return verification;
     }
 
@@ -348,7 +392,17 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
                 providerStatus = "TECHNICAL_FAILURE";
                 result.setFailureCode("THRESHOLD_EVIDENCE_MISSING");
             } else {
-                providerStatus = result.getScore().compareTo(threshold) >= 0 ? "PASS" : "REJECT";
+                int compare = result.getScore().compareTo(threshold);
+                BigDecimal margin = boundaryMargin(type);
+                if (compare < 0) {
+                    providerStatus = "REJECT";
+                } else if (margin != null && margin.compareTo(BigDecimal.ZERO) > 0
+                    && result.getScore().compareTo(threshold.add(margin)) < 0) {
+                    providerStatus = "PENDING_REVIEW";
+                    verification.setManualReviewStatus("PENDING");
+                } else {
+                    providerStatus = "PASS";
+                }
             }
         }
         if ("OCR".equals(type)) {
@@ -389,6 +443,24 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
             return properties.getLivenessThreshold();
         }
         return null;
+    }
+
+    private BigDecimal boundaryMargin(String type) {
+        if ("FACE_MATCH".equals(type)) {
+            return properties.getFaceBoundaryMargin();
+        }
+        if ("LIVENESS".equals(type)) {
+            return properties.getLivenessBoundaryMargin();
+        }
+        return BigDecimal.ZERO;
+    }
+
+    private void notifyStepUp(CreditIdentityVerification verification, String observationType, String operator,
+                              LocalDateTime resultTime) {
+        if (riskStepUpService == null || verification.getStepUpId() == null) {
+            return;
+        }
+        riskStepUpService.onVerificationResult(verification, observationType, operator, resultTime);
     }
 
     private void updateAndAppend(CreditIdentityVerification verification, String observationType,
@@ -567,7 +639,8 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
     private String requestHash(RemoteIdentityVerificationBo request) {
         return DigestUtil.sha256Hex(String.join("|", request.getVerificationRequestId(), request.getMallOrderNo(),
             request.getCreditApplyNo(), String.valueOf(request.getCustomerId()), request.getVerificationType(),
-            request.getEvidenceResourceRef(), request.getEvidenceSha256(), request.getDocumentHash()));
+            request.getEvidenceResourceRef(), request.getEvidenceSha256(), request.getDocumentHash(),
+            String.valueOf(request.getDecisionId()), String.valueOf(request.getStepUpId())));
     }
 
     private RemoteIdentityVerificationVo toVo(CreditIdentityVerification verification, boolean duplicated) {
@@ -577,6 +650,10 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
         vo.setCreditApplyNo(verification.getCreditApplyNo());
         vo.setCustomerId(verification.getCustomerId());
         vo.setVerificationType(verification.getVerificationType());
+        vo.setDecisionId(verification.getDecisionId());
+        vo.setStepUpId(verification.getStepUpId());
+        vo.setAttemptLimit(verification.getAttemptLimit());
+        vo.setAttemptNo(verification.getAttemptNo());
         vo.setStatus(verification.getStatus());
         vo.setProvider(verification.getProvider());
         vo.setProviderRequestId(verification.getProviderRequestId());

@@ -25,6 +25,22 @@
           </el-descriptions>
         </el-card>
 
+        <credit-detail-section title="风险决策额度调整查询" :empty="false">
+          <el-form inline>
+            <el-form-item label="决策请求号"><el-input v-model="limitAdjustRequestId" clearable placeholder="LMT-..." /></el-form-item>
+            <el-form-item>
+              <el-button v-hasPermi="['credit:grant:line:query']" type="primary" @click="queryLimitAdjustResult">查询调整结果</el-button>
+            </el-form-item>
+          </el-form>
+          <el-alert
+            v-if="limitAdjustResult"
+            :title="`请求 ${String(limitAdjustResult.requestId || limitAdjustRequestId)} 状态：${String(limitAdjustResult.adjustStatus || limitAdjustResult.status || '-')}`"
+            :type="String(limitAdjustResult.adjustStatus || '').includes('REJECT') ? 'warning' : 'info'"
+            :description="`目标额度 ${String(limitAdjustResult.targetAmount ?? '-')}，原因 ${String(limitAdjustResult.reason || '-')}，决策ID ${String(limitAdjustResult.decisionId || '-')}`"
+            :closable="false"
+          />
+        </credit-detail-section>
+
         <credit-detail-section title="额度调整双人复核" :empty="!detail.reviews.length" empty-text="暂无额度调整复核申请">
           <el-table :data="detail.reviews" border size="small">
             <el-table-column label="复核ID" prop="reviewId" width="100" />
@@ -83,7 +99,7 @@ import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import { useUserStore } from '@/store/modules/user';
 import {
-  decideCreditLineAdjust, freezeCreditLine, getCreditLine, requestCreditLineAdjust, unfreezeCreditLine
+  decideCreditLineAdjust, freezeCreditLine, getCreditLine, getCreditLineLimitAdjust, requestCreditLineAdjust, unfreezeCreditLine
 } from '@/api/credit/line';
 import type { CreditLineAdminDetailVO, CreditLineAdjustCommand } from '@/api/credit/line/types';
 import type { CreditAdminReviewVO } from '@/api/credit/common/types';
@@ -100,6 +116,8 @@ const loading = ref(true);
 const acting = ref(false);
 const detail = ref<CreditLineAdminDetailVO>();
 const adjustVisible = ref(false);
+const limitAdjustRequestId = ref('');
+const limitAdjustResult = ref<Record<string, unknown>>();
 const requestIds = new IdempotentRequestIds();
 const adjustForm = reactive<CreditLineAdjustCommand>({ requestId: '', expectedVersion: '', targetTotal: 0, reason: '' });
 const lineId = computed(() => String(route.params.lineId));
@@ -192,6 +210,14 @@ async function decideReview(review: CreditAdminReviewVO, approved: boolean) {
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') modal.msgError('复核失败，可使用同一请求号重试');
   }
+}
+
+async function queryLimitAdjustResult() {
+  if (!limitAdjustRequestId.value.trim()) {
+    modal.msgWarning('请输入风险决策额度调整请求号');
+    return;
+  }
+  limitAdjustResult.value = (await getCreditLineLimitAdjust(limitAdjustRequestId.value.trim())).data;
 }
 
 function goBack() {

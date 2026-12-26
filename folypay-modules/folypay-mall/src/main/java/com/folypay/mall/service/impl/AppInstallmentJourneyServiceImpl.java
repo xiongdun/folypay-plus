@@ -25,6 +25,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.RemoteSupplementEvidence;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
@@ -61,6 +62,7 @@ import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.purchase.domain.MallPurchaseProcess;
 import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import com.folypay.mall.service.IAppInstallmentJourneyService;
+import com.folypay.mall.service.IMallOrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -96,6 +98,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
     private final MallOrderMapper orderMapper;
     private final MallPurchaseProcessMapper processMapper;
     private final MallCreditService mallCreditService;
+    private final IMallOrderService orderService;
     private final MallInstallmentProperties installmentProperties;
 
     @Override
@@ -132,11 +135,31 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
     public AppInstallmentJourneyVo getJourney(String orderNo) {
         Long customerId = currentUserId();
         MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            && StringUtils.isNotBlank(order.getBillNo())) {
+            orderService.reconcileSettlement(order);
+        }
         MallInstallmentSubmission submission = latestSubmission(order);
         AppInstallmentJourneyVo vo = baseProjection(order, submission);
         if (order.getPurchaseProcessId() != null) {
             vo.setCreditAvailability(PURCHASE_FLOW);
-            vo.setAllowedActions(List.of());
+            if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
+                vo.setCurrentStep(InstallmentJourneyStepEnum.REPAYMENT.name());
+                List<String> actions = new ArrayList<>();
+                actions.add(InstallmentActionEnum.VIEW_REPAYMENT.name());
+                if (StringUtils.isNotBlank(order.getBillNo())) {
+                    actions.add(InstallmentActionEnum.START_REPAYMENT.name());
+                }
+                actions.add(InstallmentActionEnum.QUERY_PAYMENT.name());
+                actions.add(InstallmentActionEnum.RECOVER_PAYMENT.name());
+                vo.setAllowedActions(actions);
+            } else if (OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) {
+                vo.setCurrentStep(InstallmentJourneyStepEnum.COMPLETED.name());
+                vo.setAllowedActions(List.of(InstallmentActionEnum.VIEW_REPAYMENT.name(),
+                    InstallmentActionEnum.QUERY_PAYMENT.name(), InstallmentActionEnum.RECOVER_PAYMENT.name()));
+            } else {
+                vo.setAllowedActions(List.of());
+            }
             return vo;
         }
         RemoteCreditJourneyVo credit;
@@ -339,6 +362,14 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             && StringUtils.isNotBlank(remote.getBillNo()) && !order.getBillNo().equals(remote.getBillNo())) {
             throw new ServiceException("还款计划不存在或借据归属冲突");
         }
+        if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())
+            && ("SETTLED".equals(remote.getLoanStatus()) || "EARLY_SETTLED".equals(remote.getLoanStatus()))) {
+            RemoteInstallmentLoanSettledBo settled = new RemoteInstallmentLoanSettledBo();
+            settled.setOrderNo(order.getOrderNo());
+            settled.setBillNo(StringUtils.blankToDefault(remote.getBillNo(), order.getBillNo()));
+            settled.setMessage("借据已结清");
+            orderService.applyLoanSettled(settled);
+        }
         AppRepayPlanVo vo = new AppRepayPlanVo();
         vo.setMallOrderNo(order.getOrderNo());
         vo.setBillNo(remote.getBillNo());
@@ -359,6 +390,15 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             vo.setBillNo(remote.getBillNo());
         }
         vo.setLoanStatus(StringUtils.blankToDefault(remote.getLoanStatus(), UNKNOWN));
+        vo.setPrincipal(remote.getPrincipal());
+        vo.setLoanTerm(remote.getLoanTerm());
+        vo.setInterestRate(remote.getInterestRate());
+        vo.setCatRate(remote.getCatRate());
+        vo.setRepayMethod(remote.getRepayMethod());
+        vo.setDisburseTime(remote.getDisburseTime());
+        vo.setTotalInterest(remote.getTotalInterest());
+        vo.setTotalTax(remote.getTotalTax());
+        vo.setTotalAmount(remote.getTotalAmount());
         vo.setSchedules(copy(remote.getSchedules()).stream().map(this::toScheduleVo).toList());
         return vo;
     }
@@ -437,6 +477,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         request.setCurrency(order.getCurrency());
         request.setChannel(upper(bo.getChannel()));
         request.setPeriodNo(bo.getPeriodNo());
+        request.setEarlySettlement(bo.getEarlySettlement());
         return toPaymentVo(mallCreditService.startInstallmentPayment(request));
     }
 
@@ -525,6 +566,8 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         target.setFailureMessage(source.getFailureMessage());
         target.setLocalPostingStatus(source.getLocalPostingStatus());
         target.setPostingError(source.getPostingError());
+        target.setManualReviewStatus(source.getManualReviewStatus());
+        target.setManualReviewReason(source.getManualReviewReason());
         target.setAcceptedTime(source.getAcceptedTime());
         target.setFinalTime(source.getFinalTime());
         target.setPostedTime(source.getPostedTime());
@@ -647,10 +690,14 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         if (InstallmentJourneyStepEnum.DISBURSEMENT.name().equals(step)) {
             return List.of(InstallmentActionEnum.QUERY_LOAN.name());
         }
-        if (InstallmentJourneyStepEnum.REPAYMENT.name().equals(step)
-            || InstallmentJourneyStepEnum.COMPLETED.name().equals(step)) {
+        if (InstallmentJourneyStepEnum.REPAYMENT.name().equals(step)) {
             return List.of(InstallmentActionEnum.VIEW_REPAYMENT.name(),
                 InstallmentActionEnum.START_REPAYMENT.name(),
+                InstallmentActionEnum.QUERY_PAYMENT.name(),
+                InstallmentActionEnum.RECOVER_PAYMENT.name());
+        }
+        if (InstallmentJourneyStepEnum.COMPLETED.name().equals(step)) {
+            return List.of(InstallmentActionEnum.VIEW_REPAYMENT.name(),
                 InstallmentActionEnum.QUERY_PAYMENT.name(),
                 InstallmentActionEnum.RECOVER_PAYMENT.name());
         }

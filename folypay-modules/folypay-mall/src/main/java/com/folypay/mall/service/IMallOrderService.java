@@ -5,6 +5,7 @@ import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.mall.domain.bo.MallOrderBo;
 import com.folypay.mall.domain.vo.MallOrderVo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 
 /**
  * 后台订单Service接口
@@ -60,6 +61,12 @@ public interface IMallOrderService {
 
     /** 应用 credit 经 Outbox 回写的首付状态；只推进首付事实，不直接推进放款或还款。 */
     void applyDownPaymentResult(RemoteInstallmentDownPaymentResultBo result);
+
+    /** 应用 credit 回写的借据结清事实；只把还款中订单推进为已完成，幂等且不回退终态。 */
+    void applyLoanSettled(RemoteInstallmentLoanSettledBo result);
+
+    /** 按信贷侧借据状态对账还款中订单的结清事实；成功时同步修正传入订单对象。 */
+    boolean reconcileSettlement(com.folypay.mall.domain.MallOrder order);
 
     /** 首付回写滞后时按信贷侧支付事实对账并补齐商城订单首付状态。 */
     void reconcileDownPayment(com.folypay.mall.domain.MallOrder order);

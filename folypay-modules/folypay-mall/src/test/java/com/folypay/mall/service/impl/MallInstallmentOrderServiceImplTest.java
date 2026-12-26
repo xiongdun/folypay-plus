@@ -7,6 +7,8 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
+import com.folypay.credit.api.domain.RemoteRepayPlanVo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
 import com.folypay.mall.domain.MallOrder;
@@ -28,6 +30,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -279,6 +282,22 @@ class MallInstallmentOrderServiceImplTest {
     }
 
     @Test
+    void reconcileRetriesFailedApplyingLoanWithSameRequestId() {
+        MallOrder order = order(OrderStatusEnum.DISBURSING.getCode());
+        when(orderMapper.selectById(1L)).thenReturn(order);
+        when(orderQuery.one()).thenReturn(order);
+        RemoteLoanApplyVo failed = result("ACCEPTED");
+        failed.setBizStatus("APPLYING");
+        failed.setProcessStatus("FAIL");
+        when(mallCreditService.queryInstallmentLoan(order)).thenReturn(failed);
+        when(mallCreditService.applyInstallmentLoan(order)).thenReturn(result("ACCEPTED"));
+
+        assertTrue(service.reconcileLoan(1L));
+
+        verify(mallCreditService).applyInstallmentLoan(order);
+    }
+
+    @Test
     void repeatedDeliveryReusesPersistedRequestId() {
         MallOrder order = order(OrderStatusEnum.DISBURSING.getCode());
         when(orderMapper.selectById(1L)).thenReturn(order);
@@ -325,5 +344,89 @@ class MallInstallmentOrderServiceImplTest {
         assertTrue(service.reconcileLoan(1L));
 
         verifyNoInteractions(mallCreditService);
+    }
+
+    @Test
+    void settledCallbackMovesRepayingOrderToCompletedWithSettledTime() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("LN1");
+        when(orderQuery.one()).thenReturn(order);
+        LocalDateTime settledAt = LocalDateTime.of(2026, 12, 25, 10, 30);
+        RemoteInstallmentLoanSettledBo result = new RemoteInstallmentLoanSettledBo();
+        result.setOrderNo("MO1");
+        result.setBillNo("LN1");
+        result.setSettledTime(settledAt);
+        result.setMessage("借据已结清");
+
+        service.applyLoanSettled(result);
+
+        assertEquals(OrderStatusEnum.COMPLETED.getCode(), order.getStatus());
+        assertEquals(settledAt, order.getFinishTime());
+        var update = capturedUpdate();
+        assertTrue(update.getParamNameValuePairs().containsValue("COMPLETED"));
+        assertTrue(update.getParamNameValuePairs().containsValue(settledAt));
+    }
+
+    @Test
+    void completedOrderIgnoresRepeatedSettledCallback() {
+        MallOrder order = order(OrderStatusEnum.COMPLETED.getCode());
+        order.setBillNo("LN1");
+        when(orderQuery.one()).thenReturn(order);
+        RemoteInstallmentLoanSettledBo result = new RemoteInstallmentLoanSettledBo();
+        result.setOrderNo("MO1");
+        result.setBillNo("LN1");
+
+        service.applyLoanSettled(result);
+
+        verify(orderMapper, never()).update(isNull(), any());
+        assertEquals(OrderStatusEnum.COMPLETED.getCode(), order.getStatus());
+    }
+
+    @Test
+    void settledCallbackRejectsMismatchedBillOrNonRepayingOrder() {
+        MallOrder mismatched = order(OrderStatusEnum.REPAYING.getCode());
+        mismatched.setBillNo("LN-OTHER");
+        when(orderQuery.one()).thenReturn(mismatched);
+        RemoteInstallmentLoanSettledBo result = new RemoteInstallmentLoanSettledBo();
+        result.setOrderNo("MO1");
+        result.setBillNo("LN1");
+
+        service.applyLoanSettled(result);
+
+        assertEquals(OrderStatusEnum.REPAYING.getCode(), mismatched.getStatus());
+        verify(orderMapper, never()).update(isNull(), any());
+    }
+
+    @Test
+    void reconcileSettlementUsesSettledRepaymentPlanToCompleteOrder() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("LN1");
+        when(orderMapper.selectById(1L)).thenReturn(order);
+        RemoteRepayPlanVo plan = new RemoteRepayPlanVo();
+        plan.setBillNo("LN1");
+        plan.setLoanStatus("EARLY_SETTLED");
+        when(mallCreditService.getInstallmentRepaymentPlan("MO1", 9L)).thenReturn(plan);
+
+        assertTrue(service.reconcileLoan(1L));
+
+        assertEquals(OrderStatusEnum.COMPLETED.getCode(), order.getStatus());
+        assertNotNull(order.getFinishTime());
+        assertTrue(capturedUpdate().getParamNameValuePairs().containsValue("COMPLETED"));
+    }
+
+    @Test
+    void reconcileSettlementKeepsActiveRepayingLoanUnchanged() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("LN1");
+        when(orderMapper.selectById(1L)).thenReturn(order);
+        RemoteRepayPlanVo plan = new RemoteRepayPlanVo();
+        plan.setBillNo("LN1");
+        plan.setLoanStatus("REPAYING");
+        when(mallCreditService.getInstallmentRepaymentPlan("MO1", 9L)).thenReturn(plan);
+
+        assertTrue(service.reconcileLoan(1L));
+
+        assertEquals(OrderStatusEnum.REPAYING.getCode(), order.getStatus());
+        verify(orderMapper, never()).update(isNull(), any());
     }
 }

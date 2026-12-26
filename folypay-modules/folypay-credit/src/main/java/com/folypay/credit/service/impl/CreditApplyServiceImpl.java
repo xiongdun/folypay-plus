@@ -13,11 +13,13 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
 import com.folypay.credit.api.domain.RemoteCreditCancelBo;
 import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskSuggestionResolution;
 import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
+import com.folypay.credit.domain.CreditProductRiskConfig;
 import com.folypay.credit.domain.bo.CreditApplyBo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
 import com.folypay.credit.enums.CreditContractStatusEnum;
@@ -29,10 +31,12 @@ import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
+import com.folypay.credit.mapper.CreditCustomerFinanceMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.service.IApproveLogService;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.CreditProductRiskConfigService;
 import com.folypay.credit.service.ICreditApplyService;
 import com.folypay.credit.service.IVersionedCreditGrantService;
 import com.folypay.credit.service.ILoanContractService;
@@ -74,6 +78,12 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
     @Lazy
     @Autowired(required = false)
     private IVersionedCreditGrantService versionedCreditGrantService;
+
+    @Autowired(required = false)
+    private CreditProductRiskConfigService productRiskConfigService;
+
+    @Autowired(required = false)
+    private CreditCustomerFinanceMapper financeMapper;
 
     private static final String CANCEL_ACTION_TYPE = "CANCEL_INSTALLMENT_CREDIT";
 
@@ -325,7 +335,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
             apply.setBizStatus(GrantBizStatusEnum.REJECTED.getCode());
             apply.setApproveTime(LocalDateTime.now());
             apply.setApprover("risk-system");
-            apply.setApproveOpinion(summary);
+            apply.setApproveOpinion(StringUtils.substring(summary, 0, 500));
             updateApply(apply, fromProcess, fromBiz, "RISK_FINAL_REJECT", "risk-system", actual.getEventId());
             recordRisk(apply, "RISK", "REJECT", summary);
             mallNotifyService.notifyCreditResult(apply, null, "REJECTED", summary);
@@ -352,6 +362,12 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
 
     private void routeFinalPass(CreditApply apply, RiskResult risk) {
         CreditProduct product = productMapper.selectById(apply.getProductId());
+        CreditProductRiskConfig config = productRiskConfigService == null ? null
+            : productRiskConfigService.resolveActive(apply.getProductId(), LocalDateTime.now());
+        if (config != null) {
+            routeConfiguredPass(apply, risk, product, config);
+            return;
+        }
         boolean automatic = product != null && "Y".equals(product.getRiskAutoGrant());
         if (!automatic) {
             String fromProcess = apply.getProcessStatus();
@@ -377,8 +393,30 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         doApprove(apply, bo, risk, product, amount, term, rate, true);
     }
 
+private void routeConfiguredPass(CreditApply apply, RiskResult risk, CreditProduct product,
+                                     CreditProductRiskConfig config) {
+        CreditApplyBo bo = new CreditApplyBo();
+        bo.setApplyId(apply.getApplyId());
+        bo.setApprover("risk-system");
+        bo.setApproveOpinion("产品风险配置授权自动授信生效");
+        BigDecimal income = financeMapper == null ? null : financeMapper.sumMonthlyIncome(apply.getApplyId());
+        RiskSuggestionResolution resolution = suggestionValidator.resolve(apply, product, config, risk, true, income);
+        if (!resolution.passed()) {
+            blockApproval(apply, bo, resolution.getError(), risk);
+            return;
+        }
+        doApprove(apply, bo, risk, product, resolution.getFinalAmount(), resolution.getFinalTerm(),
+            resolution.getFinalRate(), true, resolution);
+    }
+
     private void doApprove(CreditApply apply, CreditApplyBo bo, RiskResult risk, CreditProduct product,
                            BigDecimal approveAmount, Integer approveTerm, BigDecimal approveRate, boolean automatic) {
+        doApprove(apply, bo, risk, product, approveAmount, approveTerm, approveRate, automatic, null);
+    }
+
+    private void doApprove(CreditApply apply, CreditApplyBo bo, RiskResult risk, CreditProduct product,
+                           BigDecimal approveAmount, Integer approveTerm, BigDecimal approveRate, boolean automatic,
+                           RiskSuggestionResolution resolution) {
         String fromProcess = apply.getProcessStatus();
         String fromBiz = apply.getBizStatus();
         apply.setApproveAmount(approveAmount);
@@ -400,7 +438,8 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         contract.setContractAmount(approveAmount);
         contract.setCurrency(apply.getCurrency());
         contract.setInterestRate(approveRate);
-        contract.setCatRate(product.getCatRate());
+        contract.setCatRate(resolution != null && resolution.getFinalCatRate() != null
+            ? resolution.getFinalCatRate() : product.getCatRate());
         contract.setSignDate(LocalDateTime.now());
         contract.setEffectiveDate(LocalDateTime.now());
         contract.setExpireDate(apply.getExpireDate());
@@ -442,7 +481,7 @@ public class CreditApplyServiceImpl extends ServiceImpl<CreditApplyMapper, Credi
         String fromBiz = apply.getBizStatus();
         apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-        apply.setApproveOpinion(error);
+        apply.setApproveOpinion(StringUtils.substring(error, 0, 500));
         if (bo != null) {
             apply.setApprover(bo.getApprover());
         }

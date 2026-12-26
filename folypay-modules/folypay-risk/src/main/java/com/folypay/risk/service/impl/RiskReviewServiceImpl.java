@@ -6,6 +6,7 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
 import com.folypay.risk.domain.RiskDecision;
+import com.folypay.risk.domain.bo.FraudConfirmationBo;
 import com.folypay.risk.domain.RiskReviewAction;
 import com.folypay.risk.domain.RiskReviewTask;
 import com.folypay.risk.enums.FinalFlag;
@@ -13,9 +14,13 @@ import com.folypay.risk.enums.ReviewStatus;
 import com.folypay.risk.enums.RiskResult;
 import com.folypay.risk.mapper.RiskReviewActionMapper;
 import com.folypay.risk.service.DecisionApplicationService;
+import com.folypay.risk.service.FraudFeedbackService;
 import com.folypay.risk.service.IRiskReviewService;
 import com.folypay.risk.service.IRiskReviewTaskService;
+import com.folypay.risk.service.RiskInsiderMonitoringService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -25,6 +30,7 @@ import java.util.Objects;
 /**
  * 人工复审入口，业务拒绝在独立事务中留审计，不污染已回滚的结论事务。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RiskReviewServiceImpl implements IRiskReviewService {
@@ -33,6 +39,12 @@ public class RiskReviewServiceImpl implements IRiskReviewService {
     private final RiskReviewTransactionService reviewTransactionService;
     private final DecisionApplicationService decisionApplicationService;
     private final RiskReviewActionMapper reviewActionMapper;
+
+    @Autowired(required = false)
+    private RiskInsiderMonitoringService insiderMonitoringService;
+
+    @Autowired(required = false)
+    private FraudFeedbackService fraudFeedbackService;
 
     @Override
     public RiskDecision completeReview(Long decisionId, Long reviewTaskId, String finalResult,
@@ -99,8 +111,31 @@ public class RiskReviewServiceImpl implements IRiskReviewService {
                                        String reasonCode, String opinion, Long operatorId,
                                        String operatorName, boolean secondReview) {
         try {
-            return reviewTransactionService.complete(decisionId, reviewTaskId, finalResult, reasonCode,
-                opinion, operatorId, operatorName, secondReview);
+            RiskDecision decision = reviewTransactionService.complete(decisionId, reviewTaskId, finalResult,
+                reasonCode, opinion, operatorId, operatorName, secondReview);
+            if (insiderMonitoringService != null) {
+                try {
+                    insiderMonitoringService.updateDecisionResult(decision.getDecisionId(),
+                        decision.getRiskResult(), decision.getFinalFlag());
+                } catch (RuntimeException ignored) {
+                    // 经手事实刷新失败不回滚已成立的复审结论，后续对账可补齐。
+                }
+            }
+            if (fraudFeedbackService != null && RiskResult.REJECT.getCode().equals(decision.getRiskResult())
+                && StringUtils.blankToDefault(reasonCode, "").toUpperCase().contains("FRAUD")) {
+                try {
+                    FraudConfirmationBo feedback = new FraudConfirmationBo();
+                    feedback.setDecisionId(decision.getDecisionId());
+                    feedback.setConfirmationSource("MANUAL_REVIEW");
+                    feedback.setReasonCode(reasonCode);
+                    feedback.setReason(opinion);
+                    fraudFeedbackService.confirm(feedback, operatorId, operatorName);
+                } catch (RuntimeException exception) {
+                    log.warn("risk fraud feedback after review skipped, decisionId={}",
+                        decision.getDecisionId());
+                }
+            }
+            return decision;
         } catch (RuntimeException exception) {
             recordRejectedAction(reviewTaskId, finalResult, reasonCode, opinion, operatorId,
                 operatorName, secondReview, exception);

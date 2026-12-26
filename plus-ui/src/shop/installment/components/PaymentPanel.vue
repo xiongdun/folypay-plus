@@ -76,9 +76,17 @@
             <dt>{{ t('shop.installment.payment.localPosting') }}</dt>
             <dd>{{ postingText(payment.localPostingStatus) }}</dd>
           </div>
+          <div v-if="payment.manualReviewStatus">
+            <dt>{{ t('shop.installment.payment.manualReview') }}</dt>
+            <dd>{{ manualReviewText(payment.manualReviewStatus) }}</dd>
+          </div>
         </dl>
 
         <p v-if="postingNotice(payment)" class="payment-panel__warning" role="status">{{ postingNotice(payment) }}</p>
+        <p v-if="manualReviewNotice(payment)" class="payment-panel__manual-review" role="status">{{ manualReviewNotice(payment) }}</p>
+        <p v-if="payment.manualReviewStatus === 'RESOLVED' && payment.manualReviewReason" class="payment-panel__manual-review-reason">
+          {{ t('shop.installment.payment.manualReviewReason', { reason: payment.manualReviewReason }) }}
+        </p>
         <p v-if="payment.failureMessage" class="payment-panel__failure" role="alert">{{ payment.failureMessage }}</p>
 
         <div v-if="payment.referenceNo" class="payment-panel__reference">
@@ -113,6 +121,15 @@
             @click="recoverPayment(payment)"
           >
             {{ t('shop.installment.payment.query') }}
+          </el-button>
+          <el-button
+            v-if="needsPaymentPostingRetry(payment)"
+            class="shop-tap"
+            plain
+            :loading="store.paymentActing"
+            @click="recoverPayment(payment)"
+          >
+            {{ t('shop.installment.payment.retryPosting') }}
           </el-button>
         </div>
       </article>
@@ -167,10 +184,29 @@
             <el-option v-for="item in channels" :key="item" :label="channelText(item)" :value="item" />
           </el-select>
         </label>
-        <el-button class="shop-tap" type="primary" :loading="store.paymentActing" @click="submitRepayment">
+        <el-button
+          class="shop-tap"
+          type="primary"
+          :loading="store.paymentActing"
+          :disabled="repaymentLoanSettled || repaymentTotalOutstanding <= 0"
+          @click="submitRepayment"
+        >
           {{ t('shop.installment.payment.createRepayment') }}
         </el-button>
+        <el-button
+          class="shop-tap"
+          type="warning"
+          plain
+          :disabled="!canEarlyRepayment"
+          :loading="store.paymentActing"
+          @click="confirmEarlyRepayment"
+        >
+          {{ t('shop.installment.payment.earlyRepayment') }}
+        </el-button>
       </div>
+      <p v-if="section.key === 'repay' && earlyRepaymentDisabledHint" class="payment-panel__warning" role="status">
+        {{ earlyRepaymentDisabledHint }}
+      </p>
       <p v-if="section.key === 'repay' && repaymentSchedules.length" class="payment-panel__hint">
         {{ t('shop.installment.payment.repayHint') }}
       </p>
@@ -182,6 +218,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { ElMessageBox } from 'element-plus/es';
 import { useInstallmentStore } from '@/shop/store/installment';
 import {
   isPaymentExpired,
@@ -189,6 +226,9 @@ import {
   isPaymentPolling,
   isPaymentRecoverable,
   isPeriodPayable,
+  isRepaymentPaymentBlocking,
+  needsPaymentPostingRetry,
+  payableOutstanding,
   paymentViewState,
   safeControlledUrl
 } from '@/shop/installment/presentation';
@@ -250,6 +290,38 @@ const canCreateDownPayment = computed(() => step.value === 'DOWN_PAYMENT'
   && (!store.journey?.downPaymentPaymentNo || downPayments.value.length > 0));
 
 const canStartRepayment = computed(() => repaymentVisible.value && !!store.journey?.allowedActions.includes('START_REPAYMENT'));
+const repaymentCurrency = computed(() => store.repaymentPlan?.currency || 'MXN');
+const repaymentTotalOutstanding = computed(() => payableOutstanding(repaymentSchedules.value));
+const repaymentLoanSettled = computed(() => ['SETTLED', 'EARLY_SETTLED', 'TERMINATED']
+  .includes(store.repaymentPlan?.loanStatus || ''));
+const hasUnsettledRepaymentPayment = computed(() => repaymentPayments.value
+  .some(item => isRepaymentPaymentBlocking(item, now.value)));
+const canEarlyRepayment = computed(() => canStartRepayment.value
+  && store.journey?.orderStatus === 'REPAYING'
+  && !repaymentLoanSettled.value
+  && repaymentTotalOutstanding.value > 0
+  && !hasUnsettledRepaymentPayment.value
+  && !store.paymentActing);
+const earlyRepaymentDisabledHint = computed(() => {
+  if (!canStartRepayment.value || canEarlyRepayment.value || store.paymentActing) return '';
+  if (repaymentLoanSettled.value) {
+    return te('shop.installment.payment.earlyRepaymentSettled')
+      ? t('shop.installment.payment.earlyRepaymentSettled') : '';
+  }
+  if (store.journey?.orderStatus !== 'REPAYING') {
+    return te('shop.installment.payment.earlyRepaymentUnavailable')
+      ? t('shop.installment.payment.earlyRepaymentUnavailable') : '';
+  }
+  if (store.repaymentPlan && repaymentTotalOutstanding.value <= 0) {
+    return te('shop.installment.payment.earlyRepaymentNoOutstanding')
+      ? t('shop.installment.payment.earlyRepaymentNoOutstanding') : '';
+  }
+  if (hasUnsettledRepaymentPayment.value) {
+    return te('shop.installment.payment.earlyRepaymentPendingPayment')
+      ? t('shop.installment.payment.earlyRepaymentPendingPayment') : '';
+  }
+  return '';
+});
 
 function errorText(code: string): string {
   const key = `shop.installment.errors.${code}`;
@@ -291,6 +363,16 @@ function channelText(channel?: string): string {
 function postingText(status: string): string {
   const key = `shop.installment.payment.postingStatuses.${status}`;
   return te(key) ? t(key) : status;
+}
+
+function manualReviewText(status: string): string {
+  const key = `shop.installment.payment.manualReviewStatuses.${status}`;
+  return te(key) ? t(key) : status;
+}
+
+function manualReviewNotice(payment: InstallmentPayment): string {
+  if (!isPaymentFinalSuccess(payment) || payment.manualReviewStatus !== 'RESOLVED') return '';
+  return t('shop.installment.payment.manualReviewResolved');
 }
 
 function postingNotice(payment: InstallmentPayment): string {
@@ -389,6 +471,38 @@ async function submitRepayment() {
   }
 }
 
+function earlyRepaymentConfirmMessage(): string {
+  return t('shop.installment.payment.earlyRepaymentConfirm', {
+    amount: formatAmount(repaymentTotalOutstanding.value, repaymentCurrency.value),
+    channel: channelText(repayChannel.value)
+  });
+}
+
+async function confirmEarlyRepayment() {
+  if (!canEarlyRepayment.value) return;
+  try {
+    await ElMessageBox.confirm(earlyRepaymentConfirmMessage(), t('shop.installment.payment.earlyRepaymentTitle'), {
+      confirmButtonText: t('shop.installment.payment.earlyRepaymentConfirmAction'),
+      cancelButtonText: t('shop.common.cancel'),
+      customClass: 'shop-confirm-box',
+      type: 'warning'
+    });
+  } catch {
+    return;
+  }
+  if (!canEarlyRepayment.value) return;
+  const accepted = await store.startRepayment({
+    amount: repaymentTotalOutstanding.value,
+    channel: repayChannel.value,
+    billNo: store.repaymentPlan?.billNo || store.journey?.billNo,
+    earlySettlement: true
+  });
+  if (accepted) {
+    selectedPeriod.value = undefined;
+    repayAmount.value = 0;
+  }
+}
+
 onMounted(() => {
   clock = setInterval(() => { now.value = Date.now(); }, 30000);
 });
@@ -412,6 +526,8 @@ onBeforeUnmount(() => {
   &__hint { margin: 10px 0; color: var(--shop-color-text-sub); font-size: 13px; }
   &__pending,
   &__warning { margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--el-color-warning-light-9); overflow-wrap: anywhere; }
+  &__manual-review { margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--el-color-info-light-9); overflow-wrap: anywhere; }
+  &__manual-review-reason { margin: 8px 0; color: var(--shop-color-text-sub); font-size: 13px; overflow-wrap: anywhere; }
   &__expired { margin: 8px 0; padding: 10px; border-radius: 8px; background: var(--el-color-info-light-9); overflow-wrap: anywhere; }
   &__failure { margin: 8px 0; color: var(--el-color-danger); overflow-wrap: anywhere; }
   &__section { margin-top: 18px; min-width: 0; }

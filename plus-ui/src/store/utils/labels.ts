@@ -1,4 +1,4 @@
-export type StoreLabelGroup = 'status' | 'step' | 'missing' | 'blocker' | 'deliveryStatus';
+export type StoreLabelGroup = 'status' | 'step' | 'payType' | 'missing' | 'blocker' | 'deliveryStatus';
 
 export const STORE_STATUS_CODES = [
   'PENDING_CREDIT',
@@ -13,7 +13,25 @@ export const STORE_STATUS_CODES = [
   'UNKNOWN'
 ] as const;
 
-export const STORE_STEP_CODES = ['CREATED', 'READY', 'DELIVERY', 'DISBURSEMENT', 'REPAYMENT', 'REJECTED', 'CANCELLED', 'UNKNOWN'] as const;
+export const STORE_STEP_CODES = [
+  'CREATED',
+  'PENDING_PAYMENT',
+  'READY',
+  'COLLECTION_PENDING',
+  'PAID',
+  'DELIVERY',
+  'DELIVERY_PENDING',
+  'DELIVERY_CONFIRMED',
+  'DISBURSEMENT',
+  'REPAYMENT',
+  'COMPLETED',
+  'EXCEPTION',
+  'REJECTED',
+  'CANCELLED',
+  'UNKNOWN'
+] as const;
+
+export const STORE_PAY_TYPE_CODES = ['FULL', 'INSTALLMENT', 'CASH_ON_PICKUP'] as const;
 
 export const STORE_MISSING_CODES = [
   'VIN',

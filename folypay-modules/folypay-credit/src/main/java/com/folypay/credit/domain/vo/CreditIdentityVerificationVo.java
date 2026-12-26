@@ -19,5 +19,9 @@ public class CreditIdentityVerificationVo implements Serializable {
     private String mallOrderNo;
     private Long customerId;
     private String verificationType;
+    private Long decisionId;
+    private Long stepUpId;
+    private Integer attemptLimit;
+    private Integer attemptNo;
     private String status;
 }

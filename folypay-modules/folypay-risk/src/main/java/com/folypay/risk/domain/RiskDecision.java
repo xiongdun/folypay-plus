@@ -24,6 +24,8 @@ public class RiskDecision extends BaseEntity {
     private Long decisionId;
     /** 决策场景编码 */
     private String sceneCode;
+    /** 决策域(CREDIT/LOAN/LIMIT_ADJUST/POSTLOAN/FRAUD) */
+    private String decisionDomain;
     /** 请求流水号，与场景组成业务唯一键 */
     private String requestId;
     /** 重新评估关联的原决策ID */
@@ -42,6 +44,7 @@ public class RiskDecision extends BaseEntity {
     private String channel;
     /** 客群编码 */
     private String customerGroup;
+    private String storeCode;
     /** 请求接收时间 */
     private LocalDateTime requestTime;
     /** 业务决策时点 */
@@ -72,6 +75,18 @@ public class RiskDecision extends BaseEntity {
     private BigDecimal suggestInterestRate;
     /** 建议CAT总年化成本 */
     private BigDecimal suggestCatRate;
+    /** 分层处置及建议值(JSON) */
+    private String dispositionJson;
+    /** 建议首付比例 */
+    private BigDecimal suggestDownPaymentRate;
+    /** 建议首付金额 */
+    private BigDecimal suggestDownPaymentAmount;
+    /** 建议最早放款时间 */
+    private LocalDateTime earliestDisburseTime;
+    /** 决策时延预算(毫秒) */
+    private Long latencyBudgetMs;
+    /** 等待原因编码 */
+    private String waitReason;
     /** 策略ID */
     private Long strategyId;
     /** 固定的策略版本 */

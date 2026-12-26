@@ -153,13 +153,22 @@ export const initPush = () => {
 export const initMessageBox = async () => {
   if (import.meta.env.VITE_APP_MESSAGE_ENABLED === 'false') {
     useNoticeStore().clearNotice();
+    useNoticeStore().setMessageBoxStatus('ready');
     return;
   }
-  const { data } = await getMessageBox();
-  const notices = [...(data?.systemList ?? []), ...(data?.noticeList ?? []), ...(data?.workflowList ?? [])].map(
-    toNoticeItem
-  );
-  useNoticeStore().setNotices(notices);
+  const noticeStore = useNoticeStore();
+  noticeStore.setMessageBoxStatus('loading');
+  try {
+    const { data } = await getMessageBox();
+    const notices = [...(data?.systemList ?? []), ...(data?.noticeList ?? []), ...(data?.workflowList ?? [])].map(
+      toNoticeItem
+    );
+    noticeStore.setNotices(notices);
+    noticeStore.setMessageBoxStatus('ready');
+  } catch (error) {
+    noticeStore.setMessageBoxStatus('error');
+    throw error;
+  }
 };
 
 export const closePush = () => {

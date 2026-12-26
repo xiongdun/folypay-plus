@@ -8,6 +8,7 @@ import com.folypay.risk.api.domain.RemoteRiskEventBo;
 import com.folypay.risk.api.domain.RemoteRiskEventReceipt;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 信贷风险决策请求 Outbox 服务。
@@ -25,6 +26,10 @@ public interface ICreditOutboxEventService {
      * @return 已持久化的 Outbox 记录
      */
     CreditOutboxEvent enqueueCreditDecision(CreditApply apply, RemoteApplyMessage message);
+
+    /** 加验完成后以新请求号写入关联原决策的重新评估请求。 */
+    CreditOutboxEvent enqueueCreditReevaluation(CreditApply apply, RemoteApplyMessage message, String requestId,
+                                                Long originalDecisionId, Map<String, Object> verificationEvidence);
 
     /** 将贷后风险事件写入调用方的本地事务。 */
     CreditOutboxEvent enqueuePostloanEvent(RemoteRiskEventBo event);

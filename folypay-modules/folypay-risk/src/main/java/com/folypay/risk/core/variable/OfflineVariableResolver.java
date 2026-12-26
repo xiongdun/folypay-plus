@@ -26,8 +26,8 @@ public final class OfflineVariableResolver implements VariableResolver {
     public ResolvedVariable resolve(VariableDefinition definition, VariableResolutionContext context,
                                     Map<String, ResolvedVariable> resolved) {
         try {
-            VariableSnapshot snapshot = repository.find(definition.variableCode(), definition.calculationVersion(),
-                context.subjectKey(), context.dataVersion());
+            VariableSnapshot snapshot = repository.findAsOf(definition.variableCode(), definition.calculationVersion(),
+                context.subjectKey(), context.dataVersion(), context.decisionTime());
             return ResolvedVariable.from(definition, snapshot);
         } catch (VariableResolutionException exception) {
             return ResolvedVariable.missing(definition, exception.getMissingReason(), null, null);

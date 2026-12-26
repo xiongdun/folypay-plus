@@ -7,6 +7,7 @@ import com.folypay.credit.domain.CreditRiskAction;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
 import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.mapper.CreditRiskActionMapper;
+import com.folypay.credit.service.CreditRiskStepUpService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICollectionRecordService;
 import com.folypay.credit.service.ICreditLineService;
@@ -15,9 +16,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -91,6 +95,26 @@ class CreditRiskActionServiceImplTest {
     }
 
     @Test
+    void shouldIncreaseLimitOnlyWithTargetAboveCurrentLimit() {
+        CreditLineVo line = line();
+        when(lineService.selectLineByContractId(33L)).thenReturn(line);
+        RemoteCreditActionBo increase = command("ACT-I", "INCREASE_LIMIT");
+        increase.setAmount(new BigDecimal("12000"));
+
+        RemoteCreditActionVo success = service.execute(increase);
+
+        assertEquals("SUCCESS", success.getStatus());
+        verify(lineService).adjustTotal(3L, new BigDecimal("12000"), "risk", "RISK_ACTION", "ACT-I");
+
+        RemoteCreditActionBo invalid = command("ACT-I2", "INCREASE_LIMIT");
+        invalid.setAmount(new BigDecimal("9000"));
+        RemoteCreditActionVo rejected = service.execute(invalid);
+        assertEquals("REJECTED", rejected.getStatus());
+        assertTrue(rejected.getReason().contains("高于当前总额度"));
+        verify(lineService, times(1)).adjustTotal(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void shouldPersistCreditRejectionAndRejectConflictingReuse() {
         CreditLineVo line = line();
         when(lineService.selectLineByContractId(33L)).thenReturn(line);
@@ -109,6 +133,31 @@ class CreditRiskActionServiceImplTest {
         assertEquals("REJECTED", conflict.getStatus());
         assertTrue(conflict.getReason().contains("内容不一致"));
         verify(lineService, times(1)).adjustTotal(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldExecuteStepUpOnceAndReturnVerificationOrderReceipt() {
+        CreditRiskStepUpService stepUpService = mock(CreditRiskStepUpService.class);
+        LocalDateTime expireTime = LocalDateTime.now().plusDays(1).withNano(0);
+        when(stepUpService.createFromAction(any(RemoteCreditActionBo.class))).thenReturn(
+            new CreditRiskStepUpService.StepUpCreationResult(List.of(501L, 502L),
+                List.of("LIVENESS", "FACE_MATCH"), 2, expireTime, List.of()));
+        ReflectionTestUtils.setField(service, "stepUpService", stepUpService);
+        RemoteCreditActionBo command = command("ACT-S1", "STEP_UP");
+        command.setDecisionId(88L);
+        command.setVerificationTypes(List.of("LIVENESS", "FACE_MATCH"));
+
+        RemoteCreditActionVo first = service.execute(command);
+        RemoteCreditActionVo duplicate = service.execute(command);
+
+        assertEquals("SUCCESS", first.getStatus());
+        assertEquals(List.of(501L, 502L), first.getVerificationOrderIds());
+        assertEquals(List.of("LIVENESS", "FACE_MATCH"), first.getRequiredVerifications());
+        assertEquals(2, first.getRemainingAttempts());
+        assertEquals(expireTime, first.getVerificationExpireTime());
+        assertEquals(first.getReceiptNo(), duplicate.getReceiptNo());
+        assertEquals(first.getVerificationOrderIds(), duplicate.getVerificationOrderIds());
+        verify(stepUpService, times(1)).createFromAction(any(RemoteCreditActionBo.class));
     }
 
     private RemoteCreditActionBo command(String id, String type) {

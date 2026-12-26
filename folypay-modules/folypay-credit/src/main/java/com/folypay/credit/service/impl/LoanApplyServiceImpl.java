@@ -8,6 +8,7 @@ import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
@@ -18,6 +19,8 @@ import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.config.properties.CreditLoanProperties;
+import com.folypay.credit.domain.CreditCustomer;
 import com.folypay.credit.core.RiskService;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
@@ -30,6 +33,7 @@ import com.folypay.credit.domain.vo.LoanApplyVo;
 import com.folypay.credit.domain.vo.CreditPaymentOrderVo;
 import com.folypay.credit.domain.bo.PaymentCreateBo;
 import com.folypay.credit.enums.CreditContractStatusEnum;
+import com.folypay.credit.enums.CustomerBizStatusEnum;
 import com.folypay.credit.enums.CreditLineStatusEnum;
 import com.folypay.credit.enums.LoanBizStatusEnum;
 import com.folypay.credit.enums.LoanContractStatusEnum;
@@ -38,6 +42,7 @@ import com.folypay.credit.enums.ProductStatusEnum;
 import com.folypay.credit.liteflow.CreditFlowChainExecutor;
 import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditContractMapper;
+import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.mapper.LoanApplyMapper;
@@ -50,12 +55,15 @@ import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IPaymentApplicationService;
 import com.folypay.credit.service.ILoanApplyService;
+import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -91,6 +99,13 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
     private final IPaymentApplicationService paymentApplicationService;
+
+    @Autowired(required = false)
+    private CreditLoanProperties loanProperties;
+    @Autowired(required = false)
+    private CreditCustomerMapper customerMapper;
+    @Autowired(required = false)
+    private JsonMapper jsonMapper = JsonMapper.builder().build();
 
     @Override
     public PageResult<LoanApplyVo> selectPageApplyList(LoanApplyBo bo, PageQuery pageQuery) {
@@ -145,6 +160,10 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void approve(LoanApplyBo bo) {
+        approveInternal(bo, false);
+    }
+
+    private void approveInternal(LoanApplyBo bo, boolean reEvaluateRisk) {
         LoanApply apply = requiredApply(bo.getLoanApplyId());
         if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(apply.getBizStatus())
             || LoanBizStatusEnum.DISBURSED.getCode().equals(apply.getBizStatus())) {
@@ -163,13 +182,23 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         flowChainExecutor.execute(CreditFlowChainExecutor.LOAN_CHAIN, flowContext);
         RiskResult result;
         try {
-            if (apply.getRiskDecisionId() != null || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
+            if (reEvaluateRisk) {
+                RiskResult existing = riskService.getDecision("LOAN", apply.getApplyNo());
+                result = isFinalRiskDecision(existing) ? existing
+                    : evaluateWithFixedSnapshot(apply);
+            } else if (apply.getRiskDecisionId() != null
+                || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
                 result = riskService.getDecision("LOAN", apply.getApplyNo());
+                if (result == null && apply.getRiskDecisionId() == null) {
+                    result = evaluateWithFixedSnapshot(apply);
+                }
             } else {
-                result = riskService.evaluate(requestFactory.loanSnapshot(apply));
+                result = evaluateWithFixedSnapshot(apply);
             }
         } catch (RuntimeException exception) {
-            result = RiskResult.technicalFailure(apply.getApplyNo(), exception.getMessage());
+            log.warn("用信风控评估异常,applyNo={},reEvaluateRisk={},error={}",
+                apply.getApplyNo(), reEvaluateRisk, exception.getMessage(), exception);
+            result = RiskResult.technicalFailure(apply.getApplyNo(), PaymentPrivacy.errorMessage(exception));
         }
         routeRiskResult(apply, bo, result);
     }
@@ -206,10 +235,14 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         }
         String fromProcess = apply.getProcessStatus();
         String fromBiz = apply.getBizStatus();
+        Long previousDecisionId = apply.getRiskDecisionId();
+        LocalDateTime previousApproveTime = apply.getApproveTime();
+        LocalDateTime previousExpireTime = apply.getRiskDecisionExpireTime();
         fillRiskSummary(apply, actual, summary);
         if ("FAIL".equals(actual.getProcessStatus()) || "FAIL".equals(actual.getRiskResult())) {
             apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
             apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
+            apply.setApproveOpinion(StringUtils.substring(summary, 0, 500));
             updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_TECHNICAL_FAILURE", "risk-system", actual.getEventId());
             recordRisk(apply, "LOAN_RISK", "RISK_FAIL", summary);
             return;
@@ -224,7 +257,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             apply.setBizStatus(LoanBizStatusEnum.REJECTED.getCode());
             apply.setApprover("risk-system");
             apply.setApproveTime(LocalDateTime.now());
-            apply.setApproveOpinion(summary);
+            apply.setApproveOpinion(StringUtils.substring(summary, 0, 500));
             updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_FINAL_REJECT", "risk-system", actual.getEventId());
             recordRisk(apply, "LOAN_RISK", "REJECT", summary);
             if (isMallApply(apply)) {
@@ -234,14 +267,34 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         }
         if ("PASS".equals(actual.getRiskResult()) && Boolean.TRUE.equals(actual.getFinalFlag())
             && ProcessStatusEnum.SUCCESS.getCode().equals(actual.getProcessStatus())) {
+            BigDecimal approvedAmount = actual.effectiveSuggestAmount() != null
+                ? actual.effectiveSuggestAmount() : apply.getLoanAmount();
+            Integer approvedTerm = actual.suggestTerm() != null
+                ? actual.suggestTerm() : apply.getLoanTerm();
+            BigDecimal approvedRate = actual.effectiveSuggestRate() != null
+                ? actual.effectiveSuggestRate() : apply.getInterestRate();
+            apply.setLoanAmount(approvedAmount);
+            apply.setLoanTerm(approvedTerm);
+            apply.setInterestRate(approvedRate);
+            apply.setApprovedAmount(approvedAmount);
+            apply.setApprovedTerm(approvedTerm);
+            apply.setApprovedRate(approvedRate);
+            if (!Objects.equals(previousDecisionId, actual.getDecisionId()) || previousApproveTime == null) {
+                LocalDateTime decisionTime = LocalDateTime.now();
+                apply.setApproveTime(decisionTime);
+                apply.setRiskDecisionExpireTime(decisionTime.plusMinutes(decisionValidityMinutes()));
+            } else {
+                apply.setApproveTime(previousApproveTime);
+                apply.setRiskDecisionExpireTime(previousExpireTime != null ? previousExpireTime
+                    : previousApproveTime.plusMinutes(decisionValidityMinutes()));
+            }
             String error = validateCurrentBusiness(apply);
             if (error != null) {
                 blockRiskRoute(apply, error, actual.getEventId());
                 return;
             }
             apply.setApprover(StringUtils.blankToDefault(bo.getApprover(), "risk-system"));
-            apply.setApproveOpinion(bo.getApproveOpinion());
-            apply.setApproveTime(LocalDateTime.now());
+            apply.setApproveOpinion(StringUtils.blankToDefault(bo.getApproveOpinion(), "最终风险通过，进入待放款"));
             apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
             apply.setBizStatus(LoanBizStatusEnum.TO_DISBURSE.getCode());
             updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_FINAL_PASS",
@@ -381,6 +434,18 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(exist.getBizStatus())) {
                 disburseAfterCommit(exist.getLoanApplyId());
                 exist = requiredApply(exist.getLoanApplyId());
+            } else if (LoanBizStatusEnum.APPLYING.getCode().equals(exist.getBizStatus())
+                && (ProcessStatusEnum.FAIL.getCode().equals(exist.getProcessStatus())
+                || ProcessStatusEnum.PENDING.getCode().equals(exist.getProcessStatus()))) {
+                LoanApplyBo retry = new LoanApplyBo();
+                retry.setLoanApplyId(exist.getLoanApplyId());
+                retry.setApprover("risk-system");
+                approveInternal(retry, true);
+                exist = requiredApply(exist.getLoanApplyId());
+                if (LoanBizStatusEnum.TO_DISBURSE.getCode().equals(exist.getBizStatus())) {
+                    disburseAfterCommit(exist.getLoanApplyId());
+                    exist = requiredApply(exist.getLoanApplyId());
+                }
             }
             return toRemoteResult(exist, true);
         }
@@ -493,10 +558,59 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             result.setMessage(StringUtils.blankToDefault(apply.getApproveOpinion(), "用信审批拒绝"));
         } else {
             result.setStatus("ACCEPTED");
-            result.setMessage(ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())
-                ? "用信处理失败,等待恢复" : "用信已受理,等待最终处理结果");
+            if (ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
+                String reason = StringUtils.blankToDefault(apply.getApproveOpinion(),
+                    apply.getRiskReasonSummary());
+                if (StringUtils.isBlank(reason) || "无".equals(reason)) {
+                    reason = "用信处理失败,等待恢复";
+                }
+                result.setMessage(StringUtils.substring(reason, 0, 500));
+            } else {
+                result.setMessage("用信已受理,等待最终处理结果");
+            }
         }
         return result;
+    }
+
+    private RiskResult evaluateWithFixedSnapshot(LoanApply apply) {
+        RemoteRiskDecisionBo request = loadFixedSnapshot(apply);
+        if (request == null) {
+            request = requestFactory.loanSnapshot(apply);
+            if (request == null) {
+                throw new ServiceException("用信风险快照构造失败");
+            }
+            String snapshotJson = jsonMapper().writeValueAsString(request);
+            apply.setRiskSnapshot(snapshotJson);
+            apply.setRiskSnapshotHash(EncryptUtils.encryptBySha256(snapshotJson));
+            apply.setRiskSnapshotTime(LocalDateTime.now());
+            applyMapper.updateById(apply);
+        }
+        return riskService.evaluate(request);
+    }
+
+    private RemoteRiskDecisionBo loadFixedSnapshot(LoanApply apply) {
+        if (StringUtils.isBlank(apply.getRiskSnapshot())) {
+            return null;
+        }
+        String snapshotJson = apply.getRiskSnapshot();
+        if (StringUtils.isBlank(apply.getRiskSnapshotHash())
+            || !apply.getRiskSnapshotHash().equalsIgnoreCase(EncryptUtils.encryptBySha256(snapshotJson))) {
+            throw new ServiceException("用信风险快照哈希校验失败");
+        }
+        try {
+            return jsonMapper().readValue(snapshotJson, RemoteRiskDecisionBo.class);
+        } catch (RuntimeException exception) {
+            throw new ServiceException("用信风险快照解析失败");
+        }
+    }
+
+    private JsonMapper jsonMapper() {
+        return jsonMapper != null ? jsonMapper : JsonMapper.builder().build();
+    }
+
+    private long decisionValidityMinutes() {
+        return loanProperties == null || loanProperties.getRiskDecisionValidityMinutes() <= 0
+            ? 30L : loanProperties.getRiskDecisionValidityMinutes();
     }
 
     private String validateCurrentBusiness(LoanApply apply) {
@@ -505,9 +619,50 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             || !ProcessStatusEnum.SUCCESS.getCode().equals(apply.getRiskProcessStatus())) {
             return "用信尚未取得最终风险通过结论";
         }
+        LocalDateTime now = LocalDateTime.now();
+        if (apply.getRiskDecisionExpireTime() != null) {
+            if (apply.getRiskDecisionExpireTime().isBefore(now)) {
+                return "风险决策已过期，请重新发起风险决策";
+            }
+        } else if (apply.getApproveTime() != null) {
+            if (apply.getApproveTime().plusMinutes(decisionValidityMinutes()).isBefore(now)) {
+                return "风险决策已过期，请重新发起风险决策";
+            }
+        } else {
+            return "风险决策缺少完成时间，无法校验决策有效期";
+        }
+        if (apply.getApprovedAmount() == null || apply.getApprovedAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            return "缺少有效的风险批准金额";
+        }
+        if (apply.getApprovedTerm() == null || apply.getApprovedTerm() <= 0) {
+            return "缺少有效的风险批准期限";
+        }
+        if (apply.getApprovedRate() == null || apply.getApprovedRate().compareTo(BigDecimal.ZERO) < 0) {
+            return "缺少有效的风险批准利率";
+        }
+        if (apply.getLoanAmount() == null || apply.getLoanAmount().compareTo(apply.getApprovedAmount()) != 0) {
+            return "实际放款金额与风险批准金额不一致";
+        }
+        if (!Objects.equals(apply.getLoanTerm(), apply.getApprovedTerm())) {
+            return "实际放款期限与风险批准期限不一致";
+        }
+        if (apply.getInterestRate() == null || apply.getInterestRate().compareTo(apply.getApprovedRate()) != 0) {
+            return "实际放款利率与风险批准利率不一致";
+        }
+        if (loanProperties == null || loanProperties.isRecheckCustomerStatus()) {
+            CreditCustomer customer = customerMapper == null || apply.getCustomerId() == null ? null
+                : customerMapper.selectLatestByCustomerId(apply.getCustomerId());
+            if (customer != null && StringUtils.isNotBlank(customer.getBizStatus())
+                && StringUtils.notEquals(CustomerBizStatusEnum.NORMAL.getCode(), customer.getBizStatus())) {
+                return "客户状态异常,当前状态:" + customer.getBizStatus();
+            }
+        }
         CreditLine line = lineMapper.selectById(apply.getLineId());
         if (line == null) {
             return "额度账户不存在";
+        }
+        if (CreditLineStatusEnum.FROZEN.getCode().equals(line.getBizStatus())) {
+            return "额度状态不可用,当前额度已冻结:" + line.getBizStatus();
         }
         if (StringUtils.notEquals(CreditLineStatusEnum.NORMAL.getCode(), line.getBizStatus())) {
             return "额度状态不可用,当前状态:" + line.getBizStatus();
@@ -525,7 +680,6 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             && StringUtils.notEquals(line.getCurrency(), apply.getCurrency())) {
             return "额度账户与用信币种不一致";
         }
-        LocalDateTime now = LocalDateTime.now();
         if (line.getEffectiveDate() != null && line.getEffectiveDate().isAfter(now)
             || line.getExpireDate() != null && line.getExpireDate().isBefore(now)) {
             return "额度账户不在有效期内";
@@ -619,7 +773,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         String fromBiz = apply.getBizStatus();
         apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
         apply.setBizStatus(LoanBizStatusEnum.APPLYING.getCode());
-        apply.setApproveOpinion(error);
+        apply.setApproveOpinion(StringUtils.substring(error, 0, 500));
         updateApply(apply, fromProcess, fromBiz, "LOAN_RISK_ROUTE_BLOCK", "risk-system", eventId);
         recordRisk(apply, "LOAN_RISK", "RISK_FAIL", error);
     }
@@ -631,8 +785,16 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         }
     }
 
+    private boolean isFinalRiskDecision(RiskResult result) {
+        return result != null && result.getDecisionId() != null
+            && ProcessStatusEnum.SUCCESS.getCode().equals(result.getProcessStatus())
+            && Boolean.TRUE.equals(result.getFinalFlag())
+            && ("PASS".equals(result.getRiskResult()) || "REJECT".equals(result.getRiskResult()));
+    }
+
     private boolean isDuplicate(LoanApply apply, RiskResult result, String summary) {
-        return apply.getRiskProcessStatus() != null
+        return !ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())
+            && apply.getRiskProcessStatus() != null
             && Objects.equals(apply.getRiskDecisionId(), result.getDecisionId())
             && Objects.equals(apply.getRiskProcessStatus(), result.getProcessStatus())
             && Objects.equals(apply.getRiskResult(), result.getRiskResult())

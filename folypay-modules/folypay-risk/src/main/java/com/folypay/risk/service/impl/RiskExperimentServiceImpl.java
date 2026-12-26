@@ -237,6 +237,14 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         experiment.setSampleCount(bo.getSampleCount());
         experiment.setMatureSampleCount(bo.getMatureSampleCount());
         experiment.setResultSummary(JsonUtils.toJsonString(result));
+        LocalDateTime evaluationTime = LocalDateTime.now();
+        boolean observationEnded = !experiment.getStartTime().plusDays(experiment.getObservationDays())
+            .isAfter(evaluationTime);
+        if (!result.passed() && observationEnded && bo.getMatureSampleCount() != null
+            && bo.getMatureSampleCount() > 0) {
+            experiment.setExperimentStatus("PAUSED");
+            experiment.setRemark("挑战者评价指标未达标，自动暂停挑战者流量并回落冠军");
+        }
         experimentMapper.updateById(experiment);
         return result;
     }
@@ -328,6 +336,43 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         experiment.setPromotionTime(LocalDateTime.now());
         experimentMapper.updateById(experiment);
         return MapstructUtils.convert(experiment, RiskExperimentVo.class);
+    }
+
+    @Override
+    public RiskExperimentVo terminate(Long experimentId, String operator, String reason) {
+        if (StringUtils.isBlank(operator)) {
+            throw new ServiceException("终止操作人不能为空");
+        }
+        RiskExperiment experiment = requireExperiment(experimentId);
+        if ("PROMOTED".equals(experiment.getExperimentStatus())) {
+            throw new ServiceException("已晋级实验不能直接终止，请使用回滚发布");
+        }
+        if ("TERMINATED".equals(experiment.getExperimentStatus())) {
+            return MapstructUtils.convert(experiment, RiskExperimentVo.class);
+        }
+        experiment.setExperimentStatus("TERMINATED");
+        experiment.setResultSummary(appendTermination(experiment.getResultSummary(), operator, reason));
+        experiment.setRemark("终止操作人: " + operator.trim() + "；原因: " + (reason == null ? "" : reason));
+        experimentMapper.updateById(experiment);
+        return MapstructUtils.convert(experiment, RiskExperimentVo.class);
+    }
+
+    private String appendTermination(String summary, String operator, String reason) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (StringUtils.isNotBlank(summary)) {
+            try {
+                Map<String, Object> parsed = JsonUtils.parseMap(summary);
+                if (parsed != null) {
+                    result.putAll(parsed);
+                }
+            } catch (RuntimeException ignored) {
+                result.put("previousSummary", summary);
+            }
+        }
+        result.put("terminated", true);
+        result.put("terminatedBy", operator.trim());
+        result.put("terminationReason", reason == null ? "" : reason);
+        return JsonUtils.toJsonString(result);
     }
 
     @Override

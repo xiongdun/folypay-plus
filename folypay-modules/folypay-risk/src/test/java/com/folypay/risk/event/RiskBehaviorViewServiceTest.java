@@ -66,6 +66,41 @@ class RiskBehaviorViewServiceTest {
     }
 
     @Test
+    void shouldReflectPromiseBrokenAndKeptInBehaviorScoreAndRecognizeStructuredLostContact() {
+        LocalDateTime base = LocalDateTime.of(2026, 12, 15, 10, 0);
+        RiskEvent overdue = event("E1", "OVERDUE", base, Map.of("overdueDays", 3));
+        RiskEvent broken = event("E2", "PROMISE_BROKEN", base.plusDays(1),
+            Map.of("promiseId", 700L, "promiseAmount", "300.00"));
+        when(eventMapper.selectList(any())).thenReturn(List.of(overdue, broken));
+        when(behaviorMapper.selectOne(any())).thenReturn(null);
+
+        RiskBehaviorView brokenView = behaviorService.rebuild(9L, base.plusDays(1), "破诺重算");
+
+        assertAll(
+            () -> assertEquals("720.00", brokenView.getBehaviorScore().toPlainString()),
+            () -> assertEquals(1, brokenView.getOverdueCount())
+        );
+
+        RiskEvent repay = event("E3", "REPAY_VERIFIED", base.plusDays(2),
+            Map.of("verifiedAmount", "100.00", "overdue", false));
+        RiskEvent kept = event("E4", "PROMISE_KEPT", base.plusDays(2),
+            Map.of("promiseId", 700L, "repaidAmount", "300.00"));
+        when(eventMapper.selectList(any())).thenReturn(List.of(overdue, broken, repay, kept));
+        when(behaviorMapper.selectOne(any())).thenReturn(null);
+        RiskBehaviorView keptView = behaviorService.rebuild(9L, base.plusDays(2), "兑现重算");
+
+        assertEquals("855.00", keptView.getBehaviorScore().toPlainString());
+
+        RiskEvent lost = event("E5", "COLLECTION_RESULT", base.plusDays(3),
+            Map.of("structuredResult", "LOST_CONTACT", "structuredPayload", "{\"lostContactFlag\":\"Y\"}"));
+        when(eventMapper.selectList(any())).thenReturn(List.of(overdue, lost));
+        when(behaviorMapper.selectOne(any())).thenReturn(null);
+        RiskBehaviorView lostView = behaviorService.rebuild(9L, base.plusDays(3), "失联重算");
+
+        assertEquals(1, lostView.getLostContactCount());
+    }
+
+    @Test
     void shouldMarkLateEventAndKeepRecalculationBasis() {
         RiskEventMapper inboundEventMapper = mock(RiskEventMapper.class);
         RiskBehaviorViewService behavior = mock(RiskBehaviorViewService.class);

@@ -1,11 +1,13 @@
 package com.folypay.credit.core;
 
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyPayload;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyPayloadMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
@@ -26,6 +28,7 @@ class RiskDecisionRequestFactoryTest {
     @Mock private CreditLineMapper lineMapper;
     @Mock private CreditProductMapper productMapper;
     @Mock private CreditApplyMapper applyMapper;
+    @Mock private CreditApplyPayloadMapper payloadMapper;
 
     @Test
     void mallWithoutBuroScoreUsesActualCreditRiskScore() {
@@ -50,6 +53,41 @@ class RiskDecisionRequestFactoryTest {
         assertEquals(720, request.getContextSnapshot().get("creditRiskScore"));
         assertEquals(RiskDecisionRequestFactory.OFFLINE_DATA_VERSION,
             request.getContextSnapshot().get("offlineDataVersion"));
+    }
+
+    @Test
+    void creditSnapshotRecordsStoreEmployeeAndSalespersonContext() {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(21L);
+        apply.setApplyNo("CA-STORE-1");
+        apply.setCustomerId(22L);
+        apply.setProductId(23L);
+        apply.setApplyAmount(new java.math.BigDecimal("5000"));
+        apply.setApplyChannel("MALL");
+        apply.setMallOrderNo("MO-21");
+        CreditProduct product = new CreditProduct();
+        product.setProductType("INSTALLMENT");
+        when(productMapper.selectById(23L)).thenReturn(product);
+        CreditApplyPayload payload = new CreditApplyPayload();
+        payload.setPayload("{\"storeId\":\"S-21\",\"storeName\":\"Store 21\","
+            + "\"employeeId\":\"E-21\",\"employeeName\":\"Staff 21\","
+            + "\"salespersonId\":\"SP-21\",\"batchKey\":\"BATCH-21\","
+            + "\"keyFieldEditCount\":2,\"applyInfo\":{\"storeNo\":\"SN-21\"}}");
+        when(payloadMapper.selectLatestByApplyId(21L)).thenReturn(payload);
+        RiskDecisionRequestFactory factory = factory();
+        factory.payloadMapper = payloadMapper;
+
+        RemoteRiskDecisionBo request = factory.creditSnapshot(apply, new com.folypay.credit.api.domain.apply.RemoteApplyMessage());
+
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> store = (java.util.Map<String, Object>) request.getContextSnapshot()
+            .get("storeContext");
+        assertEquals("S-21", store.get("storeId"));
+        assertEquals("SN-21", store.get("storeNo"));
+        assertEquals("E-21", store.get("employeeId"));
+        assertEquals("SP-21", store.get("salespersonId"));
+        assertEquals("BATCH-21", store.get("batchKey"));
+        assertEquals(2, store.get("keyFieldEditCount"));
     }
 
     private LoanApply loanApply() {

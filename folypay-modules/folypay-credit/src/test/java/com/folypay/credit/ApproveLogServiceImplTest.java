@@ -43,6 +43,14 @@ class ApproveLogServiceImplTest {
     }
 
     @Test
+    void testRecordTruncatesOpinionToColumnLength() {
+        approveLogService.record("LOAN", 2L, "LA001", "LOAN_RISK", "risk-system", "RISK_FAIL", "x".repeat(800));
+        ArgumentCaptor<ApproveLog> captor = ArgumentCaptor.forClass(ApproveLog.class);
+        verify(approveLogMapper).insert(captor.capture());
+        assertEquals(500, captor.getValue().getOpinion().length());
+    }
+
+    @Test
     void testSelectByBiz() {
         when(approveLogMapper.selectVoList(any())).thenReturn(List.of(new ApproveLogVo()));
         List<ApproveLogVo> result = approveLogService.selectByBiz("CREDIT", "CA001");

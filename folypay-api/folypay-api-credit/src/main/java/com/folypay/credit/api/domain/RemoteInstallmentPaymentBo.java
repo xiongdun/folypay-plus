@@ -22,4 +22,5 @@ public class RemoteInstallmentPaymentBo implements Serializable {
     private String currency;
     private String channel;
     private Integer periodNo;
+    private Boolean earlySettlement;
 }

@@ -50,6 +50,8 @@ public class RiskStrategyVersionVo implements Serializable {
     private String regressionReportHash;
     /** 回归差异及批准范围(JSON) */
     private String diffSummary;
+    /** 策略级异常降级路径配置(JSON) */
+    private String degradePolicyJson;
     /** 版本变更说明 */
     private String changeSummary;
     /** 首次发布时间 */

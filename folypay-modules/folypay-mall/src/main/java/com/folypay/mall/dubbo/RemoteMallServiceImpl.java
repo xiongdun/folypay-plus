@@ -3,6 +3,7 @@ package com.folypay.mall.dubbo;
 import com.folypay.mall.api.RemoteMallService;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 import com.folypay.common.core.utils.StringUtils;
@@ -103,6 +104,12 @@ public class RemoteMallServiceImpl implements RemoteMallService {
     public void notifyLoanResult(RemoteInstallmentLoanResultBo result) {
         orderService.applyLoanResult(result.getOrderNo(), result.getLoanRequestId(), result.getResult(),
             result.getBillNo(), result.getMessage());
+    }
+
+    /** 借据结清只推进对应还款中订单，重复或乱序通知保持幂等。 */
+    @Override
+    public void notifyLoanSettled(RemoteInstallmentLoanSettledBo result) {
+        orderService.applyLoanSettled(result);
     }
 
     /** 首付状态独立回写，不混同授信或交付状态。 */

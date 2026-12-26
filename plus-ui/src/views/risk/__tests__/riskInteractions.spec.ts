@@ -14,9 +14,12 @@ import {
 import type { RiskReviewDecisionForm } from "@/api/risk/review/types";
 import type { RiskStrategyReleaseForm } from "@/api/risk/strategy/types";
 import {
+    appendStrategyNode,
+    inspectStrategyDefinition,
     maskSensitiveValue,
     parseRegressionSamples,
     reviewSubmissionErrors,
+    validateReleaseApprovalForm,
     validateReleaseForm,
     validateStrategyDefinition,
     validateVariableVersion,
@@ -145,5 +148,61 @@ describe("本地 Mock 风控交互场景（非浏览器测试）", () => {
         expect(mockRiskAction.actionStatus).not.toBe("SUCCESS");
         expect(mockRiskAction.creditRejectReason).toContain("不允许");
         expect(mockRiskAction.actionRequestId).toBe("ACT-91-01");
+    });
+});
+
+
+describe("策略结构设计与发布审批本地校验", () => {
+    it("插入决策表、决策树、子策略与分层处置并汇总优先级和互斥组", () => {
+        const base = JSON.stringify({
+            strategyId: "S1",
+            version: "V2",
+            entryNodeId: "RULES",
+            nodes: [{ nodeId: "RULES", nodeType: "RULE_SET", configuration: { rules: [] } }],
+            edges: [],
+        });
+        const table = appendStrategyNode(base, "DECISION_TABLE", "TABLE_1");
+        expect(table.definitionJson).toContain('"nodeType": "DECISION_TABLE"');
+        const tree = appendStrategyNode(table.definitionJson || "", "DECISION_TREE", "TREE_1");
+        const sub = appendStrategyNode(tree.definitionJson || "", "SUB_STRATEGY", "SUB_1");
+        expect(sub.definitionJson).toContain('"fromNodeId": "TREE_1"');
+        const duplicate = appendStrategyNode(base, "RULE_SET", "RULES");
+        expect(duplicate.error).toContain("已存在");
+        const ruleSet = appendStrategyNode(base, "RULE_SET", "RULE_2");
+        const inspected = inspectStrategyDefinition(ruleSet.definitionJson || "");
+        expect(inspected.errors).toEqual([]);
+        expect(inspected.insight?.matrixTableCount).toBe(0);
+        expect(inspected.insight?.mutexGroups).toContain("RULE_2_MUTEX");
+        expect(inspected.insight?.dispositionCodes).toEqual(
+            expect.arrayContaining(["STEP_UP", "REDUCE_LIMIT"]),
+        );
+        expect(inspected.insight?.priorities.some((item) => item.priority === 100)).toBe(true);
+        const withTable = appendStrategyNode(base, "DECISION_TABLE", "TABLE_2");
+        expect(
+            inspectStrategyDefinition(withTable.definitionJson || "").insight?.matrixTableCount,
+        ).toBe(1);
+    });
+
+    it("双人审批发布申请校验提交人与审批人岗位分离", () => {
+        const release: RiskStrategyReleaseForm = {
+            strategyId: 30,
+            strategyVersionId: 301,
+            sceneCode: "CREDIT_APPLY",
+            submitter: "alice",
+            requiredApprovals: 2,
+            releaseMode: "GRAY",
+            trafficRate: 5,
+            guardrailJson: '{"maxErrorRate":0.01}',
+        };
+        expect(validateReleaseApprovalForm(release, "alice")).toContain(
+            "双人审批的第一审批人不能与提交人相同",
+        );
+        expect(validateReleaseApprovalForm(release, "bob")).toEqual([]);
+        expect(validateReleaseApprovalForm({ ...release, submitter: "" })).toContain(
+            "发布提交人不能为空",
+        );
+        expect(validateReleaseApprovalForm({ ...release, requiredApprovals: 3 }, "bob")).toContain(
+            "所需审批人数仅支持1或2",
+        );
     });
 });

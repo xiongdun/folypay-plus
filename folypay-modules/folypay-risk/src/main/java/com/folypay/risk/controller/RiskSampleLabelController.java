@@ -1,6 +1,7 @@
 package com.folypay.risk.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.core.validate.AddGroup;
@@ -40,7 +41,7 @@ public class RiskSampleLabelController extends BaseController {
 
     /** 分页查询标签。 */
     @Operation(summary = "分页查询样本标签")
-    @SaCheckPermission("risk:model:list")
+    @SaCheckPermission(value = {"risk:model:list", "risk:sample:list"}, mode = SaMode.OR)
     @GetMapping("/list")
     public R<PageResult<RiskSampleLabelVo>> list(RiskSampleLabelBo bo, PageQuery pageQuery) {
         return R.ok(sampleLabelService.queryPageList(bo, pageQuery));
@@ -48,7 +49,7 @@ public class RiskSampleLabelController extends BaseController {
 
     /** 查询样本标签历史。 */
     @Operation(summary = "查询样本标签版本历史")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:sample:query"}, mode = SaMode.OR)
     @GetMapping("/history/{sampleId}")
     public R<List<RiskSampleLabelVo>> history(@NotNull @PathVariable Long sampleId) {
         return R.ok(sampleLabelService.queryBySampleId(sampleId));
@@ -56,7 +57,7 @@ public class RiskSampleLabelController extends BaseController {
 
     /** 查询标签详情。 */
     @Operation(summary = "查询样本标签详情")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:sample:query"}, mode = SaMode.OR)
     @GetMapping("/{labelId}")
     public R<RiskSampleLabelVo> getInfo(@NotNull @PathVariable Long labelId) {
         return R.ok(sampleLabelService.queryById(labelId));
@@ -64,7 +65,7 @@ public class RiskSampleLabelController extends BaseController {
 
     /** 追加标签修正版本。 */
     @Operation(summary = "追加样本标签修正版本")
-    @SaCheckPermission("risk:model:add")
+    @SaCheckPermission(value = {"risk:model:add", "risk:sample:label"}, mode = SaMode.OR)
     @Log(title = "风险样本标签", businessType = BusinessType.INSERT)
     @RepeatSubmit
     @PostMapping
@@ -74,7 +75,7 @@ public class RiskSampleLabelController extends BaseController {
 
     /** 执行当前时点的到期标签成熟。 */
     @Operation(summary = "执行到期样本标签成熟")
-    @SaCheckPermission("risk:model:edit")
+    @SaCheckPermission(value = {"risk:model:edit", "risk:sample:label"}, mode = SaMode.OR)
     @Log(title = "风险样本标签成熟", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PostMapping("/mature")
@@ -84,7 +85,7 @@ public class RiskSampleLabelController extends BaseController {
 
     /** 标签历史删除请求始终被服务层拒绝。 */
     @Operation(summary = "删除样本标签历史（服务层禁止删除）")
-    @SaCheckPermission("risk:model:remove")
+    @SaCheckPermission(value = {"risk:model:remove", "risk:sample:label"}, mode = SaMode.OR)
     @Log(title = "风险样本标签历史", businessType = BusinessType.DELETE)
     @DeleteMapping("/{labelIds}")
     public R<Void> remove(@NotEmpty @PathVariable Long[] labelIds) {

@@ -45,6 +45,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -315,6 +316,101 @@ class MallLoanApplyServiceImplTest {
     }
 
     @Test
+    void repeatedRequestRetriesFailedRiskEvaluationUsingSameApply() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        existing.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
+        when(applyQuery.one()).thenReturn(existing);
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(creditContractMapper.selectById(33L)).thenReturn(contract());
+        when(lineMapper.selectById(3L)).thenReturn(line());
+        when(productMapper.selectById(22L)).thenReturn(product());
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.getDecision("LOAN", "LA1")).thenReturn(null);
+        when(riskService.evaluate(any())).thenReturn(risk("PASS", true));
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
+        CreditPaymentOrderVo created = new CreditPaymentOrderVo();
+        created.setPaymentOrderId(99L);
+        created.setStatus("PROCESSING");
+        when(paymentApplicationService.create(any())).thenReturn(created);
+
+        RemoteLoanApplyVo result = service.applyLoan(request());
+
+        assertEquals("ACCEPTED", result.getStatus());
+        verify(riskService).evaluate(any());
+        verify(riskService).getDecision("LOAN", "LA1");
+        verify(paymentApplicationService).create(any());
+        verify(applyMapper, never()).insert(any(LoanApply.class));
+    }
+
+    @Test
+    void retryReusesFinalRiskDecisionAfterBusinessDataRepair() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        existing.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
+        existing.setRiskDecisionId(88L);
+        existing.setRiskProcessStatus("SUCCESS");
+        existing.setRiskResult("PASS");
+        existing.setRiskFinalFlag("Y");
+        existing.setRiskReasonSummary("L001");
+        existing.setApproveOpinion("额度账户不在有效期内");
+        when(applyQuery.one()).thenReturn(existing);
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(creditContractMapper.selectById(33L)).thenReturn(contract());
+        when(lineMapper.selectById(3L)).thenReturn(line());
+        when(productMapper.selectById(22L)).thenReturn(product());
+        when(riskService.getDecision("LOAN", "LA1")).thenReturn(risk("PASS", true));
+        when(paymentApplicationService.getByBusinessRequest("DISBURSEMENT", "LRMO1")).thenReturn(null);
+        CreditPaymentOrderVo created = new CreditPaymentOrderVo();
+        created.setPaymentOrderId(99L);
+        created.setStatus("PROCESSING");
+        when(paymentApplicationService.create(any())).thenReturn(created);
+
+        RemoteLoanApplyVo result = service.applyLoan(request());
+
+        assertEquals("ACCEPTED", result.getStatus());
+        verify(riskService).getDecision("LOAN", "LA1");
+        verify(riskService, never()).evaluate(any());
+        verify(requestFactory, never()).loanSnapshot(any());
+        verify(paymentApplicationService).create(any());
+    }
+
+    @Test
+    void failedRiskRetryExposesTechnicalReasonToMall() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        existing.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
+        when(applyQuery.one()).thenReturn(existing);
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(creditContractMapper.selectById(33L)).thenReturn(contract());
+        when(requestFactory.loanSnapshot(any())).thenReturn(new RemoteRiskDecisionBo());
+        when(riskService.evaluate(any())).thenThrow(new ServiceException("风控远程调用失败"));
+
+        RemoteLoanApplyVo result = service.applyLoan(request());
+
+        assertEquals("ACCEPTED", result.getStatus());
+        assertEquals("风控远程调用失败", result.getMessage());
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), result.getProcessStatus());
+    }
+
+    @Test
+    void expiredLineValidationReasonExposedToMall() {
+        LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
+        CreditLine expiredLine = line();
+        expiredLine.setExpireDate(LocalDateTime.now().minusMinutes(1));
+        when(applyMapper.selectById(1L)).thenReturn(existing);
+        when(lineMapper.selectById(3L)).thenReturn(expiredLine);
+        when(loanContractQuery.one()).thenReturn(null);
+
+        service.applyRiskResult(1L, risk("PASS", true));
+
+        assertEquals(ProcessStatusEnum.FAIL.getCode(), existing.getProcessStatus());
+        assertEquals(LoanBizStatusEnum.APPLYING.getCode(), existing.getBizStatus());
+        assertEquals("额度账户不在有效期内", existing.getApproveOpinion());
+        when(applyQuery.one()).thenReturn(existing);
+        RemoteLoanApplyVo result = service.getLoanApply("MO1", "LRMO1");
+        assertEquals("ACCEPTED", result.getStatus());
+        assertEquals("额度账户不在有效期内", result.getMessage());
+    }
+
+    @Test
     void finalRiskRecoveryCreatesPaymentWithoutDirectLoanSideEffects() {
         LoanApply existing = buildExisting(LoanBizStatusEnum.APPLYING.getCode());
         when(applyMapper.selectById(1L)).thenReturn(existing);
@@ -377,5 +473,10 @@ class MallLoanApplyServiceImplTest {
         apply.setRiskResult("PASS");
         apply.setRiskProcessStatus("SUCCESS");
         apply.setRiskFinalFlag("Y");
+        apply.setApproveTime(LocalDateTime.now());
+        apply.setRiskDecisionExpireTime(LocalDateTime.now().plusMinutes(30));
+        apply.setApprovedAmount(apply.getLoanAmount());
+        apply.setApprovedTerm(apply.getLoanTerm());
+        apply.setApprovedRate(apply.getInterestRate());
     }
 }

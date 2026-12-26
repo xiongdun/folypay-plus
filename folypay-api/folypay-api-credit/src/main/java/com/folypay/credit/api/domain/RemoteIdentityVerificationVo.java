@@ -20,6 +20,12 @@ public class RemoteIdentityVerificationVo implements Serializable {
     private String creditApplyNo;
     private Long customerId;
     private String verificationType;
+    /** 触发本次加验的风险决策ID。 */
+    private Long decisionId;
+    /** 关联风险加验指令ID。 */
+    private Long stepUpId;
+    private Integer attemptLimit;
+    private Integer attemptNo;
     /** PROCESSING/PENDING_REVIEW/PASS/REJECT/TECHNICAL_FAILURE/EXPIRED。 */
     private String status;
     private String provider;

@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -111,5 +112,57 @@ class RepayApplyServiceImplTest {
         service.verify(1L);
 
         verify(repaymentPostingService).verify(eq(1L), isNull());
+    }
+
+    @Test
+    void cancelPendingApplyWithoutPaymentMarksCanceledAndLogsReason() {
+        RepayApply apply = apply();
+        when(applyMapper.selectByIdForUpdate(1L)).thenReturn(apply);
+        when(paymentApplicationService.getByBusinessRequest("REPAYMENT", "RA001")).thenReturn(null);
+
+        service.cancel(1L, "alice", "重复申请作废");
+
+        assertEquals(ProcessStatusEnum.CANCELED.getCode(), apply.getProcessStatus());
+        assertEquals(ProcessStatusEnum.CANCELED.getCode(), apply.getBizStatus());
+        verify(applyMapper).updateById(apply);
+        verify(bizStatusLogService).recordTransition(eq("REPAY"), eq(1L), eq("RA001"),
+            eq(ProcessStatusEnum.PENDING.getCode()), eq(ProcessStatusEnum.CANCELED.getCode()),
+            eq("TO_VERIFY"), eq(ProcessStatusEnum.CANCELED.getCode()), eq("REPAY_CANCEL"), eq("alice"), isNull(), isNull());
+        verify(bizStatusLogService).record("REPAY", 1L, "RA001", "biz_status", "TO_VERIFY",
+            ProcessStatusEnum.CANCELED.getCode(), "重复申请作废", "alice");
+    }
+
+    @Test
+    void cancelRejectsApplyWithSuccessfulPayment() {
+        RepayApply apply = apply();
+        when(applyMapper.selectByIdForUpdate(1L)).thenReturn(apply);
+        CreditPaymentOrderVo paid = new CreditPaymentOrderVo();
+        paid.setStatus("SUCCESS");
+        paid.setLocalPostingStatus("FAILED");
+        when(paymentApplicationService.getByBusinessRequest("REPAYMENT", "RA001")).thenReturn(paid);
+
+        assertThrows(RuntimeException.class, () -> service.cancel(1L, "alice", "不能作废"));
+        verify(applyMapper, never()).updateById(apply);
+    }
+
+    @Test
+    void cancelRejectsAlreadyDeductedApply() {
+        RepayApply apply = apply();
+        apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
+        when(applyMapper.selectByIdForUpdate(1L)).thenReturn(apply);
+
+        assertThrows(RuntimeException.class, () -> service.cancel(1L, "alice", "不能作废"));
+        verify(applyMapper, never()).updateById(apply);
+    }
+
+    @Test
+    void deductRejectsCanceledApplyWithoutCreatingPayment() {
+        RepayApply apply = apply();
+        apply.setProcessStatus(ProcessStatusEnum.CANCELED.getCode());
+        apply.setBizStatus(ProcessStatusEnum.CANCELED.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+
+        assertThrows(RuntimeException.class, () -> service.deduct(1L));
+        verify(paymentApplicationService, never()).create(org.mockito.ArgumentMatchers.any());
     }
 }

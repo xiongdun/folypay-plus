@@ -23,4 +23,5 @@ public class PurchaseOrderVo implements Serializable {
     private BigDecimal installmentAmount;
     private Integer installmentTerm;
     private String creditApplyNo;
+    private String loanResultMessage;
 }

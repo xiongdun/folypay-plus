@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWra
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.vo.MallOrderVo;
 import com.folypay.mall.enums.OrderStatusEnum;
@@ -122,6 +123,19 @@ class RemoteMallServiceImplTest {
         service.notifyLoanResult(result);
 
         verify(orderService).applyLoanResult("MO1", "LRMO1", "SUCCESS", "LN1", "放款成功");
+        verifyNoInteractions(orderMapper);
+    }
+
+    @Test
+    void loanSettledCallbackDelegatesToOrderService() {
+        RemoteInstallmentLoanSettledBo result = new RemoteInstallmentLoanSettledBo();
+        result.setOrderNo("MO1");
+        result.setBillNo("LN1");
+        result.setMessage("借据已结清");
+
+        service.notifyLoanSettled(result);
+
+        verify(orderService).applyLoanSettled(result);
         verifyNoInteractions(orderMapper);
     }
 

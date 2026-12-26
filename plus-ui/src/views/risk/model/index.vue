@@ -272,6 +272,20 @@
                             @click="openApproval('DEPLOY', scope.row as RiskModelVersionVO)"
                             >批准并部署</el-button
                         ><el-button
+                            v-if="scope.row.approvalStatus === 'PENDING'"
+                            v-hasPermi="['risk:model:deploy']"
+                            link
+                            type="danger"
+                            @click="rejectVersion(scope.row as RiskModelVersionVO)"
+                            >驳回</el-button
+                        ><el-button
+                            v-if="scope.row.versionStatus === 'APPROVED'"
+                            v-hasPermi="['risk:model:deploy']"
+                            link
+                            type="warning"
+                            @click="standbyVersion(scope.row as RiskModelVersionVO)"
+                            >标记备用</el-button
+                        ><el-button
                             v-if="scope.row.versionStatus === 'DEPLOYED'"
                             v-hasPermi="['risk:model:retire']"
                             link
@@ -594,7 +608,9 @@ import {
     getModelValidationHistory,
     getModelVersionHistory,
     listModel,
+    rejectModelVersion,
     retireModelVersion,
+    standbyModelVersion,
     updateModel,
     updateModelValidation,
     updateModelVersion,
@@ -939,6 +955,22 @@ const submitApproval = async () => {
     } finally {
         buttonLoading.value = false;
     }
+};
+const rejectVersion = async (row: RiskModelVersionVO) => {
+    const approverId = window.prompt("驳回审批人ID", "") || "";
+    const opinion = window.prompt("驳回原因", "独立验证或公平性门禁未通过") || "";
+    if (!approverId.trim() || !opinion.trim()) return;
+    await rejectModelVersion(row.modelVersionId, { approverId, opinion });
+    modal.msgSuccess("模型版本已驳回，历史制品保留");
+    await loadVersions();
+};
+const standbyVersion = async (row: RiskModelVersionVO) => {
+    const operatorId = window.prompt("操作人ID", "") || "";
+    const reason = window.prompt("备用原因", "保留为备用版本") || "";
+    if (!operatorId.trim() || !reason.trim()) return;
+    await standbyModelVersion(row.modelVersionId, { operatorId, reason });
+    modal.msgSuccess("模型版本已标记备用");
+    await loadVersions();
 };
 onMounted(getList);
 </script>

@@ -59,6 +59,10 @@ export const SHOP_LABEL_GROUPS = {
     prefix: 'shop.purchase.labels.creditNextStep',
     codes: ['IDENTITY', 'SUBMIT', 'RISK', 'CONFIRM', 'SIGN', 'DOWNLOAD_CONTRACT', 'DOWN_PAYMENT', 'DELIVERY', 'OFFER_UNAVAILABLE', 'REJECTED', 'UNKNOWN']
   },
+  purchaseLoanStatus: {
+    prefix: 'shop.purchase.labels.loanStatus',
+    codes: ['DISBURSING', 'REPAYING', 'COMPLETED', 'LOAN_REJECTED']
+  },
   purchaseException: {
     prefix: 'shop.purchase.labels.exception',
     codes: ['DELIVERED_LOAN_REJECTED', 'DUPLICATE_COLLECTION_SUCCESS']
@@ -78,6 +82,14 @@ export const SHOP_LABEL_GROUPS = {
   installmentScheduleStatus: {
     prefix: 'shop.installment.labels.scheduleStatus',
     codes: ['NOT_DUE', 'DUE', 'PARTIAL', 'PAID', 'OVERDUE', 'SETTLED', 'UNPAID', 'CANCELLED']
+  },
+  installmentLoanStatus: {
+    prefix: 'shop.installment.labels.loanStatus',
+    codes: ['EFFECTIVE', 'REPAYING', 'SETTLED', 'EARLY_SETTLED', 'OVERDUE', 'TERMINATED', 'NOT_DISBURSED', 'DISBURSING']
+  },
+  installmentRepayMethod: {
+    prefix: 'shop.installment.labels.repayMethod',
+    codes: ['EQUAL_INSTALLMENT', 'EQUAL_PRINCIPAL', 'INTEREST_FIRST', 'DAILY']
   },
   installmentSubmissionStatus: {
     prefix: 'shop.installment.labels.submissionStatus',

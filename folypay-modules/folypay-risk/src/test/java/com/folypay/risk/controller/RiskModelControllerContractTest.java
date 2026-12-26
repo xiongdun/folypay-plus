@@ -22,7 +22,8 @@ class RiskModelControllerContractTest {
 
     private static final List<Class<?>> CONTROLLERS = List.of(RiskModelController.class,
         RiskModelVersionController.class, RiskModelValidationController.class, RiskYDefController.class,
-        RiskSampleController.class, RiskSampleLabelController.class, RiskDecisionModelController.class);
+        RiskSampleController.class, RiskSampleLabelController.class, RiskDecisionModelController.class,
+        ModelChallengerController.class, ModelExplanationController.class);
 
     @Test
     @DisplayName("全部管理端点具有模型权限、OpenAPI说明及写操作日志")

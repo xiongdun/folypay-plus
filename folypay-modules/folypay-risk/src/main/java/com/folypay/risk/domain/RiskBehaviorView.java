@@ -29,6 +29,11 @@ public class RiskBehaviorView extends BaseEntity {
     private Integer lostContactCount;
     private String currentOverdueFlag;
     private BigDecimal repaidAmount;
+    private BigDecimal remainingAmount;
+    private Integer partialRepaymentCount;
+    private Integer extensionCount;
+    private Integer complaintCount;
+    private Integer contactChangeCount;
     private BigDecimal behaviorScore;
     private String sourceEventIds;
     private String recalcReason;

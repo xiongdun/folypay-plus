@@ -39,6 +39,9 @@ public interface IRiskDecisionService {
     /** 按决策ID查询实体 */
     RiskDecision queryEntityById(Long decisionId);
 
+    /** 查询直接关联到原决策的最新重评决策。 */
+    RiskDecision queryLatestByOriginalDecisionId(Long originalDecisionId);
+
     /** 插入唯一决策主体 */
     Boolean insertDecision(RiskDecision decision);
 

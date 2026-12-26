@@ -1,6 +1,8 @@
 package com.folypay.credit.core;
 
 import com.folypay.risk.api.domain.RemoteRiskDecisionVersion;
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
+import com.folypay.risk.api.domain.RemoteRiskSuggestion;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -8,7 +10,10 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 风控决策结果
@@ -100,6 +105,15 @@ public class RiskResult {
     private LocalDateTime dueTime;
     private String reviewStatus;
 
+    /** 分层处置建议，按优先级排列 */
+    private List<RemoteRiskDisposition> dispositions = new ArrayList<>();
+
+    /** 风险额度、期限、利率、首付与最早放款时间建议 */
+    private RemoteRiskSuggestion suggestion;
+
+    /** 风险扩展字段，例如客户文案键 */
+    private Map<String, Object> extensions = new LinkedHashMap<>();
+
     /**
      * 保留原有构造方式，供显式构造结果及测试使用。
      *
@@ -141,6 +155,126 @@ public class RiskResult {
      */
     public static RiskResult reject(Integer score) {
         return new RiskResult(score, "REJECT");
+    }
+
+    /** 风险等级，优先取建议中的等级。 */
+    public String effectiveRiskGrade() {
+        if (suggestion != null && suggestion.getRiskGrade() != null && !suggestion.getRiskGrade().isBlank()) {
+            return suggestion.getRiskGrade();
+        }
+        return grade;
+    }
+
+    /** 主处置码，按优先级取首个非空处置，缺省回退风险结果。 */
+    public String primaryDispositionCode() {
+        RemoteRiskDisposition primary = primaryDisposition();
+        return primary != null && primary.getCode() != null && !primary.getCode().isBlank()
+            ? primary.getCode() : riskResult;
+    }
+
+    /** 优先级最高的主处置。 */
+    public RemoteRiskDisposition primaryDisposition() {
+        if (dispositions == null || dispositions.isEmpty()) {
+            return null;
+        }
+        return dispositions.stream()
+            .filter(item -> item != null && item.getCode() != null && !item.getCode().isBlank())
+            .min(Comparator.comparing(item -> item.getPriority() == null ? Integer.MAX_VALUE : item.getPriority()))
+            .orElse(null);
+    }
+
+    /** 所有处置码，按优先级排序。 */
+    public List<String> dispositionCodes() {
+        if (dispositions == null) {
+            return List.of();
+        }
+        return dispositions.stream()
+            .filter(item -> item != null && item.getCode() != null && !item.getCode().isBlank())
+            .sorted(Comparator.comparing(item -> item.getPriority() == null ? Integer.MAX_VALUE : item.getPriority()))
+            .map(RemoteRiskDisposition::getCode).toList();
+    }
+
+    /** 建议额度，优先取新 suggestion 结构。 */
+    public BigDecimal effectiveSuggestAmount() {
+        if (suggestion != null && suggestion.getAmount() != null) {
+            return suggestion.getAmount();
+        }
+        return suggestAmount;
+    }
+
+    /** 建议期限，来自 suggestion。 */
+    public Integer suggestTerm() {
+        return suggestion == null ? null : suggestion.getTerm();
+    }
+
+    /** 建议利率，优先取新 suggestion 结构。 */
+    public BigDecimal effectiveSuggestRate() {
+        if (suggestion != null && suggestion.getRate() != null) {
+            return suggestion.getRate();
+        }
+        return rate;
+    }
+
+    /** 建议首付比例。 */
+    public BigDecimal suggestDownPaymentRate() {
+        return suggestion == null ? null : suggestion.getDownPaymentRate();
+    }
+
+    /** 建议首付金额。 */
+    public BigDecimal suggestDownPaymentAmount() {
+        return suggestion == null ? null : suggestion.getDownPaymentAmount();
+    }
+
+    /** 建议最早放款时间，优先 suggestion，其次处置参数。 */
+    public LocalDateTime effectiveEarliestDisburseTime() {
+        if (suggestion != null && suggestion.getEarliestDisburseTime() != null) {
+            return suggestion.getEarliestDisburseTime();
+        }
+        if (dispositions == null) {
+            return null;
+        }
+        for (RemoteRiskDisposition disposition : dispositions) {
+            if (disposition == null || disposition.getParameters() == null) {
+                continue;
+            }
+            Object value = disposition.getParameters().get("earliestDisburseTime");
+            if (value == null) {
+                value = disposition.getParameters().get("delayUntil");
+            }
+            LocalDateTime parsed = parseTime(value);
+            if (parsed != null) {
+                return parsed;
+            }
+            Object delayDays = disposition.getParameters().get("delayDays");
+            if (delayDays != null) {
+                try {
+                    return LocalDateTime.now().plusDays(Long.parseLong(delayDays.toString()));
+                } catch (NumberFormatException ignored) {
+                    // 非法延迟天数不作为放款时间依据
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 客户可见文案键，来自扩展字段，不暴露内部阈值或名单模型细节。 */
+    public String customerMessageKey() {
+        Object value = extensions == null ? null : extensions.get("customerMessageKey");
+        return value == null ? null : value.toString();
+    }
+
+    private LocalDateTime parseTime(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LocalDateTime time) {
+            return time;
+        }
+        try {
+            return LocalDateTime.parse(value.toString());
+        } catch (RuntimeException exception) {
+            return null;
+        }
     }
 
     /**

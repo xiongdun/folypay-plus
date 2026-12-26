@@ -30,6 +30,14 @@ export function getPurchaseProgress(processNo: string): AxiosPromise<PurchasePro
   return shopRequest({ url: `${base}/purchase-process/${encodeURIComponent(processNo)}/progress`, method: 'get' });
 }
 
+export function retryPurchaseLoan(processNo: string, orderNo: string): AxiosPromise<PurchaseProgress> {
+  return shopRequest({
+    url: `${base}/purchase-process/${encodeURIComponent(processNo)}/orders/${encodeURIComponent(orderNo)}/loan/retry`,
+    method: 'post',
+    data: {}
+  });
+}
+
 export function getCollections(orderNo: string): AxiosPromise<Collection[]> {
   return shopRequest({ url: `${base}/purchase-collections/orders/${encodeURIComponent(orderNo)}/collections`, method: 'get' });
 }

@@ -3,7 +3,7 @@
 本目录仅保留历史基线、增量、升级和回滚脚本，**不要从这里执行初始化**。
 全新建库/重置请使用 `script/sql/README.md` 中的三个方言重建入口。
 
-共归档 75 个 SQL 文件。分类统计：MySQL 有效来源（已合并） 30 个；Oracle 方言参考（已被最终重建脚本整合） 3 个；PostgreSQL 方言参考（已被最终重建脚本整合） 19 个；data-migration 1 个；rollback 21 个；upgrade-only 1 个
+共归档 105 个 SQL 文件。分类统计：MySQL 有效来源（已合并） 40 个；Oracle 方言参考（已被最终重建脚本整合） 3 个；PostgreSQL 方言参考（已被最终重建脚本整合） 25 个；data-migration 1 个；rollback 35 个；upgrade-only 1 个
 
 | 原文件 | 分类 | 去向 / 说明 |
 |---|---|---|
@@ -81,6 +81,36 @@
 | `ry-risk-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
 | `ry-risk.sql` | MySQL 有效来源（已合并） | risk |
 | `ry-workflow.sql` | MySQL 有效来源（已合并） | system（含业务菜单/字典/客户端；未加入测试记录） |
+| `ry-risk-enhancement.sql` | MySQL 有效来源（已合并） | risk（风险增强新增表、字段与索引；已并入三方言重建脚本） |
+| `ry-credit-enhancement.sql` | MySQL 有效来源（已合并） | credit（信贷增强新增表、字段与索引；已并入三方言重建脚本） |
+| `ry-risk-enhancement-rollback.sql` | rollback | 仅撤销风险增强增量，不进入任何重建脚本 |
+| `ry-credit-enhancement-rollback.sql` | rollback | 仅撤销信贷增强增量，不进入任何重建脚本 |
+| `ry-risk-control-menu.sql` | MySQL 有效来源（已合并） | system（风险增强菜单/字典；已并入三方言重建脚本） |
+| `ry-credit-risk-control-menu.sql` | MySQL 有效来源（已合并） | system（信贷增强菜单/字典；已并入三方言重建脚本） |
+| `ry-risk-control-menu-rollback.sql` | rollback | 仅撤销风险增强菜单/字典，不进入任何重建脚本 |
+| `ry-credit-risk-control-menu-rollback.sql` | rollback | 仅撤销信贷增强菜单/字典，不进入任何重建脚本 |
+| `postgres/postgres_ry_risk_enhancement.sql` | PostgreSQL 方言参考（已被最终重建脚本整合） | risk（最终结构已并入重建脚本） |
+| `postgres/postgres_ry_credit_enhancement.sql` | PostgreSQL 方言参考（已被最终重建脚本整合） | credit（最终结构已并入重建脚本） |
+| `postgres/postgres_ry_risk_enhancement_rollback.sql` | rollback | 仅撤销 PostgreSQL 风险增强增量，不进入任何重建脚本 |
+| `postgres/postgres_ry_credit_enhancement_rollback.sql` | rollback | 仅撤销 PostgreSQL 信贷增强增量，不进入任何重建脚本 |
+| `postgres/postgres_ry_risk_control_menu.sql` | PostgreSQL 方言参考（已被最终重建脚本整合） | system（风险增强菜单/字典；已并入三方言重建脚本） |
+| `postgres/postgres_ry_credit_risk_control_menu.sql` | PostgreSQL 方言参考（已被最终重建脚本整合） | system（信贷增强菜单/字典；已并入三方言重建脚本） |
+| `postgres/postgres_ry_risk_control_menu_rollback.sql` | rollback | 仅撤销 PostgreSQL 风险增强菜单/字典，不进入任何重建脚本 |
+| `postgres/postgres_ry_credit_risk_control_menu_rollback.sql` | rollback | 仅撤销 PostgreSQL 信贷增强菜单/字典，不进入任何重建脚本 |
+| `ry-credit-payment-manual-review.sql` | MySQL 有效来源（已合并） | credit（已合并基线） |
+| `ry-credit-payment-manual-review-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
+| `ry-credit-payment-mock-switch.sql` | MySQL 有效来源（已合并） | system（已合并基线） |
+| `ry-credit-payment-mock-switch-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
+| `ry-credit-versioned-grant.sql` | MySQL 有效来源（已合并） | credit（已合并基线） |
+| `ry-credit-versioned-grant-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
+| `ry-credit-versioned-expiry-repair.sql` | MySQL 有效来源（已合并） | credit（已合并基线） |
+| `ry-mall-online-offline-purchase.sql` | MySQL 有效来源（已合并） | mall（已合并基线） |
+| `ry-mall-online-offline-purchase-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
+| `ry-mall-store-employee-admin.sql` | MySQL 有效来源（已合并） | mall/system（已合并基线） |
+| `postgres/postgres_ry_credit_versioned_grant.sql` | PostgreSQL 方言参考（已被最终重建脚本整合） | credit（最终结构已并入重建脚本） |
+| `postgres/postgres_ry_credit_versioned_grant_rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
+| `postgres/ry-mall-online-offline-purchase.sql` | PostgreSQL 方言参考（已被最终重建脚本整合） | mall（最终结构已并入重建脚本） |
+| `postgres/ry-mall-online-offline-purchase-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
 | `update/update_6.0.0-6.1.0.sql` | upgrade-only | 仅适用于从 6.0.0 存量库升级；全新初始化已使用当前基线 |
 
 说明：

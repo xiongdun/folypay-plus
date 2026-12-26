@@ -14,12 +14,15 @@ import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
 import com.folypay.credit.api.domain.RemoteInstallmentConsentRevokeBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractRevisionBo;
 import com.folypay.credit.api.domain.RemoteInstallmentContractSignBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
+import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanConfirmBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPlanVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
+import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.config.properties.MallInstallmentProperties;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.credit.MallCreditService;
@@ -29,6 +32,7 @@ import com.folypay.mall.domain.bo.AppIdentityVerificationStartBo;
 import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractSignBo;
+import com.folypay.mall.domain.bo.AppInstallmentPaymentBo;
 import com.folypay.mall.domain.bo.AppInstallmentPlanConfirmBo;
 import com.folypay.mall.domain.bo.AppInstallmentSupplementSubmitBo;
 import com.folypay.mall.domain.bo.AppSupplementEvidenceBo;
@@ -36,6 +40,7 @@ import com.folypay.mall.domain.vo.AppContractContentVo;
 import com.folypay.mall.domain.vo.AppIdentityVerificationVo;
 import com.folypay.mall.domain.vo.AppInstallmentActionVo;
 import com.folypay.mall.domain.vo.AppInstallmentJourneyVo;
+import com.folypay.mall.domain.vo.AppInstallmentPaymentVo;
 import com.folypay.mall.domain.vo.AppInstallmentListItemVo;
 import com.folypay.mall.domain.vo.AppRepayPlanVo;
 import com.folypay.mall.enums.InstallmentSubmissionStatusEnum;
@@ -46,6 +51,7 @@ import com.folypay.mall.mapper.MallInstallmentSubmissionMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.purchase.domain.MallPurchaseProcess;
 import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
+import com.folypay.mall.service.IMallOrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -84,6 +90,8 @@ class AppInstallmentJourneyServiceImplTest {
     private MallPurchaseProcessMapper processMapper;
     @Mock
     private MallCreditService mallCreditService;
+    @Mock
+    private IMallOrderService orderService;
     @Spy
     private MallInstallmentProperties installmentProperties = new MallInstallmentProperties();
     @InjectMocks
@@ -536,6 +544,7 @@ class AppInstallmentJourneyServiceImplTest {
         remote.setBillNo("B1");
         remote.setLoanStatus("REPAYING");
         remote.setCurrency("MXN");
+        remote.setPrincipal(new BigDecimal("10999.00"));
         remote.setSchedules(List.of(schedule()));
         when(mallCreditService.getInstallmentRepaymentPlan("MO1", 7L)).thenReturn(remote);
 
@@ -543,6 +552,67 @@ class AppInstallmentJourneyServiceImplTest {
 
         assertEquals("NOT_DISBURSED", result.getLoanStatus());
         assertTrue(result.getSchedules().isEmpty());
+        assertNull(result.getPrincipal());
+    }
+
+    @Test
+    void repaymentPlanMapsDisbursedLoanSummary() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("B1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        LocalDateTime disburseTime = LocalDateTime.now().minusHours(1);
+        RemoteRepayPlanVo remote = new RemoteRepayPlanVo();
+        remote.setBillNo("B1");
+        remote.setLoanStatus("REPAYING");
+        remote.setCurrency("MXN");
+        remote.setPrincipal(new BigDecimal("10999.00"));
+        remote.setLoanTerm(12);
+        remote.setInterestRate(new BigDecimal("0.12"));
+        remote.setCatRate(new BigDecimal("0.15"));
+        remote.setRepayMethod("EQUAL_INSTALLMENT");
+        remote.setDisburseTime(disburseTime);
+        remote.setTotalInterest(new BigDecimal("730.00"));
+        remote.setTotalTax(new BigDecimal("116.80"));
+        remote.setTotalAmount(new BigDecimal("11845.80"));
+        remote.setSchedules(List.of(schedule()));
+        when(mallCreditService.getInstallmentRepaymentPlan("MO1", 7L)).thenReturn(remote);
+
+        AppRepayPlanVo result = journeyService.getRepaymentPlan("MO1");
+
+        assertEquals("B1", result.getBillNo());
+        assertEquals("REPAYING", result.getLoanStatus());
+        assertEquals(0, new BigDecimal("10999.00").compareTo(result.getPrincipal()));
+        assertEquals(12, result.getLoanTerm());
+        assertEquals(0, new BigDecimal("0.12").compareTo(result.getInterestRate()));
+        assertEquals(0, new BigDecimal("0.15").compareTo(result.getCatRate()));
+        assertEquals("EQUAL_INSTALLMENT", result.getRepayMethod());
+        assertEquals(disburseTime, result.getDisburseTime());
+        assertEquals(0, new BigDecimal("730.00").compareTo(result.getTotalInterest()));
+        assertEquals(0, new BigDecimal("116.80").compareTo(result.getTotalTax()));
+        assertEquals(0, new BigDecimal("11845.80").compareTo(result.getTotalAmount()));
+        assertEquals(1, result.getSchedules().size());
+    }
+
+    @Test
+    void repaymentPlanSettledHealsMallOrderStatus() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("B1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteRepayPlanVo remote = new RemoteRepayPlanVo();
+        remote.setBillNo("B1");
+        remote.setLoanStatus("SETTLED");
+        remote.setCurrency("MXN");
+        remote.setSchedules(List.of(schedule()));
+        when(mallCreditService.getInstallmentRepaymentPlan("MO1", 7L)).thenReturn(remote);
+
+        AppRepayPlanVo result = journeyService.getRepaymentPlan("MO1");
+
+        assertEquals("SETTLED", result.getLoanStatus());
+        ArgumentCaptor<RemoteInstallmentLoanSettledBo> captor =
+            ArgumentCaptor.forClass(RemoteInstallmentLoanSettledBo.class);
+        verify(orderService).applyLoanSettled(captor.capture());
+        assertEquals("MO1", captor.getValue().getOrderNo());
+        assertEquals("B1", captor.getValue().getBillNo());
     }
 
     @Test
@@ -669,6 +739,120 @@ class AppInstallmentJourneyServiceImplTest {
         assertTrue(result.getAllowedActions().isEmpty());
         assertEquals("NOT_STARTED", result.getDownPaymentStatus());
         verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void purchaseFlowRepayingJourneyExposesRepaymentViewAndActions() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setPurchaseProcessId(99L);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectById(99L)).thenReturn(process);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("P1", result.getProcessNo());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("REPAYMENT", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().containsAll(List.of(
+            "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
+        verify(orderService).reconcileSettlement(order);
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void purchaseFlowRepayingJourneyWithoutBillDoesNotAllowRepaymentStart() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setPurchaseProcessId(99L);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectById(99L)).thenReturn(process);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("REPAYMENT", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
+        assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
+    }
+
+    @Test
+    void purchaseFlowCompletedJourneyExposesRepaymentViewOnly() {
+        MallOrder order = order(OrderStatusEnum.COMPLETED.getCode());
+        order.setPurchaseProcessId(99L);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        MallPurchaseProcess process = new MallPurchaseProcess();
+        process.setProcessId(99L);
+        process.setProcessNo("P1");
+        when(processMapper.selectById(99L)).thenReturn(process);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("COMPLETED", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
+        assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
+    }
+
+    @Test
+    void paymentListPropagatesManualReviewAlongsideOriginalPostingFailure() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteInstallmentPaymentVo remote = new RemoteInstallmentPaymentVo();
+        remote.setPaymentNo("PAY-MR1");
+        remote.setPaymentType("REPAYMENT");
+        remote.setStatus("SUCCESS");
+        remote.setFinalFlag("Y");
+        remote.setLocalPostingStatus("FAILED");
+        remote.setPostingError("POSTING_FAILED: 待核销还款计划不足");
+        remote.setManualReviewStatus("RESOLVED");
+        remote.setManualReviewReason("已核对重复支付，等待退款处置");
+        when(mallCreditService.listInstallmentPayments("MO1", 7L, "REPAYMENT")).thenReturn(List.of(remote));
+
+        List<AppInstallmentPaymentVo> result = journeyService.listPayments("MO1", "repayment");
+
+        assertEquals(1, result.size());
+        AppInstallmentPaymentVo payment = result.getFirst();
+        assertEquals("SUCCESS", payment.getStatus());
+        assertEquals("Y", payment.getFinalFlag());
+        assertEquals("FAILED", payment.getLocalPostingStatus());
+        assertEquals("POSTING_FAILED: 待核销还款计划不足", payment.getPostingError());
+        assertEquals("RESOLVED", payment.getManualReviewStatus());
+        assertEquals("已核对重复支付，等待退款处置", payment.getManualReviewReason());
+    }
+
+    @Test
+    void startRepaymentPassesEarlySettlementIntentToCredit() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setBillNo("BILL-1");
+        order.setCurrency("MXN");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteInstallmentPaymentVo remote = new RemoteInstallmentPaymentVo();
+        remote.setPaymentNo("PAY-E1");
+        remote.setPaymentType("REPAYMENT");
+        remote.setStatus("WAIT_PAY");
+        when(mallCreditService.startInstallmentPayment(any())).thenReturn(remote);
+        AppInstallmentPaymentBo bo = new AppInstallmentPaymentBo();
+        bo.setRequestId("repay-early-1");
+        bo.setChannel("oxxo");
+        bo.setAmount(new BigDecimal("150.00"));
+        bo.setEarlySettlement(true);
+
+        var result = journeyService.startRepayment("MO1", bo);
+
+        assertEquals("PAY-E1", result.getPaymentNo());
+        ArgumentCaptor<RemoteInstallmentPaymentBo> captor = ArgumentCaptor.forClass(RemoteInstallmentPaymentBo.class);
+        verify(mallCreditService).startInstallmentPayment(captor.capture());
+        assertEquals("REPAYMENT", captor.getValue().getPaymentType());
+        assertEquals("BILL-1", captor.getValue().getBillNo());
+        assertEquals("OXXO", captor.getValue().getChannel());
+        assertEquals(0, new BigDecimal("150.00").compareTo(captor.getValue().getAmount()));
+        assertEquals(Boolean.TRUE, captor.getValue().getEarlySettlement());
+        assertNull(captor.getValue().getPeriodNo());
     }
 
     private MallOrder order(String status) {

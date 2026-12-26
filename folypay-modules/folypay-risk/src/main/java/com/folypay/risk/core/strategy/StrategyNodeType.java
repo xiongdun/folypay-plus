@@ -9,6 +9,7 @@ public enum StrategyNodeType {
     RULE_SET,
     LIST,
     DECISION_TABLE,
+    DECISION_TREE,
     SCORECARD,
     MODEL,
     LIMIT,

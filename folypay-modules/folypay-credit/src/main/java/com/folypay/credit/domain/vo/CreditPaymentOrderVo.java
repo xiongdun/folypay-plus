@@ -45,6 +45,10 @@ public class CreditPaymentOrderVo extends BaseEntity {
     private String failureMessage;
     private String localPostingStatus;
     private String postingError;
+    private String manualReviewStatus;
+    private String manualReviewedBy;
+    private LocalDateTime manualReviewedTime;
+    private String manualReviewReason;
     private Integer recoveryCount;
     private LocalDateTime nextRecoveryTime;
     private LocalDateTime acceptedTime;

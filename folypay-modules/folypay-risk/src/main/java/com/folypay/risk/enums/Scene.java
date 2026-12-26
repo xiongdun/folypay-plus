@@ -17,7 +17,9 @@ public enum Scene {
     /** 额度调整 */
     LIMIT_ADJUST("LIMIT_ADJUST", "额度调整"),
     /** 贷后风险 */
-    POSTLOAN("POSTLOAN", "贷后风险");
+    POSTLOAN("POSTLOAN", "贷后风险"),
+    /** 反欺诈 */
+    FRAUD("FRAUD", "反欺诈");
 
     /** 场景编码，与数据库及字典值一致 */
     private final String code;

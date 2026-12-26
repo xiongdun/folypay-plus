@@ -97,6 +97,27 @@ class RiskSampleLabelServiceImplTest {
     }
 
     @Test
+    @DisplayName("拒绝样本可追加FRAUD标签但保持拒绝标志且不产生GOOD标签")
+    void shouldAppendFraudLabelForRejectedSample() {
+        when(sampleMapper.selectById(3L)).thenReturn(sample(3L, "ACTIVE", "Y", "PASSED"));
+        when(yDefMapper.selectById(30L)).thenReturn(yDef());
+        when(labelMapper.selectList(any())).thenReturn(List.of());
+        when(labelMapper.insert(any(RiskSampleLabel.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, RiskSampleLabel.class).setLabelId(3003L);
+            return 1;
+        });
+
+        RiskSampleLabelVo result = service.append(labelBo(3L, "FRAUD"));
+
+        assertAll(
+            () -> assertEquals("FRAUD", result.getLabelType()),
+            () -> assertEquals("MATURE", result.getLabelStatus()),
+            () -> assertEquals("N", result.getRejectInferenceFlag()),
+            () -> assertEquals("Y", sample(3L, "ACTIVE", "Y", "PASSED").getRejectFlag())
+        );
+    }
+
+    @Test
     @DisplayName("登记独立拒绝推断口径后可追加带标志的IMMATURE标签版本")
     void shouldAppendIndependentRejectInferenceLabel() {
         RiskSample rejected = sample(3L, "ACTIVE", "Y", "PASSED");

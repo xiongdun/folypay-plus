@@ -419,6 +419,32 @@ class CreditAdminWorkflowH2Test {
         verify(applyMapper, times(2)).selectAdminById(41L);
     }
 
+    @Test
+    void repayCancelReplayReturnsFirstReceiptAndDoesNotCallDomainAgain() {
+        RepayApplyMapper applyMapper = Mockito.mock(RepayApplyMapper.class);
+        RepayApplyVo before = repayVo(42L, "PENDING", "TO_VERIFY", LocalDateTime.of(2026, 12, 25, 14, 0));
+        RepayApplyVo after = repayVo(42L, "CANCELED", "CANCELED", LocalDateTime.of(2026, 12, 25, 14, 1));
+        when(applyMapper.selectAdminById(42L)).thenReturn(before, after);
+        IRepayApplyService repayService = Mockito.mock(IRepayApplyService.class);
+        CreditRepayAdminService service = new CreditRepayAdminService(applyMapper,
+            Mockito.mock(RepayScheduleMapper.class), Mockito.mock(RepayRecordMapper.class),
+            Mockito.mock(LoanContractMapper.class), Mockito.mock(CreditPaymentOrderMapper.class),
+            repayService, commandExecutor);
+        CreditAdminCommandBo command = new CreditAdminCommandBo();
+        command.setRequestId("REPAY-CANCEL-REPLAY-1");
+        command.setExpectedVersion(before.getUpdateTime().toString());
+        command.setReason("重复申请作废");
+
+        CreditCommandReceiptVo first = service.cancel(42L, command, "alice");
+        assertEquals("REPAY_CANCEL", ((Map<?, ?>) first.getResult()).get("action"));
+        assertEquals("CANCELED", ((Map<?, ?>) first.getResult()).get("processStatus"));
+        CreditCommandReceiptVo replay = service.cancel(42L, command, "alice");
+        assertTrue(replay.isIdempotentReplay());
+        assertEquals("REPAY_CANCEL", ((Map<?, ?>) replay.getResult()).get("action"));
+        verify(repayService, times(1)).cancel(42L, "alice", "重复申请作废");
+        verify(applyMapper, times(2)).selectAdminById(42L);
+    }
+
     private static CreditApplyVo applyVo(Long id, String status, LocalDateTime updateTime) {
         CreditApplyVo vo = new CreditApplyVo();
         vo.setApplyId(id);

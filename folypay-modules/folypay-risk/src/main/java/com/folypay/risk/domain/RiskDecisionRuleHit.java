@@ -52,6 +52,12 @@ public class RiskDecisionRuleHit extends BaseEntity {
     private String hardStopFlag;
     /** 允许人工推翻标志(Y/N) */
     private String overrideAllowedFlag;
+    /** 规则显式优先级 */
+    private Integer rulePriority;
+    /** 互斥组编码 */
+    private String mutexGroup;
+    /** 规则输出分层处置(JSON) */
+    private String dispositionJson;
     /** 命中计算时间 */
     private LocalDateTime hitTime;
     /** 备注 */

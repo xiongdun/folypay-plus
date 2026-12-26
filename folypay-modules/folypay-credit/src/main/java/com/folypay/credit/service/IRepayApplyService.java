@@ -38,4 +38,9 @@ public interface IRepayApplyService {
      */
     void verify(Long repayApplyId);
 
+    /**
+     * 作废未形成有效扣款或成功支付交易的还款申请，不修改还款计划与额度。
+     */
+    void cancel(Long repayApplyId, String operator, String reason);
+
 }

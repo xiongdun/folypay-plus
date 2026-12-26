@@ -54,6 +54,8 @@ public class RiskStrategyVersion extends BaseEntity {
     private String changeSummary;
     /** 首次发布时间 */
     private LocalDateTime publishedTime;
+    /** 策略级异常降级路径配置(JSON) */
+    private String degradePolicyJson;
     /** 退役时间 */
     private LocalDateTime retiredTime;
     /** 备注 */

@@ -92,4 +92,12 @@ public class CreditRepayAdminController extends BaseController {
                                          @Valid @RequestBody CreditAdminCommandBo bo) {
         return R.ok(repayAdminService.deduct(repayApplyId, bo, CreditAdminActor.current()));
     }
+
+    @SaCheckPermission("credit:repay:apply:deduct")
+    @Log(title = "还款申请作废", businessType = BusinessType.UPDATE)
+    @PostMapping("/apply/{repayApplyId}/cancel")
+    public R<CreditCommandReceiptVo> cancel(@PathVariable Long repayApplyId,
+                                            @Valid @RequestBody CreditAdminCommandBo bo) {
+        return R.ok(repayAdminService.cancel(repayApplyId, bo, CreditAdminActor.current()));
+    }
 }

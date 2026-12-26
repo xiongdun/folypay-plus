@@ -1,5 +1,7 @@
 package com.folypay.risk.domain.vo;
 
+import com.folypay.common.sensitive.annotation.Sensitive;
+import com.folypay.common.sensitive.core.SensitiveStrategy;
 import com.folypay.risk.domain.RiskDecision;
 import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
@@ -27,6 +29,8 @@ public class RiskDecisionVo implements Serializable {
     private String requestId;
     /** 原决策ID */
     private Long originalDecisionId;
+    /** 决策域 */
+    private String decisionDomain;
     /** 业务类型 */
     private String bizType;
     /** 业务单据ID */
@@ -41,6 +45,7 @@ public class RiskDecisionVo implements Serializable {
     private String channel;
     /** 客群编码 */
     private String customerGroup;
+    private String storeCode;
     /** 请求接收时间 */
     private LocalDateTime requestTime;
     /** 业务决策时点 */
@@ -71,6 +76,19 @@ public class RiskDecisionVo implements Serializable {
     private BigDecimal suggestInterestRate;
     /** 建议CAT总年化成本 */
     private BigDecimal suggestCatRate;
+    /** 建议首付比例 */
+    private BigDecimal suggestDownPaymentRate;
+    /** 建议首付金额 */
+    private BigDecimal suggestDownPaymentAmount;
+    /** 建议最早放款时间 */
+    private LocalDateTime earliestDisburseTime;
+    /** 分层处置与建议值(JSON) */
+    @Sensitive(strategy = SensitiveStrategy.CLEAR_TO_NULL, perms = "risk:decision:sensitive")
+    private String dispositionJson;
+    /** 决策整体时延预算(毫秒) */
+    private Long latencyBudgetMs;
+    /** 等待数据原因编码 */
+    private String waitReason;
     /** 策略ID */
     private Long strategyId;
     /** 固定的策略版本 */

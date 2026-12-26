@@ -40,6 +40,10 @@ public class RiskStrategyReleaseBo implements Serializable {
     /** 发布场景 */
     @NotBlank(message = "发布场景不能为空", groups = AddGroup.class)
     private String sceneCode;
+    /** 提交人，不能作为审批人 */
+    private String submitter;
+    /** 所需审批人数(1单审 2双人复核) */
+    private Integer requiredApprovals;
     /** 运行模式(ONLINE/SHADOW/GRAY) */
     @NotBlank(message = "运行模式不能为空", groups = AddGroup.class)
     private String releaseMode;

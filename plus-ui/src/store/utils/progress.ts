@@ -3,23 +3,44 @@ import type { StoreOrder, StoreOrderSummary, StoreProgressStep, StoreTimelineIte
 const STEP_RANK: Record<StoreProgressStep, number> = {
   UNKNOWN: 0,
   CREATED: 10,
+  PENDING_PAYMENT: 15,
   READY: 20,
+  COLLECTION_PENDING: 25,
   DELIVERY: 30,
   DISBURSEMENT: 30,
+  PAID: 35,
+  DELIVERY_PENDING: 40,
   REPAYMENT: 40,
+  DELIVERY_CONFIRMED: 45,
+  COMPLETED: 50,
+  EXCEPTION: 100,
   CANCELLED: 100,
   REJECTED: 100
 };
 
 export function progressStep(status: string): StoreProgressStep {
   const steps: Record<string, StoreProgressStep> = {
+    UNPAID: 'PENDING_PAYMENT',
+    PENDING_PAYMENT: 'PENDING_PAYMENT',
     PENDING_CREDIT: 'CREATED',
+    CREATED: 'CREATED',
     CREDIT_APPROVED: 'READY',
+    READY: 'READY',
+    COLLECTION_PENDING: 'COLLECTION_PENDING',
+    PAID: 'PAID',
+    DELIVERY: 'DELIVERY',
+    DELIVERY_PENDING: 'DELIVERY_PENDING',
+    DELIVERY_CONFIRMED: 'DELIVERY_CONFIRMED',
     DISBURSING: 'DISBURSEMENT',
+    DISBURSEMENT: 'DISBURSEMENT',
     REPAYING: 'REPAYMENT',
+    REPAYMENT: 'REPAYMENT',
+    COMPLETED: 'COMPLETED',
     LOAN_REJECTED: 'REJECTED',
     CREDIT_REJECTED: 'REJECTED',
-    CANCELLED: 'CANCELLED'
+    REJECTED: 'REJECTED',
+    CANCELLED: 'CANCELLED',
+    EXCEPTION: 'EXCEPTION'
   };
   return steps[status] || 'UNKNOWN';
 }
@@ -27,9 +48,9 @@ export function progressStep(status: string): StoreProgressStep {
 export function projectStoreOrder(summary: StoreOrderSummary, timeline: StoreTimelineResponse): StoreOrder {
   return {
     ...summary,
-    currentStep: progressStep(timeline.currentStatus || summary.status),
+    currentStep: timeline.currentStep || progressStep(timeline.currentStatus || summary.status),
     version: timeline.currentRank,
-    timeline: timeline.entries.map(entry => ({
+    timeline: timeline.entries.filter(entry => entry.reached).map(entry => ({
       eventId: entry.code,
       step: progressStep(entry.code),
       status: entry.code,
@@ -66,5 +87,5 @@ export function isDeliveryProcessing(status?: string): boolean {
 }
 
 export function canShowRepayment(order: StoreOrder): boolean {
-  return order.status === 'REPAYING' && order.delivery?.status === 'SUCCESS';
+  return ['REPAYING', 'COMPLETED'].includes(order.status) && order.delivery?.status === 'SUCCESS';
 }

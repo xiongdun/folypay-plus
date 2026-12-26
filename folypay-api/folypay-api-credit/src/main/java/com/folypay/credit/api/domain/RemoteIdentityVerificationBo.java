@@ -16,6 +16,10 @@ public class RemoteIdentityVerificationBo implements Serializable {
     private String mallOrderNo;
     private String creditApplyNo;
     private Long customerId;
+    /** 风险触发加验时的来源决策ID；普通首次KYC为空。 */
+    private Long decisionId;
+    /** 风险触发加验指令ID；普通首次KYC为空。 */
+    private Long stepUpId;
     /** OCR/LIVENESS/FACE_MATCH。 */
     private String verificationType;
     /** common-oss/resource受控对象引用，只接受oss://对象键，不接受URL或正文。 */

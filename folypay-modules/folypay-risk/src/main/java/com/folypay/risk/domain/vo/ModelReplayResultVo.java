@@ -15,9 +15,18 @@ public record ModelReplayResultVo(
     String originalRiskLevel,
     String replayedRiskLevel,
     boolean consistent,
-    List<String> differences
+    List<String> differences,
+    String originalContributionsJson,
+    String replayedContributionsJson
 ) {
     public ModelReplayResultVo {
         differences = differences == null ? List.of() : List.copyOf(differences);
+    }
+
+    public ModelReplayResultVo(String modelCode, String modelVersion, String artifactHash,
+                               BigDecimal originalScore, BigDecimal replayedScore, String originalRiskLevel,
+                               String replayedRiskLevel, boolean consistent, List<String> differences) {
+        this(modelCode, modelVersion, artifactHash, originalScore, replayedScore, originalRiskLevel,
+            replayedRiskLevel, consistent, differences, null, null);
     }
 }

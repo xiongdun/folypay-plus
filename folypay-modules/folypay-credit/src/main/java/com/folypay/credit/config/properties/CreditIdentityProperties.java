@@ -22,6 +22,9 @@ public class CreditIdentityProperties {
     /** 人脸通过阈值，不提供隐式放行默认值。 */
     private BigDecimal faceThreshold;
     private BigDecimal livenessThreshold;
+    /** 阈值上方边界区间宽度，区间内结果转人工复核，0表示关闭边界区间。 */
+    private BigDecimal faceBoundaryMargin = BigDecimal.ZERO;
+    private BigDecimal livenessBoundaryMargin = BigDecimal.ZERO;
     private String thresholdVersion;
     private Duration evidenceUrlTtl = Duration.ofMinutes(5);
     private Duration evidenceRetention = Duration.ofDays(30);

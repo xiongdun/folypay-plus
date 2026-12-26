@@ -101,6 +101,11 @@ public class DubboRiskServiceImpl implements RiskService {
         result.setSupplementDeadline(response.getSupplementDeadline());
         result.setDueTime(response.getDueTime());
         result.setReviewStatus(response.getReviewStatus());
+        result.setDispositions(response.getDispositions() == null ? new java.util.ArrayList<>()
+            : new java.util.ArrayList<>(response.getDispositions()));
+        result.setSuggestion(response.getSuggestion());
+        result.setExtensions(response.getExtensions() == null ? new java.util.LinkedHashMap<>()
+            : new java.util.LinkedHashMap<>(response.getExtensions()));
         return result;
     }
 

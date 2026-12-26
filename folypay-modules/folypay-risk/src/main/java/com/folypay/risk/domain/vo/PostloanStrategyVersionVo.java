@@ -1,0 +1,36 @@
+package com.folypay.risk.domain.vo;
+
+import lombok.Data;
+
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/** 贷后策略版本视图。 */
+@Data
+public class PostloanStrategyVersionVo implements Serializable {
+    private Long versionId;
+    private Long strategyId;
+    private String strategyCode;
+    private String strategyName;
+    private String versionNo;
+    private String releaseMode;
+    private BigDecimal grayPercentage;
+    private String productCode;
+    private String overdueStage;
+    private String customerGroup;
+    private BigDecimal minBehaviorScore;
+    private BigDecimal maxBehaviorScore;
+    private String definitionJson;
+    private String versionStatus;
+    private String artifactHash;
+    private String submittedBy;
+    private String approvedBy;
+    private LocalDateTime approvedTime;
+    private String approvalOpinion;
+    private LocalDateTime effectiveTime;
+    private LocalDateTime expireTime;
+    private Long previousVersionId;
+    private Integer priority;
+    private String remark;
+}

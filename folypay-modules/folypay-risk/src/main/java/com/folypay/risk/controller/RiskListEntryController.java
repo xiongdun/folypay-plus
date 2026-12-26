@@ -1,6 +1,7 @@
 package com.folypay.risk.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.encrypt.annotation.ApiEncrypt;
@@ -37,7 +38,7 @@ public class RiskListEntryController extends BaseController {
     private final IRiskListEntryService listEntryService;
 
     @Operation(summary = "分页查询名单版本")
-    @SaCheckPermission("risk:list:list")
+    @SaCheckPermission(value = {"risk:list:list", "risk:blacklist:query", "risk:blacklist:list"}, mode = SaMode.OR)
     @GetMapping("/list")
     public R<PageResult<RiskListEntryVo>> list(RiskListEntryBo bo, PageQuery pageQuery) {
         return R.ok(listEntryService.queryPageList(bo, pageQuery));
@@ -45,7 +46,7 @@ public class RiskListEntryController extends BaseController {
 
     @Operation(summary = "查询名单版本详情", description = "无 risk:list:sensitive 权限时对象值按通用字符串策略脱敏")
     @ApiEncrypt(response = true)
-    @SaCheckPermission("risk:list:query")
+    @SaCheckPermission(value = {"risk:list:query", "risk:blacklist:query"}, mode = SaMode.OR)
     @GetMapping("/{entryId}")
     public R<RiskListEntryVo> getInfo(@NotNull @PathVariable Long entryId) {
         return R.ok(listEntryService.queryById(entryId));
@@ -53,7 +54,7 @@ public class RiskListEntryController extends BaseController {
 
     @Operation(summary = "新增名单版本", description = "请求必须使用 encrypt-key 接口加密头")
     @ApiEncrypt
-    @SaCheckPermission("risk:list:add")
+    @SaCheckPermission(value = {"risk:list:add", "risk:blacklist:import"}, mode = SaMode.OR)
     @Log(title = "风险名单版本", businessType = BusinessType.INSERT)
     @RepeatSubmit
     @PostMapping
@@ -63,7 +64,7 @@ public class RiskListEntryController extends BaseController {
 
     @Operation(summary = "修改或追加名单版本", description = "请求必须使用 encrypt-key 接口加密头")
     @ApiEncrypt
-    @SaCheckPermission("risk:list:edit")
+    @SaCheckPermission(value = {"risk:list:edit", "risk:blacklist:import"}, mode = SaMode.OR)
     @Log(title = "风险名单版本", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping
@@ -72,7 +73,7 @@ public class RiskListEntryController extends BaseController {
     }
 
     @Operation(summary = "删除名单历史（服务层禁止删除）")
-    @SaCheckPermission("risk:list:remove")
+    @SaCheckPermission(value = {"risk:list:remove", "risk:blacklist:import"}, mode = SaMode.OR)
     @Log(title = "风险名单历史", businessType = BusinessType.DELETE)
     @DeleteMapping("/{entryIds}")
     public R<Void> remove(@PathVariable Long[] entryIds) {

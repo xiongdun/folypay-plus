@@ -96,7 +96,9 @@
       <div v-loading="detailLoading">
         <template v-if="detail">
           <el-alert v-if="detail.apply.processStatus === 'SUCCESS' && detail.apply.bizStatus === 'TO_VERIFY'" type="warning" :closable="false" title="扣款成功但未核销：期次仍未还，额度仍未恢复；可使用核销恢复。" />
-          <el-alert v-if="detail.apply.processStatus !== 'SUCCESS' && detail.apply.bizStatus !== 'VERIFIED'" type="info" :closable="false" title="扣款流程未成功，不能直接核销或标记成功；可经统一支付交易恢复/查单。" />
+          <el-alert v-if="postingFailureMessage" type="error" :closable="false" :title="postingFailureMessage" />
+          <el-alert v-if="canCancelApply" type="info" :closable="false" title="该申请尚未创建支付交易或仅有失败/过期交易，未发生有效扣款；如为重复或无效申请，可作废关闭，不影响还款计划与额度。" />
+          <el-alert v-else-if="detail.apply.processStatus !== 'SUCCESS' && detail.apply.bizStatus !== 'VERIFIED'" type="info" :closable="false" title="扣款流程未成功，不能直接核销或标记成功；可经统一支付交易恢复/查单。" />
           <el-descriptions :column="3" border class="section-gap">
             <el-descriptions-item label="申请号">{{ detail.apply.applyNo }}</el-descriptions-item>
             <el-descriptions-item label="还款金额">{{ creditAmount(detail.apply.repayAmount, detail.apply.currency) }}</el-descriptions-item>
@@ -111,7 +113,8 @@
           <div class="dialog-actions">
             <el-button v-hasPermi="['credit:repay:apply:deduct']" type="primary" :loading="acting" @click="deduct">发起/恢复扣款</el-button>
             <el-button v-hasPermi="['credit:repay:apply:verify']" type="warning" :loading="acting" :disabled="detail.apply.processStatus !== 'SUCCESS'" @click="verify">核销恢复</el-button>
-            <el-button v-hasPermi="['credit:payment:order:query']" @click="goPayments">支付运营查单</el-button>
+            <el-button v-if="canCancelApply" v-hasPermi="['credit:repay:apply:deduct']" type="danger" plain :loading="acting" @click="cancelApply">作废申请</el-button>
+            <el-button v-if="detail.paymentOrders.length" v-hasPermi="['credit:payment:order:query']" @click="goPayments">支付运营查单</el-button>
           </div>
           <h4 class="sub-title">关联还款计划</h4>
           <el-table :data="detail.schedules" border size="small">
@@ -119,7 +122,31 @@
           </el-table>
           <h4 class="sub-title">支付流水 / 核销明细</h4>
           <el-table :data="detail.paymentOrders" border size="small">
-            <el-table-column label="支付单号" prop="paymentNo" min-width="165" /><el-table-column label="请求号" prop="businessRequestNo" min-width="155" /><el-table-column label="金额" prop="amount" width="105" /><el-table-column label="渠道状态" width="125"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column><el-table-column label="本地核销" prop="localPostingStatus" width="125" />
+            <el-table-column label="支付单号" prop="paymentNo" min-width="165" /><el-table-column label="请求号" prop="businessRequestNo" min-width="155" /><el-table-column label="金额" prop="amount" width="105" /><el-table-column label="渠道状态" width="125"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column><el-table-column label="本地核销" prop="localPostingStatus" width="125" /><el-table-column label="入账错误" min-width="180"><template #default="{ row }">{{ row.postingError || '-' }}</template></el-table-column><el-table-column label="人工核对" width="170"><template #default="{ row }">{{ manualReviewStatusLabel(row.manualReviewStatus) }}</template></el-table-column><el-table-column label="人工核对原因" min-width="180"><template #default="{ row }">{{ row.manualReviewReason || '-' }}</template></el-table-column>
+            <el-table-column label="操作" width="190" fixed="right">
+              <template #default="{ row }">
+                <el-button
+                  v-if="canRecoverPayment(row as CreditPaymentOrderVO)"
+                  v-hasPermi="['credit:payment:order:recover']"
+                  link
+                  type="warning"
+                  :loading="acting"
+                  @click="recoverPayment(row as CreditPaymentOrderVO)"
+                >
+                  查单恢复
+                </el-button>
+                <el-button
+                  v-if="canRetryPaymentPosting(row as CreditPaymentOrderVO)"
+                  v-hasPermi="['credit:payment:order:retry-posting']"
+                  link
+                  type="primary"
+                  :loading="acting"
+                  @click="retryPaymentPosting(row as CreditPaymentOrderVO)"
+                >
+                  重试本地联动
+                </el-button>
+              </template>
+            </el-table-column>
           </el-table>
           <el-table :data="detail.records" border size="small" class="section-gap">
             <el-table-column label="核销流水ID" prop="recordId" width="110" /><el-table-column label="本金" prop="principalAmount" width="95" /><el-table-column label="利息" prop="interestAmount" width="95" /><el-table-column label="费用" prop="feeAmount" width="95" /><el-table-column label="税费" prop="taxAmount" width="95" /><el-table-column label="罚息" prop="overdueAmount" width="95" /><el-table-column label="核销时间" prop="repayTime" width="170" />
@@ -131,16 +158,18 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, toRefs } from 'vue';
+import { computed, onMounted, reactive, ref, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessageBox } from 'element-plus';
 import modal from '@/plugins/modal';
 import auth from '@/plugins/auth';
 import { useDict } from '@/utils/dict';
 import {
-  deductCreditRepay, getCreditRepay, listCreditOverdueSchedule, listCreditPendingPosting,
+  cancelCreditRepay, deductCreditRepay, getCreditRepay, listCreditOverdueSchedule, listCreditPendingPosting,
   listCreditRepayApply, listCreditRepayRecord, listCreditRepaySchedule, verifyCreditRepay
 } from '@/api/credit/repayment';
+import { recoverPaymentOrder, retryPaymentOrderPosting } from '@/api/credit/payment';
+import type { CreditPaymentOrderVO } from '@/api/credit/payment/types';
 import type {
   CreditRepayApplyQuery, CreditRepayDetailVO, CreditRepayRecordQuery, CreditRepayScheduleQuery
 } from '@/api/credit/repayment/types';
@@ -148,7 +177,7 @@ import type { RepayApplyVO } from '@/api/credit/common/types';
 import { creditAmount, creditStatusLabel } from '@/views/credit/shared/creditBusiness';
 import { useCreditList } from '@/views/credit/shared/useCreditList';
 import CreditStatusTag from '@/views/credit/shared/components/CreditStatusTag.vue';
-import { IdempotentRequestIds } from '@/views/credit/payment/paymentBusiness';
+import { IdempotentRequestIds, manualReviewStatusLabel } from '@/views/credit/payment/paymentBusiness';
 
 const router = useRouter();
 const { repay_channel, repay_schedule_status, credit_process_status } = toRefs<any>(
@@ -161,6 +190,15 @@ const detailLoading = ref(false);
 const detail = ref<CreditRepayDetailVO>();
 const requestIds = new IdempotentRequestIds();
 const can = (permission: string) => auth.hasPermiOr([permission]);
+const canCancelApply = computed(() => {
+  const apply = detail.value?.apply;
+  if (!apply || !['PENDING', 'FAIL'].includes(apply.processStatus || '') || apply.bizStatus !== 'TO_VERIFY') return false;
+  return (detail.value?.paymentOrders || []).every(order => ['FAILED', 'EXPIRED'].includes(order.status || ''));
+});
+const postingFailureMessage = computed(() => {
+  const failed = detail.value?.paymentOrders?.find(order => order.localPostingStatus === 'FAILED' && order.postingError);
+  return failed ? `本地入账/核销失败：${failed.postingError}。系统不允许强制核销；如原期次已由其他还款结清，请按支付运营对账人工核对处理。` : '';
+});
 
 const {
   queryParams: applyQuery, queryFormRef: applyFormRef, list: applyRows, total: applyTotal,
@@ -286,11 +324,92 @@ async function deduct() {
   }
 }
 
+async function cancelApply() {
+  if (!detail.value || acting.value) return;
+  try {
+    const result = await ElMessageBox.prompt('作废原因（必填）', '作废还款申请', {
+      inputValidator: value => (value && value.trim() ? true : '原因不能为空')
+    });
+    acting.value = true;
+    const id = String(detail.value.apply.repayApplyId);
+    const scope = `repay-cancel:${id}`;
+    await cancelCreditRepay(id, {
+      requestId: requestIds.get(scope, 'credit-repay'),
+      expectedVersion: detail.value.applyVersion || '',
+      reason: result.value.trim()
+    });
+    requestIds.clear(scope);
+    modal.msgSuccess('还款申请已作废，未修改还款计划与额度');
+    await reloadAfterAction();
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') modal.msgError('作废失败，请刷新后重试');
+  } finally {
+    acting.value = false;
+  }
+}
+
+function canRetryPaymentPosting(order: CreditPaymentOrderVO) {
+  return order.status === 'SUCCESS' && order.localPostingStatus !== 'POSTED';
+}
+
+function canRecoverPayment(order: CreditPaymentOrderVO) {
+  return order.status !== 'SUCCESS' && !['FAILED', 'EXPIRED'].includes(order.status || '');
+}
+
+async function retryPaymentPosting(order: CreditPaymentOrderVO) {
+  if (acting.value) return;
+  try {
+    await modal.confirm(`仅重试渠道最终成功交易 ${order.paymentNo || order.paymentOrderId} 的本地账务/核销联动？不会更改渠道结果或重复扣款。`);
+  } catch {
+    return;
+  }
+  acting.value = true;
+  try {
+    const response = await retryPaymentOrderPosting(order.paymentOrderId);
+    const updated = response.data;
+    if (updated?.status === 'SUCCESS' && updated?.localPostingStatus === 'POSTED') {
+      modal.msgSuccess('本地联动已重试并完成入账/核销');
+    } else {
+      modal.msgError(`本地联动仍未完成：${updated?.postingError || '请查看支付流水入账错误'}`);
+    }
+    await reloadAfterAction();
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') modal.msgError('本地联动重试失败，请查看入账错误摘要');
+  } finally {
+    acting.value = false;
+  }
+}
+
+async function recoverPayment(order: CreditPaymentOrderVO) {
+  if (acting.value) return;
+  try {
+    await modal.confirm(`按原支付交易 ${order.paymentNo || order.paymentOrderId} 查单恢复？不会重发资金请求，也不会直接修改为成功。`);
+  } catch {
+    return;
+  }
+  acting.value = true;
+  try {
+    const response = await recoverPaymentOrder(order.paymentOrderId);
+    const updated = response.data;
+    if (updated?.status === 'SUCCESS' && updated?.localPostingStatus === 'FAILED') {
+      modal.msgError(`查单确认渠道成功，但本地入账仍未完成：${updated.postingError || '请查看支付流水入账错误'}`);
+    } else {
+      modal.msgSuccess('已按原交易查单恢复，请以最新状态为准');
+    }
+    await reloadAfterAction();
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') modal.msgError('查单恢复失败，请稍后重试');
+  } finally {
+    acting.value = false;
+  }
+}
+
 function openCollection(loanContractId: string | number) {
   void router.push({ name: 'CreditCollectionDetail', params: { loanContractId: String(loanContractId) } });
 }
 function goPayments() {
-  void router.push('/credit/payment');
+  const businessNo = detail.value?.apply?.applyNo;
+  void router.push({ path: '/credit/payment', query: businessNo ? { businessNo } : {} });
 }
 function handleTabChange(name: string | number) {
   if (name === 'pending') void getPendingList();

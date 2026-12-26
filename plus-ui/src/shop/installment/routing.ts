@@ -62,21 +62,56 @@ export interface InstallmentEntryContext {
   downPaymentStatus?: string | null;
 }
 
-/** 流程订单首付完成或进入交付及终态后，在流程详情页继续查看和操作 */
-const PURCHASE_POST_CREDIT_STATUSES = new Set(['COMPLETED', 'DISBURSING', 'REPAYING', 'LOAN_REJECTED', 'CANCELLED', 'CREDIT_REJECTED']);
+/** 放款成功进入还款及结清后，客户直接进入借据与还款页 */
+const PURCHASE_REPAYMENT_STATUSES = new Set(['REPAYING', 'COMPLETED']);
+/** 首付完成但仍在放款或后续失败/取消阶段时，在流程详情页继续查看和操作 */
+const PURCHASE_FLOW_STATUSES = new Set(['DISBURSING', 'LOAN_REJECTED', 'CANCELLED', 'CREDIT_REJECTED']);
+
+export type InstallmentEntryDestination = 'credit' | 'process' | 'repayment' | 'journey';
+
+/**
+ * 根据订单真实阶段确定列表入口目标，列表提示与跳转共用同一分流结果，
+ * 避免展示提示和实际去向不一致。
+ */
+export function installmentEntryDestination(item: InstallmentEntryContext): InstallmentEntryDestination {
+  if (!item.processNo) return 'journey';
+  if (PURCHASE_REPAYMENT_STATUSES.has(item.orderStatus || '')) return 'repayment';
+  if (item.downPaymentStatus === 'SUCCESS' || PURCHASE_FLOW_STATUSES.has(item.orderStatus || '')) return 'process';
+  return 'credit';
+}
+
+export function installmentEntryHintKey(item: InstallmentEntryContext): string {
+  return `shop.installment.listHint.${installmentEntryDestination(item)}`;
+}
 
 /**
  * H5 分期入口分流:普通商城订单进入旧旅程;
- * 流程订单授信或首付未完成时进入版本化授信页,首付完成或后续状态进入销售流程详情页。
+ * 流程订单授信或首付未完成时进入版本化授信页,放款阶段进入销售流程详情页,
+ * 还款中或已完成进入借据与还款页。
  */
 export function installmentEntryTarget(item: InstallmentEntryContext): RouteLocationRaw {
-  if (!item.processNo) {
+  const destination = installmentEntryDestination(item);
+  if (destination === 'repayment' || destination === 'journey') {
     return { name: 'ShopInstallmentEntry', params: { orderNo: item.mallOrderNo } };
   }
-  if (item.downPaymentStatus === 'SUCCESS' || PURCHASE_POST_CREDIT_STATUSES.has(item.orderStatus || '')) {
+  if (destination === 'process') {
     return { name: 'ShopPurchaseProcess', params: { processNo: item.processNo } };
   }
   return { name: 'ShopPurchaseCredit', params: { processNo: item.processNo, orderNo: item.mallOrderNo } };
+}
+
+const PURCHASE_REPAYMENT_STEPS = new Set<InstallmentStep>(['REPAYMENT', 'COMPLETED']);
+
+/**
+ * 旧旅程收到版本化流程订单时的重定向目标:
+ * 放款前继续回到流程/授信页;已进入还款或结清时留在当前借据与还款页,防止自动回跳形成循环。
+ */
+export function purchaseFlowTargetOf(journey?: InstallmentJourney): RouteLocationRaw | null {
+  if (!journey?.processNo || PURCHASE_REPAYMENT_STEPS.has(journey.currentStep)) return null;
+  if (installmentEntryDestination(journey) === 'repayment') {
+    return { name: 'ShopPurchaseProcess', params: { processNo: journey.processNo } };
+  }
+  return installmentEntryTarget(journey);
 }
 
 export function safeShopRedirect(candidate: unknown, fallback = '/shop'): string {

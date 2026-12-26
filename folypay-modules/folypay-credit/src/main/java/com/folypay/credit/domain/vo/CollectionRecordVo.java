@@ -4,6 +4,7 @@ import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
 import com.folypay.credit.domain.CollectionRecord;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.io.Serial;
 import java.io.Serializable;
@@ -95,6 +96,18 @@ public class CollectionRecordVo implements Serializable {
     private Long riskAlertId;
 
     private String riskActionRequestId;
+
+    private Long caseId;
+
+    private String structuredResult;
+
+    private String structuredPayload;
+
+    private BigDecimal promiseAmount;
+
+    private String contactChannel;
+
+    private String receiptNo;
 
     /**
      * 真实来源：MANUAL_REGISTERED=人工登记；RISK_ACTION=风险处置触发；不伪造供应商回执。

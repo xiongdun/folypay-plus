@@ -75,6 +75,96 @@ class StrategyRegressionServiceTest {
         assertEquals(original.normalizedContent(), restored.normalizedContent());
     }
 
+    @Test
+    @DisplayName("真实回归比较结论、评分、建议值、原因码与命中规则并输出明细")
+    void shouldCompareRealExecutionOutputsAndBlockAboveThreshold() {
+        CompiledStrategy baseline = policyStrategy("V1", "PASS", "PASS_RULE", "700", "5000", "0.18", 6);
+        CompiledStrategy candidate = policyStrategy("V2", "REJECT", "REJECT_RULE", "700", "5000", "0.18", 6);
+        Map<String, Object> variables = Map.of("baseScore", new BigDecimal("700"));
+        StrategyRegressionSample sample = StrategyRegressionSample.fromSnapshot("S1", variables,
+            regressionService.execute(baseline, variables));
+
+        StrategyRegressionReport rejected = regressionService.regress(candidate, List.of(sample), BigDecimal.ZERO);
+        StrategyRegressionDifference diff = rejected.differences().getFirst();
+
+        assertAll(
+            () -> assertFalse(rejected.passed()),
+            () -> assertEquals("OUTCOME", diff.diffFields().getFirst()),
+            () -> assertEquals("PASS", diff.expectedOutcome()),
+            () -> assertEquals("REJECT", diff.actualOutcome()),
+            () -> assertEquals(List.of("PASS_RULE"), diff.expectedHitRules()),
+            () -> assertEquals(List.of("REJECT_RULE"), diff.actualHitRules()),
+            () -> assertEquals(List.of("PASS_RULE"), diff.expectedReasonCodes()),
+            () -> assertEquals(List.of("REJECT_RULE"), diff.actualReasonCodes()),
+            () -> assertTrue(diff.diffFields().contains("HIT_RULES"))
+        );
+    }
+
+    @Test
+    @DisplayName("仅评分漂移在批准差异率内允许继续发布并保留差异统计")
+    void shouldAllowScoreDriftWithinApprovedTolerance() {
+        CompiledStrategy baseline = policyStrategy("V1", "PASS", "PASS_RULE", "700", "5000", "0.18", 6);
+        CompiledStrategy candidate = policyStrategy("V2", "PASS", "PASS_RULE", "690", "5000", "0.18", 6);
+        Map<String, Object> variables = Map.of("baseScore", new BigDecimal("700"));
+        StrategyRegressionSample sample = StrategyRegressionSample.fromSnapshot("S1", variables,
+            regressionService.execute(baseline, variables));
+
+        StrategyRegressionReport rejected = regressionService.regress(candidate, List.of(sample), BigDecimal.ZERO);
+        StrategyRegressionReport tolerated = regressionService.regress(candidate, List.of(sample), BigDecimal.ONE);
+
+        assertAll(
+            () -> assertFalse(rejected.passed()),
+            () -> assertTrue(rejected.differences().getFirst().diffFields().contains("RISK_SCORE")),
+            () -> assertEquals("PASS", rejected.differences().getFirst().expectedOutcome()),
+            () -> assertEquals("PASS", rejected.differences().getFirst().actualOutcome()),
+            () -> assertEquals(0, new BigDecimal("690").compareTo(
+                rejected.differences().getFirst().actualRiskScore())),
+            () -> assertTrue(tolerated.passed()),
+            () -> assertEquals(1, tolerated.differenceCount()),
+            () -> assertTrue(tolerated.differences().getFirst().diffFields().contains("RISK_SCORE"))
+        );
+    }
+
+    @Test
+    @DisplayName("新旧版本同时真实执行并比较输出差异")
+    void shouldExecuteBaselineAndCandidateTogether() {
+        CompiledStrategy baseline = policyStrategy("V1", "PASS", "PASS_RULE", "700", "5000", "0.18", 6);
+        CompiledStrategy candidate = policyStrategy("V2", "PASS", "PASS_RULE", "700", "4000", "0.20", 6);
+        Map<String, Object> variables = Map.of("baseScore", new BigDecimal("700"));
+        StrategyRegressionSample legacy = new StrategyRegressionSample("S1", variables, List.of("POLICY"));
+
+        StrategyRegressionReport report = regressionService.regress(candidate, baseline, List.of(legacy),
+            BigDecimal.ZERO);
+
+        assertAll(
+            () -> assertFalse(report.passed()),
+            () -> assertEquals(1, report.differenceCount()),
+            () -> assertTrue(report.differences().getFirst().diffFields().contains("SUGGEST_AMOUNT")),
+            () -> assertTrue(report.differences().getFirst().diffFields().contains("SUGGEST_RATE")),
+            () -> assertEquals(0, new BigDecimal("5000").compareTo(
+                report.differences().getFirst().expectedSuggestAmount())),
+            () -> assertEquals(0, new BigDecimal("4000").compareTo(
+                report.differences().getFirst().actualSuggestAmount()))
+        );
+    }
+
+    private CompiledStrategy policyStrategy(String version, String action, String reasonCode, String riskScore,
+                                            String suggestAmount, String suggestRate, int suggestTerm) {
+        Map<String, Object> condition = Map.of("kind", "COMPARISON", "variableCode", "baseScore",
+            "valueType", "DECIMAL", "operator", "GE", "operands", List.of(new BigDecimal("600")));
+        Map<String, Object> rule = new java.util.LinkedHashMap<>();
+        rule.put("ruleCode", reasonCode);
+        rule.put("condition", condition);
+        rule.put("action", action);
+        rule.put("reasonCode", reasonCode);
+        rule.put("riskScore", new BigDecimal(riskScore));
+        rule.put("suggestAmount", new BigDecimal(suggestAmount));
+        rule.put("suggestRate", new BigDecimal(suggestRate));
+        rule.put("suggestTerm", suggestTerm);
+        return compiler.compile(new StrategyDefinition("risk", version, "POLICY",
+            List.of(new StrategyNode("POLICY", "RULE_SET", Map.of("rules", List.of(rule)))), List.of()));
+    }
+
     private StrategyRegressionSample sample(String id, String amount, CompiledStrategy baseline) {
         Map<String, Object> variables = Map.of("amount", new BigDecimal(amount));
         return new StrategyRegressionSample(id, variables, executor.execute(baseline, variables));

@@ -82,10 +82,19 @@
                 <div class="cell-note">{{ paymentOrderViewLabel(paymentOrderViewState(scope.row)) }}</div>
               </template>
             </el-table-column>
+            <el-table-column label="人工核对" width="210">
+              <template #default="scope">
+                <span>{{ manualReviewStatusLabel(scope.row.manualReviewStatus) }}</span>
+                <div v-if="scope.row.manualReviewedBy || scope.row.manualReviewedTime" class="cell-note">
+                  {{ scope.row.manualReviewedBy || '-' }} · {{ formatDateTime(scope.row.manualReviewedTime) || '-' }}
+                </div>
+                <div v-if="scope.row.manualReviewReason" class="cell-note">{{ scope.row.manualReviewReason }}</div>
+              </template>
+            </el-table-column>
             <el-table-column label="受理时间" width="170">
               <template #default="scope">{{ formatDateTime(scope.row.acceptedTime) || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="330" fixed="right">
+            <el-table-column label="操作" width="460" fixed="right">
               <template #default="scope">
                 <el-button v-hasPermi="['credit:payment:order:query']" link type="primary" @click="openOrderDetail(scope.row as CreditPaymentOrderVO)">
                   详情
@@ -98,6 +107,16 @@
                 </el-button>
                 <el-button v-hasPermi="['credit:payment:order:retry-posting']" link type="primary" @click="handleRetryPosting(scope.row as CreditPaymentOrderVO)">
                   重试本地联动
+                </el-button>
+                <el-button
+                  v-if="canManualReviewPayment(scope.row as CreditPaymentOrderVO)"
+                  v-hasPermi="['credit:payment:recon:review']"
+                  link
+                  type="warning"
+                  :loading="manualReviewActing"
+                  @click="handleManualReview(scope.row as CreditPaymentOrderVO)"
+                >
+                  人工核对解除阻塞
                 </el-button>
               </template>
             </el-table-column>
@@ -147,8 +166,14 @@
             <el-table-column label="本地入账/核销" width="145">
               <template #default="scope">{{ postingStatusLabel(scope.row.localPostingStatus) }}</template>
             </el-table-column>
+            <el-table-column label="人工核对" width="160">
+              <template #default="scope">
+                <span>{{ manualReviewStatusLabel(scope.row.manualReviewStatus) }}</span>
+                <div v-if="scope.row.manualReviewReason" class="cell-note">{{ scope.row.manualReviewReason }}</div>
+              </template>
+            </el-table-column>
             <el-table-column label="恢复次数" prop="recoveryCount" width="95" />
-            <el-table-column label="操作" width="220" fixed="right">
+            <el-table-column label="操作" width="340" fixed="right">
               <template #default="scope">
                 <el-button v-hasPermi="['credit:payment:order:query']" link type="primary" @click="openOrderDetail(scope.row as CreditPaymentOrderVO)">
                   详情
@@ -163,6 +188,16 @@
                   @click="handleRetryPosting(scope.row as CreditPaymentOrderVO)"
                 >
                   重试联动
+                </el-button>
+                <el-button
+                  v-if="canManualReviewPayment(scope.row as CreditPaymentOrderVO)"
+                  v-hasPermi="['credit:payment:recon:review']"
+                  link
+                  type="warning"
+                  :loading="manualReviewActing"
+                  @click="handleManualReview(scope.row as CreditPaymentOrderVO)"
+                >
+                  人工核对解除阻塞
                 </el-button>
               </template>
             </el-table-column>
@@ -324,11 +359,26 @@
               {{ detailOrder.failureCode || '-' }} {{ detailOrder.failureMessage || '' }}
             </el-descriptions-item>
             <el-descriptions-item label="入账错误">{{ detailOrder.postingError || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="人工核对状态">{{ manualReviewStatusLabel(detailOrder.manualReviewStatus) }}</el-descriptions-item>
+            <el-descriptions-item label="人工核对人 / 时间">
+              {{ detailOrder.manualReviewedBy || '-' }} / {{ formatDateTime(detailOrder.manualReviewedTime) || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="人工核对原因" :span="2">{{ detailOrder.manualReviewReason || '-' }}</el-descriptions-item>
             <el-descriptions-item label="受理时间">{{ formatDateTime(detailOrder.acceptedTime) || '-' }}</el-descriptions-item>
             <el-descriptions-item label="最终时间">{{ formatDateTime(detailOrder.finalTime) || '-' }}</el-descriptions-item>
             <el-descriptions-item label="入账时间">{{ formatDateTime(detailOrder.postedTime) || '-' }}</el-descriptions-item>
             <el-descriptions-item label="恢复次数">{{ detailOrder.recoveryCount ?? '-' }}</el-descriptions-item>
           </el-descriptions>
+          <div v-if="canManualReviewPayment(detailOrder)" class="diff-actions">
+            <el-button
+              v-hasPermi="['credit:payment:recon:review']"
+              type="warning"
+              :loading="manualReviewActing"
+              @click="handleManualReview(detailOrder)"
+            >
+              人工核对解除阻塞
+            </el-button>
+          </div>
           <h4 class="detail-heading">渠道尝试记录</h4>
           <el-table :data="detailAttempts" border size="small">
             <el-table-column label="序号" prop="attemptNo" width="65" />
@@ -501,7 +551,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { useRoute } from 'vue-router';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import modal from '@/plugins/modal';
 import auth from '@/plugins/auth';
 import { useUserStore } from '@/store/modules/user';
@@ -516,6 +567,7 @@ import {
   listPaymentReconBatchDiffs,
   listPaymentReconBatches,
   listPaymentReconDiffs,
+  manualReviewPaymentOrder,
   recoverPaymentOrder,
   refreshPaymentOrderInstruction,
   requestPaymentDiffRecovery,
@@ -537,12 +589,14 @@ import type {
   PaymentReconRunCommand
 } from '@/api/credit/payment/types';
 import {
+  canManualReviewPayment,
   canRequestPaymentRecovery,
   canResolvePaymentDiff,
   canReviewPaymentRecovery,
   formatDuration,
   IdempotentRequestIds,
   isPaymentDiffMismatchBlocked,
+  manualReviewStatusLabel,
   matchesPaymentOrderView,
   PAYMENT_STATUS_OPTIONS,
   PAYMENT_TYPE_OPTIONS,
@@ -562,13 +616,21 @@ import { formatDateTime, formatPrice } from '@/shop/utils/format';
 const CHANNEL_OPTIONS = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
 const BATCH_STATUS_OPTIONS = ['RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED'];
 const userStore = useUserStore();
+const route = useRoute();
 const requestIds = new IdempotentRequestIds();
 
 const activeTab = ref<'orders' | 'manual' | 'recon'>('orders');
 const monitoring = ref<CreditPaymentMonitoring>();
 const monitoringLoading = ref(false);
 
-const orderQuery = reactive<CreditPaymentOrderQuery>({ pageNum: 1, pageSize: 10, paymentType: undefined, status: undefined, businessNo: '' });
+const routeBusinessNo = typeof route.query.businessNo === 'string' ? route.query.businessNo.trim() : '';
+const orderQuery = reactive<CreditPaymentOrderQuery>({
+  pageNum: 1,
+  pageSize: 10,
+  paymentType: undefined,
+  status: undefined,
+  businessNo: routeBusinessNo
+});
 const orders = ref<CreditPaymentOrderVO[]>([]);
 const orderTotal = ref(0);
 const ordersLoading = ref(false);
@@ -583,6 +645,7 @@ const detailLoading = ref(false);
 const detailOrder = ref<CreditPaymentOrderVO>();
 const detailAttempts = ref<CreditPaymentAttemptVO[]>([]);
 const detailEvents = ref<CreditPaymentEventVO[]>([]);
+const manualReviewActing = ref(false);
 
 const reconRunning = ref(false);
 const reconForm = reactive<PaymentReconRunCommand>({
@@ -741,8 +804,13 @@ async function handleRecoverOrder(row: CreditPaymentOrderVO) {
   }
   try {
     const response = await recoverPaymentOrder(row.paymentOrderId);
-    replaceOrderRow(response.data);
-    modal.msgSuccess('已按原交易提交查单恢复');
+    const updated = response.data;
+    replaceOrderRow(updated);
+    if (updated?.status === 'SUCCESS' && updated?.localPostingStatus === 'FAILED') {
+      ElMessage.error(`查单确认渠道已成功，但本地入账仍未完成：${updated.postingError || '请查看支付订单详情'}`);
+    } else {
+      modal.msgSuccess('已按原交易提交查单恢复');
+    }
     await Promise.all([loadMonitoring(), loadOrders(), activeTab.value === 'manual' ? loadManualQueue() : Promise.resolve()]);
   } catch {
     ElMessage.error('查单恢复失败');
@@ -765,6 +833,68 @@ async function handleRefreshInstruction(row: CreditPaymentOrderVO) {
   }
 }
 
+async function reloadOrderDetailIfOpen(paymentOrderId: CreditPaymentOrderVO['paymentOrderId']) {
+  if (!detailVisible.value || !detailOrder.value
+    || String(detailOrder.value.paymentOrderId) !== String(paymentOrderId)) return;
+  const [order, attempts, events] = await Promise.all([
+    getPaymentOrder(paymentOrderId),
+    listPaymentOrderAttempts(paymentOrderId),
+    listPaymentOrderEvents(paymentOrderId)
+  ]);
+  detailOrder.value = order.data || detailOrder.value;
+  detailAttempts.value = attempts.data || [];
+  detailEvents.value = events.data || [];
+  replaceOrderRow(order.data);
+}
+
+async function handleManualReview(row?: CreditPaymentOrderVO) {
+  if (!row || !canManualReviewPayment(row) || manualReviewActing.value) return;
+  let reason = '';
+  try {
+    const result = await ElMessageBox.prompt(
+      '请填写人工核对原因（必填，最多500字符）。该操作仅解除 H5 提前还款阻塞，不修改渠道状态、本地入账/核销结果或任何账务数据。',
+      `人工核对解除阻塞 - ${row.paymentNo || row.paymentOrderId}`,
+      {
+        inputType: 'textarea',
+        inputPlaceholder: '例如：已核对原期次由另一笔还款结清，重复支付待退款处置',
+        inputValidator: value => {
+          const text = (value || '').trim();
+          if (!text) return '人工核对原因不能为空';
+          if (text.length > 500) return '人工核对原因不能超过500字符';
+          return true;
+        },
+        confirmButtonText: '确认人工核对',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    );
+    reason = result.value.trim();
+  } catch {
+    return;
+  }
+  manualReviewActing.value = true;
+  const scope = `manual-review:${row.paymentOrderId}`;
+  try {
+    await manualReviewPaymentOrder(row.paymentOrderId, {
+      requestId: requestIds.get(scope, 'pay-manual-review'),
+      expectedVersion: row.version === undefined || row.version === null ? '' : String(row.version),
+      reason
+    });
+    requestIds.clear(scope);
+    modal.msgSuccess('已记录人工核对结论，原入账失败状态保持不变');
+    await Promise.all([
+      loadMonitoring(),
+      loadOrders(),
+      activeTab.value === 'manual' ? loadManualQueue() : Promise.resolve(),
+      reloadOrderDetailIfOpen(row.paymentOrderId)
+    ]);
+  } catch {
+    ElMessage.error('人工核对失败；可使用同一请求号重试或刷新');
+  } finally {
+    manualReviewActing.value = false;
+  }
+}
+
 async function handleRetryPosting(row: CreditPaymentOrderVO) {
   try {
     await modal.confirm(`仅重试渠道最终成功交易 ${row.paymentNo || row.paymentOrderId} 的本地账务/核销联动？此操作不会更改渠道结果。`);
@@ -773,8 +903,13 @@ async function handleRetryPosting(row: CreditPaymentOrderVO) {
   }
   try {
     const response = await retryPaymentOrderPosting(row.paymentOrderId);
-    replaceOrderRow(response.data);
-    modal.msgSuccess('已提交本地联动重试');
+    const updated = response.data;
+    replaceOrderRow(updated);
+    if (updated?.status === 'SUCCESS' && updated?.localPostingStatus === 'POSTED') {
+      modal.msgSuccess('本地联动已重试并完成入账/核销');
+    } else {
+      ElMessage.error(`本地联动仍未完成：${updated?.postingError || '请查看支付订单详情'}`);
+    }
     await Promise.all([loadMonitoring(), loadOrders(), activeTab.value === 'manual' ? loadManualQueue() : Promise.resolve()]);
   } catch {
     ElMessage.error('重试本地联动失败');

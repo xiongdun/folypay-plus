@@ -488,9 +488,10 @@ public class PaymentApplicationServiceImpl implements IPaymentApplicationService
         } catch (RuntimeException exception) {
             String code = exception instanceof com.folypay.credit.core.payment.PaymentPostingException posting
                 ? posting.getErrorCode() : PaymentPrivacy.errorCode(exception);
-            postingService.markPostingFailed(paymentOrderId, code, PaymentPrivacy.errorMessage(exception));
-            log.warn("支付本地联动未完成 paymentOrderId={} code={}",
-                paymentOrderId, code);
+            String message = PaymentPrivacy.errorMessage(exception);
+            postingService.markPostingFailed(paymentOrderId, code, message);
+            log.warn("支付本地联动未完成 paymentOrderId={} code={} error={}",
+                paymentOrderId, code, message);
         }
     }
 

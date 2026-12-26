@@ -162,3 +162,138 @@ export interface RiskModelRetireForm {
     operatorId: RiskId;
     reason: string;
 }
+
+
+export interface RiskModelRejectForm {
+    approverId: RiskId;
+    opinion: string;
+}
+
+export interface RiskModelMonitorWindow {
+    modelVersionId: RiskId;
+    baselineScores: number[];
+    currentObservations: Array<{
+        score?: number;
+        predictedBadProbability?: number;
+        labelStatus?: string;
+        labelValue?: string;
+        inputMissing?: boolean;
+    }>;
+    maxPsi?: number;
+    maxMissingRate?: number;
+    minAuc?: number;
+    minKs?: number;
+    maxCalibrationError?: number;
+}
+
+export interface RiskModelMonitoringReportVO {
+    modelVersionId: RiskId;
+    scorePsi?: number;
+    inputMissingRate?: number;
+    matureSampleCount: number;
+    matureBadRate?: number;
+    matureAuc?: number;
+    matureKs?: number;
+    calibrationError?: number;
+    alerts: string[];
+    evaluationTaskRequired: boolean;
+}
+
+export interface RiskModelMonitoringAutoWindow {
+    modelVersionId: RiskId;
+    windowType?: string;
+    windowStart?: string;
+    windowEnd?: string;
+    baselineStart?: string;
+    baselineEnd?: string;
+    baselineScores?: number[];
+    maxPsi?: number;
+    maxMissingRate?: number;
+    minAuc?: number;
+    minKs?: number;
+    maxCalibrationError?: number;
+}
+
+export interface RiskModelMonitorSnapshotVO {
+    snapshotId: RiskId;
+    modelId?: RiskId;
+    modelVersionId: RiskId;
+    modelCode?: string;
+    modelVersion?: string;
+    windowType?: string;
+    windowStartTime?: string;
+    windowEndTime?: string;
+    sampleCount?: number;
+    matureSampleCount?: number;
+    psi?: number;
+    ks?: number;
+    auc?: number;
+    calibration?: number;
+    alertLevel?: string;
+    metricsJson?: string;
+    reportUri?: string;
+    remark?: string;
+}
+
+export interface ModelChallengerArmMetrics {
+    sampleCount?: number;
+    matureSampleCount?: number;
+    badRate?: number;
+    ks?: number;
+    auc?: number;
+    psi?: number;
+    calibrationError?: number;
+    [key: string]: unknown;
+}
+
+export interface ModelChallengerEvaluationVO {
+    experimentId: RiskId;
+    passed: boolean;
+    reasons: string[];
+    champion?: ModelChallengerArmMetrics;
+    challenger?: ModelChallengerArmMetrics;
+    metrics: Record<string, number>;
+}
+
+export interface RiskModelChallengerForm {
+    experimentId?: RiskId;
+    experimentCode: string;
+    experimentName: string;
+    sceneCode: string;
+    championId: RiskId;
+    championVersionId: RiskId;
+    challengerId: RiskId;
+    challengerVersionId: RiskId;
+    productId?: RiskId;
+    channel?: string;
+    customerGroup?: string;
+    trafficRate?: number;
+    startTime: string;
+    endTime?: string;
+    observationDays: number;
+    metricDefinitionJson: string;
+    guardrailJson?: string;
+    remark?: string;
+}
+
+export interface ModelExplanationVO {
+    decisionId: RiskId;
+    modelCode?: string;
+    modelVersion?: string;
+    score?: number;
+    reasonCodes?: string[];
+    topVariables?: Array<Record<string, unknown>>;
+    contributions?: Array<Record<string, unknown>>;
+    sensitiveMasked?: boolean;
+    [key: string]: unknown;
+}
+
+export interface ModelFairnessEvidenceVO {
+    fairnessId?: RiskId;
+    modelVersionId: RiskId;
+    groupAttribute?: string;
+    conclusion?: string;
+    passed?: boolean;
+    metricsJson?: string;
+    [key: string]: unknown;
+}

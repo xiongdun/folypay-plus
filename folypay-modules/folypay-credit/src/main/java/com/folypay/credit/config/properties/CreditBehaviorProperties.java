@@ -4,7 +4,9 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -44,6 +46,31 @@ public class CreditBehaviorProperties {
     private String fileEncryptKey;
 
     /**
+     * 结构化行为事件采集总开关, 默认关闭
+     */
+    private boolean eventEnabled;
+
+    /**
+     * 允许接收的行为事件类型, 启用事件采集时必须显式配置
+     */
+    private List<String> eventAllowedTypes = new ArrayList<>();
+
+    /**
+     * 单批事件最大数量
+     */
+    private int eventBatchSize = 200;
+
+    /**
+     * 行为事件保留天数
+     */
+    private int eventRetentionDays = 180;
+
+    /**
+     * 行为数据加密文件保留天数
+     */
+    private int fileRetentionDays = 180;
+
+    /**
      * 哈希索引密钥(HMAC-SHA256), 未配置时拒绝上传
      */
     private String hashKey;
@@ -81,6 +108,17 @@ public class CreditBehaviorProperties {
      */
     public String requiredMethodFor(String consentType) {
         return consentMethods.getOrDefault(consentType, DEFAULT_REQUIRED_METHOD);
+    }
+
+    /**
+     * 某行为事件类型是否允许接收
+     *
+     * @param eventType 事件类型编码
+     * @return 总开关开启且类型在允许清单内返回true
+     */
+    public boolean isEventAllowed(String eventType) {
+        return eventEnabled && eventType != null && eventAllowedTypes != null
+            && eventAllowedTypes.contains(eventType);
     }
 
 }

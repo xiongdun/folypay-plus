@@ -79,7 +79,7 @@
             <el-table-column label="支付单号" prop="paymentNo" min-width="170" /><el-table-column label="请求号" prop="businessRequestNo" min-width="160" />
             <el-table-column label="金额" min-width="130"><template #default="{ row }">{{ creditAmount(row.amount, row.currency) }}</template></el-table-column>
             <el-table-column label="渠道/状态" min-width="160"><template #default="{ row }">{{ row.channel || '-' }} / {{ creditStatusLabel(row.status) }}</template></el-table-column>
-            <el-table-column label="本地联动" prop="localPostingStatus" width="120" /><el-table-column label="失败信息" min-width="170"><template #default="{ row }">{{ row.failureCode || '' }} {{ row.failureMessage || '' }}</template></el-table-column>
+            <el-table-column label="本地联动" prop="localPostingStatus" width="120" /><el-table-column label="入账错误" min-width="180"><template #default="{ row }">{{ row.postingError || '-' }}</template></el-table-column><el-table-column label="失败信息" min-width="170"><template #default="{ row }">{{ row.failureCode || '' }} {{ row.failureMessage || '' }}</template></el-table-column>
             <el-table-column label="受理时间" prop="acceptedTime" width="170" />
           </el-table>
           <el-alert type="info" :closable="false" title="结果未知仅允许按原支付交易查单恢复，不提供普通强制成功按钮；重复恢复不会重复生成借据或占额。" />

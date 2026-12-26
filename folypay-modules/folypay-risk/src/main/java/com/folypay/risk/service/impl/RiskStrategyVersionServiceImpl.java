@@ -13,13 +13,16 @@ import com.folypay.common.json.utils.JsonUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.core.strategy.CompiledStrategy;
+import com.folypay.risk.core.strategy.ResolvedSubStrategy;
 import com.folypay.risk.core.strategy.StrategyCompiler;
+import com.folypay.risk.core.strategy.StrategyDegradePolicy;
 import com.folypay.risk.core.strategy.StrategyDefinition;
 import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
 import com.folypay.risk.core.strategy.StrategyDependencyValidator;
 import com.folypay.risk.core.strategy.StrategyRegressionReport;
 import com.folypay.risk.core.strategy.StrategyRegressionSample;
 import com.folypay.risk.core.strategy.StrategyRegressionService;
+import com.folypay.risk.core.strategy.StrategyNode;
 import com.folypay.risk.core.strategy.StrategyValidationException;
 import com.folypay.risk.domain.RiskStrategy;
 import com.folypay.risk.domain.RiskStrategyVersion;
@@ -29,7 +32,9 @@ import com.folypay.risk.mapper.RiskStrategyMapper;
 import com.folypay.risk.mapper.RiskStrategyVersionMapper;
 import com.folypay.risk.service.IRiskStrategyNodeService;
 import com.folypay.risk.service.IRiskStrategyVersionService;
+import com.folypay.risk.service.VariableQualityPublishGate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +43,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -63,6 +69,9 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
     private final StrategyDependencyValidator dependencyValidator;
     private final StrategyRegressionService regressionService;
     private final ConcurrentMap<Long, CompiledStrategy> compiledCache = new ConcurrentHashMap<>();
+
+    @Autowired(required = false)
+    private VariableQualityPublishGate variableQualityPublishGate;
 
     @Override
     public RiskStrategyVersionVo queryById(Long strategyVersionId) {
@@ -190,6 +199,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         existing.setVariableSetId(bo.getVariableSetId());
         existing.setVariableSetVersion(bo.getVariableSetVersion());
         existing.setChangeSummary(bo.getChangeSummary());
+        existing.setDegradePolicyJson(bo.getDegradePolicyJson());
         existing.setRemark(bo.getRemark());
         resetGates(existing);
         existing.setVersionStatus("DRAFT");
@@ -227,6 +237,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         if (!EDITABLE_STATUSES.contains(version.getVersionStatus())) {
             throw new ServiceException("冻结版本不可重新生成节点快照或制品");
         }
+        validateDegradePolicy(version.getDegradePolicyJson());
         version.setVersionStatus("VALIDATING");
         CompiledStrategy compiled = compile(version);
         version.setArtifactHash(compiled.artifactHash());
@@ -278,6 +289,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
             throw new ServiceException("版本已审批或已发布，不能重复审批");
         }
         assertGatesAndArtifact(version);
+        assertVariableQuality(version);
         version.setVersionStatus("APPROVED");
         if (strategyVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("策略版本审批失败");
@@ -295,9 +307,17 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
             throw new ServiceException("策略版本未经审批，不能发布: " + strategyVersionId);
         }
         assertGatesAndArtifact(version);
+        assertVariableQuality(version);
+    }
+
+    private void assertVariableQuality(RiskStrategyVersion version) {
+        if (variableQualityPublishGate != null) {
+            variableQualityPublishGate.assertPublishable(version.getVariableSetId(), version.getVariableSetVersion());
+        }
     }
 
     private void assertGatesAndArtifact(RiskStrategyVersion version) {
+        validateDegradePolicy(version.getDegradePolicyJson());
         if (!"PASSED".equals(version.getStaticCheckStatus())
             || !"PASSED".equals(version.getDependencyCheckStatus())
             || !"PASSED".equals(version.getRegressionStatus())) {
@@ -308,6 +328,14 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
             throw new ServiceException("策略制品哈希与审批门禁不一致，禁止发布");
         }
         dependencyValidator.validate(compiled, version.getVariableSetId(), version.getVariableSetVersion());
+    }
+
+    private void validateDegradePolicy(String policyJson) {
+        try {
+            StrategyDegradePolicy.artifactPath(policyJson);
+        } catch (StrategyValidationException exception) {
+            throw new ServiceException("策略级降级配置非法: " + exception.getMessage(), exception);
+        }
     }
 
     private CompiledStrategy compile(RiskStrategyVersion version) {
@@ -321,9 +349,52 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
                 || !version.getVersionNo().equals(definition.version())) {
                 throw new StrategyValidationException("策略定义中的编码或版本号与主档不一致");
             }
-            return strategyCompiler.compile(definition);
+            return strategyCompiler.compile(definition, this::resolveSubStrategy,
+                StrategyCompiler.DEFAULT_MAX_SUB_STRATEGY_DEPTH);
         } catch (StrategyValidationException exception) {
             throw new ServiceException(exception.getMessage(), exception);
+        }
+    }
+
+    private ResolvedSubStrategy resolveSubStrategy(StrategyNode node) {
+        Map<String, Object> configuration = node.configuration();
+        if (configuration.get("definition") != null || configuration.get("subStrategy") != null) {
+            return null;
+        }
+        Object configuredVersionId = configuration.get("strategyVersionId") != null
+            ? configuration.get("strategyVersionId") : configuration.get("subStrategyVersionId");
+        if (configuredVersionId == null || StringUtils.isBlank(configuredVersionId.toString())) {
+            throw new StrategyValidationException("子策略节点必须固定引用已发布版本ID: " + node.nodeId());
+        }
+        Long subVersionId;
+        try {
+            subVersionId = Long.valueOf(configuredVersionId.toString());
+        } catch (NumberFormatException exception) {
+            throw new StrategyValidationException("子策略固定版本ID非法: " + configuredVersionId, exception);
+        }
+        RiskStrategyVersion subVersion = strategyVersionMapper.selectById(subVersionId);
+        if (subVersion == null) {
+            throw new StrategyValidationException("子策略固定版本不存在: " + subVersionId);
+        }
+        if (!"PUBLISHED".equals(subVersion.getVersionStatus())) {
+            throw new StrategyValidationException("子策略引用的版本未发布: " + subVersionId);
+        }
+        RiskStrategy subStrategy = strategyMapper.selectById(subVersion.getStrategyId());
+        if (subStrategy == null) {
+            throw new StrategyValidationException("子策略主档不存在: " + subVersion.getStrategyId());
+        }
+        try {
+            StrategyDefinition subDefinition = definitionCodec.parse(subVersion.getDefinitionJson());
+            if (!subStrategy.getStrategyCode().equals(subDefinition.strategyId())
+                || !subVersion.getVersionNo().equals(subDefinition.version())) {
+                throw new StrategyValidationException("子策略定义编码或版本与主档不一致: " + subVersionId);
+            }
+            String referenceKey = subStrategy.getStrategyCode() + ":" + subVersion.getVersionNo();
+            return new ResolvedSubStrategy(referenceKey, subDefinition);
+        } catch (StrategyValidationException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new StrategyValidationException("子策略定义解析失败: " + subVersionId, exception);
         }
     }
 

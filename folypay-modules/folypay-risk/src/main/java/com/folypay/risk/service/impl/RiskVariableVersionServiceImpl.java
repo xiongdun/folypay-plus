@@ -9,7 +9,10 @@ import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.variable.DerivedExpressionParser;
 import com.folypay.risk.core.variable.VariableDependencyValidator;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import com.folypay.risk.domain.RiskVariable;
 import com.folypay.risk.domain.RiskVariableVersion;
 import com.folypay.risk.domain.bo.RiskVariableVersionBo;
@@ -44,6 +47,7 @@ public class RiskVariableVersionServiceImpl extends ServiceImpl<RiskVariableVers
         "CONTEXT", "DERIVED", "EXTERNAL", "REDIS", "OFFLINE", "MODEL");
     private static final Set<String> WINDOW_TYPES = Set.of("NONE", "FIXED", "SLIDING");
     private static final Set<String> WINDOW_UNITS = Set.of("NONE", "DAY", "HOUR", "MINUTE");
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
     private final RiskVariableVersionMapper variableVersionMapper;
     private final RiskVariableMapper variableMapper;
@@ -185,6 +189,20 @@ public class RiskVariableVersionServiceImpl extends ServiceImpl<RiskVariableVers
         if (entity.getExpireTime() != null && entity.getEffectiveTime() != null
             && !entity.getExpireTime().isAfter(entity.getEffectiveTime())) {
             throw new ServiceException("变量版本失效时间必须晚于生效时间");
+        }
+        if ("DERIVED".equals(entity.getSourceType()) && StringUtils.isNotBlank(entity.getCalcLogic())) {
+            try {
+                Object logic = JSON_MAPPER.readValue(entity.getCalcLogic(), new TypeReference<Object>() {
+                });
+                if (!(logic instanceof java.util.Map<?, ?> map)) {
+                    throw new ServiceException("派生变量计算口径必须为JSON对象");
+                }
+                DerivedExpressionParser.parseLogic(map);
+            } catch (ServiceException exception) {
+                throw exception;
+            } catch (RuntimeException exception) {
+                throw new ServiceException("派生变量表达式非法: " + exception.getMessage(), exception);
+            }
         }
     }
 

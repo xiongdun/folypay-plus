@@ -17,6 +17,7 @@ public class DecisionInitComponent extends NodeComponent {
 
     /** 执行初始化节点。 */
     public void execute(DecisionContext context) {
+        context.beginStage("decisionInit");
         context.getDecision().setExecutionMode("REAL");
         context.recordStep("decisionInit");
     }

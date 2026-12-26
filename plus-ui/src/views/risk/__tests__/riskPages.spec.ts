@@ -79,6 +79,111 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
         }
     });
 
+    it("策略编辑器覆盖优先级、互斥组、决策表矩阵、决策树、子策略、分层处置、实验与双人审批", () => {
+        const strategy = readView("strategy/index.vue");
+        for (const token of [
+            "appendStrategyNode",
+            "inspectStrategyDefinition",
+            "DECISION_TABLE",
+            "DECISION_TREE",
+            "SUB_STRATEGY",
+            "mutexGroups",
+            "dispositionCodes",
+            "experimentList",
+            "requiredApprovals",
+            "secondApprover",
+            "validateReleaseApprovalForm",
+            "risk:operations:experiment",
+        ]) {
+            expect(strategy).toContain(token);
+        }
+    });
+
+    it("新增反欺诈、内部勾结、名单证据、运营看板/回放/成本页面覆盖权限与只读隔离标识", () => {
+        const fraud = readView("fraud/index.vue");
+        for (const token of [
+            "confirmFraud",
+            "listInsiderAlerts",
+            "risk:fraud:confirm",
+            "risk:insider:review",
+            "maskSensitiveValue",
+        ])
+            expect(fraud).toContain(token);
+        const insider = readView("insider/index.vue");
+        for (const token of ["listInsiderAlerts", "risk:insider:query", "sensitiveMasked"])
+            expect(insider).toContain(token);
+        const blacklist = readView("blacklist/index.vue");
+        for (const token of [
+            "explainListEntry",
+            "evaluateListMonitor",
+            "saveInstitutionDim",
+            "approveListEntry",
+            "submitListAppeal",
+            "risk:blacklist:appeal",
+            "risk:blacklist:approve",
+        ])
+            expect(blacklist).toContain(token);
+        const operations = readView("operations/index.vue");
+        for (const token of [
+            "getFunnelDashboard",
+            "getAssetQuality",
+            "getContributionAnalysis",
+            "replayBatch",
+            "getExternalCost",
+            "createMetricDefinition",
+            "productionAffected",
+            "externalDataQueried",
+            "risk:operations:replay",
+            "risk:operations:metric",
+        ]) {
+            expect(operations).toContain(token);
+        }
+    });
+
+    it("新增样本标签、模型监控、挑战者与告警闭环页面覆盖脱敏、成熟度与处理人审计", () => {
+        const sample = readView("sample-label/index.vue");
+        for (const token of [
+            "listRiskSample",
+            "listYDef",
+            "listSampleLabel",
+            "matureSampleLabels",
+            "applyRejectInference",
+            "snapshotHash",
+            "risk:sample:list",
+            "risk:sample:label",
+        ])
+            expect(sample).toContain(token);
+        const monitor = readView("model-monitor/index.vue");
+        for (const token of [
+            "autoMonitorModelVersion",
+            "listModelMonitorReports",
+            "evaluateModelChallenger",
+            "approveModelChallengerPromotion",
+            "exitModelChallenger",
+            "evaluationTaskRequired",
+            "sensitiveMasked",
+            "risk:monitor:query",
+            "risk:model:challenger",
+            "risk:model:explain",
+        ])
+            expect(monitor).toContain(token);
+        const alert = readView("alert/index.vue");
+        for (const token of [
+            "confirmAlert",
+            "locateAlert",
+            "handleAlert",
+            "recoverAlert",
+            "reviewAlert",
+            "closureHistory",
+            "confirmedByName",
+            "reviewedByName",
+        ])
+            expect(alert).toContain(token);
+        const model = readView("model/index.vue");
+        for (const token of ["rejectModelVersion", "standbyModelVersion"])
+            expect(model).toContain(token);
+    });
+
     it("模型、复审、预警和名单覆盖验证部署、双人复核、脱敏及真实回执", () => {
         const model = readView("model/index.vue");
         for (const token of [

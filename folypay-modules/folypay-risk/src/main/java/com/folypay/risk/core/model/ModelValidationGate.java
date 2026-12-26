@@ -33,12 +33,39 @@ public class ModelValidationGate {
         if (validations == null || validations.isEmpty()) {
             throw new ServiceException("独立验证记录不存在，禁止批准");
         }
-        RiskModelValidation latest = validations.getLast();
+        List<RiskModelValidation> independent = validations.stream()
+            .filter(item -> item != null && "INDEPENDENT".equals(item.getValidationType())).toList();
+        if (independent.isEmpty()) {
+            throw new ServiceException("独立验证记录不存在，禁止批准");
+        }
+        RiskModelValidation latest = independent.getLast();
         try {
             validateCandidate(version, latest);
-            return latest;
         } catch (ServiceException exception) {
             throw new ServiceException("模型最新独立验证门禁未通过: " + exception.getMessage(), exception);
+        }
+        validateLatestFairnessEvidence(validations);
+        return latest;
+    }
+
+    private void validateLatestFairnessEvidence(List<RiskModelValidation> validations) {
+        RiskModelValidation fairness = null;
+        for (RiskModelValidation validation : validations) {
+            if (validation != null && "FAIRNESS".equals(validation.getValidationType())) {
+                fairness = validation;
+            }
+        }
+        if (fairness == null) {
+            return;
+        }
+        if (!"PASSED".equals(fairness.getFairnessStatus()) || !"PASSED".equals(fairness.getValidationStatus())) {
+            throw new ServiceException("模型公平性证据门禁未通过，禁止发布");
+        }
+        Map<String, Object> metrics = parseMetrics(fairness.getMetricsJson());
+        BigDecimal gap = metric(metrics, "fairnessGap").abs();
+        BigDecimal maxGap = metric(metrics, "maxFairnessGap");
+        if (gap.compareTo(maxGap) > 0) {
+            throw new ServiceException("模型公平性差异超过批准上限，禁止发布: gap=" + gap + ", max=" + maxGap);
         }
     }
 

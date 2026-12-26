@@ -21,6 +21,11 @@ public interface IIdentityVerificationService {
                                            String verificationRequestId, boolean approved,
                                            String reviewer, String reason);
 
+    /** 边界结果人工复核；支持活体/人脸等PENDING_REVIEW验证，历史结果追加保存。 */
+    RemoteIdentityVerificationVo reviewManual(String mallOrderNo, String creditApplyNo, Long customerId,
+                                              String verificationRequestId, boolean approved,
+                                              String reviewer, String reason);
+
     /** 查询申请全部验证尝试，不按最后一次成功覆盖历史。 */
     List<RemoteIdentityVerificationVo> listHistory(String mallOrderNo, String creditApplyNo, Long customerId);
 
