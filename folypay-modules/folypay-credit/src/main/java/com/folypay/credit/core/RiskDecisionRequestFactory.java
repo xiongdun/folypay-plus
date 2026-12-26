@@ -28,6 +28,7 @@ import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -75,6 +76,7 @@ public class RiskDecisionRequestFactory {
     CreditCustomerContactMapper contactMapper;
     @Autowired(required = false)
     CreditApplyPayloadMapper payloadMapper;
+    @Lazy
     @Autowired(required = false)
     com.folypay.credit.service.IIdentityVerificationService identityVerificationService;
     @Autowired(required = false)

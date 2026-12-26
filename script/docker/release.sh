@@ -6,7 +6,7 @@
 #   bash script/docker/release.sh --services folypay-risk,folypay-mall,folypay-credit --up
 # bash script/docker/release.sh --services folypay-credit,folypay-mall --up
 # bash script/docker/release.sh --services folypay-credit --up
-#
+#bash script/docker/release.sh --services folypay-risk,folypay-mall,folypay-credit,folypay-auth,folypay-gateway,folypay-system,folypay-resource --up
 set -Eeuo pipefail
 
 if (( BASH_VERSINFO[0] < 4 )); then

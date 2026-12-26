@@ -109,3 +109,37 @@ INE：123456789012345678
 联系人手机号：+525587654321
 CLABE：002115016003269411
 银行代码：002
+
+
+1. 个人资料
+姓名：Sofía Hernández Ramírez
+手机号（+52）：+525512345678
+CURP：HERS900101MDFRMF05
+RFC：HERS900101AB1
+INE（10–20 位字母或数字）：DEMO900101001
+证件号码：DEMO900101001
+出生日期：1990-01-01
+邮箱（选填）：sofia.prueba@example.invalid
+2. 居住地址
+州：CDMX
+市/区：Benito Juárez
+社区：Del Valle
+街道：Calle Prueba
+门牌号：123
+邮编：03100
+3. 工作与收入
+就业类型：formal（如下拉框选择“正式就业/Empleo formal”）
+职业：Ingeniera de software
+月收入：18000
+4. 联系人 · 银行账户
+联系人名字：Juan Pérez López
+与客户关系：Amigo
+联系人手机号：+525587654321
+勾选：已告知联系人并取得授权
+CLABE（18 位）：002000000001234569
+银行代码：002
+5. 证件与授权
+INE 正面：上传一张明显标注 TEST / PRUEBA 的虚构证件图片
+INE 反面：上传一张明显标注 TEST / PRUEBA 的虚构证件图片
+勾选授权/同意选项
+出生日期为 YYYY-MM-DD 格式。CLABE 的校验位已按当前规则验证通过；CURP、RFC、手机号、INE 和邮箱也均符合当前表单格式规则。请勿将以上内容用于真实验证或生产环境。

@@ -22,6 +22,7 @@ import com.folypay.credit.service.IIdentityVerificationService;
 import com.folypay.risk.api.domain.FraudSignalCodes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -61,6 +62,7 @@ public class FraudSignalAssembler {
     private final RepayScheduleMapper repayScheduleMapper;
     private final JsonMapper jsonMapper;
 
+    @Lazy
     @Autowired(required = false)
     IIdentityVerificationService identityVerificationService;
 
