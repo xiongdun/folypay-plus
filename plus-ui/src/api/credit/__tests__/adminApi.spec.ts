@@ -12,6 +12,8 @@ import * as loanApi from '@/api/credit/loan';
 import * as repayApi from '@/api/credit/repayment';
 import * as collectionApi from '@/api/credit/collection';
 import * as auditApi from '@/api/credit/audit';
+import * as productRiskApi from '@/api/credit/product-risk';
+import * as verificationApi from '@/api/credit/verification';
 
 const lastRequest = () => requestMock.mock.calls[requestMock.mock.calls.length - 1][0];
 const command = { requestId: 'REQ-1', expectedVersion: 'v1', reason: 'test' };
@@ -153,5 +155,63 @@ describe('credit 管理 API 契约', () => {
     const modules = [productApi, customerApi, intakeApi, lineApi, grantApi, loanApi, repayApi, collectionApi, auditApi];
     const names = modules.flatMap(module => Object.keys(module)).join(',');
     expect(names).not.toMatch(/force|markSuccess|setStatus|updateStatus|modifyAmount|writeOffManually/i);
+  });
+});
+
+
+describe('credit 风控增强 API 契约', () => {
+  it('产品风险配置版本 CRUD 与审批回滚路径', async () => {
+    await productRiskApi.listCreditProductRiskConfig({ productId: 1 });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/product/risk-config/list', method: 'get' });
+    await productRiskApi.createCreditProductRiskConfig({ productId: 1 });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/product/risk-config', method: 'post' });
+    await productRiskApi.submitCreditProductRiskConfig(2);
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/product/risk-config/2/submit', method: 'post' });
+    await productRiskApi.approveCreditProductRiskConfig(2, { approvalOpinion: 'ok' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/product/risk-config/2/approve', method: 'post' });
+    await productRiskApi.rejectCreditProductRiskConfig(2, { approvalOpinion: 'no' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/product/risk-config/2/reject', method: 'post' });
+    await productRiskApi.rollbackCreditProductRiskConfig(2, { approvalOpinion: 'rollback' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/product/risk-config/2/rollback', method: 'post' });
+  });
+
+  it('加验状态、申请历史、人工复核与取消路径', async () => {
+    await verificationApi.listCreditStepUps({ customerId: 1 });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/verification/list', method: 'get' });
+    await verificationApi.getCreditApplyVerifications(3);
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/verification/apply/3', method: 'get' });
+    await verificationApi.reviewCreditStepUp(4, { approved: true, reviewer: 'r', reason: 'ok' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/verification/4/review', method: 'post' });
+    await verificationApi.cancelCreditStepUp(4, { reason: 'cancel' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/verification/4/cancel', method: 'post' });
+  });
+
+  it('催收分案策略、绩效下钻、结构化催记与承诺接口路径', async () => {
+    await collectionApi.listCreditCollectionStrategies();
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/strategy/list', method: 'get' });
+    await collectionApi.saveCreditCollectionStrategy({ strategyCode: 'S', versionNo: 'V1', conditionJson: '{}' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/strategy', method: 'post' });
+    await collectionApi.activateCreditCollectionStrategy(2);
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/strategy/2/activate', method: 'post' });
+    await collectionApi.listCollectionPerformance({ dimension: 'COLLECTOR' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/performance', method: 'get' });
+    await collectionApi.drillDownCollectionPerformance({ dimension: 'COLLECTOR', groupKey: 'u1' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/performance/drilldown', method: 'get' });
+    await collectionApi.submitStructuredCollectionRecord({ requestId: 'R1', loanContractId: 1, collectionType: 'CALL', contactIdentity: 'SELF', contactResult: 'CONNECTED' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/structured-record', method: 'post' });
+    await collectionApi.listCreditCollectionPromises(5);
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/promises', method: 'get' });
+    await collectionApi.markCreditCollectionPromiseKept(6, { caseId: 5, loanContractId: 1 });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/promises/6/kept', method: 'post' });
+    await collectionApi.cancelCreditCollectionPromise(6, { caseId: 5, loanContractId: 1 });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/promises/6/cancel', method: 'post' });
+    await collectionApi.listCreditCollectionAssignments(5);
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/case/5/assignments', method: 'get' });
+    await collectionApi.reassignCreditCollectionCase(5, 'u2');
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/collection/ops/case/5/reassign', method: 'post' });
+    await lineApi.requestCreditLineLimitAdjust({ requestId: 'LMT-1' });
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/line/limit-adjust', method: 'post' });
+    await lineApi.getCreditLineLimitAdjust('LMT-1');
+    expect(lastRequest()).toMatchObject({ url: '/credit/admin/line/limit-adjust/LMT-1', method: 'get' });
   });
 });

@@ -32,7 +32,7 @@ import java.util.Set;
 public class CreditRiskActionServiceImpl implements ICreditRiskActionService {
 
     private static final Set<String> ACTION_TYPES = Set.of(
-        "FREEZE", "UNFREEZE", "REDUCE_LIMIT", "COLLECTION", "STEP_UP", "OBSERVE", "MANUAL_CHECK");
+        "FREEZE", "UNFREEZE", "INCREASE_LIMIT", "REDUCE_LIMIT", "COLLECTION", "STEP_UP", "OBSERVE", "MANUAL_CHECK");
 
     private final CreditRiskActionMapper actionMapper;
     private final ICreditLineService lineService;
@@ -102,13 +102,18 @@ public class CreditRiskActionServiceImpl implements ICreditRiskActionService {
     private RemoteCreditActionVo perform(RemoteCreditActionBo command) {
         RemoteCreditActionVo receipt = success(command);
         switch (command.getActionType()) {
-            case "FREEZE", "UNFREEZE", "REDUCE_LIMIT" -> {
+            case "FREEZE", "UNFREEZE", "INCREASE_LIMIT", "REDUCE_LIMIT" -> {
                 CreditLineVo line = resolveLine(command);
                 if ("FREEZE".equals(command.getActionType())) {
                     lineService.freeze(line.getLineId(), command.getReason());
                 } else if ("UNFREEZE".equals(command.getActionType())) {
                     lineService.unfreeze(line.getLineId(), command.getReason());
                 } else {
+                    if ("INCREASE_LIMIT".equals(command.getActionType())
+                        && (command.getAmount() == null || line.getTotalAmount() == null
+                        || command.getAmount().compareTo(line.getTotalAmount()) <= 0)) {
+                        throw new ServiceException("提额目标额度必须高于当前总额度");
+                    }
                     lineService.adjustTotal(line.getLineId(), command.getAmount(), command.getReason(),
                         "RISK_ACTION", command.getActionRequestId());
                 }

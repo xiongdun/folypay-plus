@@ -44,6 +44,7 @@ public class RiskDecision extends BaseEntity {
     private String channel;
     /** 客群编码 */
     private String customerGroup;
+    private String storeCode;
     /** 请求接收时间 */
     private LocalDateTime requestTime;
     /** 业务决策时点 */

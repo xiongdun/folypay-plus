@@ -9,7 +9,30 @@ import {
     listDecision,
     replayDecision,
 } from "@/api/risk/decision";
-import { listAlert, reconcileRiskAction, retryRiskAction } from "@/api/risk/alert";
+import {
+    confirmAlert,
+    getAlertClosure,
+    listAlert,
+    reconcileRiskAction,
+    reviewAlert,
+    retryRiskAction,
+} from "@/api/risk/alert";
+import { confirmFraud, listInsiderAlerts, reviewInsiderAlert } from "@/api/risk/fraud";
+import { listInstitutionDimHistory, evaluateListMonitor, explainListEntry } from "@/api/risk/blacklist";
+import {
+    createMetricDefinition,
+    getAssetQuality,
+    getExternalCost,
+    getFunnelDashboard,
+    replayBatch,
+} from "@/api/risk/operations";
+import { listModelChallengers, autoMonitorModelVersion, rejectModelVersion } from "@/api/risk/model";
+import {
+    addStrategyExperiment,
+    approveStrategyExperimentPromotion,
+    listStrategyExperiment,
+} from "@/api/risk/strategy";
+import { listRiskSample, listYDef, matureSampleLabels } from "@/api/risk/sample";
 import { addRiskEntry, listRiskEntry } from "@/api/risk/list";
 import {
     addModelValidation,
@@ -91,5 +114,71 @@ describe("risk API StripPrefix=1 路由契约", () => {
         expectRequest("/risk/list/list", "get");
         await addRiskEntry({} as never);
         expectRequest("/risk/list", "post");
+    });
+});
+
+
+describe("risk 增强能力路由契约", () => {
+    beforeEach(() => requestMock.mockClear());
+
+    it("告警闭环、反欺诈与内部勾结路径映射", async () => {
+        await confirmAlert(9, { category: "FRAUD" });
+        expectRequest("/risk/alert/9/closure/confirm", "post");
+        await reviewAlert(9, { conclusion: "ok" });
+        expectRequest("/risk/alert/9/closure/review", "post");
+        await getAlertClosure(9);
+        expectRequest("/risk/alert/9/closure", "get");
+        await confirmFraud({ decisionId: 1, confirmationSource: "MANUAL", reasonCode: "F", reason: "r" });
+        expectRequest("/risk/fraud/feedback/confirm", "post");
+        await listInsiderAlerts({ pageNum: 1, pageSize: 10 });
+        expectRequest("/risk/insider/alert/list", "get");
+        await reviewInsiderAlert(3, { approved: true, conclusion: "ok" });
+        expectRequest("/risk/insider/alert/3/review", "post");
+    });
+
+    it("名单证据、运营看板、回放、成本与指标定义路径映射", async () => {
+        await listInstitutionDimHistory("INST-1");
+        expectRequest("/risk/list/dimension/institution/INST-1/history", "get");
+        await evaluateListMonitor({ queries: [] });
+        expectRequest("/risk/list/monitor/snapshot", "post");
+        await explainListEntry({ subjectType: "CUSTOMER", subjectHash: "h" });
+        expectRequest("/risk/list/monitor/explain", "get");
+        await getFunnelDashboard({ granularity: "DAY" });
+        expectRequest("/risk/operations/funnel", "get");
+        await getAssetQuality({});
+        expectRequest("/risk/operations/asset-quality", "get");
+        await getExternalCost({});
+        expectRequest("/risk/operations/external-cost", "get");
+        await replayBatch({ limit: 10 });
+        expectRequest("/risk/operations/replay/batch", "post");
+        await createMetricDefinition({
+            metricCode: "M1",
+            metricName: "指标",
+            windowType: "DAY",
+            windowDays: 7,
+            definitionJson: "{}",
+        });
+        expectRequest("/risk/operations/metric-definitions", "post");
+    });
+
+    it("样本标签、模型监控/挑战者与策略实验路径映射", async () => {
+        await listRiskSample({ pageNum: 1, pageSize: 10 });
+        expectRequest("/risk/model/sample/list", "get");
+        await listYDef({ pageNum: 1, pageSize: 10 });
+        expectRequest("/risk/model/y-def/list", "get");
+        await matureSampleLabels();
+        expectRequest("/risk/model/sample/label/mature", "post");
+        await autoMonitorModelVersion(5, { modelVersionId: 5 });
+        expectRequest("/risk/model/version/5/monitor/auto", "post");
+        await rejectModelVersion(5, { approverId: 1, opinion: "no" });
+        expectRequest("/risk/model/version/5/reject", "put");
+        await listModelChallengers();
+        expectRequest("/risk/model/challenger/list", "get");
+        await listStrategyExperiment({ pageNum: 1, pageSize: 10 });
+        expectRequest("/risk/strategy/experiment/list", "get");
+        await addStrategyExperiment({} as never);
+        expectRequest("/risk/strategy/experiment", "post");
+        await approveStrategyExperimentPromotion(8, { approver: "a" });
+        expectRequest("/risk/strategy/experiment/8/promotion-approve", "put");
     });
 });

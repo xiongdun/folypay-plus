@@ -100,6 +100,7 @@ public class RiskDecisionRequestFactory {
         }
         populateCreditIncomeAndDebt(snapshot, apply);
         snapshot.put("intake", message);
+        snapshot.put("storeContext", creditStoreContext(apply, message));
         if (message.getDevice() != null) {
             Map<String, Object> deviceSignals = new LinkedHashMap<>();
             deviceSignals.put("rooted", message.getDevice().getRooted());
@@ -385,16 +386,66 @@ public class RiskDecisionRequestFactory {
             if (value.get("mallOrderNo") == null && StringUtils.isNotBlank(apply.getPartnerReqNo())) {
                 value.put("mallOrderNo", apply.getPartnerReqNo());
             }
-            Map<String, Object> payload = loadPayload(sourceApply.getApplyId());
-            if (payload != null) {
-                putIfPresent(value, payload, "storeId", "storeId", "store_id");
-                putIfPresent(value, payload, "storeNo", "storeNo", "store_no");
-                putIfPresent(value, payload, "storeName", "storeName", "store_name");
-                putIfPresent(value, payload, "merchantId", "merchantId", "merchant_id");
-                putIfPresent(value, payload, "merchantName", "merchantName", "merchant_name");
+            enrichStoreEmployeeContext(value, sourceApply);
+        }
+        return value;
+    }
+
+    private Map<String, Object> creditStoreContext(CreditApply sourceApply, RemoteApplyMessage message) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        if (sourceApply != null) {
+            value.put("applyChannel", sourceApply.getApplyChannel());
+            value.put("partnerReqNo", sourceApply.getPartnerReqNo());
+            value.put("mallOrderNo", sourceApply.getMallOrderNo());
+            value.put("goodsId", sourceApply.getGoodsId());
+            value.put("goodsName", sourceApply.getGoodsName());
+            value.put("downPayment", sourceApply.getDownPayment());
+            value.put("installmentTerm", sourceApply.getApplyTerm());
+            BigDecimal applyAmount = sourceApply.getApplyAmount();
+            BigDecimal downPayment = sourceApply.getDownPayment();
+            value.put("goodsPrice", applyAmount != null && downPayment != null
+                ? applyAmount.add(downPayment) : applyAmount);
+            enrichStoreEmployeeContext(value, sourceApply);
+        }
+        if (message != null && message.getApplyInfo() != null) {
+            if (value.get("mallOrderNo") == null) {
+                value.put("mallOrderNo", message.getApplyInfo().getMallOrderNo());
+            }
+            if (value.get("goodsId") == null) {
+                value.put("goodsId", message.getApplyInfo().getGoodsId());
+            }
+            if (value.get("goodsName") == null) {
+                value.put("goodsName", message.getApplyInfo().getGoodsName());
+            }
+            if (value.get("downPayment") == null) {
+                value.put("downPayment", message.getApplyInfo().getDownPayment());
+            }
+            if (value.get("goodsPrice") == null) {
+                value.put("goodsPrice", message.getApplyInfo().getGoodsPrice());
             }
         }
         return value;
+    }
+
+    private void enrichStoreEmployeeContext(Map<String, Object> value, CreditApply sourceApply) {
+        Map<String, Object> payload = loadPayload(sourceApply.getApplyId());
+        if (payload == null) {
+            return;
+        }
+        putIfPresent(value, payload, "storeId", "storeId", "store_id");
+        putIfPresent(value, payload, "storeNo", "storeNo", "store_no");
+        putIfPresent(value, payload, "storeName", "storeName", "store_name");
+        putIfPresent(value, payload, "merchantId", "merchantId", "merchant_id");
+        putIfPresent(value, payload, "merchantName", "merchantName", "merchant_name");
+        putIfPresent(value, payload, "employeeId", "employeeId", "employee_id", "handlerId", "staffId");
+        putIfPresent(value, payload, "employeeNo", "employeeNo", "employee_no", "staffNo");
+        putIfPresent(value, payload, "employeeName", "employeeName", "employee_name", "handlerName", "staffName");
+        putIfPresent(value, payload, "salespersonId", "salespersonId", "salesperson_id", "salesId");
+        putIfPresent(value, payload, "salespersonName", "salespersonName", "salesperson_name", "salesName");
+        putIfPresent(value, payload, "operateTime", "operateTime", "operationTime", "submitTime", "operate_time");
+        putIfPresent(value, payload, "batchKey", "batchKey", "batchNo", "batchId", "batch_key");
+        putIfPresent(value, payload, "keyFieldEditCount", "keyFieldEditCount", "keyFieldEdits",
+            "fieldChangeCount");
     }
 
     @SuppressWarnings("unchecked")

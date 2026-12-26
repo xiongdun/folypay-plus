@@ -27,6 +27,40 @@ export interface RiskAlertVO extends BaseEntity {
     firstAlertTime?: string;
     lastAlertTime?: string;
     closedTime?: string;
+    alertCategory?: string;
+    confirmedBy?: RiskId;
+    confirmedByName?: string;
+    confirmedTime?: string;
+    locatedBy?: RiskId;
+    locatedByName?: string;
+    locatedTime?: string;
+    locatedReason?: string;
+    locatedVersion?: string;
+    handledBy?: RiskId;
+    handledByName?: string;
+    handledTime?: string;
+    handledAction?: string;
+    recoveredBy?: RiskId;
+    recoveredByName?: string;
+    recoveredTime?: string;
+    recoveredFlag?: string;
+    recoveredResult?: string;
+    reviewedBy?: RiskId;
+    reviewedByName?: string;
+    reviewedTime?: string;
+    reviewConclusion?: string;
+    closureHistory?: string;
+}
+
+export interface RiskAlertClosureForm {
+    category?: "SYSTEM" | "BUSINESS" | "FRAUD" | "DATA_QUALITY";
+    reason?: string;
+    locatedVersion?: string;
+    action?: string;
+    recovered?: boolean;
+    result?: string;
+    conclusion?: string;
+    note?: string;
 }
 
 export interface RiskAlertStatusForm {

@@ -7,6 +7,7 @@ import com.folypay.common.mybatis.core.domain.BaseEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /** 催收结果与预警、处置、样本及策略客群的关联。 */
@@ -30,6 +31,13 @@ public class RiskCollectionOutcome extends BaseEntity {
     private LocalDateTime promiseTime;
     private LocalDateTime occurredTime;
     private String resultSnapshot;
+    private LocalDateTime observationEndTime;
+    private String maturityStatus;
+    private LocalDateTime maturedTime;
+    private BigDecimal preRiskScore;
+    private BigDecimal postRiskScore;
+    private BigDecimal recoveredAmount;
+    private BigDecimal overdueAmount;
     @TableLogic
     private String delFlag;
 }

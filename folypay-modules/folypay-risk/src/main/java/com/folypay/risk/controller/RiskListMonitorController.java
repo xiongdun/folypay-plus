@@ -1,6 +1,7 @@
 package com.folypay.risk.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.log.annotation.Log;
 import com.folypay.common.log.enums.BusinessType;
@@ -37,7 +38,7 @@ public class RiskListMonitorController extends BaseController {
     private final RiskListMonitorService monitorService;
     private final RiskListExplanationService explanationService;
 
-    @SaCheckPermission("risk:list:monitor")
+    @SaCheckPermission(value = {"risk:list:monitor", "risk:blacklist:query"}, mode = SaMode.OR)
     @Log(title = "名单监控指标评估", businessType = BusinessType.OTHER)
     @Operation(summary = "评估名单覆盖、命中、收益与稳定性监控指标")
     @PostMapping("/snapshot")
@@ -45,7 +46,7 @@ public class RiskListMonitorController extends BaseController {
         return R.ok(monitorService.snapshot(bo.queries(), bo.samples(), bo.baseline(), bo.asOf()));
     }
 
-    @SaCheckPermission("risk:list:explain")
+    @SaCheckPermission(value = {"risk:list:explain", "risk:blacklist:query", "risk:blacklist:score"}, mode = SaMode.OR)
     @Operation(summary = "解释单笔申请因名单触发的动作")
     @GetMapping("/explain")
     public R<RiskListExplanation> explain(@RequestParam String subjectType, @RequestParam String subjectHash,

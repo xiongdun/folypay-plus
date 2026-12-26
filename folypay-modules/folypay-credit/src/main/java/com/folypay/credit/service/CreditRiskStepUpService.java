@@ -2,6 +2,7 @@ package com.folypay.credit.service;
 
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
@@ -45,6 +46,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -275,6 +277,29 @@ public class CreditRiskStepUpService {
     /** 查询申请全部加验指令，保留原决策与验证订单关联。 */
     public List<CreditRiskStepUp> listByApply(Long applyId) {
         return applyId == null ? List.of() : stepUpMapper.selectByApplyId(applyId);
+    }
+
+    /** 管理端查询加验指令，支持按客户与状态过滤。 */
+    public List<CreditRiskStepUp> listForAdmin(Long customerId, String status) {
+        return stepUpMapper.selectList(Wrappers.<CreditRiskStepUp>lambdaQuery()
+            .eq(customerId != null, CreditRiskStepUp::getCustomerId, customerId)
+            .eq(StringUtils.isNotBlank(status), CreditRiskStepUp::getStepUpStatus, status)
+            .orderByDesc(CreditRiskStepUp::getStepUpId));
+    }
+
+    /** 管理端取消尚未完成的加验指令，保留原记录。 */
+    public CreditRiskStepUp cancel(Long stepUpId, String operator, String reason) {
+        CreditRiskStepUp stepUp = stepUpId == null ? null : stepUpMapper.selectById(stepUpId);
+        if (stepUp == null) {
+            throw new ServiceException("加验指令不存在: " + stepUpId);
+        }
+        if (Set.of("PASSED", "FAILED", "EXPIRED", "CANCELLED").contains(stepUp.getStepUpStatus())) {
+            throw new ServiceException("当前加验指令状态不允许取消: " + stepUp.getStepUpStatus());
+        }
+        stepUp.setStepUpStatus("CANCELLED");
+        stepUp.setRemark("cancelledBy=" + StringUtils.blankToDefault(operator, "") + ";" + StringUtils.blankToDefault(reason, ""));
+        stepUpMapper.updateById(stepUp);
+        return stepUp;
     }
 
     private void maybeTriggerReevaluation(CreditRiskStepUp completed, CreditApply apply, Map<String, Object> root,

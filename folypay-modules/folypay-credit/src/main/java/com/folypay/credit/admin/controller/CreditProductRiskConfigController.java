@@ -1,6 +1,7 @@
 package com.folypay.credit.admin.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.log.annotation.Log;
 import com.folypay.common.log.enums.BusinessType;
@@ -59,7 +60,7 @@ public class CreditProductRiskConfigController extends BaseController {
     }
 
     @Operation(summary = "修改产品风险配置草稿")
-    @SaCheckPermission("credit:product-risk:edit")
+    @SaCheckPermission(value = {"credit:product-risk:edit", "credit:product-risk:activate"}, mode = SaMode.OR)
     @Log(title = "产品风险配置", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping
@@ -68,7 +69,7 @@ public class CreditProductRiskConfigController extends BaseController {
     }
 
     @Operation(summary = "提交产品风险配置审批")
-    @SaCheckPermission("credit:product-risk:edit")
+    @SaCheckPermission(value = {"credit:product-risk:edit", "credit:product-risk:activate"}, mode = SaMode.OR)
     @Log(title = "产品风险配置提交审批", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PostMapping("/{riskConfigId}/submit")
@@ -102,7 +103,7 @@ public class CreditProductRiskConfigController extends BaseController {
     }
 
     @Operation(summary = "回滚产品风险配置版本")
-    @SaCheckPermission("credit:product-risk:edit")
+    @SaCheckPermission(value = {"credit:product-risk:edit", "credit:product-risk:activate"}, mode = SaMode.OR)
     @Log(title = "产品风险配置回滚", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PostMapping("/{riskConfigId}/rollback")

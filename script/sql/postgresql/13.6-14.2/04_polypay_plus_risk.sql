@@ -179,6 +179,29 @@ CREATE TABLE "risk_alert" (
   "evidence_data" text,
   "level_history" text,
   "status_history" text,
+  "alert_category" varchar(32) DEFAULT '',
+  "confirmed_by" bigint DEFAULT NULL,
+  "confirmed_by_name" varchar(64) DEFAULT '',
+  "confirmed_time" timestamp(3) DEFAULT NULL,
+  "located_by" bigint DEFAULT NULL,
+  "located_by_name" varchar(64) DEFAULT '',
+  "located_time" timestamp(3) DEFAULT NULL,
+  "located_reason" varchar(500) DEFAULT '',
+  "located_version" varchar(128) DEFAULT '',
+  "handled_by" bigint DEFAULT NULL,
+  "handled_by_name" varchar(64) DEFAULT '',
+  "handled_time" timestamp(3) DEFAULT NULL,
+  "handled_action" varchar(500) DEFAULT '',
+  "recovered_by" bigint DEFAULT NULL,
+  "recovered_by_name" varchar(64) DEFAULT '',
+  "recovered_time" timestamp(3) DEFAULT NULL,
+  "recovered_flag" char(1) DEFAULT '',
+  "recovered_result" varchar(500) DEFAULT '',
+  "reviewed_by" bigint DEFAULT NULL,
+  "reviewed_by_name" varchar(64) DEFAULT '',
+  "reviewed_time" timestamp(3) DEFAULT NULL,
+  "review_conclusion" varchar(500) DEFAULT '',
+  "closure_history" text,
   "assignee_id" bigint DEFAULT NULL,
   "first_alert_time" timestamp(3) NOT NULL,
   "last_alert_time" timestamp(3) NOT NULL,
@@ -246,6 +269,11 @@ CREATE TABLE "risk_behavior_view" (
   "lost_contact_count" integer DEFAULT 0,
   "current_overdue_flag" char(1) DEFAULT 'N',
   "repaid_amount" numeric(18,2) DEFAULT 0.00,
+  "remaining_amount" numeric(18,2) DEFAULT NULL,
+  "partial_repayment_count" integer DEFAULT 0,
+  "extension_count" integer DEFAULT 0,
+  "complaint_count" integer DEFAULT 0,
+  "contact_change_count" integer DEFAULT 0,
   "behavior_score" numeric(18,6) DEFAULT NULL,
   "source_event_ids" text,
   "recalc_reason" varchar(500) DEFAULT '',
@@ -272,6 +300,11 @@ COMMENT ON COLUMN "risk_behavior_view"."collection_count" IS '催收事件数';
 COMMENT ON COLUMN "risk_behavior_view"."lost_contact_count" IS '失联事件数';
 COMMENT ON COLUMN "risk_behavior_view"."current_overdue_flag" IS '该时点是否仍逾期';
 COMMENT ON COLUMN "risk_behavior_view"."repaid_amount" IS '累计核销金额';
+COMMENT ON COLUMN "risk_behavior_view"."remaining_amount" IS '剩余应还金额';
+COMMENT ON COLUMN "risk_behavior_view"."partial_repayment_count" IS '部分还款次数';
+COMMENT ON COLUMN "risk_behavior_view"."extension_count" IS '展期次数';
+COMMENT ON COLUMN "risk_behavior_view"."complaint_count" IS '投诉次数';
+COMMENT ON COLUMN "risk_behavior_view"."contact_change_count" IS '联系人变更次数';
 COMMENT ON COLUMN "risk_behavior_view"."behavior_score" IS '行为评分';
 COMMENT ON COLUMN "risk_behavior_view"."source_event_ids" IS '重算来源事件编号';
 COMMENT ON COLUMN "risk_behavior_view"."recalc_reason" IS '晚到或补偿重算依据';
@@ -301,6 +334,13 @@ CREATE TABLE "risk_collection_outcome" (
   "promise_time" timestamp(3),
   "occurred_time" timestamp(3) NOT NULL,
   "result_snapshot" text,
+  "observation_end_time" timestamp(3) DEFAULT NULL,
+  "maturity_status" varchar(16) DEFAULT 'OBSERVING',
+  "matured_time" timestamp(3) DEFAULT NULL,
+  "pre_risk_score" numeric(18,6) DEFAULT NULL,
+  "post_risk_score" numeric(18,6) DEFAULT NULL,
+  "recovered_amount" numeric(18,2) DEFAULT 0.00,
+  "overdue_amount" numeric(18,2) DEFAULT 0.00,
   "create_dept" bigint DEFAULT NULL,
   "create_by" bigint DEFAULT NULL,
   "create_time" timestamp(3),
@@ -326,6 +366,13 @@ COMMENT ON COLUMN "risk_collection_outcome"."collection_result" IS '催收结果
 COMMENT ON COLUMN "risk_collection_outcome"."promise_time" IS '承诺还款时间';
 COMMENT ON COLUMN "risk_collection_outcome"."occurred_time" IS '结果发生时间';
 COMMENT ON COLUMN "risk_collection_outcome"."result_snapshot" IS '原始事件快照';
+COMMENT ON COLUMN "risk_collection_outcome"."observation_end_time" IS '观察期结束时间';
+COMMENT ON COLUMN "risk_collection_outcome"."maturity_status" IS '成熟状态';
+COMMENT ON COLUMN "risk_collection_outcome"."matured_time" IS '成熟时间';
+COMMENT ON COLUMN "risk_collection_outcome"."pre_risk_score" IS '处置前风险评分';
+COMMENT ON COLUMN "risk_collection_outcome"."post_risk_score" IS '观察期末风险评分';
+COMMENT ON COLUMN "risk_collection_outcome"."recovered_amount" IS '观察期回收金额';
+COMMENT ON COLUMN "risk_collection_outcome"."overdue_amount" IS '处置时逾期金额';
 COMMENT ON COLUMN "risk_collection_outcome"."create_dept" IS '创建部门';
 COMMENT ON COLUMN "risk_collection_outcome"."create_by" IS '创建者';
 COMMENT ON COLUMN "risk_collection_outcome"."create_time" IS '创建时间';
@@ -429,6 +476,7 @@ CREATE TABLE "risk_decision" (
   "product_id" bigint DEFAULT NULL,
   "channel" varchar(32) DEFAULT '',
   "customer_group" varchar(64) DEFAULT '',
+  "store_code" varchar(64) DEFAULT '',
   "request_time" timestamp(3),
   "decision_time" timestamp(3),
   "process_status" varchar(32) DEFAULT 'PENDING',
@@ -492,6 +540,7 @@ COMMENT ON COLUMN "risk_decision"."customer_id" IS '客户ID';
 COMMENT ON COLUMN "risk_decision"."product_id" IS '产品ID';
 COMMENT ON COLUMN "risk_decision"."channel" IS '业务渠道';
 COMMENT ON COLUMN "risk_decision"."customer_group" IS '客群编码';
+COMMENT ON COLUMN "risk_decision"."store_code" IS '门店编码';
 COMMENT ON COLUMN "risk_decision"."request_time" IS '请求接收时间(毫秒)';
 COMMENT ON COLUMN "risk_decision"."decision_time" IS '业务决策时点(毫秒)';
 COMMENT ON COLUMN "risk_decision"."process_status" IS '处理状态(PENDING待处理 PROCESSING处理中 WAITING_DATA等待数据 SUCCESS处理成功 FAIL处理失败)';
@@ -3545,3 +3594,293 @@ INSERT INTO "risk_strategy_shadow_diff" ("diff_id", "release_id", "strategy_id",
 INSERT INTO "risk_strategy_shadow_diff" ("diff_id", "release_id", "strategy_id", "strategy_version_id", "strategy_version", "champion_release_id", "decision_id", "request_id", "product_id", "channel", "decision_time", "different_flag", "failed_flag", "failure_reason", "impact_scope", "champion_nodes_json", "shadow_nodes_json", "result_summary_json", "create_dept", "create_by", "create_time", "update_by", "update_time", "remark", "del_flag") VALUES (910000000000012208, 910000000000020009, 910000000000000009, 910000000000000109, 'V9', 910000000000020109, 910000000000003009, 'TEST_SHADOW_REQUEST_9', 910000000000000019, 'APP', '2025-01-09 12:00:00', 'N', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-09 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
 INSERT INTO "risk_strategy_shadow_diff" ("diff_id", "release_id", "strategy_id", "strategy_version_id", "strategy_version", "champion_release_id", "decision_id", "request_id", "product_id", "channel", "decision_time", "different_flag", "failed_flag", "failure_reason", "impact_scope", "champion_nodes_json", "shadow_nodes_json", "result_summary_json", "create_dept", "create_by", "create_time", "update_by", "update_time", "remark", "del_flag") VALUES (910000000000012209, 910000000000020010, 910000000000000010, 910000000000000110, 'V10', 910000000000020110, 910000000000003010, 'TEST_SHADOW_REQUEST_10', 910000000000000020, 'APP', '2025-01-10 12:00:00', 'Y', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-10 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
 COMMIT;
+
+-- 门店与员工经手事实与内部勾结预警
+create table if not exists "risk_insider_fact" (
+  "fact_id" bigint primary key,
+  "fact_no" varchar(64),
+  "decision_id" bigint,
+  "apply_id" bigint,
+  "customer_id" bigint,
+  "scene_code" varchar(32),
+  "product_id" bigint,
+  "store_id" varchar(64),
+  "store_no" varchar(64),
+  "store_name" varchar(255),
+  "employee_id" varchar(64),
+  "employee_no" varchar(64),
+  "employee_name" varchar(255),
+  "salesperson_id" varchar(64),
+  "salesperson_name" varchar(255),
+  "operate_time" timestamp(3),
+  "decision_result" varchar(32),
+  "final_flag" char(1) default 'N',
+  "pass_flag" char(1) default 'N',
+  "approved_amount" numeric(18,2),
+  "outcome_status" varchar(32) default 'PENDING',
+  "overdue_flag" char(1) default 'N',
+  "bad_debt_flag" char(1) default 'N',
+  "off_hours_flag" char(1) default 'N',
+  "key_field_edit_count" integer default 0,
+  "batch_key" varchar(128),
+  "source" varchar(32) default 'DECISION',
+  "remark" varchar(500),
+  "create_dept" bigint,
+  "create_by" bigint,
+  "create_time" timestamp(3),
+  "update_by" bigint,
+  "update_time" timestamp(3),
+  "del_flag" char(1) default '0'
+);
+create unique index if not exists "uk_risk_insider_fact_decision" on "risk_insider_fact" ("decision_id");
+create index if not exists "idx_risk_insider_fact_employee" on "risk_insider_fact" ("employee_id", "operate_time");
+create index if not exists "idx_risk_insider_fact_store" on "risk_insider_fact" ("store_id", "operate_time");
+create index if not exists "idx_risk_insider_fact_customer" on "risk_insider_fact" ("customer_id", "operate_time");
+create table if not exists "risk_insider_alert" (
+  "alert_id" bigint primary key,
+  "alert_no" varchar(64),
+  "alert_type" varchar(64),
+  "subject_type" varchar(32),
+  "subject_key" varchar(128),
+  "subject_ref_hash" varchar(64),
+  "store_ref_hash" varchar(64),
+  "employee_ref_hash" varchar(64),
+  "alert_level" varchar(16),
+  "alert_status" varchar(16) default 'OPEN',
+  "review_status" varchar(16) default 'PENDING',
+  "assignee_id" bigint,
+  "assignee_name" varchar(128),
+  "window_start_time" timestamp(3),
+  "window_end_time" timestamp(3),
+  "handled_count" integer default 0,
+  "pass_count" integer default 0,
+  "bad_debt_count" integer default 0,
+  "pass_rate" numeric(10,4),
+  "bad_debt_rate" numeric(10,4),
+  "peer_pass_rate" numeric(10,4),
+  "peer_bad_debt_rate" numeric(10,4),
+  "pass_rate_deviation" numeric(10,4),
+  "bad_debt_rate_deviation" numeric(10,4),
+  "off_hours_count_7d" integer default 0,
+  "customer_concentration_ratio" numeric(10,4),
+  "key_field_edit_count" integer default 0,
+  "comparison_metrics" text,
+  "evidence_data" text,
+  "first_detected_time" timestamp(3),
+  "last_detected_time" timestamp(3),
+  "claim_time" timestamp(3),
+  "review_time" timestamp(3),
+  "closed_time" timestamp(3),
+  "review_result" varchar(16),
+  "review_opinion" varchar(1000),
+  "version" integer default 0,
+  "create_dept" bigint,
+  "create_by" bigint,
+  "create_time" timestamp(3),
+  "update_by" bigint,
+  "update_time" timestamp(3),
+  "del_flag" char(1) default '0'
+);
+create unique index if not exists "uk_risk_insider_alert_no" on "risk_insider_alert" ("alert_no");
+create index if not exists "idx_risk_insider_alert_subject" on "risk_insider_alert" ("subject_type", "subject_key", "alert_status");
+create index if not exists "idx_risk_insider_alert_review" on "risk_insider_alert" ("review_status", "assignee_id");
+
+-- 版本化贷后策略、路由版本与影子/灰度差异证据
+create table if not exists "risk_postloan_strategy" (
+  "strategy_id" bigint not null,
+  "strategy_code" varchar(64) not null,
+  "strategy_name" varchar(128) not null,
+  "status" varchar(16) default 'ACTIVE',
+  "current_version_id" bigint default null,
+  "description" varchar(500) default '',
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "remark" varchar(500) default null,
+  "del_flag" char(1) default '0',
+  PRIMARY KEY ("strategy_id")
+);
+create unique index if not exists "uk_risk_postloan_strategy_code" on "risk_postloan_strategy" ("strategy_code");
+create table if not exists "risk_postloan_strategy_version" (
+  "version_id" bigint not null,
+  "strategy_id" bigint not null,
+  "version_no" varchar(32) not null,
+  "release_mode" varchar(16) default 'CHAMPION',
+  "gray_percentage" numeric(5,2) default 100,
+  "product_code" varchar(64) default '*',
+  "overdue_stage" varchar(16) default 'ALL',
+  "customer_group" varchar(64) default '*',
+  "min_behavior_score" numeric(18,6) default null,
+  "max_behavior_score" numeric(18,6) default null,
+  "definition_json" text,
+  "version_status" varchar(24) default 'PENDING_APPROVAL',
+  "artifact_hash" varchar(64) default '',
+  "submitted_by" varchar(64) default '',
+  "approved_by" varchar(64) default '',
+  "approved_time" timestamp(3) default null,
+  "approval_opinion" varchar(500) default '',
+  "effective_time" timestamp(3) default null,
+  "expire_time" timestamp(3) default null,
+  "previous_version_id" bigint default null,
+  "priority" integer default 100,
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "remark" varchar(500) default null,
+  "del_flag" char(1) default '0',
+  PRIMARY KEY ("version_id")
+);
+create unique index if not exists "uk_risk_postloan_version_no" on "risk_postloan_strategy_version" ("strategy_id", "version_no");
+create index if not exists "idx_risk_postloan_version_status" on "risk_postloan_strategy_version" ("version_status", "release_mode");
+create index if not exists "idx_risk_postloan_version_route" on "risk_postloan_strategy_version" ("product_code", "overdue_stage", "customer_group");
+create table if not exists "risk_postloan_strategy_diff" (
+  "diff_id" bigint not null,
+  "event_id" varchar(64) not null,
+  "customer_id" bigint default null,
+  "loan_contract_id" bigint default null,
+  "champion_version_id" bigint default null,
+  "candidate_version_id" bigint not null,
+  "candidate_mode" varchar(16) not null,
+  "applied_flag" char(1) default 'N',
+  "champion_result_json" text,
+  "candidate_result_json" text,
+  "diff_json" text,
+  "occurred_time" timestamp(3) default null,
+  "create_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  PRIMARY KEY ("diff_id")
+);
+create index if not exists "idx_risk_postloan_diff_event" on "risk_postloan_strategy_diff" ("event_id");
+create index if not exists "idx_risk_postloan_diff_candidate" on "risk_postloan_strategy_diff" ("candidate_version_id", "occurred_time");
+
+CREATE TABLE IF NOT EXISTS "risk_metric_definition" (
+  "definition_id" bigint NOT NULL,
+  "metric_code" varchar(64) NOT NULL,
+  "metric_name" varchar(128) NOT NULL,
+  "version_no" integer NOT NULL,
+  "window_type" varchar(16) NOT NULL DEFAULT 'DAY',
+  "window_days" integer DEFAULT 30,
+  "definition_json" text NOT NULL,
+  "definition_hash" varchar(64) DEFAULT '',
+  "data_source" varchar(64) DEFAULT '',
+  "status" varchar(16) DEFAULT 'ACTIVE',
+  "effective_time" timestamp(3) DEFAULT NULL,
+  "change_note" varchar(500) DEFAULT '',
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp(3),
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp(3),
+  "remark" varchar(500) DEFAULT NULL,
+  "del_flag" char(1) DEFAULT '0',
+  PRIMARY KEY ("definition_id")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "uk_risk_metric_code_version" ON "risk_metric_definition" ("metric_code", "version_no");
+CREATE INDEX IF NOT EXISTS "idx_risk_metric_code_status" ON "risk_metric_definition" ("metric_code", "status");
+COMMENT ON TABLE "risk_metric_definition" IS '风险指标定义版本';
+
+CREATE TABLE IF NOT EXISTS "risk_external_cost_record" (
+  "cost_record_id" bigint NOT NULL,
+  "decision_id" bigint DEFAULT NULL,
+  "product_id" bigint DEFAULT NULL,
+  "channel_code" varchar(32) DEFAULT '',
+  "strategy_node_id" varchar(64) DEFAULT '',
+  "node_code" varchar(64) DEFAULT '',
+  "datasource_code" varchar(64) NOT NULL,
+  "billing_mode" varchar(32) DEFAULT 'PER_CALL',
+  "request_key" varchar(128) DEFAULT '',
+  "cache_hit" char(1) DEFAULT 'N',
+  "duplicate_blocked" char(1) DEFAULT 'N',
+  "fee_amount" numeric(18,6) DEFAULT 0,
+  "saved_amount" numeric(18,6) DEFAULT 0,
+  "currency" char(3) DEFAULT 'MXN',
+  "call_time" timestamp(3) DEFAULT NULL,
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp(3),
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp(3),
+  "remark" varchar(500) DEFAULT NULL,
+  "del_flag" char(1) DEFAULT '0',
+  PRIMARY KEY ("cost_record_id")
+);
+CREATE INDEX IF NOT EXISTS "idx_risk_external_cost_time" ON "risk_external_cost_record" ("call_time", "datasource_code");
+CREATE INDEX IF NOT EXISTS "idx_risk_external_cost_decision" ON "risk_external_cost_record" ("decision_id");
+CREATE INDEX IF NOT EXISTS "idx_risk_external_cost_request" ON "risk_external_cost_record" ("request_key");
+COMMENT ON TABLE "risk_external_cost_record" IS '外部数据调用成本归因明细';
+
+-- 新增表测试数据（每表 10 条）
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001001, 'TEST_RISK_INSIDER_FACT_01', 917000000000001001, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001002, 'TEST_RISK_INSIDER_FACT_02', 917000000000001002, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001003, 'TEST_RISK_INSIDER_FACT_03', 917000000000001003, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001004, 'TEST_RISK_INSIDER_FACT_04', 917000000000001004, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001005, 'TEST_RISK_INSIDER_FACT_05', 917000000000001005, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001006, 'TEST_RISK_INSIDER_FACT_06', 917000000000001006, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001007, 'TEST_RISK_INSIDER_FACT_07', 917000000000001007, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001008, 'TEST_RISK_INSIDER_FACT_08', 917000000000001008, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001009, 'TEST_RISK_INSIDER_FACT_09', 917000000000001009, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_fact" ("fact_id", "fact_no", "decision_id", "operate_time") VALUES (917000000000001010, 'TEST_RISK_INSIDER_FACT_10', 917000000000001010, TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001001, 'TEST_RISK_INSIDER_ALERT_01', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001002, 'TEST_RISK_INSIDER_ALERT_02', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001003, 'TEST_RISK_INSIDER_ALERT_03', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001004, 'TEST_RISK_INSIDER_ALERT_04', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001005, 'TEST_RISK_INSIDER_ALERT_05', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001006, 'TEST_RISK_INSIDER_ALERT_06', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001007, 'TEST_RISK_INSIDER_ALERT_07', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001008, 'TEST_RISK_INSIDER_ALERT_08', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001009, 'TEST_RISK_INSIDER_ALERT_09', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_insider_alert" ("alert_id", "alert_no", "alert_type", "alert_status") VALUES (918000000000001010, 'TEST_RISK_INSIDER_ALERT_10', 'PASS_RATE_DEVIATION', 'OPEN');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001001, 'TEST_RISK_POSTLOAN_STRATEGY_01', '测试贷后策略01');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001002, 'TEST_RISK_POSTLOAN_STRATEGY_02', '测试贷后策略02');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001003, 'TEST_RISK_POSTLOAN_STRATEGY_03', '测试贷后策略03');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001004, 'TEST_RISK_POSTLOAN_STRATEGY_04', '测试贷后策略04');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001005, 'TEST_RISK_POSTLOAN_STRATEGY_05', '测试贷后策略05');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001006, 'TEST_RISK_POSTLOAN_STRATEGY_06', '测试贷后策略06');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001007, 'TEST_RISK_POSTLOAN_STRATEGY_07', '测试贷后策略07');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001008, 'TEST_RISK_POSTLOAN_STRATEGY_08', '测试贷后策略08');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001009, 'TEST_RISK_POSTLOAN_STRATEGY_09', '测试贷后策略09');
+INSERT INTO "risk_postloan_strategy" ("strategy_id", "strategy_code", "strategy_name") VALUES (919000000000001010, 'TEST_RISK_POSTLOAN_STRATEGY_10', '测试贷后策略10');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001001, 919000000000001001, 'V01');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001002, 919000000000001002, 'V02');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001003, 919000000000001003, 'V03');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001004, 919000000000001004, 'V04');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001005, 919000000000001005, 'V05');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001006, 919000000000001006, 'V06');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001007, 919000000000001007, 'V07');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001008, 919000000000001008, 'V08');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001009, 919000000000001009, 'V09');
+INSERT INTO "risk_postloan_strategy_version" ("version_id", "strategy_id", "version_no") VALUES (920000000000001010, 919000000000001010, 'V10');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001001, 'TEST_POSTLOAN_DIFF_EVENT_01', 920000000000001001, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001002, 'TEST_POSTLOAN_DIFF_EVENT_02', 920000000000001002, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001003, 'TEST_POSTLOAN_DIFF_EVENT_03', 920000000000001003, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001004, 'TEST_POSTLOAN_DIFF_EVENT_04', 920000000000001004, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001005, 'TEST_POSTLOAN_DIFF_EVENT_05', 920000000000001005, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001006, 'TEST_POSTLOAN_DIFF_EVENT_06', 920000000000001006, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001007, 'TEST_POSTLOAN_DIFF_EVENT_07', 920000000000001007, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001008, 'TEST_POSTLOAN_DIFF_EVENT_08', 920000000000001008, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001009, 'TEST_POSTLOAN_DIFF_EVENT_09', 920000000000001009, 'SHADOW');
+INSERT INTO "risk_postloan_strategy_diff" ("diff_id", "event_id", "candidate_version_id", "candidate_mode") VALUES (921000000000001010, 'TEST_POSTLOAN_DIFF_EVENT_10', 920000000000001010, 'SHADOW');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001001, 'TEST_RISK_METRIC_01', '测试指标01', 1, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001002, 'TEST_RISK_METRIC_02', '测试指标02', 2, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001003, 'TEST_RISK_METRIC_03', '测试指标03', 3, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001004, 'TEST_RISK_METRIC_04', '测试指标04', 4, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001005, 'TEST_RISK_METRIC_05', '测试指标05', 5, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001006, 'TEST_RISK_METRIC_06', '测试指标06', 6, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001007, 'TEST_RISK_METRIC_07', '测试指标07', 7, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001008, 'TEST_RISK_METRIC_08', '测试指标08', 8, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001009, 'TEST_RISK_METRIC_09', '测试指标09', 9, '{}');
+INSERT INTO "risk_metric_definition" ("definition_id", "metric_code", "metric_name", "version_no", "definition_json") VALUES (922000000000001010, 'TEST_RISK_METRIC_10', '测试指标10', 10, '{}');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001001, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001002, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001003, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001004, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001005, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001006, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001007, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001008, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001009, 'TEST_DATASOURCE', 'N');
+INSERT INTO "risk_external_cost_record" ("cost_record_id", "datasource_code", "cache_hit") VALUES (923000000000001010, 'TEST_DATASOURCE', 'N');

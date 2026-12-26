@@ -1,6 +1,7 @@
 import type { PageResult } from "@/api/types";
 import type {
     RiskActionForm,
+    RiskAlertClosureForm,
     RiskActionVO,
     RiskAlertQuery,
     RiskAlertStatusForm,
@@ -48,4 +49,44 @@ export const reconcileRiskAction = (actionRequestId: string): AxiosPromise<RiskA
         url: `/risk/alert/action/${encodeURIComponent(actionRequestId)}/reconcile`,
         method: "post",
     });
+};
+
+
+export const getAlertClosure = (alertId: RiskId): AxiosPromise<RiskAlertVO> => {
+    return request({ url: `/risk/alert/${alertId}/closure`, method: "get" });
+};
+
+export const confirmAlert = (
+    alertId: RiskId,
+    data: RiskAlertClosureForm,
+): AxiosPromise<RiskAlertVO> => {
+    return request({ url: `/risk/alert/${alertId}/closure/confirm`, method: "post", data });
+};
+
+export const locateAlert = (
+    alertId: RiskId,
+    data: RiskAlertClosureForm,
+): AxiosPromise<RiskAlertVO> => {
+    return request({ url: `/risk/alert/${alertId}/closure/locate`, method: "post", data });
+};
+
+export const handleAlert = (
+    alertId: RiskId,
+    data: RiskAlertClosureForm,
+): AxiosPromise<RiskAlertVO> => {
+    return request({ url: `/risk/alert/${alertId}/closure/handle`, method: "post", data });
+};
+
+export const recoverAlert = (
+    alertId: RiskId,
+    data: RiskAlertClosureForm,
+): AxiosPromise<RiskAlertVO> => {
+    return request({ url: `/risk/alert/${alertId}/closure/recover`, method: "post", data });
+};
+
+export const reviewAlert = (
+    alertId: RiskId,
+    data: RiskAlertClosureForm,
+): AxiosPromise<RiskAlertVO> => {
+    return request({ url: `/risk/alert/${alertId}/closure/review`, method: "post", data });
 };

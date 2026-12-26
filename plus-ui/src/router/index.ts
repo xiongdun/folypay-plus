@@ -101,7 +101,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
         path: '/risk',
         component: Layout,
         hidden: true,
-        permissions: ['risk:decision:query'],
+        permissions: ['risk:decision:query', 'risk:fraud:query', 'risk:operations:query', 'risk:blacklist:query'],
         children: [
             {
                 path: 'decision/detail/:decisionId',
@@ -171,7 +171,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
         path: '/credit/line/:lineId',
         component: Layout,
         hidden: true,
-        permissions: ['credit:grant:line:query'],
+        permissions: ['credit:grant:line:query', 'credit:product-risk:query'],
         children: [
             {
                 path: '',
@@ -199,7 +199,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
         path: '/credit/collection/:loanContractId',
         component: Layout,
         hidden: true,
-        permissions: ['credit:collection:query'],
+        permissions: ['credit:collection:query', 'credit:collection:reassign', 'credit:collection:promise'],
         children: [
             {
                 path: '',

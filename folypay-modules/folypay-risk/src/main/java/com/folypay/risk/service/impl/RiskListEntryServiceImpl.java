@@ -38,7 +38,8 @@ public class RiskListEntryServiceImpl extends ServiceImpl<RiskListEntryMapper, R
 
     private static final Set<String> LIST_TYPES = Set.of("BLACK", "WHITE", "GRAY");
     private static final Set<String> SUBJECT_TYPES = Set.of(
-        "CUSTOMER", "DEVICE", "PHONE", "DOCUMENT", "IP", "BANK_ACCOUNT");
+        "CUSTOMER", "DEVICE", "PHONE", "DOCUMENT", "IDENTITY", "CONTACT", "ADDRESS",
+        "BANK_ACCOUNT", "IP", "STORE");
     private static final Set<String> SOURCE_TYPES = Set.of("MANUAL", "EXTERNAL", "STRATEGY", "REGULATORY");
     private static final Set<String> ACTIONS = Set.of("PASS", "REJECT", "MANUAL", "NONE");
     private static final Set<String> CATEGORIES = Set.of("PERMANENT", "OBSERVATION", "CHALLENGE", "WHITELIST");

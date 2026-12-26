@@ -1,6 +1,7 @@
 package com.folypay.risk.service;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
@@ -271,6 +272,15 @@ public class ModelChallengerService {
         experiment.setUpdateTime(current);
         updateExperiment(experiment);
         return toVo(experiment);
+    }
+
+    public List<RiskExperimentVo> listExperiments(String sceneCode, String experimentStatus) {
+        var wrapper = Wrappers.<RiskExperiment>lambdaQuery()
+            .eq(RiskExperiment::getSubjectType, "MODEL")
+            .eq(StringUtils.isNotBlank(sceneCode), RiskExperiment::getSceneCode, sceneCode)
+            .eq(StringUtils.isNotBlank(experimentStatus), RiskExperiment::getExperimentStatus, experimentStatus)
+            .orderByDesc(RiskExperiment::getCreateTime);
+        return experimentMapper.selectVoList(wrapper);
     }
 
     public RiskExperimentVo queryExperiment(Long experimentId) {

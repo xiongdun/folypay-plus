@@ -26,3 +26,10 @@ export const freezeCreditLine = (lineId: string | number, data: CreditLineComman
 
 export const unfreezeCreditLine = (lineId: string | number, data: CreditLineCommand): AxiosPromise<CreditCommandReceiptVO> =>
   request({ url: `${base}/${lineId}/unfreeze`, method: 'post', data });
+
+
+export const requestCreditLineLimitAdjust = (data: Record<string, unknown>): AxiosPromise<Record<string, unknown>> =>
+  request({ url: `${base}/limit-adjust`, method: 'post', data });
+
+export const getCreditLineLimitAdjust = (requestId: string): AxiosPromise<Record<string, unknown>> =>
+  request({ url: `${base}/limit-adjust/${encodeURIComponent(requestId)}`, method: 'get' });

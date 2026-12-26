@@ -2,12 +2,15 @@ package com.folypay.credit.core;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.folypay.credit.domain.CollectionRecord;
+import com.folypay.credit.domain.CreditCollectionCase;
+import com.folypay.credit.domain.CreditCollectionPromise;
 import com.folypay.credit.domain.CreditPaymentOrder;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepayApply;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.risk.api.domain.RemoteRiskEventBo;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -127,19 +130,73 @@ public final class CreditRiskEventFactory {
         return event;
     }
 
-    /** 催收登记事件，保留风险预警和建议来源关联。 */
+    /** 催收登记事件，保留风险预警、结构化催记、承诺与幂等回执关联。 */
     public static RemoteRiskEventBo collectionResult(CollectionRecord record) {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("collectionRecordId", record.getRecordId());
         snapshot.put("scheduleId", record.getScheduleId());
         snapshot.put("collectionType", record.getCollectionType());
         snapshot.put("collectionResult", record.getCollectionResult());
+        snapshot.put("structuredResult", record.getStructuredResult());
+        snapshot.put("structuredPayload", record.getStructuredPayload());
+        snapshot.put("caseId", record.getCaseId());
+        snapshot.put("contactChannel", record.getContactChannel());
         snapshot.put("promiseDate", record.getPromiseDate());
+        snapshot.put("promiseAmount", record.getPromiseAmount());
         snapshot.put("overdueDays", record.getOverdueDays());
         snapshot.put("riskAlertId", record.getRiskAlertId());
         snapshot.put("riskActionRequestId", record.getRiskActionRequestId());
-        return event("COLLECTION_RESULT", "COLLECTION", record.getRecordId(), String.valueOf(record.getRecordId()),
-            record.getCustomerId(), null, null, record.getLoanContractId(), LocalDateTime.now(), snapshot);
+        snapshot.put("receiptNo", record.getReceiptNo());
+        RemoteRiskEventBo event = event("COLLECTION_RESULT", "COLLECTION", record.getRecordId(),
+            String.valueOf(record.getRecordId()), record.getCustomerId(), null, null, record.getLoanContractId(),
+            LocalDateTime.now(), snapshot);
+        if (record.getReceiptNo() != null && !record.getReceiptNo().isBlank()) {
+            event.setEventId("COLLECTION_RESULT:" + record.getReceiptNo());
+        }
+        return event;
+    }
+
+    /** 承诺还款违约事件，关联原承诺、案件与优先级提升依据。 */
+    public static RemoteRiskEventBo promiseBroken(CreditCollectionPromise promise, CreditCollectionCase collectionCase) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("promiseId", promise.getPromiseId());
+        snapshot.put("promiseNo", promise.getPromiseNo());
+        snapshot.put("promiseDate", promise.getPromiseDate());
+        snapshot.put("promiseAmount", promise.getPromiseAmount());
+        snapshot.put("promiseStatus", "BROKEN");
+        snapshot.put("collectionResult", "PROMISE_BROKEN");
+        snapshot.put("caseId", promise.getCaseId());
+        snapshot.put("casePriority", collectionCase == null ? null : collectionCase.getPriority());
+        snapshot.put("overdueDays", collectionCase == null ? null : collectionCase.getOverdueDays());
+        snapshot.put("contactChannel", promise.getContactChannel());
+        snapshot.put("collectorId", promise.getCollectorId());
+        RemoteRiskEventBo event = event("PROMISE_BROKEN", "COLLECTION_PROMISE", promise.getPromiseId(),
+            promise.getPromiseNo(), promise.getCustomerId(), null, null, promise.getLoanContractId(),
+            promise.getBrokenTime() == null ? LocalDateTime.now() : promise.getBrokenTime(), snapshot);
+        event.setEventId("PROMISE_BROKEN:" + promise.getPromiseNo());
+        return event;
+    }
+
+    /** 承诺还款兑现事件，供风险行为评分与预警降级使用。 */
+    public static RemoteRiskEventBo promiseKept(CreditCollectionPromise promise, CreditCollectionCase collectionCase,
+                                                BigDecimal repaidAmount, LocalDateTime paidTime) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("promiseId", promise.getPromiseId());
+        snapshot.put("promiseNo", promise.getPromiseNo());
+        snapshot.put("promiseDate", promise.getPromiseDate());
+        snapshot.put("promiseAmount", promise.getPromiseAmount());
+        snapshot.put("repaidAmount", repaidAmount);
+        snapshot.put("promiseStatus", "KEPT");
+        snapshot.put("collectionResult", "PROMISE_KEPT");
+        snapshot.put("caseId", promise.getCaseId());
+        snapshot.put("casePriority", collectionCase == null ? null : collectionCase.getPriority());
+        snapshot.put("contactChannel", promise.getContactChannel());
+        snapshot.put("collectorId", promise.getCollectorId());
+        RemoteRiskEventBo event = event("PROMISE_KEPT", "COLLECTION_PROMISE", promise.getPromiseId(),
+            promise.getPromiseNo(), promise.getCustomerId(), null, null, promise.getLoanContractId(),
+            paidTime == null ? LocalDateTime.now() : paidTime, snapshot);
+        event.setEventId("PROMISE_KEPT:" + promise.getPromiseNo());
+        return event;
     }
 
     private static RemoteRiskEventBo event(String type, String bizType, Long bizId, String bizNo,

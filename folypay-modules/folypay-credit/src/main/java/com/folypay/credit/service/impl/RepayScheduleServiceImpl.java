@@ -21,8 +21,11 @@ import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.CreditCollectionCaseService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IRepayScheduleService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +42,7 @@ import java.util.Map;
  * @author xiongdun
  * @since 2026/12/12
  */
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, RepaySchedule> implements IRepayScheduleService {
@@ -48,6 +52,9 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
     private final ICreditOutboxEventService outboxEventService;
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
+
+    @Autowired(required = false)
+    private CreditCollectionCaseService collectionCaseService;
 
     /**
      * select page schedule list
@@ -117,10 +124,19 @@ public class RepayScheduleServiceImpl extends ServiceImpl<RepayScheduleMapper, R
         flowChainExecutor.execute(CreditFlowChainExecutor.POSTLOAN_OVERDUE_CHAIN, flowContext);
         scheduleMapper.updateById(s);
         LoanContract contract = loanContractMapper.selectById(s.getLoanContractId());
-        CreditOutboxEvent outbox = outboxEventService.enqueuePostloanEvent(CreditRiskEventFactory.overdue(s, days, contract));
+        com.folypay.risk.api.domain.RemoteRiskEventBo overdueEvent =
+            CreditRiskEventFactory.overdue(s, days, contract);
+        CreditOutboxEvent outbox = outboxEventService.enqueuePostloanEvent(overdueEvent);
         bizStatusLogService.recordTransition("POSTLOAN_SCHEDULE", s.getScheduleId(), String.valueOf(s.getScheduleId()),
             null, null, fromBiz, s.getBizStatus(), "POSTLOAN_OVERDUE", "snail-job", null,
             outbox != null ? outbox.getEventId() : null);
+        if (collectionCaseService != null) {
+            try {
+                collectionCaseService.handleOverdueEvent(overdueEvent);
+            } catch (RuntimeException exception) {
+                log.warn("credit collection case auto assignment skipped, scheduleId={}", s.getScheduleId());
+            }
+        }
     }
 
     private LambdaQueryWrapper<RepaySchedule> buildQueryWrapper(RepayScheduleBo bo) {

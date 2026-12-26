@@ -441,3 +441,259 @@ create table risk_model_monitor_snapshot (
   key idx_risk_model_monitor_alert (alert_level, window_end_time),
   key idx_risk_model_monitor_model (model_id, window_end_time)
 ) engine=innodb comment = '模型监控快照表';
+
+-- 告警闭环审计字段
+alter table risk_alert add column alert_category varchar(32) default '' comment '告警类别(SYSTEM BUSINESS FRAUD DATA_QUALITY)';
+alter table risk_alert add column confirmed_by bigint(20) default null comment '确认人ID';
+alter table risk_alert add column confirmed_by_name varchar(64) default '' comment '确认人姓名';
+alter table risk_alert add column confirmed_time datetime(3) default null comment '确认时间(毫秒)';
+alter table risk_alert add column located_by bigint(20) default null comment '定位人ID';
+alter table risk_alert add column located_by_name varchar(64) default '' comment '定位人姓名';
+alter table risk_alert add column located_time datetime(3) default null comment '定位时间(毫秒)';
+alter table risk_alert add column located_reason varchar(500) default '' comment '定位原因';
+alter table risk_alert add column located_version varchar(128) default '' comment '定位版本';
+alter table risk_alert add column handled_by bigint(20) default null comment '处理人ID';
+alter table risk_alert add column handled_by_name varchar(64) default '' comment '处理人姓名';
+alter table risk_alert add column handled_time datetime(3) default null comment '处理时间(毫秒)';
+alter table risk_alert add column handled_action varchar(500) default '' comment '处理动作';
+alter table risk_alert add column recovered_by bigint(20) default null comment '恢复复核人ID';
+alter table risk_alert add column recovered_by_name varchar(64) default '' comment '恢复复核人姓名';
+alter table risk_alert add column recovered_time datetime(3) default null comment '恢复复核时间(毫秒)';
+alter table risk_alert add column recovered_flag char(1) default '' comment '是否恢复(Y/N)';
+alter table risk_alert add column recovered_result varchar(500) default '' comment '恢复复核结果';
+alter table risk_alert add column reviewed_by bigint(20) default null comment '复盘人ID';
+alter table risk_alert add column reviewed_by_name varchar(64) default '' comment '复盘人姓名';
+alter table risk_alert add column reviewed_time datetime(3) default null comment '复盘时间(毫秒)';
+alter table risk_alert add column review_conclusion varchar(500) default '' comment '复盘结论';
+alter table risk_alert add column closure_history text default null comment '闭环审计历史(JSON数组)';
+-- 贷后事件扩展字段
+alter table risk_behavior_view add column remaining_amount decimal(18,2) default null comment '剩余应还金额';
+alter table risk_behavior_view add column partial_repayment_count int(11) default 0 comment '部分还款次数';
+alter table risk_behavior_view add column extension_count int(11) default 0 comment '展期次数';
+alter table risk_behavior_view add column complaint_count int(11) default 0 comment '投诉次数';
+alter table risk_behavior_view add column contact_change_count int(11) default 0 comment '联系人变更次数';
+-- 催收效果观察期字段
+alter table risk_collection_outcome add column observation_end_time datetime(3) default null comment '观察期结束时间(毫秒)';
+alter table risk_collection_outcome add column maturity_status varchar(16) default 'OBSERVING' comment '成熟状态(OBSERVING观察中 MATURED已成熟)';
+alter table risk_collection_outcome add column matured_time datetime(3) default null comment '成熟时间(毫秒)';
+alter table risk_collection_outcome add column pre_risk_score decimal(18,6) default null comment '处置前风险评分';
+alter table risk_collection_outcome add column post_risk_score decimal(18,6) default null comment '观察期末风险评分';
+alter table risk_collection_outcome add column recovered_amount decimal(18,2) default 0.00 comment '观察期回收金额';
+alter table risk_collection_outcome add column overdue_amount decimal(18,2) default 0.00 comment '处置时逾期金额';
+-- risk_decision 门店上下文
+alter table risk_decision add column store_code varchar(64) default '' comment '门店编码';
+
+-- 内部勾结监测事实与预警
+CREATE TABLE IF NOT EXISTS `risk_insider_fact` (
+  `fact_id` bigint primary key,
+  `fact_no` varchar(64),
+  `decision_id` bigint,
+  `apply_id` bigint,
+  `customer_id` bigint,
+  `scene_code` varchar(32),
+  `product_id` bigint,
+  `store_id` varchar(64),
+  `store_no` varchar(64),
+  `store_name` varchar(255),
+  `employee_id` varchar(64),
+  `employee_no` varchar(64),
+  `employee_name` varchar(255),
+  `salesperson_id` varchar(64),
+  `salesperson_name` varchar(255),
+  `operate_time` datetime(3),
+  `decision_result` varchar(32),
+  `final_flag` char(1) default 'N',
+  `pass_flag` char(1) default 'N',
+  `approved_amount` decimal(18,2),
+  `outcome_status` varchar(32) default 'PENDING',
+  `overdue_flag` char(1) default 'N',
+  `bad_debt_flag` char(1) default 'N',
+  `off_hours_flag` char(1) default 'N',
+  `key_field_edit_count` int default 0,
+  `batch_key` varchar(128),
+  `source` varchar(32) default 'DECISION',
+  `remark` varchar(500),
+  `create_dept` bigint,
+  `create_by` bigint,
+  `create_time` datetime(3),
+  `update_by` bigint,
+  `update_time` datetime(3),
+  `del_flag` char(1) default '0',
+  unique key `uk_risk_insider_fact_decision` (`decision_id`),
+  key `idx_risk_insider_fact_employee` (`employee_id`, `operate_time`),
+  key `idx_risk_insider_fact_store` (`store_id`, `operate_time`),
+  key `idx_risk_insider_fact_customer` (`customer_id`, `operate_time`)
+);
+
+CREATE TABLE IF NOT EXISTS `risk_insider_alert` (
+  `alert_id` bigint primary key,
+  `alert_no` varchar(64),
+  `alert_type` varchar(64),
+  `subject_type` varchar(32),
+  `subject_key` varchar(128),
+  `subject_ref_hash` varchar(64),
+  `store_ref_hash` varchar(64),
+  `employee_ref_hash` varchar(64),
+  `alert_level` varchar(16),
+  `alert_status` varchar(16) default 'OPEN',
+  `review_status` varchar(16) default 'PENDING',
+  `assignee_id` bigint,
+  `assignee_name` varchar(128),
+  `window_start_time` datetime(3),
+  `window_end_time` datetime(3),
+  `handled_count` int default 0,
+  `pass_count` int default 0,
+  `bad_debt_count` int default 0,
+  `pass_rate` decimal(10,4),
+  `bad_debt_rate` decimal(10,4),
+  `peer_pass_rate` decimal(10,4),
+  `peer_bad_debt_rate` decimal(10,4),
+  `pass_rate_deviation` decimal(10,4),
+  `bad_debt_rate_deviation` decimal(10,4),
+  `off_hours_count_7d` int default 0,
+  `customer_concentration_ratio` decimal(10,4),
+  `key_field_edit_count` int default 0,
+  `comparison_metrics` text,
+  `evidence_data` text,
+  `first_detected_time` datetime(3),
+  `last_detected_time` datetime(3),
+  `claim_time` datetime(3),
+  `review_time` datetime(3),
+  `closed_time` datetime(3),
+  `review_result` varchar(16),
+  `review_opinion` varchar(1000),
+  `version` int default 0,
+  `create_dept` bigint,
+  `create_by` bigint,
+  `create_time` datetime(3),
+  `update_by` bigint,
+  `update_time` datetime(3),
+  `del_flag` char(1) default '0',
+  unique key `uk_risk_insider_alert_no` (`alert_no`),
+  key `idx_risk_insider_alert_subject` (`subject_type`, `subject_key`, `alert_status`),
+  key `idx_risk_insider_alert_review` (`review_status`, `assignee_id`)
+);
+
+CREATE TABLE IF NOT EXISTS `risk_postloan_strategy` (
+  `strategy_id` bigint primary key,
+  `strategy_code` varchar(64) not null,
+  `strategy_name` varchar(128) not null,
+  `status` varchar(16) default 'ACTIVE',
+  `current_version_id` bigint default null,
+  `description` varchar(500) default '',
+  `create_dept` bigint,
+  `create_by` bigint,
+  `create_time` datetime(3),
+  `update_by` bigint,
+  `update_time` datetime(3),
+  `remark` varchar(500),
+  `del_flag` char(1) default '0',
+  unique key `uk_risk_postloan_strategy_code` (`strategy_code`)
+);
+
+CREATE TABLE IF NOT EXISTS `risk_postloan_strategy_version` (
+  `version_id` bigint primary key,
+  `strategy_id` bigint not null,
+  `version_no` varchar(32) not null,
+  `release_mode` varchar(16) default 'CHAMPION',
+  `gray_percentage` decimal(5,2) default 100,
+  `product_code` varchar(64) default '*',
+  `overdue_stage` varchar(16) default 'ALL',
+  `customer_group` varchar(64) default '*',
+  `min_behavior_score` decimal(18,6),
+  `max_behavior_score` decimal(18,6),
+  `definition_json` text,
+  `version_status` varchar(24) default 'PENDING_APPROVAL',
+  `artifact_hash` varchar(64) default '',
+  `submitted_by` varchar(64) default '',
+  `approved_by` varchar(64) default '',
+  `approved_time` datetime(3),
+  `approval_opinion` varchar(500) default '',
+  `effective_time` datetime(3),
+  `expire_time` datetime(3),
+  `previous_version_id` bigint,
+  `priority` int default 100,
+  `create_dept` bigint,
+  `create_by` bigint,
+  `create_time` datetime(3),
+  `update_by` bigint,
+  `update_time` datetime(3),
+  `remark` varchar(500),
+  `del_flag` char(1) default '0',
+  unique key `uk_risk_postloan_version_no` (`strategy_id`, `version_no`),
+  key `idx_risk_postloan_version_status` (`version_status`, `release_mode`),
+  key `idx_risk_postloan_version_route` (`product_code`, `overdue_stage`, `customer_group`)
+);
+
+CREATE TABLE IF NOT EXISTS `risk_postloan_strategy_diff` (
+  `diff_id` bigint primary key,
+  `event_id` varchar(64) not null,
+  `customer_id` bigint,
+  `loan_contract_id` bigint,
+  `champion_version_id` bigint,
+  `candidate_version_id` bigint not null,
+  `candidate_mode` varchar(16) not null,
+  `applied_flag` char(1) default 'N',
+  `champion_result_json` text,
+  `candidate_result_json` text,
+  `diff_json` text,
+  `occurred_time` datetime(3),
+  `create_time` datetime(3),
+  `del_flag` char(1) default '0',
+  key `idx_risk_postloan_diff_event` (`event_id`),
+  key `idx_risk_postloan_diff_candidate` (`candidate_version_id`, `occurred_time`)
+);
+
+CREATE TABLE IF NOT EXISTS `risk_metric_definition` (
+  `definition_id` BIGINT NOT NULL COMMENT '指标定义ID',
+  `metric_code` VARCHAR(64) NOT NULL COMMENT '指标编码',
+  `metric_name` VARCHAR(128) NOT NULL COMMENT '指标名称',
+  `version_no` INT NOT NULL COMMENT '版本号',
+  `window_type` VARCHAR(16) NOT NULL DEFAULT 'DAY' COMMENT '窗口类型(DAY/WEEK/MONTH)',
+  `window_days` INT DEFAULT 30 COMMENT '计算窗口天数',
+  `definition_json` TEXT NOT NULL COMMENT '指标业务定义与口径(JSON)',
+  `definition_hash` VARCHAR(64) DEFAULT '' COMMENT '定义摘要',
+  `data_source` VARCHAR(64) DEFAULT '' COMMENT '数据来源',
+  `status` VARCHAR(16) DEFAULT 'ACTIVE' COMMENT '状态(ACTIVE/ARCHIVED)',
+  `effective_time` DATETIME(3) DEFAULT NULL COMMENT '生效时间',
+  `change_note` VARCHAR(500) DEFAULT '' COMMENT '口径变更说明',
+  `create_dept` BIGINT DEFAULT NULL,
+  `create_by` BIGINT DEFAULT NULL,
+  `create_time` DATETIME(3) DEFAULT NULL,
+  `update_by` BIGINT DEFAULT NULL,
+  `update_time` DATETIME(3) DEFAULT NULL,
+  `remark` VARCHAR(500) DEFAULT NULL,
+  `del_flag` CHAR(1) DEFAULT '0',
+  PRIMARY KEY (`definition_id`),
+  UNIQUE KEY `uk_risk_metric_code_version` (`metric_code`, `version_no`),
+  KEY `idx_risk_metric_code_status` (`metric_code`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='风险指标定义版本';
+
+CREATE TABLE IF NOT EXISTS `risk_external_cost_record` (
+  `cost_record_id` BIGINT NOT NULL COMMENT '成本明细ID',
+  `decision_id` BIGINT DEFAULT NULL COMMENT '决策ID',
+  `product_id` BIGINT DEFAULT NULL COMMENT '产品ID',
+  `channel_code` VARCHAR(32) DEFAULT '' COMMENT '渠道',
+  `strategy_node_id` VARCHAR(64) DEFAULT '' COMMENT '策略节点ID',
+  `node_code` VARCHAR(64) DEFAULT '' COMMENT '策略节点编码',
+  `datasource_code` VARCHAR(64) NOT NULL COMMENT '数据源编码',
+  `billing_mode` VARCHAR(32) DEFAULT 'PER_CALL' COMMENT '计费方式(PER_CALL/FIXED/FREE)',
+  `request_key` VARCHAR(128) DEFAULT '' COMMENT '同主体/同决策去重键',
+  `cache_hit` CHAR(1) DEFAULT 'N' COMMENT '是否缓存或重复命中(Y/N)',
+  `duplicate_blocked` CHAR(1) DEFAULT 'N' COMMENT '是否拦截重复外部调用(Y/N)',
+  `fee_amount` DECIMAL(18,6) DEFAULT 0 COMMENT '实际费用',
+  `saved_amount` DECIMAL(18,6) DEFAULT 0 COMMENT '缓存/去重节省费用',
+  `currency` CHAR(3) DEFAULT 'MXN' COMMENT '币种',
+  `call_time` DATETIME(3) DEFAULT NULL COMMENT '调用或命中时间',
+  `create_dept` BIGINT DEFAULT NULL,
+  `create_by` BIGINT DEFAULT NULL,
+  `create_time` DATETIME(3) DEFAULT NULL,
+  `update_by` BIGINT DEFAULT NULL,
+  `update_time` DATETIME(3) DEFAULT NULL,
+  `remark` VARCHAR(500) DEFAULT NULL,
+  `del_flag` CHAR(1) DEFAULT '0',
+  PRIMARY KEY (`cost_record_id`),
+  KEY `idx_risk_external_cost_time` (`call_time`, `datasource_code`),
+  KEY `idx_risk_external_cost_decision` (`decision_id`),
+  KEY `idx_risk_external_cost_request` (`request_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='外部数据调用成本归因明细';

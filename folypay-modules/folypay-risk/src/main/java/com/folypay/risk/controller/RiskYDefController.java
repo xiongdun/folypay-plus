@@ -1,6 +1,7 @@
 package com.folypay.risk.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.core.validate.AddGroup;
@@ -41,7 +42,7 @@ public class RiskYDefController extends BaseController {
 
     /** 分页查询Y定义。 */
     @Operation(summary = "分页查询Y定义")
-    @SaCheckPermission("risk:model:list")
+    @SaCheckPermission(value = {"risk:model:list", "risk:sample:list"}, mode = SaMode.OR)
     @GetMapping("/list")
     public R<PageResult<RiskYDefVo>> list(RiskYDefBo bo, PageQuery pageQuery) {
         return R.ok(yDefService.queryPageList(bo, pageQuery));
@@ -49,7 +50,7 @@ public class RiskYDefController extends BaseController {
 
     /** 查询Y定义详情。 */
     @Operation(summary = "查询Y定义详情")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:sample:query"}, mode = SaMode.OR)
     @GetMapping("/{yDefId}")
     public R<RiskYDefVo> getInfo(@NotNull @PathVariable Long yDefId) {
         return R.ok(yDefService.queryById(yDefId));
@@ -57,7 +58,7 @@ public class RiskYDefController extends BaseController {
 
     /** 登记Y定义草稿。 */
     @Operation(summary = "登记Y定义草稿")
-    @SaCheckPermission("risk:model:add")
+    @SaCheckPermission(value = {"risk:model:add", "risk:sample:label"}, mode = SaMode.OR)
     @Log(title = "风险Y定义", businessType = BusinessType.INSERT)
     @RepeatSubmit
     @PostMapping
@@ -67,7 +68,7 @@ public class RiskYDefController extends BaseController {
 
     /** 修改Y定义草稿。 */
     @Operation(summary = "修改Y定义草稿")
-    @SaCheckPermission("risk:model:edit")
+    @SaCheckPermission(value = {"risk:model:edit", "risk:sample:label"}, mode = SaMode.OR)
     @Log(title = "风险Y定义", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping
@@ -77,7 +78,7 @@ public class RiskYDefController extends BaseController {
 
     /** 发布并冻结Y定义。 */
     @Operation(summary = "发布Y定义")
-    @SaCheckPermission("risk:model:deploy")
+    @SaCheckPermission(value = {"risk:model:deploy", "risk:sample:label"}, mode = SaMode.OR)
     @Log(title = "风险Y定义发布", businessType = BusinessType.GRANT)
     @RepeatSubmit
     @PutMapping("/{yDefId}/publish")
@@ -87,7 +88,7 @@ public class RiskYDefController extends BaseController {
 
     /** 删除未被引用的Y定义草稿。 */
     @Operation(summary = "删除未引用的Y定义草稿")
-    @SaCheckPermission("risk:model:remove")
+    @SaCheckPermission(value = {"risk:model:remove", "risk:sample:label"}, mode = SaMode.OR)
     @Log(title = "风险Y定义", businessType = BusinessType.DELETE)
     @DeleteMapping("/{yDefIds}")
     public R<Void> remove(@NotEmpty @PathVariable Long[] yDefIds) {

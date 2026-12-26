@@ -3849,3 +3849,119 @@ INSERT INTO "credit_risk_step_up" ("step_up_id", "step_up_no", "request_id", "de
 INSERT INTO "credit_risk_step_up" ("step_up_id", "step_up_no", "request_id", "decision_id", "apply_id", "customer_id", "risk_disposition_code", "verification_type", "verification_order_id", "attempt_limit", "attempt_count", "step_up_status", "required_flag", "earliest_disburse_time", "expire_time", "completed_time", "result_json", "create_dept", "create_by", "create_time", "update_by", "update_time", "remark", "del_flag") VALUES (910000000000009509, 'TEST_CREDIT_RISK_STEP_UP_10', 'TEST_CREDIT_RISK_STEP_UP_10', 910000000000000009, 910000000000000009, 910000000000000009, 'STEP_UP', 'OCR', NULL, 1, 0, 'PENDING', 'Y', '2025-01-01 00:09:00', '2026-01-10 00:00:00', '2025-01-01 00:09:00', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
 
 COMMIT;
+
+-- 版本化催收分案策略
+create table if not exists "credit_collection_assign_strategy" (
+  "strategy_id" bigint not null,
+  "strategy_code" varchar(64) not null,
+  "strategy_name" varchar(128) not null,
+  "version_no" varchar(32) not null,
+  "condition_json" text,
+  "target_owner_type" varchar(16) default 'INTERNAL',
+  "target_queue_code" varchar(64) default '',
+  "target_owner_id" varchar(128) default '',
+  "max_capacity" integer default 0,
+  "priority" integer default 100,
+  "strategy_status" varchar(16) default 'DRAFT',
+  "effective_time" timestamp(3) default null,
+  "remark" varchar(500) default '',
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  primary key ("strategy_id"),
+  unique ("strategy_code", "version_no")
+);
+create index if not exists "idx_credit_collection_assign_strategy_status" on "credit_collection_assign_strategy" ("strategy_status", "priority");
+
+create table if not exists "credit_collection_contact_task" (
+  "task_id" bigint not null,
+  "task_no" varchar(64) not null,
+  "request_no" varchar(64) not null,
+  "case_id" bigint default null,
+  "loan_contract_id" bigint default null,
+  "customer_id" bigint not null,
+  "channel" varchar(16) not null,
+  "recipient_hash" varchar(64) not null,
+  "recipient_value" text default null,
+  "recipient_masked" varchar(64) default '',
+  "template_code" varchar(64) default '',
+  "content" varchar(500) default '',
+  "timezone" varchar(64) default 'America/Mexico_City',
+  "scheduled_time" timestamp(3) not null,
+  "task_status" varchar(16) default 'PENDING',
+  "attempt_count" integer default 0,
+  "last_attempt_time" timestamp(3) default null,
+  "external_request_no" varchar(64) default '',
+  "external_message_id" varchar(128) default '',
+  "receipt_status" varchar(32) default '',
+  "receipt_code" varchar(64) default '',
+  "receipt_message" varchar(500) default '',
+  "receipt_time" timestamp(3) default null,
+  "delay_reason" varchar(64) default '',
+  "stop_reason" varchar(64) default '',
+  "payload_json" text default null,
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  primary key ("task_id")
+);
+create unique index if not exists "uk_credit_collection_contact_request" on "credit_collection_contact_task" ("request_no");
+create index if not exists "idx_credit_collection_contact_due" on "credit_collection_contact_task" ("task_status", "scheduled_time");
+create index if not exists "idx_credit_collection_contact_frequency" on "credit_collection_contact_task" ("customer_id", "recipient_hash", "create_time");
+create table if not exists "credit_collection_contact_consent" (
+  "consent_id" bigint not null,
+  "customer_id" bigint not null,
+  "channel" varchar(16) not null,
+  "recipient_hash" varchar(64) default '',
+  "consent_status" varchar(16) not null,
+  "source" varchar(64) default '',
+  "effective_time" timestamp(3) default null,
+  "expire_time" timestamp(3) default null,
+  "remark" varchar(500) default '',
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  primary key ("consent_id")
+);
+create index if not exists "idx_credit_collection_consent_lookup" on "credit_collection_contact_consent" ("customer_id", "channel", "recipient_hash");
+
+-- 新增表测试数据（每表 10 条）
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001001, 'TEST_COLLECTION_STRATEGY_01', '测试分案策略01', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001002, 'TEST_COLLECTION_STRATEGY_02', '测试分案策略02', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001003, 'TEST_COLLECTION_STRATEGY_03', '测试分案策略03', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001004, 'TEST_COLLECTION_STRATEGY_04', '测试分案策略04', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001005, 'TEST_COLLECTION_STRATEGY_05', '测试分案策略05', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001006, 'TEST_COLLECTION_STRATEGY_06', '测试分案策略06', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001007, 'TEST_COLLECTION_STRATEGY_07', '测试分案策略07', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001008, 'TEST_COLLECTION_STRATEGY_08', '测试分案策略08', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001009, 'TEST_COLLECTION_STRATEGY_09', '测试分案策略09', 'V1');
+INSERT INTO "credit_collection_assign_strategy" ("strategy_id", "strategy_code", "strategy_name", "version_no") VALUES (924000000000001010, 'TEST_COLLECTION_STRATEGY_10', '测试分案策略10', 'V1');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001001, 'TEST_CONTACT_TASK_01', 'TEST_CONTACT_REQ_01', 925000000000001001, 'SMS', 'HASH_01', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001002, 'TEST_CONTACT_TASK_02', 'TEST_CONTACT_REQ_02', 925000000000001002, 'SMS', 'HASH_02', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001003, 'TEST_CONTACT_TASK_03', 'TEST_CONTACT_REQ_03', 925000000000001003, 'SMS', 'HASH_03', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001004, 'TEST_CONTACT_TASK_04', 'TEST_CONTACT_REQ_04', 925000000000001004, 'SMS', 'HASH_04', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001005, 'TEST_CONTACT_TASK_05', 'TEST_CONTACT_REQ_05', 925000000000001005, 'SMS', 'HASH_05', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001006, 'TEST_CONTACT_TASK_06', 'TEST_CONTACT_REQ_06', 925000000000001006, 'SMS', 'HASH_06', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001007, 'TEST_CONTACT_TASK_07', 'TEST_CONTACT_REQ_07', 925000000000001007, 'SMS', 'HASH_07', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001008, 'TEST_CONTACT_TASK_08', 'TEST_CONTACT_REQ_08', 925000000000001008, 'SMS', 'HASH_08', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001009, 'TEST_CONTACT_TASK_09', 'TEST_CONTACT_REQ_09', 925000000000001009, 'SMS', 'HASH_09', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_task" ("task_id", "task_no", "request_no", "customer_id", "channel", "recipient_hash", "scheduled_time") VALUES (925000000000001010, 'TEST_CONTACT_TASK_10', 'TEST_CONTACT_REQ_10', 925000000000001010, 'SMS', 'HASH_10', TIMESTAMP '2025-01-01 00:00:00');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001001, 926000000000001001, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001002, 926000000000001002, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001003, 926000000000001003, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001004, 926000000000001004, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001005, 926000000000001005, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001006, 926000000000001006, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001007, 926000000000001007, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001008, 926000000000001008, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001009, 926000000000001009, 'SMS', 'ACTIVE');
+INSERT INTO "credit_collection_contact_consent" ("consent_id", "customer_id", "channel", "consent_status") VALUES (926000000000001010, 926000000000001010, 'SMS', 'ACTIVE');

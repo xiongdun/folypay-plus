@@ -95,6 +95,26 @@ class CreditRiskActionServiceImplTest {
     }
 
     @Test
+    void shouldIncreaseLimitOnlyWithTargetAboveCurrentLimit() {
+        CreditLineVo line = line();
+        when(lineService.selectLineByContractId(33L)).thenReturn(line);
+        RemoteCreditActionBo increase = command("ACT-I", "INCREASE_LIMIT");
+        increase.setAmount(new BigDecimal("12000"));
+
+        RemoteCreditActionVo success = service.execute(increase);
+
+        assertEquals("SUCCESS", success.getStatus());
+        verify(lineService).adjustTotal(3L, new BigDecimal("12000"), "risk", "RISK_ACTION", "ACT-I");
+
+        RemoteCreditActionBo invalid = command("ACT-I2", "INCREASE_LIMIT");
+        invalid.setAmount(new BigDecimal("9000"));
+        RemoteCreditActionVo rejected = service.execute(invalid);
+        assertEquals("REJECTED", rejected.getStatus());
+        assertTrue(rejected.getReason().contains("高于当前总额度"));
+        verify(lineService, times(1)).adjustTotal(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void shouldPersistCreditRejectionAndRejectConflictingReuse() {
         CreditLineVo line = line();
         when(lineService.selectLineByContractId(33L)).thenReturn(line);

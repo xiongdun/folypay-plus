@@ -66,3 +66,7 @@ alter table loan_apply drop column risk_snapshot_time;
 alter table loan_apply drop column risk_snapshot_hash;
 alter table loan_apply drop column risk_snapshot;
 alter table credit_product drop column current_risk_config_id;
+
+drop table if exists credit_collection_contact_consent;
+drop table if exists credit_collection_contact_task;
+drop table if exists credit_collection_assign_strategy;

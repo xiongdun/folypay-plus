@@ -127,6 +127,35 @@ public class RiskEnhancementConfigurationValidator implements InitializingBean {
             || fraud.isRelationGraphEnabled() || fraud.isScriptStrategyEnabled())) {
             throw rejected("risk.fraud.enabled is required before enabling a fraud capability");
         }
+        if (fraud.getInsiderWindowDays() <= 0) {
+            throw rejected("risk.fraud.insider-window-days must be positive");
+        }
+        if (fraud.getInsiderMinSamples() <= 0) {
+            throw rejected("risk.fraud.insider-min-samples must be positive");
+        }
+        if (fraud.getInsiderPassRateDeviationThreshold() == null
+            || fraud.getInsiderPassRateDeviationThreshold().signum() < 0) {
+            throw rejected("risk.fraud.insider-pass-rate-deviation-threshold cannot be negative");
+        }
+        if (fraud.getInsiderBadRateDeviationThreshold() == null
+            || fraud.getInsiderBadRateDeviationThreshold().signum() < 0) {
+            throw rejected("risk.fraud.insider-bad-rate-deviation-threshold cannot be negative");
+        }
+        if (fraud.getInsiderOffHoursStartHour() < 0 || fraud.getInsiderOffHoursStartHour() > 23
+            || fraud.getInsiderOffHoursEndHour() < 0 || fraud.getInsiderOffHoursEndHour() > 23) {
+            throw rejected("risk.fraud.insider-off-hours hour must be between 0 and 23");
+        }
+        if (fraud.getInsiderOffHoursMinCount() <= 0) {
+            throw rejected("risk.fraud.insider-off-hours-min-count must be positive");
+        }
+        if (fraud.getInsiderConcentrationThreshold() == null
+            || fraud.getInsiderConcentrationThreshold().signum() < 0
+            || fraud.getInsiderConcentrationThreshold().compareTo(java.math.BigDecimal.ONE) > 0) {
+            throw rejected("risk.fraud.insider-concentration-threshold must be in [0,1]");
+        }
+        if (fraud.getInsiderKeyFieldEditThreshold() <= 0) {
+            throw rejected("risk.fraud.insider-key-field-edit-threshold must be positive");
+        }
     }
 
     private void validateBlacklist(boolean production) {

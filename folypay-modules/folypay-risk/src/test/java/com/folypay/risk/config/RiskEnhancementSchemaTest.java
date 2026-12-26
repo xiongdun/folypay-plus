@@ -26,19 +26,22 @@ class RiskEnhancementSchemaTest {
         "risk_feature_fact", "risk_feature_value", "risk_relation_node", "risk_relation_edge",
         "risk_list_hit_fact", "risk_list_label_sample", "risk_list_feature_wide",
         "risk_list_institution_dim", "risk_list_product_dim", "risk_external_budget",
-        "risk_external_cache", "risk_model_monitor_snapshot", "risk_strategy_shadow_diff");
+        "risk_external_cache", "risk_model_monitor_snapshot", "risk_strategy_shadow_diff",
+        "risk_insider_fact", "risk_insider_alert", "risk_postloan_strategy", "risk_postloan_strategy_version",
+        "risk_postloan_strategy_diff", "risk_metric_definition", "risk_external_cost_record");
 
     private static final List<String> STUB_TABLES = List.of(
         "risk_decision", "risk_decision_rule_hit", "risk_decision_model", "risk_strategy_version",
         "risk_strategy_node", "risk_strategy_release", "risk_sample", "risk_sample_label", "risk_list_entry",
-        "risk_action");
+        "risk_action", "risk_alert", "risk_behavior_view", "risk_collection_outcome");
 
     private static final List<String> NEW_COLUMNS = List.of(
         "decision_domain", "disposition_json", "suggest_down_payment_rate", "suggest_down_payment_amount",
         "earliest_disburse_time", "latency_budget_ms", "wait_reason", "contribution_json", "degrade_code",
         "degrade_policy_json", "node_semantics_json", "degrade_path", "timeout_ms", "auto_generated_flag",
         "auto_matured_flag", "list_category", "dispatch_mode", "approval_history_json", "required_approvals",
-        "second_approver");
+        "second_approver", "alert_category", "closure_history", "confirmed_by", "handled_action",
+        "maturity_status", "observation_end_time", "store_code", "off_hours_count_7d");
 
     @Test
     void mysqlIncrementalAndRollbackExecuteInH2AndAreRepeatable() throws Exception {
@@ -63,7 +66,7 @@ class RiskEnhancementSchemaTest {
         for (String rebuild : rebuilds) {
             String content = Files.readString(projectPath(rebuild));
             for (String table : NEW_TABLES) {
-                assertTrue(Pattern.compile("(?i)create table\\s+[`\"]?" + table + "[`\"]?\\s*\\(")
+                assertTrue(Pattern.compile("(?i)create table\\s+(?:if not exists\\s+)?[`\"]?" + table + "[`\"]?\\s*\\(")
                     .matcher(content).find(), "重建脚本缺少新表 " + table + ": " + rebuild);
                 long rows = Pattern.compile("(?im)^\\s*INSERT INTO\\s+[`\"]?" + table + "[`\"]?\\s*\\(")
                     .matcher(content).results().count();

@@ -35,4 +35,10 @@ public interface RiskFeatureFactMapper extends BaseMapperPlus<RiskFeatureFact, R
     List<RiskFeatureFact> selectBySubjectUntil(@Param("subjectType") String subjectType,
                                                @Param("subjectHash") String subjectHash,
                                                @Param("decisionTime") LocalDateTime decisionTime);
+
+    /** 按来源查询事实，用于欺诈确认后回查同一决策关联的设备、联系人、账户等主体哈希。 */
+    @Select("select * from risk_feature_fact where del_flag = '0' and source_type = #{sourceType} "
+        + "and source_id = #{sourceId} order by fact_id asc")
+    List<RiskFeatureFact> selectBySource(@Param("sourceType") String sourceType,
+                                         @Param("sourceId") String sourceId);
 }

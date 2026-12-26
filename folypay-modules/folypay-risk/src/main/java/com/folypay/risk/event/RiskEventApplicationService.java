@@ -29,7 +29,9 @@ import java.util.Set;
 public class RiskEventApplicationService {
 
     private static final Set<String> SUPPORTED_TYPES = Set.of("LOAN_DISBURSED", "REPAY_VERIFIED", "OVERDUE",
-        "OVERDUE_CORRECTED", "SETTLED", "WRITTEN_OFF", "COLLECTION_RESULT", "LINE_CHANGED");
+        "OVERDUE_CORRECTED", "SETTLED", "WRITTEN_OFF", "COLLECTION_RESULT", "LINE_CHANGED",
+        "EARLY_REPAY", "PARTIAL_REPAY", "LOAN_EXTENSION", "PROMISE_CREATED", "PROMISE_KEPT", "PROMISE_BROKEN",
+        "LOST_CONTACT", "COMPLAINT", "CONTACT_CHANGED");
 
     private final IRiskEventService eventService;
     private final JsonMapper jsonMapper;
@@ -111,7 +113,7 @@ public class RiskEventApplicationService {
         bo.setScheduleId(longValue(snapshot.get("scheduleId")));
         bo.setRepayApplyId("REPAY".equals(event.getBizType()) ? event.getBizId() : null);
         bo.setCollectionRecordId(longValue(snapshot.get("collectionRecordId")));
-        Object amount = snapshot.containsKey("verifiedAmount") ? snapshot.get("verifiedAmount") : snapshot.get("principal");
+        Object amount = firstPresent(snapshot, "verifiedAmount", "repaidAmount", "remainingAmount", "principal", "amount");
         bo.setEventAmount(amount == null ? null : new BigDecimal(amount.toString()));
         bo.setCurrency(text(snapshot.get("currency")));
         Object days = snapshot.get("overdueDays");
@@ -121,6 +123,16 @@ public class RiskEventApplicationService {
         bo.setCollectionType(text(snapshot.get("collectionType")));
         bo.setCollectionResult(text(snapshot.get("collectionResult")));
         bo.setCalculationVersion(text(snapshot.get("calculationVersion")));
+    }
+
+    private Object firstPresent(Map<String, Object> snapshot, String... keys) {
+        for (String key : keys) {
+            Object value = snapshot.get(key);
+            if (value != null && !value.toString().isBlank()) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private Long longValue(Object value) {

@@ -745,3 +745,280 @@ comment on column "risk_model_monitor_snapshot"."del_flag" is '删除标志(0存
 create unique index if not exists uk_risk_model_monitor_snapshot on risk_model_monitor_snapshot (model_version_id, window_type, window_start_time);
 create index if not exists idx_risk_model_monitor_alert on risk_model_monitor_snapshot (alert_level, window_end_time);
 create index if not exists idx_risk_model_monitor_model on risk_model_monitor_snapshot (model_id, window_end_time);
+
+-- 告警闭环审计字段
+alter table if exists "risk_alert" add column if not exists "alert_category" varchar(32) default '';
+alter table if exists "risk_alert" add column if not exists "confirmed_by" bigint default null;
+alter table if exists "risk_alert" add column if not exists "confirmed_by_name" varchar(64) default '';
+alter table if exists "risk_alert" add column if not exists "confirmed_time" timestamp(3) default null;
+alter table if exists "risk_alert" add column if not exists "located_by" bigint default null;
+alter table if exists "risk_alert" add column if not exists "located_by_name" varchar(64) default '';
+alter table if exists "risk_alert" add column if not exists "located_time" timestamp(3) default null;
+alter table if exists "risk_alert" add column if not exists "located_reason" varchar(500) default '';
+alter table if exists "risk_alert" add column if not exists "located_version" varchar(128) default '';
+alter table if exists "risk_alert" add column if not exists "handled_by" bigint default null;
+alter table if exists "risk_alert" add column if not exists "handled_by_name" varchar(64) default '';
+alter table if exists "risk_alert" add column if not exists "handled_time" timestamp(3) default null;
+alter table if exists "risk_alert" add column if not exists "handled_action" varchar(500) default '';
+alter table if exists "risk_alert" add column if not exists "recovered_by" bigint default null;
+alter table if exists "risk_alert" add column if not exists "recovered_by_name" varchar(64) default '';
+alter table if exists "risk_alert" add column if not exists "recovered_time" timestamp(3) default null;
+alter table if exists "risk_alert" add column if not exists "recovered_flag" char(1) default '';
+alter table if exists "risk_alert" add column if not exists "recovered_result" varchar(500) default '';
+alter table if exists "risk_alert" add column if not exists "reviewed_by" bigint default null;
+alter table if exists "risk_alert" add column if not exists "reviewed_by_name" varchar(64) default '';
+alter table if exists "risk_alert" add column if not exists "reviewed_time" timestamp(3) default null;
+alter table if exists "risk_alert" add column if not exists "review_conclusion" varchar(500) default '';
+alter table if exists "risk_alert" add column if not exists "closure_history" text default null;
+-- 贷后事件扩展字段
+alter table if exists "risk_behavior_view" add column if not exists "remaining_amount" numeric(18,2) default null;
+alter table if exists "risk_behavior_view" add column if not exists "partial_repayment_count" integer default 0;
+alter table if exists "risk_behavior_view" add column if not exists "extension_count" integer default 0;
+alter table if exists "risk_behavior_view" add column if not exists "complaint_count" integer default 0;
+alter table if exists "risk_behavior_view" add column if not exists "contact_change_count" integer default 0;
+-- 催收效果观察期字段
+alter table if exists "risk_collection_outcome" add column if not exists "observation_end_time" timestamp(3) default null;
+alter table if exists "risk_collection_outcome" add column if not exists "maturity_status" varchar(16) default 'OBSERVING';
+alter table if exists "risk_collection_outcome" add column if not exists "matured_time" timestamp(3) default null;
+alter table if exists "risk_collection_outcome" add column if not exists "pre_risk_score" numeric(18,6) default null;
+alter table if exists "risk_collection_outcome" add column if not exists "post_risk_score" numeric(18,6) default null;
+alter table if exists "risk_collection_outcome" add column if not exists "recovered_amount" numeric(18,2) default 0.00;
+alter table if exists "risk_collection_outcome" add column if not exists "overdue_amount" numeric(18,2) default 0.00;
+-- risk_decision 门店上下文
+alter table if exists "risk_decision" add column if not exists "store_code" varchar(64) default '';
+
+-- 内部勾结监测事实与预警
+create table if not exists "risk_insider_fact" (
+  "fact_id" bigint primary key,
+  "fact_no" varchar(64),
+  "decision_id" bigint,
+  "apply_id" bigint,
+  "customer_id" bigint,
+  "scene_code" varchar(32),
+  "product_id" bigint,
+  "store_id" varchar(64),
+  "store_no" varchar(64),
+  "store_name" varchar(255),
+  "employee_id" varchar(64),
+  "employee_no" varchar(64),
+  "employee_name" varchar(255),
+  "salesperson_id" varchar(64),
+  "salesperson_name" varchar(255),
+  "operate_time" timestamp(3),
+  "decision_result" varchar(32),
+  "final_flag" char(1) default 'N',
+  "pass_flag" char(1) default 'N',
+  "approved_amount" numeric(18,2),
+  "outcome_status" varchar(32) default 'PENDING',
+  "overdue_flag" char(1) default 'N',
+  "bad_debt_flag" char(1) default 'N',
+  "off_hours_flag" char(1) default 'N',
+  "key_field_edit_count" integer default 0,
+  "batch_key" varchar(128),
+  "source" varchar(32) default 'DECISION',
+  "remark" varchar(500),
+  "create_dept" bigint,
+  "create_by" bigint,
+  "create_time" timestamp(3),
+  "update_by" bigint,
+  "update_time" timestamp(3),
+  "del_flag" char(1) default '0'
+);
+
+create unique index if not exists "uk_risk_insider_fact_decision" on "risk_insider_fact" ("decision_id");
+
+create index if not exists "idx_risk_insider_fact_employee" on "risk_insider_fact" ("employee_id", "operate_time");
+
+create index if not exists "idx_risk_insider_fact_store" on "risk_insider_fact" ("store_id", "operate_time");
+
+create index if not exists "idx_risk_insider_fact_customer" on "risk_insider_fact" ("customer_id", "operate_time");
+
+create table if not exists "risk_insider_alert" (
+  "alert_id" bigint primary key,
+  "alert_no" varchar(64),
+  "alert_type" varchar(64),
+  "subject_type" varchar(32),
+  "subject_key" varchar(128),
+  "subject_ref_hash" varchar(64),
+  "store_ref_hash" varchar(64),
+  "employee_ref_hash" varchar(64),
+  "alert_level" varchar(16),
+  "alert_status" varchar(16) default 'OPEN',
+  "review_status" varchar(16) default 'PENDING',
+  "assignee_id" bigint,
+  "assignee_name" varchar(128),
+  "window_start_time" timestamp(3),
+  "window_end_time" timestamp(3),
+  "handled_count" integer default 0,
+  "pass_count" integer default 0,
+  "bad_debt_count" integer default 0,
+  "pass_rate" numeric(10,4),
+  "bad_debt_rate" numeric(10,4),
+  "peer_pass_rate" numeric(10,4),
+  "peer_bad_debt_rate" numeric(10,4),
+  "pass_rate_deviation" numeric(10,4),
+  "bad_debt_rate_deviation" numeric(10,4),
+  "off_hours_count_7d" integer default 0,
+  "customer_concentration_ratio" numeric(10,4),
+  "key_field_edit_count" integer default 0,
+  "comparison_metrics" text,
+  "evidence_data" text,
+  "first_detected_time" timestamp(3),
+  "last_detected_time" timestamp(3),
+  "claim_time" timestamp(3),
+  "review_time" timestamp(3),
+  "closed_time" timestamp(3),
+  "review_result" varchar(16),
+  "review_opinion" varchar(1000),
+  "version" integer default 0,
+  "create_dept" bigint,
+  "create_by" bigint,
+  "create_time" timestamp(3),
+  "update_by" bigint,
+  "update_time" timestamp(3),
+  "del_flag" char(1) default '0'
+);
+
+create unique index if not exists "uk_risk_insider_alert_no" on "risk_insider_alert" ("alert_no");
+
+create index if not exists "idx_risk_insider_alert_subject" on "risk_insider_alert" ("subject_type", "subject_key", "alert_status");
+
+create index if not exists "idx_risk_insider_alert_review" on "risk_insider_alert" ("review_status", "assignee_id");
+
+create table if not exists "risk_postloan_strategy" (
+  "strategy_id" bigint not null,
+  "strategy_code" varchar(64) not null,
+  "strategy_name" varchar(128) not null,
+  "status" varchar(16) default 'ACTIVE',
+  "current_version_id" bigint default null,
+  "description" varchar(500) default '',
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "remark" varchar(500) default null,
+  "del_flag" char(1) default '0',
+  PRIMARY KEY ("strategy_id")
+);
+
+create unique index if not exists "uk_risk_postloan_strategy_code" on "risk_postloan_strategy" ("strategy_code");
+
+create table if not exists "risk_postloan_strategy_version" (
+  "version_id" bigint not null,
+  "strategy_id" bigint not null,
+  "version_no" varchar(32) not null,
+  "release_mode" varchar(16) default 'CHAMPION',
+  "gray_percentage" numeric(5,2) default 100,
+  "product_code" varchar(64) default '*',
+  "overdue_stage" varchar(16) default 'ALL',
+  "customer_group" varchar(64) default '*',
+  "min_behavior_score" numeric(18,6) default null,
+  "max_behavior_score" numeric(18,6) default null,
+  "definition_json" text,
+  "version_status" varchar(24) default 'PENDING_APPROVAL',
+  "artifact_hash" varchar(64) default '',
+  "submitted_by" varchar(64) default '',
+  "approved_by" varchar(64) default '',
+  "approved_time" timestamp(3) default null,
+  "approval_opinion" varchar(500) default '',
+  "effective_time" timestamp(3) default null,
+  "expire_time" timestamp(3) default null,
+  "previous_version_id" bigint default null,
+  "priority" integer default 100,
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "remark" varchar(500) default null,
+  "del_flag" char(1) default '0',
+  PRIMARY KEY ("version_id")
+);
+
+create unique index if not exists "uk_risk_postloan_version_no" on "risk_postloan_strategy_version" ("strategy_id", "version_no");
+
+create index if not exists "idx_risk_postloan_version_status" on "risk_postloan_strategy_version" ("version_status", "release_mode");
+
+create index if not exists "idx_risk_postloan_version_route" on "risk_postloan_strategy_version" ("product_code", "overdue_stage", "customer_group");
+
+create table if not exists "risk_postloan_strategy_diff" (
+  "diff_id" bigint not null,
+  "event_id" varchar(64) not null,
+  "customer_id" bigint default null,
+  "loan_contract_id" bigint default null,
+  "champion_version_id" bigint default null,
+  "candidate_version_id" bigint not null,
+  "candidate_mode" varchar(16) not null,
+  "applied_flag" char(1) default 'N',
+  "champion_result_json" text,
+  "candidate_result_json" text,
+  "diff_json" text,
+  "occurred_time" timestamp(3) default null,
+  "create_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  PRIMARY KEY ("diff_id")
+);
+
+create index if not exists "idx_risk_postloan_diff_event" on "risk_postloan_strategy_diff" ("event_id");
+
+create index if not exists "idx_risk_postloan_diff_candidate" on "risk_postloan_strategy_diff" ("candidate_version_id", "occurred_time");
+
+CREATE TABLE IF NOT EXISTS "risk_metric_definition" (
+  "definition_id" bigint NOT NULL,
+  "metric_code" varchar(64) NOT NULL,
+  "metric_name" varchar(128) NOT NULL,
+  "version_no" integer NOT NULL,
+  "window_type" varchar(16) NOT NULL DEFAULT 'DAY',
+  "window_days" integer DEFAULT 30,
+  "definition_json" text NOT NULL,
+  "definition_hash" varchar(64) DEFAULT '',
+  "data_source" varchar(64) DEFAULT '',
+  "status" varchar(16) DEFAULT 'ACTIVE',
+  "effective_time" timestamp(3) DEFAULT NULL,
+  "change_note" varchar(500) DEFAULT '',
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp(3),
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp(3),
+  "remark" varchar(500) DEFAULT NULL,
+  "del_flag" char(1) DEFAULT '0',
+  PRIMARY KEY ("definition_id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "uk_risk_metric_code_version" ON "risk_metric_definition" ("metric_code", "version_no");
+
+CREATE INDEX IF NOT EXISTS "idx_risk_metric_code_status" ON "risk_metric_definition" ("metric_code", "status");
+
+CREATE TABLE IF NOT EXISTS "risk_external_cost_record" (
+  "cost_record_id" bigint NOT NULL,
+  "decision_id" bigint DEFAULT NULL,
+  "product_id" bigint DEFAULT NULL,
+  "channel_code" varchar(32) DEFAULT '',
+  "strategy_node_id" varchar(64) DEFAULT '',
+  "node_code" varchar(64) DEFAULT '',
+  "datasource_code" varchar(64) NOT NULL,
+  "billing_mode" varchar(32) DEFAULT 'PER_CALL',
+  "request_key" varchar(128) DEFAULT '',
+  "cache_hit" char(1) DEFAULT 'N',
+  "duplicate_blocked" char(1) DEFAULT 'N',
+  "fee_amount" numeric(18,6) DEFAULT 0,
+  "saved_amount" numeric(18,6) DEFAULT 0,
+  "currency" char(3) DEFAULT 'MXN',
+  "call_time" timestamp(3) DEFAULT NULL,
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp(3),
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp(3),
+  "remark" varchar(500) DEFAULT NULL,
+  "del_flag" char(1) DEFAULT '0',
+  PRIMARY KEY ("cost_record_id")
+);
+
+CREATE INDEX IF NOT EXISTS "idx_risk_external_cost_time" ON "risk_external_cost_record" ("call_time", "datasource_code");
+
+CREATE INDEX IF NOT EXISTS "idx_risk_external_cost_decision" ON "risk_external_cost_record" ("decision_id");
+
+CREATE INDEX IF NOT EXISTS "idx_risk_external_cost_request" ON "risk_external_cost_record" ("request_key");

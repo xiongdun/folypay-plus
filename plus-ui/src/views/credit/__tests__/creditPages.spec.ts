@@ -19,7 +19,9 @@ const pages = [
   'repayment/index.vue',
   'collection/index.vue',
   'collection/detail.vue',
-  'audit/index.vue'
+  'audit/index.vue',
+  'product-risk/index.vue',
+  'verification/index.vue'
 ];
 
 function readPage(path: string) {
@@ -54,7 +56,10 @@ describe('credit 管理页面静态与交互契约', () => {
       'credit:loan:apply:approve', 'credit:loan:apply:disburse',
       'credit:repay:apply:deduct', 'credit:repay:apply:verify',
       'credit:collection:claim', 'credit:collection:assign', 'credit:collection:add', 'credit:collection:attachment',
-      'credit:audit:evidence'
+      'credit:audit:evidence', 'credit:product-risk:add', 'credit:product-risk:approve',
+      'credit:product-risk:activate', 'credit:verification:list', 'credit:verification:review',
+      'credit:verification:cancel', 'credit:collection:strategy', 'credit:collection:reassign',
+      'credit:collection:promise'
     ]) {
       expect(all, permission).toContain(permission);
     }
@@ -152,6 +157,64 @@ describe('credit 管理页面静态与交互契约', () => {
     ]) {
       expect(router).toContain(`path: '/credit/${path}/:${param}'`);
       expect(router).not.toContain(`path: '/credit/${path}',`);
+    }
+  });
+});
+
+
+describe('credit 风控增强页面契约', () => {
+  it('产品风险配置覆盖版本化保存、提交、审批、拒绝与回滚', () => {
+    const page = readPage('product-risk/index.vue');
+    for (const token of [
+      'listCreditProductRiskConfig', 'createCreditProductRiskConfig', 'updateCreditProductRiskConfig',
+      'submitCreditProductRiskConfig', 'approveCreditProductRiskConfig', 'rejectCreditProductRiskConfig',
+      'rollbackCreditProductRiskConfig', 'riskGradeRatesJson', 'termOptionsJson', 'autoEffectiveFlag',
+      'credit:product-risk:activate'
+    ]) {
+      expect(page).toContain(token);
+    }
+  });
+
+  it('加验状态页面使用真实状态与人工复核，不提供默认通过', () => {
+    const page = readPage('verification/index.vue');
+    for (const token of [
+      'listCreditStepUps', 'getCreditApplyVerifications', 'reviewCreditStepUp', 'cancelCreditStepUp',
+      'PENDING_REVIEW', 'stepUpStatus', 'credit:verification:query', '不默认通过'
+    ]) {
+      expect(page).toContain(token);
+    }
+  });
+
+  it('催收页面覆盖分案策略、绩效下钻、结构化催记、承诺跟踪与重分配', () => {
+    const index = readPage('collection/index.vue');
+    for (const token of [
+      'listCreditCollectionStrategies', 'saveCreditCollectionStrategy', 'activateCreditCollectionStrategy',
+      'listCollectionPerformance', 'drillDownCollectionPerformance', 'credit:collection:strategy'
+    ]) {
+      expect(index).toContain(token);
+    }
+    const detail = readPage('collection/detail.vue');
+    for (const token of [
+      'submitStructuredCollectionRecord', 'listCreditCollectionPromises', 'createCreditCollectionPromise',
+      'markCreditCollectionPromiseKept', 'cancelCreditCollectionPromise', 'listCreditCollectionAssignments',
+      'reassignCreditCollectionCase', 'contactIdentity', 'credit:collection:promise',
+      'credit:collection:reassign', 'IdempotentRequestIds', 'requestIds.get', 'load()'
+    ]) {
+      expect(detail).toContain(token);
+    }
+  });
+
+  it('额度详情展示风险决策额度调整查询但不直接改余额', () => {
+    const page = readPage('line/detail.vue');
+    expect(page).toContain('getCreditLineLimitAdjust');
+    expect(page).toContain('queryLimitAdjustResult');
+    expect(page).not.toMatch(/forceSuccess|markSuccess/);
+  });
+
+  it('路由权限映射覆盖新增页面与详情回退权限', () => {
+    const router = readFileSync(fileURLToPath(new URL('../../../router/index.ts', import.meta.url)), 'utf8');
+    for (const token of ['risk:fraud:query', 'risk:blacklist:query', 'credit:collection:reassign', 'credit:collection:promise']) {
+      expect(router).toContain(token);
     }
   });
 });

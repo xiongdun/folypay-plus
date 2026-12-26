@@ -67,3 +67,7 @@ alter table if exists "loan_apply" drop column if exists "risk_snapshot_time";
 alter table if exists "loan_apply" drop column if exists "risk_snapshot_hash";
 alter table if exists "loan_apply" drop column if exists "risk_snapshot";
 alter table if exists "credit_product" drop column if exists "current_risk_config_id";
+
+drop table if exists "credit_collection_contact_consent";
+drop table if exists "credit_collection_contact_task";
+drop table if exists "credit_collection_assign_strategy";

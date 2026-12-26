@@ -16,12 +16,12 @@ class CreditAdminQueryPlanTest {
 
     @Test
     void creditAdminIndexesCoverBusinessNumberStatusAndTimelineQueries() throws Exception {
-        String mysql = Files.readString(root("script/sql/ry-credit.sql"))
-            + Files.readString(root("script/sql/ry-credit-risk-integration.sql"))
-            + Files.readString(root("script/sql/ry-credit-installment.sql"))
-            + Files.readString(root("script/sql/ry-credit-admin.sql"));
+        String mysql = Files.readString(root("script/sql/legacy/ry-credit.sql"))
+            + Files.readString(root("script/sql/legacy/ry-credit-risk-integration.sql"))
+            + Files.readString(root("script/sql/legacy/ry-credit-installment.sql"))
+            + Files.readString(root("script/sql/legacy/ry-credit-admin.sql"));
         StringBuilder postgresBuilder = new StringBuilder();
-        try (var files = Files.list(root("script/sql/postgres"))) {
+        try (var files = Files.list(root("script/sql/legacy/postgres"))) {
             for (Path file : files.filter(path -> path.getFileName().toString().matches("postgres_ry_credit.*\\.sql")
                 && !path.getFileName().toString().contains("rollback")).toList()) {
                 postgresBuilder.append(Files.readString(file));

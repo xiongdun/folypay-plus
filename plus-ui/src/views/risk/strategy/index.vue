@@ -253,6 +253,16 @@
                                 {{ scope.row.customerGroup || "-" }}</template
                             ></el-table-column
                         >
+                        <el-table-column label="提交人/审批人数" width="150"
+                            ><template #default="scope">{{
+                                scope.row.submitter || "-"
+                            }} / {{ scope.row.requiredApprovals || 1 }}</template></el-table-column
+                        >
+                        <el-table-column label="第二审批人" width="130"
+                            ><template #default="scope">{{
+                                scope.row.secondApprover || "-"
+                            }}</template></el-table-column
+                        >
                         <el-table-column label="审批" width="110"
                             ><template #default="scope"
                                 ><dict-tag
@@ -334,6 +344,82 @@
                                     type="danger"
                                     @click="openRollback(scope.row as RiskStrategyReleaseVO)"
                                     >回滚</el-button
+                                >
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </el-tab-pane>
+                <el-tab-pane label="冠军挑战者实验" name="experiments">
+                    <div class="mb-3 flex gap-2">
+                        <el-button
+                            v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                            type="primary"
+                            @click="openExperimentDialog"
+                            >新增实验</el-button
+                        >
+                        <el-button @click="loadExperiments">刷新实验</el-button>
+                    </div>
+                    <el-table v-loading="experimentLoading" :data="experimentList" border>
+                        <el-table-column label="实验编码" prop="experimentCode" min-width="150" />
+                        <el-table-column label="名称" prop="experimentName" min-width="160" />
+                        <el-table-column label="冠军版本" prop="championVersionId" width="110" />
+                        <el-table-column label="挑战者版本" prop="challengerVersionId" width="120" />
+                        <el-table-column label="流量(%)" prop="trafficRate" width="90" />
+                        <el-table-column label="样本/成熟" width="120"
+                            ><template #default="scope">{{
+                                `${scope.row.sampleCount || 0}/${scope.row.matureSampleCount || 0}`
+                            }}</template></el-table-column
+                        >
+                        <el-table-column label="状态" prop="experimentStatus" width="130" />
+                        <el-table-column label="操作" width="330" fixed="right">
+                            <template #default="scope">
+                                <el-button
+                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                    link
+                                    type="success"
+                                    @click="startExperiment(scope.row as RiskExperimentVO)"
+                                    >启动</el-button
+                                >
+                                <el-button
+                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                    link
+                                    type="warning"
+                                    @click="pauseExperiment(scope.row as RiskExperimentVO)"
+                                    >暂停</el-button
+                                >
+                                <el-button
+                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                    link
+                                    @click="openEvaluation(scope.row as RiskExperimentVO)"
+                                    >记录评价</el-button
+                                >
+                                <el-button
+                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                    link
+                                    type="primary"
+                                    @click="requestExperimentPromotion(scope.row as RiskExperimentVO)"
+                                    >晋级申请</el-button
+                                >
+                                <el-button
+                                    v-hasPermi="['risk:strategy:approve', 'risk:operations:experiment']"
+                                    link
+                                    type="success"
+                                    @click="openExperimentApproval(scope.row as RiskExperimentVO)"
+                                    >晋级审批</el-button
+                                >
+                                <el-button
+                                    v-hasPermi="['risk:strategy:approve', 'risk:operations:experiment']"
+                                    link
+                                    type="danger"
+                                    @click="rejectExperimentPromotion(scope.row as RiskExperimentVO)"
+                                    >驳回</el-button
+                                >
+                                <el-button
+                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                    link
+                                    type="danger"
+                                    @click="terminateExperiment(scope.row as RiskExperimentVO)"
+                                    >终止</el-button
                                 >
                             </template>
                         </el-table-column>
@@ -442,6 +528,65 @@
                             ><el-input v-model="versionForm.variableSetVersion" /></el-form-item
                     ></el-col>
                 </el-row>
+                <el-card shadow="never" class="mb-3">
+                    <template #header>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span>策略结构设计</span>
+                            <el-select v-model="builderNodeType" style="width: 150px">
+                                <el-option label="规则集/分层处置" value="RULE_SET" />
+                                <el-option label="决策表矩阵" value="DECISION_TABLE" />
+                                <el-option label="决策树" value="DECISION_TREE" />
+                                <el-option label="子策略" value="SUB_STRATEGY" />
+                                <el-option label="额度" value="LIMIT" />
+                                <el-option label="定价" value="PRICING" />
+                            </el-select>
+                            <el-input
+                                v-model="builderNodeId"
+                                placeholder="节点编码，如 RULE_2"
+                                style="width: 190px"
+                            />
+                            <el-button type="primary" @click="insertBuilderNode"
+                                >插入节点</el-button
+                            >
+                        </div>
+                    </template>
+                    <el-descriptions v-if="definitionInsight" :column="3" border size="small">
+                        <el-descriptions-item label="节点数">{{
+                            definitionInsight.nodeCount
+                        }}</el-descriptions-item>
+                        <el-descriptions-item label="决策表矩阵">{{
+                            definitionInsight.matrixTableCount
+                        }}</el-descriptions-item>
+                        <el-descriptions-item label="决策树分支">{{
+                            definitionInsight.treeBranchCount
+                        }}</el-descriptions-item>
+                        <el-descriptions-item label="子策略">{{
+                            definitionInsight.subStrategies.join("、") || "-"
+                        }}</el-descriptions-item>
+                        <el-descriptions-item label="互斥组">{{
+                            definitionInsight.mutexGroups.join("、") || "-"
+                        }}</el-descriptions-item>
+                        <el-descriptions-item label="分层处置">{{
+                            definitionInsight.dispositionCodes.join("、") || "-"
+                        }}</el-descriptions-item>
+                    </el-descriptions>
+                    <div v-if="definitionInsight?.priorities?.length" class="mt-2">
+                        <el-tag
+                            v-for="item in definitionInsight.priorities"
+                            :key="item.nodeCode"
+                            class="mr-2"
+                            size="small"
+                            >{{ item.nodeCode }}：优先级 {{ item.priority ?? "-" }}
+                            {{ item.mutexGroup ? `（互斥组 ${item.mutexGroup}）` : "" }}</el-tag
+                        >
+                    </div>
+                    <el-alert
+                        v-else-if="definitionTestErrors.length"
+                        type="warning"
+                        :title="definitionTestErrors.join('；')"
+                        :closable="false"
+                    />
+                </el-card>
                 <el-form-item label="DAG 定义" prop="definitionJson"
                     ><el-input
                         v-model="versionForm.definitionJson"
@@ -574,6 +719,19 @@
         >
             <el-form :model="releaseForm" label-width="120px">
                 <el-row :gutter="16">
+                    <el-col :span="12"
+                        ><el-form-item label="提交人" required
+                            ><el-input
+                                v-model="releaseForm.submitter"
+                                placeholder="不能作为审批人" /></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="审批人数"
+                            ><el-select v-model="releaseForm.requiredApprovals"
+                                ><el-option label="单审" :value="1" /><el-option
+                                    label="双人审批"
+                                    :value="2" /></el-select></el-form-item
+                    ></el-col>
                     <el-col :span="12"
                         ><el-form-item label="运行模式" required
                             ><el-select v-model="releaseForm.releaseMode"
@@ -718,6 +876,153 @@
             >
         </el-dialog>
 
+        <el-dialog v-model="experimentVisible" title="新增策略实验" width="720px" append-to-body>
+            <el-form :model="experimentForm" label-width="120px">
+                <el-row :gutter="16">
+                    <el-col :span="12"
+                        ><el-form-item label="实验编码" required
+                            ><el-input v-model="experimentForm.experimentCode" /></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="实验名称" required
+                            ><el-input v-model="experimentForm.experimentName" /></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="场景" required
+                            ><el-input v-model="experimentForm.sceneCode" /></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="流量(%)"
+                            ><el-input-number
+                                v-model="experimentForm.trafficRate"
+                                :min="0"
+                                :max="100" /></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="冠军版本" required
+                            ><el-select v-model="experimentForm.championVersionId"
+                                ><el-option
+                                    v-for="version in versionList"
+                                    :key="version.strategyVersionId"
+                                    :label="version.versionNo"
+                                    :value="version.strategyVersionId" /></el-select
+                        ></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="挑战者版本" required
+                            ><el-select v-model="experimentForm.challengerVersionId"
+                                ><el-option
+                                    v-for="version in versionList"
+                                    :key="version.strategyVersionId"
+                                    :label="version.versionNo"
+                                    :value="version.strategyVersionId" /></el-select
+                        ></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="开始时间" required
+                            ><el-date-picker
+                                v-model="experimentForm.startTime"
+                                type="datetime"
+                                value-format="YYYY-MM-DD HH:mm:ss" /></el-form-item
+                    ></el-col>
+                    <el-col :span="12"
+                        ><el-form-item label="观察期(天)" required
+                            ><el-input-number
+                                v-model="experimentForm.observationDays"
+                                :min="1" /></el-form-item
+                    ></el-col>
+                </el-row>
+                <el-form-item label="晋级条件 JSON" required
+                    ><el-input
+                        v-model="experimentForm.metricDefinitionJson"
+                        type="textarea"
+                        :rows="3"
+                        class="code-input"
+                /></el-form-item>
+                <el-form-item label="护栏 JSON"
+                    ><el-input
+                        v-model="experimentForm.guardrailJson"
+                        type="textarea"
+                        :rows="3"
+                        class="code-input"
+                /></el-form-item>
+            </el-form>
+            <template #footer
+                ><el-button @click="experimentVisible = false">取消</el-button
+                ><el-button type="primary" :loading="buttonLoading" @click="submitExperiment"
+                    >保存实验</el-button
+                ></template
+            >
+        </el-dialog>
+
+        <el-dialog v-model="evaluationVisible" title="记录成熟样本评价" width="520px" append-to-body>
+            <el-form label-width="120px">
+                <el-form-item label="样本数"
+                    ><el-input-number v-model="evaluationForm.sampleCount" :min="0"
+                /></el-form-item>
+                <el-form-item label="成熟样本数"
+                    ><el-input-number v-model="evaluationForm.matureSampleCount" :min="0"
+                /></el-form-item>
+            </el-form>
+            <el-alert
+                v-if="experimentEvaluation"
+                :title="
+                    String(
+                        (experimentEvaluation as Record<string, unknown>).passed === true
+                            ? '实验评价满足晋级条件'
+                            : '实验评价未满足晋级条件',
+                    )
+                "
+                :type="
+                    (experimentEvaluation as Record<string, unknown>).passed === true
+                        ? 'success'
+                        : 'warning'
+                "
+                :description="
+                    Array.isArray((experimentEvaluation as Record<string, unknown>).reasons)
+                        ? ((experimentEvaluation as Record<string, unknown>).reasons as string[]).join(
+                              '；',
+                          )
+                        : ''
+                "
+                :closable="false"
+            />
+            <template #footer
+                ><el-button @click="evaluationVisible = false">关闭</el-button
+                ><el-button type="primary" :loading="buttonLoading" @click="submitEvaluation"
+                    >提交评价</el-button
+                ></template
+            >
+        </el-dialog>
+
+        <el-dialog
+            v-model="experimentApprovalVisible"
+            title="挑战者晋级审批"
+            width="520px"
+            append-to-body
+        >
+            <el-form label-width="110px">
+                <el-form-item label="实验"
+                    ><el-input :model-value="experimentApprovalTarget?.experimentName" disabled
+                /></el-form-item>
+                <el-form-item label="审批人" required
+                    ><el-input v-model="experimentApprovalForm.approver"
+                /></el-form-item>
+                <el-form-item label="审批意见"
+                    ><el-input
+                        v-model="experimentApprovalForm.opinion"
+                        type="textarea"
+                        :rows="3"
+                /></el-form-item>
+            </el-form>
+            <template #footer
+                ><el-button @click="experimentApprovalVisible = false">取消</el-button
+                ><el-button type="primary" :loading="buttonLoading" @click="submitExperimentApproval"
+                    >批准晋级</el-button
+                ></template
+            >
+        </el-dialog>
+
         <el-drawer v-model="nodesVisible" title="版本节点快照" size="75%">
             <el-table :data="nodeList" border
                 ><el-table-column label="顺序" prop="nodeSeq" width="70" /><el-table-column
@@ -757,6 +1062,15 @@ import {
     copyStrategyVersion,
     evaluateStrategyGuardrail,
     getStrategy,
+    listStrategyExperiment,
+    addStrategyExperiment,
+    startStrategyExperiment,
+    pauseStrategyExperiment,
+    terminateStrategyExperiment,
+    recordStrategyExperimentEvaluation,
+    requestStrategyExperimentPromotion,
+    approveStrategyExperimentPromotion,
+    rejectStrategyExperimentPromotion,
     getStrategyReleaseHistory,
     getStrategyVersionHistory,
     getStrategyVersionNodes,
@@ -775,6 +1089,9 @@ import type {
     RiskStrategyForm,
     RiskStrategyNodeVO,
     RiskStrategyQuery,
+    RiskExperimentForm,
+    RiskExperimentQuery,
+    RiskExperimentVO,
     RiskStrategyReleaseForm,
     RiskStrategyReleaseVO,
     RiskStrategyRollbackForm,
@@ -793,7 +1110,10 @@ import modal from "@/plugins/modal";
 import { useDict } from "@/utils/dict";
 import { parseTime } from "@/utils/ruoyi";
 import {
+    appendStrategyNode,
+    inspectStrategyDefinition,
     parseRegressionSamples,
+    validateReleaseApprovalForm,
     validateReleaseForm,
     validateStrategyDefinition,
 } from "@/views/risk/riskBusiness";
@@ -912,6 +1232,8 @@ const releaseForm = ref<RiskStrategyReleaseForm>({
     strategyId: "",
     strategyVersionId: "",
     sceneCode: "",
+    submitter: "",
+    requiredApprovals: 2,
     releaseMode: "SHADOW",
     trafficRate: 0,
     guardrailJson: '{"minPassRate":0,"maxErrorRate":0.01,"maxLatencyMillis":2000}',
@@ -929,6 +1251,35 @@ const guardrailMetrics = reactive<StrategyGuardrailMetrics>({
     latencyMillis: 0,
 });
 const guardrailResult = ref<StrategyGuardrailResult>();
+const builderNodeType = ref<
+    "RULE_SET" | "DECISION_TABLE" | "DECISION_TREE" | "SUB_STRATEGY" | "LIMIT" | "PRICING"
+>("RULE_SET");
+const builderNodeId = ref("RULE_1");
+const definitionInsight = ref<ReturnType<typeof inspectStrategyDefinition>["insight"]>();
+const definitionTestErrors = ref<string[]>([]);
+const experimentList = ref<RiskExperimentVO[]>([]);
+const experimentLoading = ref(false);
+const experimentVisible = ref(false);
+const evaluationVisible = ref(false);
+const experimentApprovalVisible = ref(false);
+const experimentEvaluation = ref<Record<string, unknown>>();
+const experimentApprovalTarget = ref<RiskExperimentVO>();
+const experimentApprovalForm = reactive<RiskStrategyApprovalForm>({ approver: "", opinion: "" });
+const experimentForm = ref<RiskExperimentForm>({
+    experimentCode: "",
+    experimentName: "",
+    sceneCode: "",
+    championId: "",
+    championVersionId: "",
+    challengerId: "",
+    challengerVersionId: "",
+    trafficRate: 10,
+    startTime: "",
+    observationDays: 7,
+    metricDefinitionJson: '{"minMatureSamples":100,"badRateImprovementMin":0}',
+    guardrailJson: '{"maxErrorRate":0.01}',
+});
+const evaluationForm = reactive({ sampleCount: 0, matureSampleCount: 0 });
 
 const getList = async () => {
     await withLoading(async () => {
@@ -966,9 +1317,178 @@ const loadHistory = async () => {
         ]);
         versionList.value = versions.data || [];
         releaseList.value = releases.data || [];
+        await loadExperiments();
     } finally {
         historyLoading.value = false;
     }
+};
+const loadExperiments = async () => {
+    if (!selectedStrategy.value) {
+        experimentList.value = [];
+        return;
+    }
+    experimentLoading.value = true;
+    try {
+        const query: RiskExperimentQuery = {
+            pageNum: 1,
+            pageSize: 50,
+            championId: selectedStrategy.value.strategyId,
+        };
+        const res = await listStrategyExperiment(query);
+        experimentList.value = res.data?.rows || [];
+    } finally {
+        experimentLoading.value = false;
+    }
+};
+const refreshDefinitionInsight = () => {
+    const result = inspectStrategyDefinition(versionForm.value.definitionJson || "");
+    definitionInsight.value = result.insight;
+    definitionTestErrors.value = result.errors;
+};
+const insertBuilderNode = () => {
+    const result = appendStrategyNode(
+        versionForm.value.definitionJson,
+        builderNodeType.value,
+        builderNodeId.value,
+    );
+    if (result.error) {
+        modal.msgError(result.error);
+        return;
+    }
+    versionForm.value.definitionJson = result.definitionJson || "";
+    refreshDefinitionInsight();
+    modal.msgSuccess(`已插入 ${builderNodeType.value} 节点 ${builderNodeId.value}`);
+};
+const openExperimentDialog = () => {
+    if (!selectedStrategy.value) {
+        modal.msgError("请先选择策略");
+        return;
+    }
+    experimentForm.value = {
+        experimentCode: "",
+        experimentName: "",
+        sceneCode: selectedStrategy.value.sceneCode || "",
+        championId: selectedStrategy.value.strategyId,
+        championVersionId: "",
+        challengerId: selectedStrategy.value.strategyId,
+        challengerVersionId: "",
+        trafficRate: 10,
+        startTime: "",
+        observationDays: 7,
+        metricDefinitionJson: '{"minMatureSamples":100,"badRateImprovementMin":0}',
+        guardrailJson: '{"maxErrorRate":0.01}',
+    };
+    experimentVisible.value = true;
+};
+const submitExperiment = async () => {
+    if (
+        !experimentForm.value.experimentCode.trim() ||
+        !experimentForm.value.experimentName.trim() ||
+        !experimentForm.value.championVersionId ||
+        !experimentForm.value.challengerVersionId ||
+        !experimentForm.value.startTime
+    ) {
+        modal.msgError("实验编码、名称、冠军/挑战者版本与开始时间不能为空");
+        return;
+    }
+    if (
+        String(experimentForm.value.championVersionId) ===
+        String(experimentForm.value.challengerVersionId)
+    ) {
+        modal.msgError("冠军与挑战者版本不能相同");
+        return;
+    }
+    buttonLoading.value = true;
+    try {
+        await addStrategyExperiment(experimentForm.value);
+        modal.msgSuccess("实验草稿已创建");
+        experimentVisible.value = false;
+        await loadExperiments();
+    } finally {
+        buttonLoading.value = false;
+    }
+};
+const startExperiment = async (row: RiskExperimentVO) => {
+    await modal.confirm(`确认启动实验 ${row.experimentCode}？`);
+    await startStrategyExperiment(row.experimentId);
+    modal.msgSuccess("实验已启动");
+    await loadExperiments();
+};
+const pauseExperiment = async (row: RiskExperimentVO) => {
+    await modal.confirm(`确认暂停实验 ${row.experimentCode} 的挑战者流量？`);
+    await pauseStrategyExperiment(row.experimentId);
+    modal.msgSuccess("实验已暂停");
+    await loadExperiments();
+};
+const terminateExperiment = async (row: RiskExperimentVO) => {
+    await modal.confirm(`确认终止实验 ${row.experimentCode}？后续流量将回落冠军。`);
+    await terminateStrategyExperiment(row.experimentId, {
+        operator: approvalForm.approver || "operator",
+        reason: "运营手动终止",
+    });
+    modal.msgSuccess("实验已终止");
+    await loadExperiments();
+};
+const openEvaluation = (row: RiskExperimentVO) => {
+    experimentApprovalTarget.value = row;
+    evaluationForm.sampleCount = row.sampleCount || 0;
+    evaluationForm.matureSampleCount = row.matureSampleCount || 0;
+    experimentEvaluation.value = undefined;
+    evaluationVisible.value = true;
+};
+const submitEvaluation = async () => {
+    if (!experimentApprovalTarget.value) return;
+    buttonLoading.value = true;
+    try {
+        const res = await recordStrategyExperimentEvaluation(experimentApprovalTarget.value.experimentId, {
+            ...evaluationForm,
+        });
+        experimentEvaluation.value = res.data as Record<string, unknown>;
+        await loadExperiments();
+    } finally {
+        buttonLoading.value = false;
+    }
+};
+const requestExperimentPromotion = async (row: RiskExperimentVO) => {
+    await modal.confirm(`确认对实验 ${row.experimentCode} 发起挑战者晋级申请？`);
+    await requestStrategyExperimentPromotion(row.experimentId);
+    modal.msgSuccess("晋级申请已生成，等待独立审批");
+    await loadExperiments();
+};
+const openExperimentApproval = (row: RiskExperimentVO) => {
+    experimentApprovalTarget.value = row;
+    experimentApprovalForm.approver = "";
+    experimentApprovalForm.opinion = "";
+    experimentApprovalVisible.value = true;
+};
+const submitExperimentApproval = async () => {
+    if (!experimentApprovalTarget.value) return;
+    if (!experimentApprovalForm.approver.trim()) {
+        modal.msgError("审批人不能为空");
+        return;
+    }
+    buttonLoading.value = true;
+    try {
+        await approveStrategyExperimentPromotion(
+            experimentApprovalTarget.value.experimentId,
+            experimentApprovalForm,
+        );
+        modal.msgSuccess("挑战者晋级已批准");
+        experimentApprovalVisible.value = false;
+        await loadExperiments();
+        await loadHistory();
+    } finally {
+        buttonLoading.value = false;
+    }
+};
+const rejectExperimentPromotion = async (row: RiskExperimentVO) => {
+    await modal.confirm(`确认驳回实验 ${row.experimentCode} 的挑战者晋级申请？`);
+    await rejectStrategyExperimentPromotion(row.experimentId, {
+        approver: experimentApprovalForm.approver || "approver",
+        opinion: "晋级条件或人工评审未通过",
+    });
+    modal.msgSuccess("已驳回晋级申请");
+    await loadExperiments();
 };
 const selectStrategy = async (row: RiskStrategyVO) => {
     selectedStrategy.value = row;
@@ -1011,6 +1531,7 @@ const handleEditVersion = (row: RiskStrategyVersionVO) => {
         changeSummary: row.changeSummary,
         remark: row.remark,
     };
+    refreshDefinitionInsight();
     showVersionDialog(`编辑草稿 ${row.versionNo}`);
 };
 const handleCopyVersion = async (row: RiskStrategyVersionVO) => {
@@ -1023,6 +1544,7 @@ const handleCopyVersion = async (row: RiskStrategyVersionVO) => {
 };
 const submitVersion = async () => {
     await versionFormRef.value?.validate();
+    refreshDefinitionInsight();
     const errors = validateStrategyDefinition(versionForm.value.definitionJson);
     if (errors.length) {
         modal.msgError(errors.join("；"));
@@ -1110,6 +1632,8 @@ const openRelease = (row: RiskStrategyVersionVO) => {
         strategyId: row.strategyId,
         strategyVersionId: row.strategyVersionId,
         sceneCode: selectedStrategy.value.sceneCode,
+        submitter: "",
+        requiredApprovals: 2,
         releaseMode: "SHADOW",
         trafficRate: 0,
         guardrailJson: '{"minPassRate":0,"maxErrorRate":0.01,"maxLatencyMillis":2000}',
@@ -1118,7 +1642,7 @@ const openRelease = (row: RiskStrategyVersionVO) => {
     releaseVisible.value = true;
 };
 const submitRelease = async () => {
-    const errors = validateReleaseForm(releaseForm.value);
+    const errors = validateReleaseApprovalForm(releaseForm.value);
     if (errors.length) {
         modal.msgError(errors.join("；"));
         return;
@@ -1184,7 +1708,16 @@ const submitGuardrail = async () => {
     }
 };
 
-onMounted(getList);
+watch(
+    () => versionForm.value.definitionJson,
+    () => {
+        if (versionDialog.visible) refreshDefinitionInsight();
+    },
+);
+onMounted(async () => {
+    await getList();
+    refreshDefinitionInsight();
+});
 </script>
 
 <style scoped>

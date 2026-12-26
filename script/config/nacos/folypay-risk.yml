@@ -59,3 +59,88 @@ snail-job:
   namespace: public
   port: 2${server.port}
   host:
+
+# 信贷风控增强能力：全部默认关闭；真实外部供应商未取得环境证据前不得启用或标记 ACTIVE
+risk:
+  latency:
+    default-budget-ms: ${RISK_LATENCY_DEFAULT_BUDGET_MS:3000}
+    parallel-data-sources-enabled: ${RISK_LATENCY_PARALLEL_DATA_SOURCES_ENABLED:true}
+    parallel-max-threads: ${RISK_LATENCY_PARALLEL_MAX_THREADS:4}
+  external-data:
+    enabled: ${RISK_EXTERNAL_DATA_ENABLED:false}
+    degrade-path: ${RISK_EXTERNAL_DATA_DEGRADE_PATH:WAITING_DATA}
+    max-calls-per-decision: ${RISK_EXTERNAL_DATA_MAX_CALLS_PER_DECISION:10}
+    subject-cache-enabled: ${RISK_EXTERNAL_DATA_SUBJECT_CACHE_ENABLED:true}
+    providers:
+      buro:
+        enabled: ${RISK_EXTERNAL_DATA_BURO_ENABLED:false}
+        purpose: ${RISK_EXTERNAL_DATA_BURO_PURPOSE:}
+        base-url: ${RISK_EXTERNAL_DATA_BURO_BASE_URL:}
+        api-key: ${RISK_EXTERNAL_DATA_BURO_API_KEY:}
+        api-secret: ${RISK_EXTERNAL_DATA_BURO_API_SECRET:}
+        connect-timeout: ${RISK_EXTERNAL_DATA_BURO_CONNECT_TIMEOUT:2s}
+        request-timeout: ${RISK_EXTERNAL_DATA_BURO_REQUEST_TIMEOUT:3s}
+        cache-ttl: ${RISK_EXTERNAL_DATA_BURO_CACHE_TTL:24h}
+        fee-amount: ${RISK_EXTERNAL_DATA_BURO_FEE_AMOUNT:0}
+        daily-quota: ${RISK_EXTERNAL_DATA_BURO_DAILY_QUOTA:0}
+        daily-budget: ${RISK_EXTERNAL_DATA_BURO_DAILY_BUDGET:0}
+        alert-threshold: ${RISK_EXTERNAL_DATA_BURO_ALERT_THRESHOLD:0.8}
+        mock-enabled: ${RISK_EXTERNAL_DATA_BURO_MOCK_ENABLED:false}
+  model-service:
+    enabled: ${RISK_MODEL_SERVICE_ENABLED:false}
+    provider: ${RISK_MODEL_SERVICE_PROVIDER:}
+    base-url: ${RISK_MODEL_SERVICE_BASE_URL:}
+    token: ${RISK_MODEL_SERVICE_TOKEN:}
+    pmml-enabled: ${RISK_MODEL_SERVICE_PMML_ENABLED:false}
+    connect-timeout: ${RISK_MODEL_SERVICE_CONNECT_TIMEOUT:1s}
+    request-timeout: ${RISK_MODEL_SERVICE_REQUEST_TIMEOUT:2s}
+    degrade-path: ${RISK_MODEL_SERVICE_DEGRADE_PATH:MANUAL}
+    mock-enabled: ${RISK_MODEL_SERVICE_MOCK_ENABLED:false}
+  fraud:
+    enabled: ${RISK_FRAUD_ENABLED:false}
+    device-fingerprint-enabled: ${RISK_FRAUD_DEVICE_FINGERPRINT_ENABLED:false}
+    behavior-event-enabled: ${RISK_FRAUD_BEHAVIOR_EVENT_ENABLED:false}
+    relation-graph-enabled: ${RISK_FRAUD_RELATION_GRAPH_ENABLED:false}
+    script-strategy-enabled: ${RISK_FRAUD_SCRIPT_STRATEGY_ENABLED:false}
+    device-retention-days: ${RISK_FRAUD_DEVICE_RETENTION_DAYS:180}
+    relation-max-depth: ${RISK_FRAUD_RELATION_MAX_DEPTH:2}
+    relation-max-nodes: ${RISK_FRAUD_RELATION_MAX_NODES:50}
+    degrade-path: ${RISK_FRAUD_DEGRADE_PATH:MANUAL}
+    insider-window-days: ${RISK_FRAUD_INSIDER_WINDOW_DAYS:90}
+    insider-min-samples: ${RISK_FRAUD_INSIDER_MIN_SAMPLES:5}
+    insider-pass-rate-deviation-threshold: ${RISK_FRAUD_INSIDER_PASS_RATE_DEVIATION_THRESHOLD:0.20}
+    insider-bad-rate-deviation-threshold: ${RISK_FRAUD_INSIDER_BAD_RATE_DEVIATION_THRESHOLD:0.10}
+    insider-off-hours-start-hour: ${RISK_FRAUD_INSIDER_OFF_HOURS_START_HOUR:22}
+    insider-off-hours-end-hour: ${RISK_FRAUD_INSIDER_OFF_HOURS_END_HOUR:6}
+    insider-off-hours-min-count: ${RISK_FRAUD_INSIDER_OFF_HOURS_MIN_COUNT:3}
+    insider-concentration-threshold: ${RISK_FRAUD_INSIDER_CONCENTRATION_THRESHOLD:0.50}
+    insider-key-field-edit-threshold: ${RISK_FRAUD_INSIDER_KEY_FIELD_EDIT_THRESHOLD:3}
+    mock-enabled: ${RISK_FRAUD_MOCK_ENABLED:false}
+  blacklist:
+    enabled: ${RISK_BLACKLIST_ENABLED:false}
+    evidence-enabled: ${RISK_BLACKLIST_EVIDENCE_ENABLED:false}
+    import-enabled: ${RISK_BLACKLIST_IMPORT_ENABLED:false}
+    scoring-enabled: ${RISK_BLACKLIST_SCORING_ENABLED:false}
+    auto-expire-enabled: ${RISK_BLACKLIST_AUTO_EXPIRE_ENABLED:false}
+    challenge-step-up-enabled: ${RISK_BLACKLIST_CHALLENGE_STEP_UP_ENABLED:false}
+    scoring-version: ${RISK_BLACKLIST_SCORING_VERSION:}
+    permanent-approval-required: ${RISK_BLACKLIST_PERMANENT_APPROVAL_REQUIRED:true}
+    import-batch-size: ${RISK_BLACKLIST_IMPORT_BATCH_SIZE:500}
+    mock-enabled: ${RISK_BLACKLIST_MOCK_ENABLED:false}
+  postloan:
+    enabled: ${RISK_POSTLOAN_ENABLED:false}
+    configurable-strategy-enabled: ${RISK_POSTLOAN_CONFIGURABLE_STRATEGY_ENABLED:false}
+    auto-dispatch-enabled: ${RISK_POSTLOAN_AUTO_DISPATCH_ENABLED:false}
+    high-impact-approval-required: ${RISK_POSTLOAN_HIGH_IMPACT_APPROVAL_REQUIRED:true}
+    dispatch-max-attempts: ${RISK_POSTLOAN_DISPATCH_MAX_ATTEMPTS:5}
+    dispatch-backoff: ${RISK_POSTLOAN_DISPATCH_BACKOFF:2m}
+    pending-alert-after: ${RISK_POSTLOAN_PENDING_ALERT_AFTER:24h}
+    observation-days: ${RISK_POSTLOAN_OBSERVATION_DAYS:30}
+    mock-enabled: ${RISK_POSTLOAN_MOCK_ENABLED:false}
+  operations:
+    default-window-days: ${RISK_OPERATIONS_DEFAULT_WINDOW_DAYS:7}
+    max-window-days: ${RISK_OPERATIONS_MAX_WINDOW_DAYS:366}
+    review-backlog-count-threshold: ${RISK_OPERATIONS_REVIEW_BACKLOG_COUNT_THRESHOLD:50}
+    review-backlog-wait-minutes: ${RISK_OPERATIONS_REVIEW_BACKLOG_WAIT_MINUTES:120}
+    replay-batch-limit: ${RISK_OPERATIONS_REPLAY_BATCH_LIMIT:200}
+    budget-alert-threshold: ${RISK_OPERATIONS_BUDGET_ALERT_THRESHOLD:0.8}

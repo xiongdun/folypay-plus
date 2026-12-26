@@ -1,6 +1,7 @@
 package com.folypay.risk.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.encrypt.annotation.ApiEncrypt;
@@ -11,10 +12,12 @@ import com.folypay.common.redis.annotation.RepeatSubmit;
 import com.folypay.common.satoken.utils.LoginHelper;
 import com.folypay.common.web.core.BaseController;
 import com.folypay.risk.domain.bo.RiskAlertActionBo;
+import com.folypay.risk.domain.bo.RiskAlertClosureBo;
 import com.folypay.risk.domain.bo.RiskAlertBo;
 import com.folypay.risk.domain.bo.RiskAlertStatusBo;
 import com.folypay.risk.domain.vo.RiskActionVo;
 import com.folypay.risk.domain.vo.RiskAlertVo;
+import com.folypay.risk.service.RiskAlertClosureService;
 import com.folypay.risk.service.RiskAlertService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,6 +44,7 @@ import java.util.List;
 public class RiskAlertController extends BaseController {
 
     private final RiskAlertService alertService;
+    private final RiskAlertClosureService closureService;
 
     @Operation(summary = "分页查询风险预警")
     @SaCheckPermission("risk:alert:list")
@@ -78,6 +82,68 @@ public class RiskAlertController extends BaseController {
     public R<RiskActionVo> createAction(@NotNull @PathVariable Long alertId,
                                         @Validated @RequestBody RiskAlertActionBo bo) {
         return R.ok(alertService.createAction(alertId, bo, LoginHelper.getUserId()));
+    }
+
+    @Operation(summary = "确认运营告警")
+    @ApiEncrypt(response = true)
+    @SaCheckPermission(value = {"risk:alert:close", "risk:alert:closure"}, mode = SaMode.OR)
+    @Log(title = "风险告警确认", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{alertId}/closure/confirm")
+    public R<RiskAlertVo> confirmAlert(@NotNull @PathVariable Long alertId,
+                                       @Validated @RequestBody RiskAlertClosureBo bo) {
+        return R.ok(closureService.confirm(alertId, bo, LoginHelper.getUserId(), LoginHelper.getUsername()));
+    }
+
+    @Operation(summary = "定位运营告警原因与版本")
+    @ApiEncrypt(response = true)
+    @SaCheckPermission(value = {"risk:alert:close", "risk:alert:closure"}, mode = SaMode.OR)
+    @Log(title = "风险告警定位", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{alertId}/closure/locate")
+    public R<RiskAlertVo> locateAlert(@NotNull @PathVariable Long alertId,
+                                      @Validated @RequestBody RiskAlertClosureBo bo) {
+        return R.ok(closureService.locate(alertId, bo, LoginHelper.getUserId(), LoginHelper.getUsername()));
+    }
+
+    @Operation(summary = "记录运营告警处理动作")
+    @ApiEncrypt(response = true)
+    @SaCheckPermission(value = {"risk:alert:close", "risk:alert:closure"}, mode = SaMode.OR)
+    @Log(title = "风险告警处理", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{alertId}/closure/handle")
+    public R<RiskAlertVo> handleAlert(@NotNull @PathVariable Long alertId,
+                                      @Validated @RequestBody RiskAlertClosureBo bo) {
+        return R.ok(closureService.handle(alertId, bo, LoginHelper.getUserId(), LoginHelper.getUsername()));
+    }
+
+    @Operation(summary = "运营告警恢复复核")
+    @ApiEncrypt(response = true)
+    @SaCheckPermission(value = {"risk:alert:close", "risk:alert:closure"}, mode = SaMode.OR)
+    @Log(title = "风险告警恢复复核", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{alertId}/closure/recover")
+    public R<RiskAlertVo> recoverAlert(@NotNull @PathVariable Long alertId,
+                                       @Validated @RequestBody RiskAlertClosureBo bo) {
+        return R.ok(closureService.verifyRecovery(alertId, bo, LoginHelper.getUserId(), LoginHelper.getUsername()));
+    }
+
+    @Operation(summary = "运营告警复盘记录")
+    @ApiEncrypt(response = true)
+    @SaCheckPermission(value = {"risk:alert:close", "risk:alert:closure"}, mode = SaMode.OR)
+    @Log(title = "风险告警复盘", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{alertId}/closure/review")
+    public R<RiskAlertVo> reviewAlert(@NotNull @PathVariable Long alertId,
+                                      @Validated @RequestBody RiskAlertClosureBo bo) {
+        return R.ok(closureService.review(alertId, bo, LoginHelper.getUserId(), LoginHelper.getUsername()));
+    }
+
+    @Operation(summary = "查询预警闭环轨迹")
+    @SaCheckPermission("risk:alert:query")
+    @GetMapping("/{alertId}/closure")
+    public R<RiskAlertVo> closure(@NotNull @PathVariable Long alertId) {
+        return R.ok(closureService.queryClosure(alertId));
     }
 
     @Operation(summary = "查询预警的处置回执轨迹")

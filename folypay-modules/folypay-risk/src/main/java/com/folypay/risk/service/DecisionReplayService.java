@@ -63,8 +63,28 @@ public class DecisionReplayService {
     private final StrategyAssessmentEvaluator assessmentEvaluator = new StrategyAssessmentEvaluator(
         new StrategyDefinitionCodec(), JsonMapper.builder().build());
 
+    /** 候选模型回放参数；为空时沿用历史模型制品。 */
+    public record CandidateModelReplay(String modelCode, String modelVersion, String modelType,
+                                       String configJson, String engineVersion) {
+    }
+
     /** 执行回放并返回完整一致/差异报告。 */
     public DecisionReplayReportVo replay(Long decisionId) {
+        return replayInternal(decisionId, null, null);
+    }
+
+    /** 使用候选策略定义或候选模型在隔离环境下重放历史申请，不调用当前外部数据与生产写路径。 */
+    public DecisionReplayReportVo replayCandidate(Long decisionId, String candidateStrategyVersion,
+                                                  String candidateDefinitionJson, CandidateModelReplay candidateModel) {
+        return replayInternal(decisionId, new CandidateStrategy(candidateStrategyVersion, candidateDefinitionJson),
+            candidateModel);
+    }
+
+    private record CandidateStrategy(String version, String definitionJson) {
+    }
+
+    private DecisionReplayReportVo replayInternal(Long decisionId, CandidateStrategy candidateStrategy,
+                                                  CandidateModelReplay candidateModel) {
         DecisionEvidence evidence = evidenceQueryService.getReplayEvidence(decisionId);
         if (evidence == null) {
             throw new ServiceException("决策在线或归档证据不存在: " + decisionId);
@@ -73,37 +93,57 @@ public class DecisionReplayService {
         String originalMachineResult = originalMachineResult(evidence);
         try {
             Map<String, Object> snapshot = loadOriginalSnapshot(evidence);
-            HistoricalStrategyArtifact historical = artifactStore.loadStrategy(decision);
-            if (!SUPPORTED_ENGINE_VERSION.equals(historical.engineVersion())
-                || !Objects.equals(decision.getEngineVersion(), historical.engineVersion())) {
-                throw new ServiceException("历史策略引擎版本不受当前回放器支持: " + historical.engineVersion());
-            }
-            CompiledStrategy strategy = strategyCompiler.compile(strategyCodec.parse(historical.content()));
-            if (!Objects.equals(strategy.version(), decision.getStrategyVersion())
-                || !strategy.artifactHash().equalsIgnoreCase(decision.getRuleArtifactHash())) {
-                throw new ServiceException("历史策略制品哈希或版本校验失败，已停止回放: expected="
-                    + decision.getStrategyVersion() + "/" + decision.getRuleArtifactHash()
-                    + ", actual=" + strategy.version() + "/" + strategy.artifactHash());
+            String strategyVersion;
+            String strategyArtifactHash;
+            CompiledStrategy strategy;
+            if (candidateStrategy != null) {
+                if (StringUtils.isBlank(candidateStrategy.definitionJson())) {
+                    throw new ServiceException("候选策略定义不能为空");
+                }
+                strategy = strategyCompiler.compile(strategyCodec.parse(candidateStrategy.definitionJson()));
+                strategyVersion = StringUtils.isBlank(candidateStrategy.version())
+                    ? strategy.version() : candidateStrategy.version();
+                strategyArtifactHash = strategy.artifactHash();
+            } else {
+                HistoricalStrategyArtifact historical = artifactStore.loadStrategy(decision);
+                if (!SUPPORTED_ENGINE_VERSION.equals(historical.engineVersion())
+                    || !Objects.equals(decision.getEngineVersion(), historical.engineVersion())) {
+                    throw new ServiceException("历史策略引擎版本不受当前回放器支持: " + historical.engineVersion());
+                }
+                strategy = strategyCompiler.compile(strategyCodec.parse(historical.content()));
+                if (!Objects.equals(strategy.version(), decision.getStrategyVersion())
+                    || !strategy.artifactHash().equalsIgnoreCase(decision.getRuleArtifactHash())) {
+                    throw new ServiceException("历史策略制品哈希或版本校验失败，已停止回放: expected="
+                        + decision.getStrategyVersion() + "/" + decision.getRuleArtifactHash()
+                        + ", actual=" + strategy.version() + "/" + strategy.artifactHash());
+                }
+                strategyVersion = decision.getStrategyVersion();
+                strategyArtifactHash = decision.getRuleArtifactHash();
             }
             List<String> originalNodes = evidence.nodes().stream()
                 .filter(node -> Objects.equals(node.getAttemptNo(), decision.getAttemptNo()))
                 .filter(node -> !"TECHNICAL".equals(node.getNodeType()))
                 .map(node -> node.getNodeId()).toList();
             List<String> differences = new ArrayList<>();
-            ReplayedModels replayedModels = replayModels(evidence, differences);
+            ReplayedModels replayedModels = replayModels(evidence, differences, candidateModel);
             PreparedReplay replayed = replayAssessment(evidence, decision, strategy, snapshot, originalNodes,
                 replayedModels, differences);
             compareDecision(decision, originalMachineResult, replayed, differences);
+            if (!Objects.equals(strategyVersion, decision.getStrategyVersion())) {
+                differences.add("STRATEGY_VERSION_DIFFERENT: original=" + decision.getStrategyVersion()
+                    + ", replayed=" + strategyVersion);
+            }
             List<ModelReplayResultVo> models = replayedModels.reports();
             boolean consistent = differences.isEmpty();
             OriginalDisposition originalDisposition = originalDisposition(decision);
             return new DecisionReplayReportVo(decisionId, consistent ? "CONSISTENT" : "DIFFERENT", consistent,
                 originalMachineResult, decision.getRiskResult(), replayed.assessment().outcome().name(),
-                decision.getRiskScore(), replayed.assessment().riskScore(), decision.getStrategyVersion(),
-                decision.getRuleArtifactHash(), replayed.replayedNodeIds(), models, differences,
+                decision.getRiskScore(), replayed.assessment().riskScore(), strategyVersion,
+                strategyArtifactHash, replayed.replayedNodeIds(), models, differences,
                 originalDisposition.dispositions(), replayed.assessment().dispositions(),
                 originalDisposition.suggestion(), replayed.assessment().suggestion(),
-                replayed.originalDegradeCode(), replayed.replayedDegradeCode());
+                replayed.originalDegradeCode(), replayed.replayedDegradeCode(),
+                originalReasonCodes(decision), replayed.assessment().reasonCodes());
         } catch (RuntimeException exception) {
             return new DecisionReplayReportVo(decisionId, "REPLAY_FAILED", false, originalMachineResult,
                 decision.getRiskResult(), null, decision.getRiskScore(), null, decision.getStrategyVersion(),
@@ -151,9 +191,9 @@ public class DecisionReplayService {
                                             CompiledStrategy strategy, Map<String, Object> snapshot,
                                             List<String> originalNodes, ReplayedModels replayedModels,
                                             List<String> differences) {
-        DecisionVersion version = new DecisionVersion(decision.getStrategyVersion(), decision.getReleaseId(),
+        DecisionVersion version = new DecisionVersion(strategy.version(), decision.getReleaseId(),
             decision.getVariableSetVersion(), decision.getOfflineDataVersion(), decision.getEngineVersion(),
-            decision.getRuleArtifactHash());
+            strategy.artifactHash());
         StrategyAssessmentEvaluator.AssessmentBuilder assessment = assessmentEvaluator.builder();
         String originalDegrade = originalDegradeCode(evidence, decision);
         String[] replayedDegrade = {originalDegrade};
@@ -367,7 +407,8 @@ public class DecisionReplayService {
         return node.asString();
     }
 
-    private ReplayedModels replayModels(DecisionEvidence evidence, List<String> globalDifferences) {
+    private ReplayedModels replayModels(DecisionEvidence evidence, List<String> globalDifferences,
+                                        CandidateModelReplay candidateModel) {
         List<ModelReplayResultVo> results = new ArrayList<>();
         List<ModelExecutionResult> executions = new ArrayList<>();
         for (RiskDecisionModel original : evidence.models().stream()
@@ -377,21 +418,48 @@ public class DecisionReplayService {
             String replayedLevel = null;
             String replayedContributionsJson = null;
             ModelExecutionResult execution = null;
+            String replayedModelVersion = original.getModelVersion();
+            String replayedArtifactHash = original.getArtifactHash();
             try {
-                HistoricalModelArtifact artifact = artifactStore.loadModel(original);
-                if (!SUPPORTED_ENGINE_VERSION.equals(artifact.engineVersion())
-                    || !Objects.equals(original.getEngineVersion(), artifact.engineVersion())) {
-                    throw new ServiceException("历史模型引擎版本不受支持: " + artifact.engineVersion());
+                HistoricalModelArtifact originalArtifact = artifactStore.loadModel(original);
+                HistoricalModelArtifact artifact = originalArtifact;
+                String metadataVersion = original.getModelVersion();
+                String metadataHash = original.getArtifactHash();
+                if (candidateModel != null
+                    && (StringUtils.isBlank(candidateModel.modelCode())
+                    || candidateModel.modelCode().equals(original.getModelCode()))) {
+                    if (StringUtils.isBlank(candidateModel.configJson())) {
+                        throw new ServiceException("候选模型制品内容不能为空: " + original.getModelCode());
+                    }
+                    String modelType = StringUtils.isBlank(candidateModel.modelType())
+                        ? originalArtifact.modelType() : candidateModel.modelType();
+                    String engine = StringUtils.isBlank(candidateModel.engineVersion())
+                        ? originalArtifact.engineVersion() : candidateModel.engineVersion();
+                    String version = StringUtils.isBlank(candidateModel.modelVersion())
+                        ? original.getModelVersion() + "-CANDIDATE" : candidateModel.modelVersion();
+                    artifact = new HistoricalModelArtifact(modelType, originalArtifact.variableSetCode(),
+                        originalArtifact.variableSetVersion(), candidateModel.configJson(), engine, true);
+                    metadataVersion = version;
+                    metadataHash = EncryptUtils.encryptBySha256(candidateModel.configJson());
+                    replayedModelVersion = version;
+                    replayedArtifactHash = metadataHash;
+                } else {
+                    if (!SUPPORTED_ENGINE_VERSION.equals(originalArtifact.engineVersion())
+                        || !Objects.equals(original.getEngineVersion(), originalArtifact.engineVersion())) {
+                        throw new ServiceException("历史模型引擎版本不受支持: " + originalArtifact.engineVersion());
+                    }
                 }
                 String input = payloadStorage.load(StringUtils.isBlank(original.getInputUri()) ? "DB" : "OSS",
                     original.getInputUri(), original.getInputSummary(), original.getInputHash());
                 Map<String, Object> inputs = parseModelInputs(input);
                 ModelMetadata metadata = new ModelMetadata(original.getModelCode(), artifact.modelType(),
-                    original.getModelVersion(), artifact.variableSetCode(), artifact.variableSetVersion(),
-                    original.getArtifactHash(), artifact.approved(), artifact.engineVersion());
+                    metadataVersion, artifact.variableSetCode(), artifact.variableSetVersion(),
+                    metadataHash, artifact.approved(), artifact.engineVersion());
+                HistoricalModelArtifact selectedArtifact = artifact;
                 ModelExecutor executor = modelExecutors.stream()
-                    .filter(candidate -> candidate.supports(artifact.modelType()))
-                    .findFirst().orElseThrow(() -> new ServiceException("历史模型类型无可用执行器: " + artifact.modelType()));
+                    .filter(candidate -> candidate.supports(selectedArtifact.modelType()))
+                    .findFirst().orElseThrow(() -> new ServiceException("历史模型类型无可用执行器: "
+                        + selectedArtifact.modelType()));
                 ModelExecutionResult replayed = executor.execute(new ModelExecutionRequest(metadata,
                     artifact.artifactContent(), inputs));
                 execution = replayed;
@@ -418,8 +486,8 @@ public class DecisionReplayService {
                 globalDifferences.add("MODEL_" + original.getModelCode() + "_DIFFERENT: " + differences);
             }
             executions.add(execution);
-            results.add(new ModelReplayResultVo(original.getModelCode(), original.getModelVersion(),
-                original.getArtifactHash(), original.getScore(), replayedScore, original.getRiskLevel(),
+            results.add(new ModelReplayResultVo(original.getModelCode(), replayedModelVersion,
+                replayedArtifactHash, original.getScore(), replayedScore, original.getRiskLevel(),
                 replayedLevel, differences.isEmpty(), differences, original.getContributionJson(),
                 replayedContributionsJson));
         }
@@ -462,6 +530,19 @@ public class DecisionReplayService {
 
     private boolean decimalDifferent(BigDecimal first, BigDecimal second) {
         return first == null ? second != null : second == null || first.compareTo(second) != 0;
+    }
+
+    private List<String> originalReasonCodes(RiskDecision decision) {
+        if (StringUtils.isBlank(decision.getReasonCodes())) {
+            return List.of();
+        }
+        try {
+            List<String> codes = jsonMapper.readValue(decision.getReasonCodes(), new TypeReference<>() {
+            });
+            return codes == null ? List.of() : codes;
+        } catch (RuntimeException exception) {
+            return List.of(decision.getReasonCodes());
+        }
     }
 
     private String safeMessage(RuntimeException exception) {

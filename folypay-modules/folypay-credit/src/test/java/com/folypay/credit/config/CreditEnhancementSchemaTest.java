@@ -24,7 +24,8 @@ class CreditEnhancementSchemaTest {
 
     private static final List<String> NEW_TABLES = List.of(
         "credit_product_risk_config", "credit_collection_case", "credit_collection_assignment",
-        "credit_collection_promise", "credit_behavior_event", "credit_risk_step_up");
+        "credit_collection_promise", "credit_behavior_event", "credit_risk_step_up",
+        "credit_collection_assign_strategy", "credit_collection_contact_task", "credit_collection_contact_consent");
 
     private static final List<String> STUB_TABLES = List.of(
         "credit_product", "collection_record", "credit_customer_device",
@@ -60,7 +61,7 @@ class CreditEnhancementSchemaTest {
         for (String rebuild : rebuilds) {
             String content = Files.readString(projectPath(rebuild));
             for (String table : NEW_TABLES) {
-                assertTrue(Pattern.compile("(?i)create table\\s+[`\"]?" + table + "[`\"]?\\s*\\(")
+                assertTrue(Pattern.compile("(?i)create table\\s+(?:if not exists\\s+)?[`\"]?" + table + "[`\"]?\\s*\\(")
                     .matcher(content).find(), "重建脚本缺少新表 " + table + ": " + rebuild);
                 long rows = Pattern.compile("(?im)^\\s*INSERT INTO\\s+[`\"]?" + table + "[`\"]?\\s*\\(")
                     .matcher(content).results().count();

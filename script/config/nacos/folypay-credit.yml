@@ -164,3 +164,41 @@ credit:
     file-encrypt-key: ${CREDIT_BEHAVIOR_FILE_ENCRYPT_KEY:}
     hash-key: ${CREDIT_BEHAVIOR_HASH_KEY:}
     hash-key-version: ${CREDIT_BEHAVIOR_HASH_KEY_VERSION:v1}
+
+  device:
+    enabled: ${CREDIT_DEVICE_ENABLED:false}
+    provider: ${CREDIT_DEVICE_PROVIDER:}
+    base-url: ${CREDIT_DEVICE_BASE_URL:}
+    api-key: ${CREDIT_DEVICE_API_KEY:}
+    api-secret: ${CREDIT_DEVICE_API_SECRET:}
+    hash-key: ${CREDIT_DEVICE_HASH_KEY:}
+    hash-key-version: ${CREDIT_DEVICE_HASH_KEY_VERSION:v1}
+    required-sdk-version: ${CREDIT_DEVICE_REQUIRED_SDK_VERSION:}
+    retention-days: ${CREDIT_DEVICE_RETENTION_DAYS:180}
+    require-recapture-on-missing: ${CREDIT_DEVICE_REQUIRE_RECAPTURE_ON_MISSING:true}
+    mock-enabled: ${CREDIT_DEVICE_MOCK_ENABLED:false}
+  collection:
+    enabled: ${CREDIT_COLLECTION_ENABLED:false}
+    assignment-enabled: ${CREDIT_COLLECTION_ASSIGNMENT_ENABLED:false}
+    configurable-strategy-enabled: ${CREDIT_COLLECTION_CONFIGURABLE_STRATEGY_ENABLED:false}
+    outsourcing-enabled: ${CREDIT_COLLECTION_OUTSOURCING_ENABLED:false}
+    outsourcing-approved: ${CREDIT_COLLECTION_OUTSOURCING_APPROVED:false}
+    approval-reference: ${CREDIT_COLLECTION_APPROVAL_REFERENCE:}
+    max-cases-per-collector: ${CREDIT_COLLECTION_MAX_CASES_PER_COLLECTOR:200}
+    contact-window-start: ${CREDIT_COLLECTION_CONTACT_WINDOW_START:8}
+    contact-window-end: ${CREDIT_COLLECTION_CONTACT_WINDOW_END:20}
+    contact-timezone: ${CREDIT_COLLECTION_CONTACT_TIMEZONE:America/Mexico_City}
+    contact-holidays: []
+    max-contact-attempts-per-period: ${CREDIT_COLLECTION_MAX_CONTACT_ATTEMPTS_PER_PERIOD:3}
+    contact-period-days: ${CREDIT_COLLECTION_CONTACT_PERIOD_DAYS:7}
+    mock-enabled: ${CREDIT_COLLECTION_MOCK_ENABLED:false}
+  risk-step-up:
+    default-attempt-limit: ${CREDIT_RISK_STEP_UP_DEFAULT_ATTEMPT_LIMIT:3}
+    max-attempts-per-window: ${CREDIT_RISK_STEP_UP_MAX_ATTEMPTS_PER_WINDOW:5}
+    attempt-window: ${CREDIT_RISK_STEP_UP_ATTEMPT_WINDOW:24h}
+    cooldown: ${CREDIT_RISK_STEP_UP_COOLDOWN:60s}
+    over-limit-action: ${CREDIT_RISK_STEP_UP_OVER_LIMIT_ACTION:MANUAL_REVIEW}
+    repeated-boundary-threshold: ${CREDIT_RISK_STEP_UP_REPEATED_BOUNDARY_THRESHOLD:2}
+  loan:
+    risk-decision-validity-minutes: ${CREDIT_LOAN_RISK_DECISION_VALIDITY_MINUTES:30}
+    recheck-customer-status: ${CREDIT_LOAN_RECHECK_CUSTOMER_STATUS:true}

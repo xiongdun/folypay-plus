@@ -146,10 +146,17 @@ export interface RiskStrategyReleaseVO extends BaseEntity {
     trafficRate?: number;
     routeRuleJson?: string;
     guardrailJson?: string;
+    observationDays?: number;
     approvalStatus?: string;
     approver?: string;
     approvalTime?: string;
     approvalOpinion?: string;
+    submitter?: string;
+    requiredApprovals?: number;
+    secondApprover?: string;
+    secondApprovalTime?: string;
+    secondApprovalOpinion?: string;
+    approvalHistoryJson?: string;
     releaseStatus?: string;
     effectiveTime?: string;
     expireTime?: string;
@@ -165,6 +172,8 @@ export interface RiskStrategyReleaseForm {
     strategyId: RiskId;
     strategyVersionId: RiskId;
     sceneCode: string;
+    submitter?: string;
+    requiredApprovals?: number;
     releaseMode: string;
     productId?: RiskId;
     channel?: string;
@@ -196,4 +205,108 @@ export interface StrategyGuardrailResult {
     paused: boolean;
     violations: string[];
     [key: string]: unknown;
+}
+
+
+export interface StrategyDefinitionNode {
+    nodeCode?: string;
+    nodeName?: string;
+    nodeType?: string;
+    upstreamCodes?: string[] | string;
+    priority?: number;
+    mutexGroup?: string;
+    configJson?: unknown;
+    configuration?: Record<string, unknown>;
+    outputConfig?: unknown;
+    [key: string]: unknown;
+}
+
+export interface StrategyDefinitionDocument {
+    strategyId?: string;
+    version?: string;
+    entryNodeId?: string;
+    nodes?: StrategyDefinitionNode[];
+    edges?: Array<Record<string, unknown>>;
+    [key: string]: unknown;
+}
+
+export interface StrategyDefinitionInsight {
+    nodeCount: number;
+    ruleNodes: number;
+    decisionTableNodes: number;
+    decisionTreeNodeCount: number;
+    subStrategyNodes: number;
+    tieredDispositionNodes: number;
+    priorities: Array<{ nodeCode: string; priority?: number; mutexGroup?: string }>;
+    mutexGroups: string[];
+    matrixTableCount: number;
+    subStrategies: string[];
+    treeBranchCount: number;
+    dispositionCodes: string[];
+}
+
+export interface RiskExperimentQuery extends PageQuery {
+    experimentCode?: string;
+    experimentName?: string;
+    sceneCode?: string;
+    championId?: RiskId;
+    challengerId?: RiskId;
+    experimentStatus?: string;
+}
+
+export interface RiskExperimentVO extends BaseEntity {
+    experimentId: RiskId;
+    experimentCode: string;
+    experimentName: string;
+    subjectType?: string;
+    sceneCode?: string;
+    championId: RiskId;
+    championVersionId: RiskId;
+    challengerId: RiskId;
+    challengerVersionId: RiskId;
+    productId?: RiskId;
+    channel?: string;
+    customerGroup?: string;
+    trafficRate?: number;
+    startTime?: string;
+    endTime?: string;
+    observationDays?: number;
+    metricDefinitionJson?: string;
+    guardrailJson?: string;
+    sampleCount?: number;
+    matureSampleCount?: number;
+    resultSummary?: string;
+    experimentStatus?: string;
+    promotionApprover?: string;
+    promotionTime?: string;
+    promotionOpinion?: string;
+    remark?: string;
+}
+
+export interface RiskExperimentForm {
+    experimentId?: RiskId;
+    experimentCode: string;
+    experimentName: string;
+    sceneCode: string;
+    championId: RiskId;
+    championVersionId: RiskId;
+    challengerId: RiskId;
+    challengerVersionId: RiskId;
+    productId?: RiskId;
+    channel?: string;
+    customerGroup?: string;
+    trafficRate?: number;
+    startTime: string;
+    endTime?: string;
+    observationDays: number;
+    metricDefinitionJson: string;
+    guardrailJson?: string;
+    remark?: string;
+}
+
+export interface ExperimentEvaluationForm {
+    sampleCount: number;
+    matureSampleCount: number;
+    metrics?: Record<string, number>;
+    evaluationTime?: string;
 }

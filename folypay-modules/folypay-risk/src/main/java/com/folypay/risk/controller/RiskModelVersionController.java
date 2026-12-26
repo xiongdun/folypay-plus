@@ -1,6 +1,7 @@
 package com.folypay.risk.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.core.exception.ServiceException;
@@ -66,7 +67,7 @@ public class RiskModelVersionController extends BaseController {
 
     /** 查询模型全部历史版本。 */
     @Operation(summary = "查询模型全部历史版本")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:monitor:list", "risk:monitor:query"}, mode = SaMode.OR)
     @GetMapping("/history/{modelId}")
     public R<List<RiskModelVersionVo>> history(@NotNull @PathVariable Long modelId) {
         return R.ok(modelVersionService.queryByModelId(modelId));
@@ -74,7 +75,7 @@ public class RiskModelVersionController extends BaseController {
 
     /** 查询模型版本详情。 */
     @Operation(summary = "查询模型版本详情")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:monitor:list", "risk:monitor:query"}, mode = SaMode.OR)
     @GetMapping("/{modelVersionId}")
     public R<RiskModelVersionVo> getInfo(@NotNull @PathVariable Long modelVersionId) {
         return R.ok(modelVersionService.queryById(modelVersionId));
@@ -145,7 +146,7 @@ public class RiskModelVersionController extends BaseController {
 
     /** 对固定窗口执行模型监控并输出告警及评估任务标记。 */
     @Operation(summary = "执行模型分布、质量和成熟效果监控")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:monitor:list", "risk:monitor:query"}, mode = SaMode.OR)
     @Log(title = "风险模型监控", businessType = BusinessType.OTHER)
     @PostMapping("/{modelVersionId}/monitor")
     public R<ModelMonitoringReport> monitor(@NotNull @PathVariable Long modelVersionId,
@@ -158,7 +159,7 @@ public class RiskModelVersionController extends BaseController {
 
     /** 自动从决策证据和成熟标签取值并保存监控窗口快照。 */
     @Operation(summary = "自动触发模型监控取值与评估任务")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:monitor:list", "risk:monitor:query"}, mode = SaMode.OR)
     @Log(title = "风险模型自动监控", businessType = BusinessType.OTHER)
     @PostMapping("/{modelVersionId}/monitor/auto")
     public R<ModelMonitoringExecution> autoMonitor(@NotNull @PathVariable Long modelVersionId,
@@ -171,7 +172,7 @@ public class RiskModelVersionController extends BaseController {
 
     /** 查询指定模型版本的监控快照历史与告警记录。 */
     @Operation(summary = "查询模型监控报告与告警历史")
-    @SaCheckPermission("risk:model:query")
+    @SaCheckPermission(value = {"risk:model:query", "risk:monitor:list", "risk:monitor:query"}, mode = SaMode.OR)
     @GetMapping("/{modelVersionId}/monitor/reports")
     public R<List<RiskModelMonitorSnapshotVo>> monitorReports(
         @NotNull @PathVariable Long modelVersionId,

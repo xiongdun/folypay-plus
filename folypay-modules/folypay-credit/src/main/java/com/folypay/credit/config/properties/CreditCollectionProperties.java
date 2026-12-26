@@ -4,6 +4,9 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 催收分案与触达约束配置；默认关闭，未确认的外包与合规阈值不提供默认放行。
  *
@@ -41,6 +44,12 @@ public class CreditCollectionProperties {
 
     /** 允许触达结束小时（1-24）。 */
     private int contactWindowEnd = 20;
+
+    /** 默认催收触达时区。 */
+    private String contactTimezone = "America/Mexico_City";
+
+    /** 禁止触达节假日(yyyy-MM-dd)。 */
+    private List<String> contactHolidays = new ArrayList<>();
 
     /** 同一周期内最大触达次数。 */
     private int maxContactAttemptsPerPeriod = 3;

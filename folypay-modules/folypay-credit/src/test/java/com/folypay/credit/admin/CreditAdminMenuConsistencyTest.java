@@ -25,11 +25,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CreditAdminMenuConsistencyTest {
 
-    private static final Pattern PERMISSION = Pattern.compile("credit:[a-z0-9:]+");
+    private static final Pattern PERMISSION = Pattern.compile("credit:[a-z0-9:-]+");
 
     @Test
     void mysqlMenuScriptRunsInH2AndMatchesRoutesAndControllers() throws Exception {
-        String script = Files.readString(projectPath("script/sql/ry-credit-admin-menu.sql"));
+        String script = Files.readString(projectPath("script/sql/legacy/ry-credit-admin-menu.sql"));
         Set<String> menuPermissions;
         Set<String> components;
         try (Connection connection = DriverManager.getConnection(
@@ -65,6 +65,9 @@ class CreditAdminMenuConsistencyTest {
             assertEquals(23L, count(statement, "select count(*) from sys_dict_data where dict_code between "
                 + "1763320000000000001 and 1763320000000000999"));
         }
+        String riskControlMenu = Files.readString(projectPath("script/sql/legacy/ry-credit-risk-control-menu.sql"));
+        menuPermissions.addAll(PERMISSION.matcher(riskControlMenu).results()
+            .map(m -> m.group()).toList());
         assertTrue(components.contains("credit/product/index"));
         assertTrue(components.contains("credit/customer/index"));
         assertTrue(components.contains("credit/collection/index"));
@@ -105,12 +108,12 @@ class CreditAdminMenuConsistencyTest {
         assertFalse(menuPermissions.stream().anyMatch(p -> p.matches("(?i).*(force|updatestatus|setstatus).*")),
             "不得配置通用状态更新/强制成功权限");
 
-        String postgres = Files.readString(projectPath("script/sql/postgres/postgres_ry_credit_admin_menu.sql"));
+        String postgres = Files.readString(projectPath("script/sql/legacy/postgres/postgres_ry_credit_admin_menu.sql"));
         assertEquals(new LinkedHashSet<>(PERMISSION.matcher(script).results().map(m -> m.group()).toList()),
             new LinkedHashSet<>(PERMISSION.matcher(postgres).results().map(m -> m.group()).toList()),
             "MySQL 与 PostgreSQL 菜单权限清单必须一致");
-        assertTrue(Files.isRegularFile(projectPath("script/sql/ry-credit-admin-menu-rollback.sql")));
-        assertTrue(Files.isRegularFile(projectPath("script/sql/postgres/postgres_ry_credit_admin_menu_rollback.sql")));
+        assertTrue(Files.isRegularFile(projectPath("script/sql/legacy/ry-credit-admin-menu-rollback.sql")));
+        assertTrue(Files.isRegularFile(projectPath("script/sql/legacy/postgres/postgres_ry_credit_admin_menu_rollback.sql")));
     }
 
     private static void createSystemTables(Statement statement) throws Exception {
@@ -151,10 +154,11 @@ class CreditAdminMenuConsistencyTest {
     private static Set<String> permissionsIn(Path path) {
         try {
             String source = Files.readString(path);
-            Matcher matcher = Pattern.compile("@SaCheckPermission\\(\"([^\"]+)\"\\)").matcher(source);
+            Matcher matcher = Pattern.compile("@SaCheckPermission\\((.*?)\\)", Pattern.DOTALL).matcher(source);
             Set<String> result = new LinkedHashSet<>();
             while (matcher.find()) {
-                result.add(matcher.group(1));
+                result.addAll(PERMISSION.matcher(matcher.group(1)).results()
+                    .map(m -> m.group()).toList());
             }
             return result;
         } catch (Exception exception) {

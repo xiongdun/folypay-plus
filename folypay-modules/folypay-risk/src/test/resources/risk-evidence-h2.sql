@@ -77,6 +77,7 @@ CREATE TABLE risk_decision (
   earliest_disburse_time TIMESTAMP,
   latency_budget_ms BIGINT,
   wait_reason VARCHAR(64),
+  store_code VARCHAR(64),
   CONSTRAINT uk_risk_decision_request UNIQUE (scene_code, request_id)
 );
 

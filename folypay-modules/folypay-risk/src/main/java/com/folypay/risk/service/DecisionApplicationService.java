@@ -1,6 +1,8 @@
 package com.folypay.risk.service;
 
 import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
 import com.folypay.risk.config.properties.RiskLatencyProperties;
@@ -14,18 +16,24 @@ import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.enums.FinalFlag;
 import com.folypay.risk.enums.ProcessStatus;
 import com.folypay.risk.monitoring.RiskOperationalMetrics;
+import com.folypay.risk.service.RiskInsiderMonitoringService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 /**
  * 风险决策应用服务，负责业务幂等、处理恢复和远程结果转换。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DecisionApplicationService {
@@ -50,6 +58,15 @@ public class DecisionApplicationService {
     /** 离线测试未配置复审持久化时保持原决策摘要;生产容器必须提供补件只读投影。 */
     @Autowired(required = false)
     private RiskSupplementProjectionService supplementProjectionService;
+
+    @Autowired(required = false)
+    private RiskInsiderMonitoringService insiderMonitoringService;
+
+    @Autowired(required = false)
+    private FeatureFactService featureFactService;
+
+    @Autowired(required = false)
+    private RelationNetworkService relationNetworkService;
 
     /**
      * 执行或恢复同一业务键的决策。
@@ -112,6 +129,7 @@ public class DecisionApplicationService {
         decision = decisionService.queryEntityById(decision.getDecisionId());
         long latencyBudgetMs = latencyProperties == null ? 0L : latencyProperties.budgetFor(request.getSceneCode());
         decision.setLatencyBudgetMs(latencyBudgetMs);
+        enrichInsiderSignals(request);
         DecisionContext context = new DecisionContext(request, decision);
         context.setLatencyBudgetMs(latencyBudgetMs);
         try {
@@ -119,6 +137,8 @@ public class DecisionApplicationService {
             if (!context.isEvidencePersisted()) {
                 throw new ServiceException("决策证据持久化节点未执行");
             }
+            recordInsiderFact(decision.getDecisionId(), request);
+            recordDecisionFacts(decision.getDecisionId(), request);
             return responseMapper.toRemote(decisionService.queryEntityById(decision.getDecisionId()));
         } catch (ServiceException exception) {
             if (isTimeout(exception) || isModelInvocationFailure(exception)) {
@@ -175,6 +195,104 @@ public class DecisionApplicationService {
         return decisionService.queryEntityById(decisionId);
     }
 
+    private void enrichInsiderSignals(RemoteRiskDecisionBo request) {
+        if (insiderMonitoringService == null) {
+            return;
+        }
+        try {
+            insiderMonitoringService.enrichSnapshot(request);
+        } catch (RuntimeException exception) {
+            log.warn("risk insider signal enrichment skipped, decisionId={}", request == null ? null : request.getRequestId());
+        }
+    }
+
+    private void recordInsiderFact(Long decisionId, RemoteRiskDecisionBo request) {
+        if (insiderMonitoringService == null || decisionId == null || request == null) {
+            return;
+        }
+        try {
+            RiskDecision completed = decisionService.queryEntityById(decisionId);
+            insiderMonitoringService.recordDecision(completed, request.getContextSnapshot());
+        } catch (RuntimeException exception) {
+            log.warn("risk insider fact recording skipped, decisionId={}", decisionId);
+        }
+    }
+
+    private void recordDecisionFacts(Long decisionId, RemoteRiskDecisionBo request) {
+        if ((featureFactService == null && relationNetworkService == null) || decisionId == null || request == null) {
+            return;
+        }
+        try {
+            RiskDecision completed = decisionService.queryEntityById(decisionId);
+            if (completed == null) {
+                return;
+            }
+            Map<String, String> subjects = new LinkedHashMap<>();
+            String deviceHash = deviceHash(request.getContextSnapshot());
+            if (StringUtils.isNotBlank(deviceHash)) {
+                subjects.put("DEVICE", deviceHash);
+            }
+            if (featureFactService != null) {
+                featureFactService.recordDecision(completed);
+                if (!subjects.isEmpty()) {
+                    featureFactService.recordRelatedSubjects(completed, subjects);
+                }
+            }
+            if (relationNetworkService != null && !subjects.isEmpty()) {
+                relationNetworkService.maintainFromDecision(completed, subjects);
+            }
+        } catch (RuntimeException exception) {
+            log.warn("risk decision feature fact recording skipped, decisionId={}", decisionId);
+        }
+    }
+
+    private String deviceHash(Map<String, Object> snapshot) {
+        if (snapshot == null || snapshot.isEmpty()) {
+            return null;
+        }
+        Object deviceContext = snapshot.get("deviceContext");
+        Object candidate = null;
+        if (deviceContext instanceof Map<?, ?> context) {
+            candidate = firstPresent(context, "deviceHash", "device_hash", "currentDeviceId", "deviceId");
+        }
+        if (candidate == null) {
+            candidate = firstPresent(snapshot, "deviceHash", "device_hash", "deviceId");
+        }
+        if (candidate == null || StringUtils.isBlank(candidate.toString())) {
+            return null;
+        }
+        String value = candidate.toString().trim();
+        if (value.matches("^[0-9a-fA-F]{64}$")) {
+            return value.toLowerCase(Locale.ROOT);
+        }
+        return EncryptUtils.encryptBySha256(value);
+    }
+
+    private String storeCode(Map<String, Object> snapshot) {
+        if (snapshot == null || snapshot.isEmpty()) {
+            return null;
+        }
+        Object storeContext = snapshot.get("storeContext");
+        if (storeContext instanceof Map<?, ?> store) {
+            Object value = firstPresent(store, "storeCode", "storeNo", "storeId");
+            if (value != null) {
+                return value.toString();
+            }
+        }
+        Object value = firstPresent(snapshot, "storeCode", "storeNo", "storeId");
+        return value == null ? null : value.toString();
+    }
+
+    private Object firstPresent(Map<?, ?> source, String... keys) {
+        for (String key : keys) {
+            Object value = source.get(key);
+            if (value != null && StringUtils.isNotBlank(value.toString())) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     private RiskDecision newDecision(RemoteRiskDecisionBo request, String requestHash, Long originalDecisionId) {
         LocalDateTime now = LocalDateTime.now();
         RiskDecision decision = new RiskDecision();
@@ -188,6 +306,7 @@ public class DecisionApplicationService {
         decision.setProductId(request.getProductId());
         decision.setChannel(request.getChannelCode());
         decision.setCustomerGroup(text(request.getContextSnapshot().get("customerGroup")));
+        decision.setStoreCode(storeCode(request.getContextSnapshot()));
         decision.setRequestTime(now);
         decision.setDecisionTime(request.getOccurredAt());
         decision.setProcessStatus(ProcessStatus.PENDING.getCode());

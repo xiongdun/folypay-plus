@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import com.folypay.common.mybatis.core.domain.BaseEntity;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -86,6 +87,24 @@ public class CollectionRecord extends BaseEntity {
 
     /** risk 处置请求编号，同一建议仅生成一次催收记录 */
     private String riskActionRequestId;
+
+    /** 关联催收案件ID */
+    private Long caseId;
+
+    /** 结构化催收结果 */
+    private String structuredResult;
+
+    /** 结构化结果报文(JSON) */
+    private String structuredPayload;
+
+    /** 承诺还款金额 */
+    private BigDecimal promiseAmount;
+
+    /** 触达渠道 */
+    private String contactChannel;
+
+    /** 外部请求或触达回执号 */
+    private String receiptNo;
 
     /**
      * 备注

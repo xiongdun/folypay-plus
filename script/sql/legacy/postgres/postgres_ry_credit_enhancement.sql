@@ -430,3 +430,93 @@ create unique index if not exists uk_credit_risk_step_up_request on credit_risk_
 create index if not exists idx_credit_risk_step_up_decision on credit_risk_step_up (decision_id);
 create index if not exists idx_credit_risk_step_up_apply on credit_risk_step_up (apply_id, step_up_status);
 create index if not exists idx_credit_risk_step_up_order on credit_risk_step_up (verification_order_id);
+
+-- 催收分案策略与自动触达表
+create table if not exists "credit_collection_assign_strategy" (
+  "strategy_id" bigint not null,
+  "strategy_code" varchar(64) not null,
+  "strategy_name" varchar(128) not null,
+  "version_no" varchar(32) not null,
+  "condition_json" text,
+  "target_owner_type" varchar(16) default 'INTERNAL',
+  "target_queue_code" varchar(64) default '',
+  "target_owner_id" varchar(128) default '',
+  "max_capacity" integer default 0,
+  "priority" integer default 100,
+  "strategy_status" varchar(16) default 'DRAFT',
+  "effective_time" timestamp(3) default null,
+  "remark" varchar(500) default '',
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  primary key ("strategy_id"),
+  unique ("strategy_code", "version_no")
+);
+
+create index if not exists "idx_credit_collection_assign_strategy_status" on "credit_collection_assign_strategy" ("strategy_status", "priority");
+
+create table if not exists "credit_collection_contact_task" (
+  "task_id" bigint not null,
+  "task_no" varchar(64) not null,
+  "request_no" varchar(64) not null,
+  "case_id" bigint default null,
+  "loan_contract_id" bigint default null,
+  "customer_id" bigint not null,
+  "channel" varchar(16) not null,
+  "recipient_hash" varchar(64) not null,
+  "recipient_value" text default null,
+  "recipient_masked" varchar(64) default '',
+  "template_code" varchar(64) default '',
+  "content" varchar(500) default '',
+  "timezone" varchar(64) default 'America/Mexico_City',
+  "scheduled_time" timestamp(3) not null,
+  "task_status" varchar(16) default 'PENDING',
+  "attempt_count" integer default 0,
+  "last_attempt_time" timestamp(3) default null,
+  "external_request_no" varchar(64) default '',
+  "external_message_id" varchar(128) default '',
+  "receipt_status" varchar(32) default '',
+  "receipt_code" varchar(64) default '',
+  "receipt_message" varchar(500) default '',
+  "receipt_time" timestamp(3) default null,
+  "delay_reason" varchar(64) default '',
+  "stop_reason" varchar(64) default '',
+  "payload_json" text default null,
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  primary key ("task_id")
+);
+
+create unique index if not exists "uk_credit_collection_contact_request" on "credit_collection_contact_task" ("request_no");
+
+create index if not exists "idx_credit_collection_contact_due" on "credit_collection_contact_task" ("task_status", "scheduled_time");
+
+create index if not exists "idx_credit_collection_contact_frequency" on "credit_collection_contact_task" ("customer_id", "recipient_hash", "create_time");
+
+create table if not exists "credit_collection_contact_consent" (
+  "consent_id" bigint not null,
+  "customer_id" bigint not null,
+  "channel" varchar(16) not null,
+  "recipient_hash" varchar(64) default '',
+  "consent_status" varchar(16) not null,
+  "source" varchar(64) default '',
+  "effective_time" timestamp(3) default null,
+  "expire_time" timestamp(3) default null,
+  "remark" varchar(500) default '',
+  "create_dept" bigint default null,
+  "create_by" bigint default null,
+  "create_time" timestamp(3) default null,
+  "update_by" bigint default null,
+  "update_time" timestamp(3) default null,
+  "del_flag" char(1) default '0',
+  primary key ("consent_id")
+);
+
+create index if not exists "idx_credit_collection_consent_lookup" on "credit_collection_contact_consent" ("customer_id", "channel", "recipient_hash");
