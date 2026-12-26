@@ -81,8 +81,11 @@
 import { ElMessage } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { flowRequestId, createFlowOrder, getFlowStatus, listFlowGoods, registerFlowDelivery, registerFlowOfflineCollection, registerFlowOnlineRefund, verifyPurchaseVisit, type StoreGoodsOption } from '@/store/api/purchase';
+import { normalizeProcessNo, parsePurchaseResume, resolvePurchaseResume } from '@/store/utils/purchase-context';
 
 const { t, te } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const processNo = ref('');
 const passCode = ref('');
 const verified = ref(false);
@@ -96,6 +99,9 @@ const delivery = reactive({ pickupCode: '', recipientName: '', identifiers: '', 
 const onlineRefund = reactive({ collectionId: '', amount: '', currency: 'MXN', channel: 'CARD', evidenceRef: '' });
 const resumeKey = 'store-purchase-resume';
 const requestIdKey = 'store-purchase-request-ids';
+let activeProcessNo = '';
+let initialized = false;
+let statusSequence = 0;
 const statusCode = ref('PENDING');
 const statusLabel = computed(() => {
   const key = `storeWorkbench.purchase.status.${statusCode.value}`;
@@ -103,25 +109,72 @@ const statusLabel = computed(() => {
 });
 const statusTagType = computed<'info' | 'warning' | 'danger' | 'success'>(() => ({ PENDING: 'info', PROCESSING: 'warning', WAITING_CUSTOMER: 'warning', COMPLETED: 'success', EXCEPTION: 'danger' } as Record<string, 'info' | 'warning' | 'danger' | 'success'>)[statusCode.value] || 'info');
 
-onMounted(() => {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(resumeKey) || '{}');
-    if (typeof saved.processNo === 'string') processNo.value = saved.processNo;
-    if (typeof saved.orderNo === 'string') orderNo.value = saved.orderNo;
-    verified.value = Boolean(saved.verified && processNo.value);
-  } catch { sessionStorage.removeItem(resumeKey); }
-  if (processNo.value) refreshStatus();
+onMounted(async () => {
   loadGoods();
-});
-watch(processNo, (value, previous) => {
-  if (previous && value.trim() !== previous.trim()) {
-    verified.value = false;
-    orderNo.value = '';
-    message.value = '';
-    statusCode.value = 'PENDING';
-    saveResume();
+  const saved = parsePurchaseResume(sessionStorage.getItem(resumeKey));
+  const resolved = resolvePurchaseResume(route.query.processNo, saved);
+  initialized = true;
+  if (resolved.fromQuery) {
+    if (resolved.changed) resetForProcess(resolved.processNo, true);
+    else {
+      activeProcessNo = resolved.processNo;
+      processNo.value = resolved.processNo;
+      verified.value = false;
+      orderNo.value = '';
+      message.value = '';
+      statusCode.value = 'PENDING';
+      saveResume();
+    }
+    await refreshStatus();
+    return;
+  }
+  if (resolved.processNo) {
+    activeProcessNo = resolved.processNo;
+    processNo.value = resolved.processNo;
+    verified.value = resolved.verified;
+    orderNo.value = resolved.orderNo;
+    await refreshStatus();
+  } else {
+    activeProcessNo = '';
+    processNo.value = '';
   }
 });
+watch(processNo, value => {
+  if (!initialized) return;
+  const normalized = normalizeProcessNo(value);
+  if (normalized === activeProcessNo) return;
+  resetForProcess(normalized, true);
+  if (normalizeProcessNo(route.query.processNo) !== normalized) syncRouteProcessNo(normalized);
+});
+watch(() => route.query.processNo, value => {
+  if (!initialized) return;
+  const queryNo = normalizeProcessNo(value);
+  if (!queryNo) {
+    if (activeProcessNo) resetForProcess('', true);
+    return;
+  }
+  if (queryNo === activeProcessNo) return;
+  resetForProcess(queryNo, true);
+  void refreshStatus();
+});
+function resetForProcess(nextProcessNo: string, clearRequestIds: boolean) {
+  statusSequence += 1;
+  activeProcessNo = nextProcessNo;
+  if (processNo.value.trim() !== nextProcessNo) processNo.value = nextProcessNo;
+  verified.value = false;
+  orderNo.value = '';
+  message.value = '';
+  statusCode.value = 'PENDING';
+  if (clearRequestIds) sessionStorage.removeItem(requestIdKey);
+  saveResume();
+}
+function syncRouteProcessNo(value: string) {
+  if (normalizeProcessNo(route.query.processNo) === value) return;
+  const query = { ...route.query };
+  if (value) query.processNo = value;
+  else delete query.processNo;
+  void router.replace({ path: route.path, query });
+}
 async function loadGoods() {
   try { goodsOptions.value = (await listFlowGoods()).data; }
   catch { ElMessage.error('在售商品加载失败，请刷新重试'); }
@@ -144,17 +197,20 @@ function clearRequestId(key: string) {
 }
 async function refreshStatus() {
   const current = processNo.value.trim();
-  if (!current) return;
+  if (!current || current !== activeProcessNo) return;
+  const sequence = ++statusSequence;
   try {
     const status = (await getFlowStatus(current)).data;
-    if (!status || processNo.value.trim() !== current) return;
+    if (!status || sequence !== statusSequence || processNo.value.trim() !== current || activeProcessNo !== current) return;
     statusCode.value = status.code || 'PENDING';
     if (status.code) {
       verified.value = status.code !== 'PENDING';
       if (Object.prototype.hasOwnProperty.call(status, 'orderNo')) orderNo.value = status.orderNo || '';
       saveResume();
     }
-  } catch { statusCode.value = 'EXCEPTION'; }
+  } catch {
+    if (sequence === statusSequence && activeProcessNo === current) statusCode.value = 'EXCEPTION';
+  }
 }
 
 async function run(action: () => Promise<void>) {
@@ -168,6 +224,7 @@ function verify() { return run(async () => {
   clearRequestId(`visit:${target}`);
   verified.value = true;
   saveResume();
+  syncRouteProcessNo(target);
   await refreshStatus();
   message.value = t('storeWorkbench.purchase.verified');
 }); }
@@ -179,6 +236,7 @@ function submitOrder() { return run(async () => {
   clearRequestId(`order:${currentProcess}`);
   orderNo.value = res.data.orderNo;
   saveResume();
+  syncRouteProcessNo(currentProcess);
   await refreshStatus();
   message.value = t('storeWorkbench.purchase.orderCreatedHint');
 }); }

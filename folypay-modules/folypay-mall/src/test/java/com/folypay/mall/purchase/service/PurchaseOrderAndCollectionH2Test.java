@@ -36,6 +36,7 @@ import com.folypay.mall.purchase.domain.bo.PurchaseOrderCreateBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCancelBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseProcessCreateBo;
 import com.folypay.mall.purchase.domain.vo.CollectionVo;
+import com.folypay.mall.purchase.domain.vo.PurchaseOrderCustomerVo;
 import com.folypay.mall.purchase.domain.vo.PurchaseOrderVo;
 import com.folypay.mall.purchase.domain.vo.PurchaseProcessVo;
 import com.folypay.mall.purchase.domain.vo.RefundVo;
@@ -101,6 +102,8 @@ class PurchaseOrderAndCollectionH2Test {
     private PurchaseOutboxDispatcher outboxDispatcher;
     private MallCreditService creditService;
     private PurchaseProgressService progressService;
+    private AppPurchaseQueryService queryService;
+    private JsonMapper jsonMapper;
     private PurchaseOnlineCollectionService onlineCollectionService;
     private PurchaseOnlineRefundService onlineRefundService;
     private StoreAccessService accessService;
@@ -139,6 +142,9 @@ class PurchaseOrderAndCollectionH2Test {
         creditService = context.getBean(MallCreditService.class);
         progressService = Mockito.spy((PurchaseProgressService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseProgressService.class)));
         doReturn(CUSTOMER).when(progressService).currentUserId();
+        queryService = Mockito.spy((AppPurchaseQueryService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(AppPurchaseQueryService.class)));
+        doReturn(CUSTOMER).when(queryService).currentUserId();
+        jsonMapper = context.getBean(JsonMapper.class);
         onlineCollectionService = Mockito.spy((PurchaseOnlineCollectionService) org.springframework.test.util.AopTestUtils.getTargetObject(context.getBean(PurchaseOnlineCollectionService.class)));
         doReturn(CUSTOMER).when(onlineCollectionService).currentUserId();
         onlineRefundService = context.getBean(PurchaseOnlineRefundService.class);
@@ -273,6 +279,90 @@ class PurchaseOrderAndCollectionH2Test {
         assertThrows(ServiceException.class, () -> collectionService.decideCollection(order.getOrderNo(),
             pending.getCollectionId(), decision("EXPIRED", true, null)));
         assertEquals(0, count("mall_collection_order where status='SUCCESS'"));
+    }
+
+    @Test
+    void customerOrderQueryReturnsPickupCodeOnlyToOwner() {
+        PurchaseProcessVo process = arrivedProcess();
+        PurchaseOrderVo created = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "FULL"));
+        String pickupCode = orderMapper.selectById(created.getOrderId()).getPickupCode();
+        assertNotNull(pickupCode);
+        assertEquals(PurchaseOrderVo.class, created.getClass());
+        assertFalse(jsonMapper.writeValueAsString(created).contains("pickupCode"));
+
+        List<PurchaseOrderCustomerVo> mine = queryService.orders(process.getProcessNo());
+        assertEquals(1, mine.size());
+        assertEquals(created.getOrderNo(), mine.getFirst().getOrderNo());
+        assertEquals(pickupCode, mine.getFirst().getPickupCode());
+
+        doReturn(CUSTOMER + 1).when(queryService).currentUserId();
+        assertThrows(ServiceException.class, () -> queryService.orders(process.getProcessNo()));
+        doReturn(CUSTOMER).when(queryService).currentUserId();
+    }
+
+    @Test
+    void storeWorkbenchSummaryAndTimelineReflectRealPurchaseFacts() {
+        PurchaseProcessVo process = arrivedProcess();
+        PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-WORKBENCH", "FULL"));
+        var storeOrders = new com.folypay.mall.store.service.StoreOrderService(accessService, null, orderMapper,
+            processMapper, context.getBean(MallOrderItemMapper.class), context.getBean(MallCollectionOrderMapper.class),
+            context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class),
+            context.getBean(MallOrderServiceImpl.class), null, null,
+            new com.folypay.mall.store.service.StoreWorkbenchProperties(), List.of());
+        var summary = storeOrders.getOrder(order.getOrderNo());
+        assertEquals(process.getProcessNo(), summary.getProcessNo());
+        assertEquals(order.getPurchaseProcessId(), summary.getPurchaseProcessId());
+        assertEquals("FULL", summary.getPayType());
+        assertEquals("手机", summary.getGoodsNameZh());
+        assertEquals("Teléfono", summary.getGoodsNameEs());
+        assertEquals("Phone", summary.getGoodsNameEn());
+        assertEquals(1, summary.getGoodsQuantity());
+        assertFalse(jsonMapper.writeValueAsString(summary).contains("pickupCode"));
+
+        var created = storeOrders.timeline(order.getOrderNo());
+        assertEquals("PENDING_PAYMENT", created.getCurrentStep());
+        assertEquals(List.of("VISITED", "CREATED", "PENDING_PAYMENT"),
+            created.getEntries().stream().map(com.folypay.mall.store.service.StoreWorkbenchModels.TimelineEntry::getCode).toList());
+
+        OfflineCollectionRegisterBo register = new OfflineCollectionRegisterBo();
+        register.setRequestId("COLLECT-WORKBENCH");
+        register.setChannel("CASH");
+        register.setAmount(new BigDecimal("12000.00"));
+        register.setCurrency("MXN");
+        register.setEvidenceRef("receipt://store/301/workbench-cash");
+        CollectionVo pendingCollection = collectionService.registerOffline(order.getOrderNo(), register);
+        var collectionPending = storeOrders.timeline(order.getOrderNo());
+        assertEquals("COLLECTION_PENDING", collectionPending.getCurrentStep());
+        assertEquals(List.of("VISITED", "CREATED", "COLLECTION_PENDING"),
+            collectionPending.getEntries().stream().map(com.folypay.mall.store.service.StoreWorkbenchModels.TimelineEntry::getCode).toList());
+
+        collectionService.decideCollection(order.getOrderNo(), pendingCollection.getCollectionId(),
+            decision("CONFIRM-WORKBENCH", true, null));
+        var paid = storeOrders.timeline(order.getOrderNo());
+        assertEquals("PAID", paid.getCurrentStep());
+        assertEquals(List.of("VISITED", "CREATED", "PAID"),
+            paid.getEntries().stream().map(com.folypay.mall.store.service.StoreWorkbenchModels.TimelineEntry::getCode).toList());
+
+        String pickupCode = orderMapper.selectById(order.getOrderId()).getPickupCode();
+        DeliveryVo registered = fulfillmentService.register(order.getOrderNo(),
+            deliveryBo(pickupCode, "DELIVERY-WORKBENCH"));
+        var deliveryPending = storeOrders.timeline(order.getOrderNo());
+        assertEquals("DELIVERY_PENDING", deliveryPending.getCurrentStep());
+        assertEquals(List.of("VISITED", "CREATED", "PAID", "DELIVERY_PENDING"),
+            deliveryPending.getEntries().stream().map(com.folypay.mall.store.service.StoreWorkbenchModels.TimelineEntry::getCode).toList());
+
+        fulfillmentService.decide(order.getOrderNo(), registered.getDeliveryId(),
+            decision("CONFIRM-DELIVERY-WORKBENCH", true, null));
+        var completed = storeOrders.timeline(order.getOrderNo());
+        assertEquals("COMPLETED", completed.getCurrentStep());
+        assertEquals(List.of("VISITED", "CREATED", "PAID", "DELIVERY_CONFIRMED", "COMPLETED"),
+            completed.getEntries().stream().map(com.folypay.mall.store.service.StoreWorkbenchModels.TimelineEntry::getCode).toList());
+
+        when(accessService.require("store:order:list"))
+            .thenReturn(new StoreSession(EMPLOYEE, 999L, Set.of("*")));
+        assertThrows(ServiceException.class, () -> storeOrders.timeline(order.getOrderNo()));
+        when(accessService.require("store:order:list"))
+            .thenReturn(new StoreSession(EMPLOYEE, STORE, Set.of("*")));
     }
 
     @Test
@@ -1473,6 +1563,14 @@ class PurchaseOrderAndCollectionH2Test {
                                                   JsonMapper jsonMapper) {
             return new PurchaseOutboxDispatcher(outboxMapper, orderMapper, itemMapper, goodsMapper, creditService,
                 orderDomain, lifecycleService, jsonMapper);
+        }
+
+        @Bean
+        AppPurchaseQueryService appPurchaseQueryService(MallPurchaseProcessMapper processMapper,
+                                                        MallOrderMapper orderMapper,
+                                                        com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper deliveryMapper,
+                                                        MallOrderServiceImpl orderDomain, JsonMapper jsonMapper) {
+            return new AppPurchaseQueryService(processMapper, orderMapper, deliveryMapper, orderDomain, jsonMapper);
         }
 
         @Bean

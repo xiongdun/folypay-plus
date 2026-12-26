@@ -7,7 +7,7 @@ import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.purchase.domain.MallOrderDelivery;
 import com.folypay.mall.purchase.domain.MallPurchaseProcess;
 import com.folypay.mall.purchase.domain.vo.DeliveryVo;
-import com.folypay.mall.purchase.domain.vo.PurchaseOrderVo;
+import com.folypay.mall.purchase.domain.vo.PurchaseOrderCustomerVo;
 import com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper;
 import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +28,7 @@ public class AppPurchaseQueryService {
     private final com.folypay.mall.service.IMallOrderService orderService;
     private final JsonMapper jsonMapper;
 
-    public List<PurchaseOrderVo> orders(String processNo) {
+    public List<PurchaseOrderCustomerVo> orders(String processNo) {
         Long userId = currentUserId();
         MallPurchaseProcess process = processMapper.lambda()
             .eq(MallPurchaseProcess::getProcessNo, processNo).one();
@@ -51,8 +51,8 @@ public class AppPurchaseQueryService {
             .orderByDesc(MallOrderDelivery::getDeliveryId).list().stream().map(this::toVo).toList();
     }
 
-    private PurchaseOrderVo toVo(MallOrder order, String processNo) {
-        PurchaseOrderVo vo = new PurchaseOrderVo();
+    private PurchaseOrderCustomerVo toVo(MallOrder order, String processNo) {
+        PurchaseOrderCustomerVo vo = new PurchaseOrderCustomerVo();
         vo.setOrderId(order.getOrderId());
         vo.setOrderNo(order.getOrderNo());
         vo.setProcessNo(processNo);
@@ -68,6 +68,7 @@ public class AppPurchaseQueryService {
         vo.setInstallmentTerm(order.getInstallmentTerm());
         vo.setCreditApplyNo(order.getCreditApplyNo());
         vo.setLoanResultMessage(order.getLoanResultMessage());
+        vo.setPickupCode(order.getPickupCode());
         return vo;
     }
 

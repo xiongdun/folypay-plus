@@ -12,7 +12,7 @@ import com.folypay.mall.purchase.service.PurchaseCancellationService;
 import com.folypay.mall.purchase.service.PurchaseProgressService;
 import com.folypay.mall.purchase.domain.vo.PurchaseProgressVo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCancelBo;
-import com.folypay.mall.purchase.domain.vo.PurchaseOrderVo;
+import com.folypay.mall.purchase.domain.vo.PurchaseOrderCustomerVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -65,7 +65,7 @@ public class AppPurchaseProcessController extends BaseController {
 
     /** 本人流程的订单尝试列表。 */
     @GetMapping("/{processNo}/orders")
-    public R<List<PurchaseOrderVo>> orders(@PathVariable String processNo) {
+    public R<List<PurchaseOrderCustomerVo>> orders(@PathVariable String processNo) {
         return R.ok(queryService.orders(processNo));
     }
 

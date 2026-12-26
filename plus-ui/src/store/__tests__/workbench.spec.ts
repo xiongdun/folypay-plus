@@ -126,6 +126,8 @@ describe('代客下单与交付恢复', () => {
     precheck.mockResolvedValue({ data: { canDeliver: false, missingItems: [], blockers: ['DISBURSING'], evidenceVersion: 1 } } as any);
     getDelivery.mockResolvedValue(deliveryReceipt('PROCESSING', 'D-ORIGINAL'));
     expect(await store.loadOrder('ORDER-1')).toBe(true);
+    expect(getStoreEvidence).toHaveBeenCalledWith('ORDER-1');
+    expect(precheck).toHaveBeenCalledWith('ORDER-1');
     expect(store.order.currentStep).toBe('DISBURSEMENT');
     expect(store.order.delivery?.deliveryRequestId).toBe('D-ORIGINAL');
     expect(getDelivery).toHaveBeenCalledWith('ORDER-1', 'D-ORIGINAL');
@@ -199,6 +201,63 @@ describe('代客下单与交付恢复', () => {
     expect(await overviewPromise).toBe(true);
     expect(store.overview?.totalOrders).toBe(3);
     expect(store.busy).toBe(false);
+  });
+
+  it('流程订单详情只加载摘要和时间线，不调用旧证据、旧预检和旧交付接口', async () => {
+    const store = useStoreWorkbench();
+    vi.mocked(getStoreOrder).mockResolvedValue({ data: order({
+      orderNo: 'MP1', status: 'UNPAID', payType: 'FULL', purchaseProcessId: 9, processNo: 'PP1',
+      goodsNameZh: '手机', goodsNameEs: 'Teléfono', goodsNameEn: 'Phone', goodsQuantity: 1
+    }) } as any);
+    vi.mocked(getStoreTimeline).mockResolvedValue({ data: {
+      orderNo: 'MP1', currentStatus: 'UNPAID', currentStep: 'PENDING_PAYMENT', currentRank: 30,
+      entries: [
+        { code: 'VISITED', label: '已核验到店', rank: 10, reached: true },
+        { code: 'CREATED', label: '已建单', rank: 20, reached: true },
+        { code: 'PENDING_PAYMENT', label: '待付款或待登记收款', rank: 30, reached: true }
+      ]
+    } } as any);
+    expect(await store.loadOrder('MP1')).toBe(true);
+    expect(store.order?.processNo).toBe('PP1');
+    expect(store.order?.payType).toBe('FULL');
+    expect(store.order?.currentStep).toBe('PENDING_PAYMENT');
+    expect(store.order?.timeline.map(item => item.eventId)).toEqual(['VISITED', 'CREATED', 'PENDING_PAYMENT']);
+    expect(store.order?.evidence).toBeUndefined();
+    expect(store.order?.deliveryCheck).toBeUndefined();
+    expect(getStoreEvidence).not.toHaveBeenCalled();
+    expect(precheck).not.toHaveBeenCalled();
+    expect(getDelivery).not.toHaveBeenCalled();
+
+    vi.mocked(getStoreOrder).mockResolvedValue({ data: order({
+      orderNo: 'MP2', status: 'DISBURSING', payType: 'INSTALLMENT', purchaseProcessId: 9, processNo: 'PP2',
+      loanRequestId: 'FLOW:5'
+    }) } as any);
+    vi.mocked(getStoreTimeline).mockResolvedValue({ data: {
+      orderNo: 'MP2', currentStatus: 'DISBURSING', currentStep: 'DISBURSEMENT', currentRank: 30,
+      entries: [{ code: 'DISBURSING', label: '放款处理中', rank: 30, reached: true }]
+    } } as any);
+    expect(await store.loadOrder('MP2')).toBe(true);
+    expect(store.order?.currentStep).toBe('DISBURSEMENT');
+    expect(getStoreEvidence).not.toHaveBeenCalled();
+    expect(precheck).not.toHaveBeenCalled();
+    expect(getDelivery).not.toHaveBeenCalled();
+  });
+
+  it('旧现金订单详情不加载旧分期证据与交付面板数据', async () => {
+    const store = useStoreWorkbench();
+    vi.mocked(getStoreOrder).mockResolvedValue({ data: order({
+      orderNo: 'MO1', status: 'UNPAID', payType: 'CASH_ON_PICKUP', purchaseProcessId: null
+    }) } as any);
+    vi.mocked(getStoreTimeline).mockResolvedValue({ data: {
+      orderNo: 'MO1', currentStatus: 'UNPAID', currentStep: 'PENDING_PAYMENT', currentRank: 10,
+      entries: [{ code: 'PENDING_PAYMENT', label: '待付款', rank: 10, reached: true }]
+    } } as any);
+    expect(await store.loadOrder('MO1')).toBe(true);
+    expect(store.order?.currentStep).toBe('PENDING_PAYMENT');
+    expect(store.precheck).toBeNull();
+    expect(getStoreEvidence).not.toHaveBeenCalled();
+    expect(precheck).not.toHaveBeenCalled();
+    expect(getDelivery).not.toHaveBeenCalled();
   });
 
   it('session.clear 统一清理 workbench 内存数据（切店/退出/过期共用）', () => {

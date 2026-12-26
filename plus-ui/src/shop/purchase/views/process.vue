@@ -25,6 +25,16 @@
           <h2>{{ t('shop.purchase.order') }} {{ order.orderNo }}</h2>
           <p>{{ order.payType === 'FULL' ? t('shop.purchase.full') : t('shop.purchase.installment') }} · {{ formatPrice(Number(order.totalAmount)) }}</p>
           <p>{{ t('shop.purchase.status') }}: {{ orderStatusLabel(order.status) }}</p>
+          <p v-if="order.pickupCode" class="purchase-process__pickup">
+            {{ t('shop.purchase.orderPickupCode') }}: <strong class="purchase-process__pickup-code">{{ order.pickupCode }}</strong>
+            <span>{{ t('shop.purchase.orderPickupCodeHint') }}</span>
+          </p>
+          <el-alert
+            v-if="nextStepOf(order)"
+            :title="t('shop.purchase.customerNextStep.title')"
+            :description="nextStepHint(order)"
+            :closable="false"
+          />
 
           <template v-if="order.payType === 'FULL'">
             <div v-for="item in state.collections[order.orderNo] || []" :key="item.collectionId" class="purchase-process__row">
@@ -88,6 +98,7 @@ import { ElMessage } from 'element-plus';
 import { formatPrice } from '@/shop/utils/format';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as api from '../api';
+import { customerNextStep } from '../next-step';
 import type { Collection, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from '../types';
 
 const { t } = useI18n();
@@ -110,6 +121,12 @@ const state = reactive<{
 const stageLabel = (stage: string) => t(`shop.purchase.stage.${stage}`);
 const formatDateTime = (value: string) => new Date(value).toLocaleString();
 const hasSuccess = (orderNo: string) => (state.collections[orderNo] || []).some(item => item.status === 'SUCCESS');
+const nextStepOf = (order: PurchaseOrder) =>
+  customerNextStep(order, state.collections[order.orderNo] || [], state.deliveries[order.orderNo] || [], process.value);
+const nextStepHint = (order: PurchaseOrder) => {
+  const step = nextStepOf(order);
+  return step ? t(`shop.purchase.customerNextStep.${step}`) : '';
+};
 const isPostDelivery = (order: PurchaseOrder) =>
   ['DISBURSING', 'LOAN_REJECTED', 'REPAYING', 'COMPLETED'].includes(order.status);
 const canViewLoanRepayment = (order: PurchaseOrder) => ['REPAYING', 'COMPLETED'].includes(order.status);
@@ -213,8 +230,11 @@ onMounted(load);
 .purchase-process__container { display: grid; gap: 14px; }
 .purchase-process__summary, .purchase-process__pass, .purchase-process__order { display: grid; gap: 10px; padding: 16px; border-radius: 12px; }
 .purchase-process__code { font-size: 28px; font-weight: 700; letter-spacing: 1px; word-break: break-all; }
+.purchase-process__pickup { display: grid; gap: 4px; }
+.purchase-process__pickup-code { font-size: 22px; letter-spacing: 1px; word-break: break-all; }
 .purchase-process__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .purchase-process__loan-message { color: #b42318; word-break: break-word; }
+.purchase-process :deep(.el-alert__title), .purchase-process :deep(.el-alert__description) { color: #374151; }
 .shop-tap { min-height: 44px; }
 .purchase-process :deep(.el-button--primary) { --el-button-bg-color: #2d4ea2; --el-button-border-color: #2d4ea2; --el-button-hover-bg-color: #243e82; --el-button-hover-border-color: #243e82; }
 </style>

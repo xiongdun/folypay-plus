@@ -16,7 +16,11 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.core.utils.SpringUtils;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.vo.MallOrderVo;
+import com.folypay.mall.mapper.MallOrderItemMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.purchase.mapper.MallCollectionOrderMapper;
+import com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper;
+import com.folypay.mall.purchase.mapper.MallPurchaseProcessMapper;
 import com.folypay.mall.service.IMallOrderService;
 import com.folypay.mall.service.impl.AppOrderServiceImpl;
 import com.folypay.mall.store.domain.StoreDeliveryRequest;
@@ -303,13 +307,19 @@ class StoreDeliveryOfflineFaultH2Test {
             factory.setPlugins(interceptor);
             return factory.getObject();
         }
+        @Bean MallPurchaseProcessMapper purchaseProcessMapper() { return Mockito.mock(MallPurchaseProcessMapper.class); }
+        @Bean MallOrderItemMapper orderItemMapper() { return Mockito.mock(MallOrderItemMapper.class); }
+        @Bean MallCollectionOrderMapper collectionMapper() { return Mockito.mock(MallCollectionOrderMapper.class); }
+        @Bean MallOrderDeliveryMapper purchaseDeliveryMapper() { return Mockito.mock(MallOrderDeliveryMapper.class); }
         @Bean StoreOrderService orderService(DataSource ds, StoreAccessService access, StoreOrderRequestMapper requests,
-                                             MallOrderMapper orders, IMallOrderService mall, AppOrderServiceImpl app,
-                                             StoreAuditService audits, StoreWorkbenchProperties props,
-                                             ControllableChannelAdapter adapter,
+                                             MallOrderMapper orders, MallPurchaseProcessMapper processMapper,
+                                             MallOrderItemMapper itemMapper, MallCollectionOrderMapper collectionMapper,
+                                             MallOrderDeliveryMapper purchaseDeliveryMapper, IMallOrderService mall,
+                                             AppOrderServiceImpl app, StoreAuditService audits,
+                                             StoreWorkbenchProperties props, ControllableChannelAdapter adapter,
                                              PlatformTransactionManager tx) {
-            StoreOrderService service = new StoreOrderService(access, requests, orders, mall, app, audits, props,
-                List.of(adapter));
+            StoreOrderService service = new StoreOrderService(access, requests, orders, processMapper, itemMapper,
+                collectionMapper, purchaseDeliveryMapper, mall, app, audits, props, List.of(adapter));
             org.springframework.test.util.ReflectionTestUtils.setField(service, "transactionManager", tx);
             return service;
         }

@@ -37,6 +37,13 @@ public final class StoreWorkbenchModels {
         private Long employeeId;
         private String source;
         private String vin;
+        private Long purchaseProcessId;
+        private String processNo;
+        private String payType;
+        private String goodsNameZh;
+        private String goodsNameEs;
+        private String goodsNameEn;
+        private Integer goodsQuantity;
         private String loanRequestId;
         private String billNo;
         private LocalDateTime createTime;
@@ -64,6 +71,7 @@ public final class StoreWorkbenchModels {
     public static class TimelineResponse {
         private String orderNo;
         private String currentStatus;
+        private String currentStep;
         private int currentRank;
         private List<TimelineEntry> entries;
     }

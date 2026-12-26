@@ -71,12 +71,34 @@ export interface StoreOrderSummary {
   employeeId: StoreId;
   source: string;
   vin: string;
+  purchaseProcessId?: StoreId | null;
+  processNo?: string | null;
+  payType?: string;
+  goodsNameZh?: string;
+  goodsNameEs?: string;
+  goodsNameEn?: string;
+  goodsQuantity?: number;
   loanRequestId?: string;
   billNo?: string;
   createTime: string;
 }
 
-export type StoreProgressStep = 'CREATED' | 'READY' | 'DELIVERY' | 'DISBURSEMENT' | 'REPAYMENT' | 'COMPLETED' | 'CANCELLED' | 'REJECTED' | 'UNKNOWN';
+export type StoreProgressStep =
+  | 'CREATED'
+  | 'PENDING_PAYMENT'
+  | 'READY'
+  | 'COLLECTION_PENDING'
+  | 'PAID'
+  | 'DELIVERY'
+  | 'DELIVERY_PENDING'
+  | 'DELIVERY_CONFIRMED'
+  | 'DISBURSEMENT'
+  | 'REPAYMENT'
+  | 'COMPLETED'
+  | 'EXCEPTION'
+  | 'CANCELLED'
+  | 'REJECTED'
+  | 'UNKNOWN';
 
 export interface StoreTimelineItem {
   eventId: string;
@@ -99,6 +121,7 @@ export interface StoreTimelineEntry {
 export interface StoreTimelineResponse {
   orderNo: string;
   currentStatus: string;
+  currentStep?: StoreProgressStep;
   currentRank: number;
   entries: StoreTimelineEntry[];
 }

@@ -31,7 +31,7 @@
         </ul>
 
         <div class="goods__actions">
-          <el-button class="shop-btn-buy shop-tap" type="primary" size="large" :disabled="!info.inStock" @click="handleBuy">
+          <el-button class="shop-btn-buy shop-tap" type="primary" size="large" :disabled="!info.inStock || starting" @click="handleBuy">
             {{ t('shop.goods.buyNow') }}
           </el-button>
           <el-button class="shop-tap" size="large" :disabled="!info.inStock || starting" @click="startPurchase('APPOINTMENT_VISIT')">
@@ -95,11 +95,6 @@ const imageList = computed(() => {
   return list;
 });
 
-/** 立即购买:进入下单确认页;未登录时由路由守卫引导到商城登录页并在登录后回到本页 */
-const handleBuy = () => {
-  router.push({ name: 'ShopCheckout', params: { goodsId: info.value!.goodsId } });
-};
-
 const startPurchase = async (entryType: PurchaseEntryType) => {
   if (!getShopToken()) {
     await router.push({ path: SHOP_LOGIN_PATH, query: { redirect: encodeURIComponent(route.path), entry: entryType } });
@@ -120,10 +115,17 @@ const startPurchase = async (entryType: PurchaseEntryType) => {
       targetGoodsId: info.value!.goodsId
     });
     await router.push({ name: 'ShopPurchaseProcess', params: { processNo: res.data.processNo } });
+  } catch (error: any) {
+    if (!error?.isHandled) {
+      ElMessage.error(error?.message || t('shop.purchase.startFailed'));
+    }
   } finally {
     starting.value = false;
   }
 };
+
+/** 立即购买与到店购买统一进入销售流程，不再创建无流程直接订单 */
+const handleBuy = () => startPurchase('BUY_IN_STORE');
 
 onMounted(async () => {
   const res = await getGoods(route.params.goodsId as string, shop.apiLang());

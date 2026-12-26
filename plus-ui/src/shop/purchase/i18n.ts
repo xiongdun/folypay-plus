@@ -142,6 +142,17 @@ export const purchaseEs = {
   viewLoanRepayment: 'Ver pagaré y plan de pagos',
   followProvider: 'Continúa en la página de pago y actualiza aquí el estado.',
   selectStore: 'Primero elige una sucursal', appointment: 'Visitar sucursal', buyInStore: 'Comprar en sucursal',
+  startFailed: 'No se pudo iniciar el proceso de compra. Inténtalo de nuevo más tarde.',
+  orderPickupCode: 'Código de recogida', orderPickupCodeHint: 'Muestra este código al personal de la sucursal al recoger tu pedido.',
+  customerNextStep: {
+    title: 'Siguiente paso',
+    WAIT_STAFF_COLLECTION: 'Esperando a que la sucursal registre el cobro o elige pago en línea',
+    CONFIRM_COLLECTION: 'La sucursal registró un cobro. Confirma si ya pagaste',
+    WAIT_STAFF_DELIVERY: 'Cobro confirmado. Esperando a que la sucursal registre la entrega',
+    CONFIRM_DELIVERY: 'La sucursal registró la entrega. Confirma que recibiste el producto',
+    COMPLETED: 'El pedido y el proceso están completados',
+    CANCELLED: 'El pedido fue cancelado'
+  },
   creditNextHint: 'Completa la verificación, solicitud, firma o enganche según el siguiente paso. El personal no puede hacerlo por ti.',
   stage: { INTENT: 'Por visitar', AT_STORE: 'En sucursal', IN_TRADE: 'En proceso', EXCEPTION: 'Requiere revisión' }
 };
@@ -290,6 +301,17 @@ export const purchaseEn = {
   viewLoanRepayment: 'View loan and repayment plan',
   followProvider: 'Continue on the payment page and refresh the status here.',
   selectStore: 'Choose a store first', appointment: 'Visit a store', buyInStore: 'Buy in store',
+  startFailed: 'Could not start the purchase flow. Please try again later.',
+  orderPickupCode: 'Pickup code', orderPickupCodeHint: 'Show this pickup code to store staff when collecting your order.',
+  customerNextStep: {
+    title: 'Next step',
+    WAIT_STAFF_COLLECTION: 'Waiting for the store to register payment, or choose online payment',
+    CONFIRM_COLLECTION: 'The store registered a payment. Please confirm whether you have paid',
+    WAIT_STAFF_DELIVERY: 'Payment confirmed. Waiting for the store to register delivery',
+    CONFIRM_DELIVERY: 'The store registered delivery. Please confirm that you received the goods',
+    COMPLETED: 'The order and process are complete',
+    CANCELLED: 'The order was cancelled'
+  },
   creditNextHint: 'Complete identity verification, application, signing or down payment as indicated. Store staff cannot do these for you.',
   stage: { INTENT: 'Planned visit', AT_STORE: 'At store', IN_TRADE: 'In progress', EXCEPTION: 'Needs review' }
 };
@@ -438,6 +460,17 @@ export const purchaseZh = {
   viewLoanRepayment: '查看借据与还款计划',
   followProvider: '请在支付页面继续支付，返回后刷新状态。',
   selectStore: '请先选择门店', appointment: '预约到店', buyInStore: '到店购买',
+  startFailed: '暂未开放或发起失败，请稍后重试',
+  orderPickupCode: '取货码', orderPickupCodeHint: '到店交付时请向员工出示取货码。',
+  customerNextStep: {
+    title: '下一步',
+    WAIT_STAFF_COLLECTION: '等待门店登记收款，或选择线上支付',
+    CONFIRM_COLLECTION: '门店已登记收款，请确认是否已付款',
+    WAIT_STAFF_DELIVERY: '已收款，等待门店登记交付',
+    CONFIRM_DELIVERY: '门店已登记交付，请确认收到商品',
+    COMPLETED: '订单与流程已完成',
+    CANCELLED: '订单已取消'
+  },
   creditNextHint: '请按下一步完成客户本人身份验证、资料提交、合同签署或首付，员工不能代做。',
   stage: { INTENT: '意向中', AT_STORE: '已到店', IN_TRADE: '成交处理中', EXCEPTION: '异常待处理' }
 };

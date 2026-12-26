@@ -32,6 +32,7 @@ export interface PurchaseOrder {
   installmentTerm?: number;
   creditApplyNo?: string;
   loanResultMessage?: string;
+  pickupCode?: string;
 }
 
 export interface Collection {
