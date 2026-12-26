@@ -14,6 +14,9 @@ RUN pnpm build
 # 运行阶段
 FROM nginx:1.31.1-alpine
 # 覆盖默认站点配置：包含 /prod-api 与 /snail-ai 反向代理
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+ENV GATEWAY_UPSTREAM=host.docker.internal:9200 \
+    SNAILAI_UPSTREAM=host.docker.internal:9282 \
+    NGINX_ENVSUBST_FILTER="GATEWAY_UPSTREAM|SNAILAI_UPSTREAM"
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
