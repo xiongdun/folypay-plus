@@ -16,9 +16,12 @@ export interface NoticeItem {
   time: string;
 }
 
+export type MessageBoxStatus = 'idle' | 'loading' | 'ready' | 'error';
+
 export const useNoticeStore = defineStore('notice', () => {
   const state = reactive({
-    notices: [] as NoticeItem[]
+    notices: [] as NoticeItem[],
+    messageBoxStatus: 'idle' as MessageBoxStatus
   });
 
   const unreadCount = computed(() => state.notices.filter(item => !item.read).length);
@@ -83,6 +86,10 @@ export const useNoticeStore = defineStore('notice', () => {
   const clearNotice = () => {
     state.notices = [];
   };
+
+  const setMessageBoxStatus = (status: MessageBoxStatus) => {
+    state.messageBoxStatus = status;
+  };
   return {
     state,
     unreadCount,
@@ -91,6 +98,7 @@ export const useNoticeStore = defineStore('notice', () => {
     markRead,
     markReadBatch,
     readAll,
-    clearNotice
+    clearNotice,
+    setMessageBoxStatus
   };
 });

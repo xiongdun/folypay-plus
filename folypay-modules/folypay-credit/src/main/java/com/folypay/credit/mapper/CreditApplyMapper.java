@@ -9,6 +9,7 @@ import com.folypay.common.mybatis.annotation.DataPermission;
 import com.folypay.common.mybatis.core.mapper.BaseMapperPlus;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.vo.CreditApplyVo;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -54,4 +55,20 @@ public interface CreditApplyMapper extends BaseMapperPlus<CreditApply, CreditApp
     default List<CreditApplyVo> selectAdminList(Wrapper<CreditApply> wrapper) {
         return this.selectVoList(wrapper);
     }
+
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    @Select("select count(*) from credit_apply "
+        + "where del_flag = '0' and process_status = 'PENDING' and biz_status = 'APPLYING'")
+    long countDashboardIntakePending();
+
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    @Select("select count(*) from credit_apply "
+        + "where del_flag = '0' and process_status = 'PROCESSING' and biz_status = 'APPLYING'")
+    long countDashboardGrantPending();
 }
