@@ -79,10 +79,20 @@ describe('客户流程订单取货码与下一步提示', () => {
     expect(source).toContain('customerNextStep(order, state.collections[order.orderNo]');
   });
 
+  it('线上全款Mock支付复用已有尝试并调用本地成功入账', () => {
+    const filename = fileURLToPath(new URL('../purchase/views/process.vue', import.meta.url));
+    const source = readFileSync(filename, 'utf8');
+    expect(source).toContain('api.mockOnlineCollectionSuccess(orderNo, collection.collectionId)');
+    expect(source).toContain("collection.provider === 'MALL_MOCK'");
+    expect(source).toContain("item.provider === 'MALL_MOCK'");
+    expect(source).toContain('activeStatuses');
+  });
+
   it('三语均包含取货码与下一步提示文案', () => {
     for (const messages of [purchaseZh, purchaseEn, purchaseEs]) {
       expect(messages.orderPickupCode.length).toBeGreaterThan(0);
       expect(messages.orderPickupCodeHint.length).toBeGreaterThan(0);
+      expect(messages.onlinePaymentSuccess.length).toBeGreaterThan(0);
       expect(messages.customerNextStep.title.length).toBeGreaterThan(0);
       for (const step of STEPS) {
         expect(messages.customerNextStep[step].length).toBeGreaterThan(0);

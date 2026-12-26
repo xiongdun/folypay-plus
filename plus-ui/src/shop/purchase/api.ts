@@ -54,6 +54,11 @@ export function recoverOnlineCollection(orderNo: string, collectionId: string | 
   return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/${collectionId}/recover`, method: 'post', data: {} });
 }
 
+/** 本地Mock渠道模拟渠道最终成功，仅后端显式开启Mock时可用 */
+export function mockOnlineCollectionSuccess(orderNo: string, collectionId: string | number): AxiosPromise<Collection> {
+  return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/${collectionId}/mock-success`, method: 'post', data: {} });
+}
+
 export function recoverOnlineRefund(orderNo: string, refundId: string | number): AxiosPromise<Refund> {
   return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/refunds/${refundId}/recover`, method: 'post', data: {} });
 }

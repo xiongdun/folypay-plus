@@ -124,7 +124,7 @@
 ## 尚未完成的交付项
 
 - 线上全款已定义独立 `MallCollectionGateway` 边界、交易/查单/退款入账服务；生产供应商验签回调仍需真实适配器，当前用显式启用的 Mock 渠道做本地验收。未配置适配器时接口明确失败，不会伪造成功。
-- 本地验收可设置 `MALL_PURCHASE_MOCK_ONLINE_ENABLED=true` 使用 `MALL_MOCK` 渠道；只接受 `CARD`，创建后为待支付，`POST /app/purchase-online-collections/orders/{orderNo}/{collectionId}/mock-success` 仅对 Mock 交易模拟最终成功。它沿用真实入账和唯一键，但不是生产回调验签，不能用于生产或冒充供应商验收。
+- 本地验收可设置 `MALL_PURCHASE_MOCK_ONLINE_ENABLED=true` 使用 `MALL_MOCK` 渠道；只接受 `CARD`，创建后为待支付，`POST /app/purchase-online-collections/orders/{orderNo}/{collectionId}/mock-success` 仅对 Mock 交易模拟最终成功。H5 在收款响应标识 `provider=MALL_MOCK` 时会复用已有待支付尝试并自动调用该接口入账；该行为沿用真实入账和唯一键，但不是生产回调验签，不能用于生产或冒充供应商验收。
 - H5 新页面已完成预约/到店码、全款确认、交付确认，以及版本化授信资料、身份验证、方案确认、合同签署和首付编排；旧分期页面保持原语义。
 - 商城规范 MySQL、PostgreSQL 全量初始化脚本已同步新表；Oracle 全量脚本和生产级监控告警、预发布真实拓扑、人工客服与门店操作演练仍待完成，不能以 H2/Mock 通过宣称生产验收完成。
 

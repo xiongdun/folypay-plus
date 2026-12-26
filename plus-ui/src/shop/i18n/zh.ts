@@ -56,6 +56,7 @@ export default {
     password: '密码',
     smsCode: '短信验证码',
     captcha: '图形验证码',
+    captchaLoadFailed: '图形验证码加载失败，请点击图片重试',
     sendCode: '发送验证码',
     codeSent: '验证码已发送',
     login: '登录',

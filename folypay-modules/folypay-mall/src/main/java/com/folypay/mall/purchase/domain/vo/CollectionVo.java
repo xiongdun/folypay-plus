@@ -18,6 +18,7 @@ public class CollectionVo implements Serializable {
     private Long storeId;
     private String sourceType;
     private String channel;
+    private String provider;
     private BigDecimal amount;
     private String currency;
     private String status;

@@ -40,6 +40,7 @@ export interface Collection {
   orderNo: string;
   sourceType: 'OFFLINE' | 'ONLINE';
   channel: string;
+  provider?: string;
   amount: number | string;
   currency: string;
   status: string;

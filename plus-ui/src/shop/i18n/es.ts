@@ -56,6 +56,7 @@ export default {
     password: 'Contraseña',
     smsCode: 'Código SMS',
     captcha: 'Código de imagen',
+    captchaLoadFailed: 'No se pudo cargar el código de imagen. Haz clic para volver a intentarlo.',
     sendCode: 'Enviar código',
     codeSent: 'Código enviado',
     login: 'Iniciar sesión',

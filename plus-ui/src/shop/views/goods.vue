@@ -3,9 +3,17 @@
     <div v-if="info" class="shop-container goods__layout">
       <!-- 商品图片:手机上在信息上方,PC 上在左侧 -->
       <div class="goods__gallery">
-        <el-carousel height="auto" indicator-position="outside" arrow="hover" :autoplay="false">
+        <el-carousel v-model="activeImage" height="auto" indicator-position="outside" arrow="hover" :autoplay="false">
           <el-carousel-item v-for="(url, index) in imageList" :key="index">
-            <img class="goods__image" :src="url" :alt="info.name" />
+            <img
+              class="goods__image"
+              :src="requestedImages.has(index) ? url : undefined"
+              :alt="info.name"
+              :loading="index === 0 ? 'eager' : 'lazy'"
+              :fetchpriority="index === 0 ? 'high' : 'low'"
+              decoding="async"
+              @load="onImageLoad(index)"
+            />
           </el-carousel-item>
         </el-carousel>
       </div>
@@ -78,6 +86,8 @@ const shop = useShopStore();
 
 const info = ref<AppGoods | null>(null);
 const starting = ref(false);
+const activeImage = ref(0);
+const requestedImages = reactive(new Set<number>());
 
 const imageList = computed(() => {
   const list: string[] = [];
@@ -94,6 +104,28 @@ const imageList = computed(() => {
   }
   return list;
 });
+
+const requestImage = (index: number) => {
+  if (index >= 0 && index < imageList.value.length) {
+    requestedImages.add(index);
+  }
+};
+
+// 大图按需下载：先保证首图，首图完成后再预取下一张，避免隐藏轮播项同时抢占带宽
+watch(imageList, () => {
+  activeImage.value = 0;
+  requestedImages.clear();
+  requestImage(0);
+}, { immediate: true });
+watch(activeImage, index => {
+  requestImage(index);
+  requestImage(index + 1);
+});
+const onImageLoad = (index: number) => {
+  if (index === 0 && activeImage.value === 0) {
+    requestImage(1);
+  }
+};
 
 const startPurchase = async (entryType: PurchaseEntryType) => {
   if (!getShopToken()) {
@@ -151,15 +183,27 @@ onMounted(async () => {
     gap: 16px;
   }
 
+  &__gallery {
+    min-width: 0;
+
+    // Element Plus 的 height=auto 无法给绝对定位的轮播项提供高度，按容器宽度维持方形画布
+    :deep(.el-carousel__container) {
+      height: auto !important;
+      aspect-ratio: 1 / 1;
+    }
+  }
+
   &__image {
+    display: block;
     width: 100%;
-    aspect-ratio: 1 / 1;
+    height: 100%;
     object-fit: contain;
     background-color: var(--shop-color-card);
     border-radius: 12px;
   }
 
   &__info {
+    align-self: start;
     background-color: var(--shop-color-card);
     border-radius: 12px;
     padding: 16px;

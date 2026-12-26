@@ -19,13 +19,13 @@
           <el-input v-model="form.confirmPassword" type="password" size="large" show-password autocomplete="new-password" @keyup.enter="handleRegister" />
         </el-form-item>
         <el-form-item v-if="captchaEnabled" :label="t('shop.auth.captcha')" prop="code">
-          <div class="shop-auth__captcha">
+          <div v-loading="captchaLoading" class="shop-auth__captcha">
             <el-input v-model="form.code" size="large" @keyup.enter="handleRegister" />
-            <img :src="codeUrl" class="shop-auth__captcha-img shop-tap" :alt="t('shop.auth.captcha')" @click="loadCaptcha" />
+            <img :src="codeUrl || undefined" class="shop-auth__captcha-img shop-tap" :alt="t('shop.auth.captcha')" @click="loadCaptcha" />
           </div>
         </el-form-item>
 
-        <el-button class="shop-btn-buy shop-auth__submit shop-tap" type="primary" size="large" :loading="loading" @click="handleRegister">
+        <el-button class="shop-btn-buy shop-auth__submit shop-tap" type="primary" size="large" :loading="loading" :disabled="captchaLoading" @click="handleRegister">
           {{ t('shop.auth.register') }}
         </el-button>
       </el-form>
@@ -59,7 +59,8 @@ const CUSTOMER_USER_TYPE = 'app_user';
 
 const formRef = ref<ElFormInstance>();
 const loading = ref(false);
-const captchaEnabled = ref(false);
+const captchaEnabled = ref(true);
+const captchaLoading = ref(true);
 const codeUrl = ref('');
 const form = reactive({ username: '', password: '', confirmPassword: '', code: '', uuid: '' });
 
@@ -81,15 +82,32 @@ const rules = computed(() => ({
 }));
 
 const loadCaptcha = async () => {
-  const res = await getShopCodeImg();
-  captchaEnabled.value = res.data.captchaEnabled === undefined ? true : res.data.captchaEnabled;
-  if (captchaEnabled.value) {
-    codeUrl.value = 'data:image/gif;base64,' + res.data.img;
-    form.uuid = res.data.uuid;
+  captchaLoading.value = true;
+  try {
+    const res = await getShopCodeImg();
+    captchaEnabled.value = res.data.captchaEnabled === undefined ? true : res.data.captchaEnabled;
+    if (captchaEnabled.value) {
+      codeUrl.value = 'data:image/gif;base64,' + res.data.img;
+      form.uuid = res.data.uuid;
+    } else {
+      codeUrl.value = '';
+      form.code = '';
+      form.uuid = '';
+    }
+  } catch {
+    captchaEnabled.value = true;
+    codeUrl.value = '';
+    form.uuid = '';
+    ElMessage.error(t('shop.auth.captchaLoadFailed'));
+  } finally {
+    captchaLoading.value = false;
   }
 };
 
 const handleRegister = () => {
+  if (loading.value || captchaLoading.value) {
+    return;
+  }
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) {
       return;

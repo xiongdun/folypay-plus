@@ -22,9 +22,9 @@
             <el-input v-model="form.password" type="password" size="large" show-password autocomplete="current-password" @keyup.enter="handleLogin" />
           </el-form-item>
           <el-form-item v-if="captchaEnabled" :label="t('shop.auth.captcha')" prop="code">
-            <div class="shop-auth__captcha">
+            <div v-loading="captchaLoading" class="shop-auth__captcha">
               <el-input v-model="form.code" size="large" @keyup.enter="handleLogin" />
-              <img :src="codeUrl" class="shop-auth__captcha-img shop-tap" :alt="t('shop.auth.captcha')" @click="loadCaptcha" />
+              <img :src="codeUrl || undefined" class="shop-auth__captcha-img shop-tap" :alt="t('shop.auth.captcha')" @click="loadCaptcha" />
             </div>
           </el-form-item>
         </template>
@@ -43,7 +43,7 @@
           </el-form-item>
         </template>
 
-        <el-button class="shop-btn-buy shop-auth__submit shop-tap" type="primary" size="large" :loading="loading" @click="handleLogin">
+        <el-button class="shop-btn-buy shop-auth__submit shop-tap" type="primary" size="large" :loading="loading" :disabled="mode === 'password' && captchaLoading" @click="handleLogin">
           {{ t('shop.auth.login') }}
         </el-button>
       </el-form>
@@ -82,7 +82,8 @@ const shop = useShopStore();
 const formRef = ref<ElFormInstance>();
 const mode = ref<'password' | 'sms'>('password');
 const loading = ref(false);
-const captchaEnabled = ref(false);
+const captchaEnabled = ref(true);
+const captchaLoading = ref(true);
 const codeUrl = ref('');
 const countdown = ref(0);
 const form = reactive({ username: '', password: '', code: '', uuid: '', phoneNumber: '', smsCode: '' });
@@ -96,11 +97,25 @@ const rules = computed(() => ({
 }));
 
 const loadCaptcha = async () => {
-  const res = await getShopCodeImg();
-  captchaEnabled.value = res.data.captchaEnabled === undefined ? true : res.data.captchaEnabled;
-  if (captchaEnabled.value) {
-    codeUrl.value = 'data:image/gif;base64,' + res.data.img;
-    form.uuid = res.data.uuid;
+  captchaLoading.value = true;
+  try {
+    const res = await getShopCodeImg();
+    captchaEnabled.value = res.data.captchaEnabled === undefined ? true : res.data.captchaEnabled;
+    if (captchaEnabled.value) {
+      codeUrl.value = 'data:image/gif;base64,' + res.data.img;
+      form.uuid = res.data.uuid;
+    } else {
+      codeUrl.value = '';
+      form.code = '';
+      form.uuid = '';
+    }
+  } catch {
+    captchaEnabled.value = true;
+    codeUrl.value = '';
+    form.uuid = '';
+    ElMessage.error(t('shop.auth.captchaLoadFailed'));
+  } finally {
+    captchaLoading.value = false;
   }
 };
 
@@ -131,6 +146,9 @@ const syncPreference = async () => {
 };
 
 const handleLogin = () => {
+  if (loading.value || (mode.value === 'password' && captchaLoading.value)) {
+    return;
+  }
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) {
       return;

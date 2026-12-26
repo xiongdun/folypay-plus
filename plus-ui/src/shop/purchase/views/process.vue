@@ -45,7 +45,7 @@
               </template>
               <el-button v-if="item.sourceType === 'ONLINE' && ['CREATED','WAIT_PAY','PROCESSING','UNKNOWN','RECOVERING'].includes(item.status)" class="shop-tap" @click="recoverOnline(order.orderNo, item)">{{ t('shop.purchase.refreshStatus') }}</el-button>
             </div>
-            <el-button v-if="!hasSuccess(order.orderNo)" class="shop-tap" @click="startOnline(order.orderNo)">{{ t('shop.purchase.payOnline') }}</el-button>
+            <el-button v-if="!hasSuccess(order.orderNo)" class="shop-tap" :loading="payingOrderNo === order.orderNo" @click="startOnline(order.orderNo)">{{ t('shop.purchase.payOnline') }}</el-button>
           </template>
 
           <template v-if="order.payType === 'INSTALLMENT'">
@@ -107,6 +107,7 @@ const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const retryingOrderNo = ref('');
+const payingOrderNo = ref('');
 const process = ref<PurchaseProcess | null>(null);
 const pass = ref<VisitPass | null>(null);
 const progress = ref<PurchaseProgress | null>(null);
@@ -178,9 +179,33 @@ async function confirmRefund(orderNo: string, item: Refund, confirmed: boolean) 
   await load();
 }
 async function startOnline(orderNo: string) {
-  const res = await api.createOnlineCollection(orderNo, { requestId: api.purchaseRequestId('online'), channel: 'CARD' });
-  if (res.data?.status === 'WAIT_PAY') ElMessage.info(t('shop.purchase.followProvider'));
-  await load();
+  if (payingOrderNo.value) {
+    return;
+  }
+  payingOrderNo.value = orderNo;
+  try {
+    const activeStatuses = ['CREATED', 'WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'];
+    let collection = (state.collections[orderNo] || []).find(
+      item => item.sourceType === 'ONLINE' && activeStatuses.includes(item.status)
+    );
+    if (!collection) {
+      collection = (await api.createOnlineCollection(orderNo, {
+        requestId: api.purchaseRequestId('online'),
+        channel: 'CARD'
+      })).data;
+    }
+    if (collection.provider === 'MALL_MOCK' && collection.status !== 'SUCCESS') {
+      await api.mockOnlineCollectionSuccess(orderNo, collection.collectionId);
+      ElMessage.success(t('shop.purchase.onlinePaymentSuccess'));
+    } else if (collection.status === 'WAIT_PAY') {
+      ElMessage.info(t('shop.purchase.followProvider'));
+    }
+    await load();
+  } catch {
+    ElMessage.error(t('shop.purchase.operationFailed'));
+  } finally {
+    payingOrderNo.value = '';
+  }
 }
 async function retryLoan(order: PurchaseOrder) {
   retryingOrderNo.value = order.orderNo;
@@ -196,7 +221,12 @@ async function retryLoan(order: PurchaseOrder) {
   }
 }
 async function recoverOnline(orderNo: string, item: Collection) {
-  await api.recoverOnlineCollection(orderNo, item.collectionId);
+  if (item.provider === 'MALL_MOCK' && item.status !== 'SUCCESS') {
+    await api.mockOnlineCollectionSuccess(orderNo, item.collectionId);
+    ElMessage.success(t('shop.purchase.onlinePaymentSuccess'));
+  } else {
+    await api.recoverOnlineCollection(orderNo, item.collectionId);
+  }
   await load();
 }
 async function recoverRefund(orderNo: string, item: Refund) {

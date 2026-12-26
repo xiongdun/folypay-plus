@@ -56,6 +56,7 @@ export default {
     password: 'Password',
     smsCode: 'SMS code',
     captcha: 'Captcha',
+    captchaLoadFailed: 'Failed to load the image captcha. Click it to try again.',
     sendCode: 'Send code',
     codeSent: 'Code sent',
     login: 'Sign in',
