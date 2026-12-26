@@ -1,5 +1,7 @@
 package com.folypay.risk.domain.vo;
 
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
+import com.folypay.risk.api.domain.RemoteRiskSuggestion;
 import lombok.Data;
 
 import java.util.List;
@@ -18,6 +20,8 @@ public class RiskDecisionDetailVo {
     private List<RiskDecisionModelVo> models = List.of();
     private List<RiskReviewActionVo> reviewActions = List.of();
     private List<DecisionDegradeVo> degrades = List.of();
+    private List<RemoteRiskDisposition> dispositions = List.of();
+    private RemoteRiskSuggestion suggestion;
     private DecisionVersionEvidenceVo versions;
     private List<DecisionTimelineItemVo> timeline = List.of();
     private boolean archived;

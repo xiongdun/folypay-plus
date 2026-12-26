@@ -57,6 +57,16 @@ public class InMemoryRiskDecisionService implements IRiskDecisionService {
     }
 
     @Override
+    public RiskDecision queryLatestByOriginalDecisionId(Long originalDecisionId) {
+        synchronized (decisions) {
+            return decisions.values().stream()
+                .filter(item -> java.util.Objects.equals(item.getOriginalDecisionId(), originalDecisionId))
+                .max(java.util.Comparator.comparing(RiskDecision::getDecisionId))
+                .map(InMemoryRiskDecisionService::copy).orElse(null);
+        }
+    }
+
+    @Override
     public Boolean insertDecision(RiskDecision decision) {
         synchronized (decisions) {
             insertAttempts++;
@@ -82,6 +92,7 @@ public class InMemoryRiskDecisionService implements IRiskDecisionService {
             }
             boolean startable = ProcessStatus.PENDING.getCode().equals(stored.getProcessStatus())
                 || ProcessStatus.FAIL.getCode().equals(stored.getProcessStatus())
+                || ProcessStatus.WAITING_DATA.getCode().equals(stored.getProcessStatus())
                 || (ProcessStatus.PROCESSING.getCode().equals(stored.getProcessStatus())
                 && (stored.getStartTime() == null || stored.getStartTime().isBefore(recoverableBefore)));
             if (!startable) {

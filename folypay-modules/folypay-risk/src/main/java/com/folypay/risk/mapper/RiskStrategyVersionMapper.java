@@ -20,6 +20,15 @@ public interface RiskStrategyVersionMapper extends BaseMapperPlus<RiskStrategyVe
             .build());
     }
 
+    /** 查询引用固定变量集版本的全部策略版本 */
+    default List<RiskStrategyVersion> selectByVariableSet(Long variableSetId, String variableSetVersion) {
+        return selectList(QueryBuilder.lambda(RiskStrategyVersion.class)
+            .eq(RiskStrategyVersion::getVariableSetId, variableSetId)
+            .eq(RiskStrategyVersion::getVariableSetVersion, variableSetVersion)
+            .orderByAsc(RiskStrategyVersion::getStrategyVersionId)
+            .build());
+    }
+
     /** 按策略及版本号查询 */
     default RiskStrategyVersion selectByVersion(Long strategyId, String versionNo) {
         return selectOne(QueryBuilder.lambda(RiskStrategyVersion.class)

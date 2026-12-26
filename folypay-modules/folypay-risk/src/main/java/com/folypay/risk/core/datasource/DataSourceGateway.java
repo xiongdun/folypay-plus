@@ -106,10 +106,19 @@ public class DataSourceGateway implements AutoCloseable {
             degradeReason = "数据源调用线程被中断";
         } catch (ExecutionException exception) {
             status = DataSourceResponseStatus.FAIL;
-            errorCode = "DATA_SOURCE_ERROR";
             Throwable cause = exception.getCause();
-            degradeReason = "外部数据源调用异常: "
-                + (cause == null ? exception.getClass().getSimpleName() : cause.getClass().getSimpleName());
+            if (cause instanceof DataSourceResponseAnomalyException anomaly) {
+                errorCode = anomaly.getCode();
+                degradeReason = anomaly.getMessage();
+            } else {
+                errorCode = "DATA_SOURCE_ERROR";
+                degradeReason = "外部数据源调用异常: "
+                    + (cause == null ? exception.getClass().getSimpleName() : cause.getClass().getSimpleName());
+            }
+        } catch (DataSourceResponseAnomalyException exception) {
+            status = DataSourceResponseStatus.FAIL;
+            errorCode = exception.getCode();
+            degradeReason = exception.getMessage();
         } catch (RuntimeException exception) {
             future.cancel(true);
             status = DataSourceResponseStatus.FAIL;

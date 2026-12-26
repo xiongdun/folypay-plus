@@ -6,11 +6,16 @@ import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.core.model.ModelInvocationCommand;
 import com.folypay.risk.core.model.ModelInvocationException;
 import com.folypay.risk.core.model.ModelInvocationResult;
+import com.folypay.risk.core.strategy.CompiledStrategy;
+import com.folypay.risk.core.strategy.StrategyArtifactDegradeException;
 import com.folypay.risk.core.strategy.StrategyAssessmentEvaluator;
-import com.folypay.risk.domain.RiskDecisionModel;
+import com.folypay.risk.core.strategy.StrategyDegradePolicy;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
+import com.folypay.risk.core.strategy.StrategyExecutor;
 import com.folypay.risk.core.strategy.StrategyNode;
+import com.folypay.risk.domain.RiskDecisionModel;
 import com.folypay.risk.domain.RiskDecisionNode;
+import com.folypay.risk.domain.RiskDecisionRuleHit;
 import com.folypay.risk.domain.vo.RiskListMatchResultVo;
 import com.folypay.risk.enums.RiskListUnavailablePolicy;
 import com.folypay.risk.service.IRiskListEntryService;
@@ -24,23 +29,37 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** 正常在线模式下执行路由选中的不可变策略、有效名单和批准模型。 */
 @Component
 @RequiredArgsConstructor
 public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecutor {
 
+    private static final int MAX_RUNTIME_SUB_DEPTH = 5;
+
     private final IRiskStrategyReleaseService strategyReleaseService;
     private final IRiskListEntryService listEntryService;
     private final ModelInvocationService modelInvocationService;
     private final StrategyAssessmentEvaluator assessmentEvaluator;
     private final JsonMapper jsonMapper;
+    private final StrategyExecutor strategyExecutor = new StrategyExecutor();
 
     @Override
     public void execute(DecisionContext context) {
         if (context.getVariableResolutionOutcome() != null) {
             context.setAssessment(new RiskAssessment(context.getVariableResolutionOutcome(), null, null,
                 null, null, null, List.of(context.getVariableResolutionReason())));
+            return;
+        }
+        if (context.getArtifactDegrade() != null) {
+            executeArtifactDegrade(context, context.getArtifactDegrade());
+            return;
+        }
+        if (context.budgetExceeded()) {
+            context.setAssessment(new RiskAssessment(DecisionOutcome.WAITING_DATA, null, null, null, null, null,
+                List.of("LATENCY_BUDGET_EXCEEDED")));
+            context.getDecision().setWaitReason("LATENCY_BUDGET_EXCEEDED");
             return;
         }
         if (context.getStrategySession() == null || context.getVersion() == null) {
@@ -50,34 +69,214 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
             context.getVariables());
         context.setStrategyResult(result);
         StrategyAssessmentEvaluator.AssessmentBuilder assessment = assessmentEvaluator.builder();
-        int callSeq = 0;
-        for (String nodeId : result.primary().executedNodeIds()) {
-            StrategyNode node = context.getStrategySession().compiledStrategy().node(nodeId);
-            if (node == null) {
-                throw new ServiceException("执行结果引用了策略制品之外的节点: " + nodeId);
-            }
-            RiskDecisionNode evidence = startNode(context, node);
-            context.getStrategyNodes().add(evidence);
-            switch (node.nodeType()) {
-                case "RULE_SET", "DECISION_TABLE" -> assessmentEvaluator.evaluateRules(node, context.getVariables(),
-                    context.getVersion(), assessment).forEach(hit -> context.addRuleHit(nodeId, hit));
-                case "LIST" -> evaluateList(context, node, assessment, evidence);
-                case "MODEL", "SCORECARD" -> {
-                    callSeq++;
-                    invokeModel(context, node, assessment, evidence, callSeq);
-                }
-                case "LIMIT", "PRICING" -> assessmentEvaluator.applyAmountOrPricing(node, context.getVariables(), assessment);
-                default -> throw new ServiceException("在线主链不支持的策略节点类型: " + node.nodeType());
-            }
-            if (evidence.getNodeStatus() == null) {
-                evidence.setNodeStatus("SUCCESS");
-            }
-            finishNode(evidence);
-        }
+        AtomicInteger callSeq = new AtomicInteger();
+        CompiledStrategy compiled = context.getStrategySession().compiledStrategy();
+        context.setExperimentId(context.getStrategySession().experimentId());
+        context.setExperimentGroup(context.getStrategySession().experimentGroup());
+        executeNodes(context, compiled, result.primary().executedNodeIds(), "", assessment, callSeq,
+            List.of(compiled.strategyId() + ":" + compiled.version()), 0);
         context.setAssessment(assessmentEvaluator.complete(assessment));
     }
 
-    private void evaluateList(DecisionContext context, StrategyNode node,
+    private void executeNodes(DecisionContext context, CompiledStrategy compiled, List<String> executedNodeIds,
+                              String prefix, StrategyAssessmentEvaluator.AssessmentBuilder assessment,
+                              AtomicInteger callSeq, List<String> subPath, int depth) {
+        for (String nodeId : executedNodeIds) {
+            StrategyNode node = compiled.node(nodeId);
+            if (node == null) {
+                throw new ServiceException("执行结果引用了策略制品之外的节点: " + nodeId);
+            }
+            String evidenceNodeId = prefix + node.nodeId();
+            RiskDecisionNode evidence = startNode(context, node, evidenceNodeId);
+            context.getStrategyNodes().add(evidence);
+            long nodeStartNanos = System.nanoTime();
+            try {
+                executeNode(context, compiled, node, evidenceNodeId, prefix, assessment, callSeq, subPath,
+                    depth, evidence);
+                if (!"DEGRADED".equals(evidence.getNodeStatus()) && !"FAIL".equals(evidence.getNodeStatus())) {
+                    checkNodeTimeout(node, nodeStartNanos, evidence);
+                }
+                if (evidence.getNodeStatus() == null) {
+                    evidence.setNodeStatus("SUCCESS");
+                }
+            } catch (RuntimeException exception) {
+                if (!handleNodeFailure(node, evidence, exception, assessment)) {
+                    evidence.setNodeStatus("FAIL");
+                    finishNode(evidence);
+                    throw exception;
+                }
+            }
+            finishNode(evidence);
+        }
+    }
+
+    private void executeNode(DecisionContext context, CompiledStrategy compiled, StrategyNode node,
+                             String evidenceNodeId, String prefix,
+                             StrategyAssessmentEvaluator.AssessmentBuilder assessment, AtomicInteger callSeq,
+                             List<String> subPath, int depth, RiskDecisionNode evidence) {
+        switch (node.nodeType()) {
+            case "RULE_SET", "DECISION_TABLE" -> {
+                List<RiskDecisionRuleHit> hits = assessmentEvaluator.evaluateRules(node, context.getVariables(),
+                    context.getVersion(), assessment);
+                hits.forEach(hit -> context.addRuleHit(evidenceNodeId, hit));
+                hits.stream().filter(hit -> "Y".equals(hit.getHitFlag())).reduce((first, second) -> second)
+                    .ifPresent(hit -> evidence.setOutputSummary(hit.getEvidenceData()));
+            }
+            case "DECISION_TREE" -> {
+                List<RiskDecisionRuleHit> hits = assessmentEvaluator.evaluateDecisionTree(node,
+                    context.getVariables(), context.getVersion(), assessment);
+                hits.forEach(hit -> context.addRuleHit(evidenceNodeId, hit));
+                hits.stream().filter(hit -> "Y".equals(hit.getHitFlag())).reduce((first, second) -> second)
+                    .ifPresent(hit -> evidence.setOutputSummary(hit.getEvidenceData()));
+            }
+            case "LIST" -> evaluateList(context, node, evidenceNodeId, assessment, evidence);
+            case "MODEL", "SCORECARD" -> invokeModel(context, node, evidenceNodeId, assessment, evidence,
+                callSeq.incrementAndGet());
+            case "LIMIT", "PRICING" -> assessmentEvaluator.applyAmountOrPricing(node, context.getVariables(), assessment);
+            case "SUB_STRATEGY" -> executeSubStrategy(context, compiled, node, prefix, assessment, callSeq,
+                subPath, depth, evidence);
+            default -> throw new ServiceException("在线主链不支持的策略节点类型: " + node.nodeType());
+        }
+    }
+
+    private void executeArtifactDegrade(DecisionContext context, StrategyArtifactDegradeException degrade) {
+        String path = degrade.degradePath();
+        if (!StrategyDegradePolicy.MANUAL.equals(path) && !StrategyDegradePolicy.WAITING_DATA.equals(path)) {
+            throw new ServiceException("策略制品异常未批准人工或等待数据降级路径: " + degrade.getMessage(), degrade);
+        }
+        DecisionOutcome outcome = StrategyDegradePolicy.WAITING_DATA.equals(path)
+            ? DecisionOutcome.WAITING_DATA : DecisionOutcome.MANUAL;
+        RiskDecisionNode evidence = new RiskDecisionNode();
+        evidence.setDecisionId(context.getDecision().getDecisionId());
+        evidence.setAttemptNo(context.getDecision().getAttemptNo());
+        evidence.setNodeId("strategyArtifact");
+        evidence.setNodeName("strategyArtifact");
+        evidence.setNodeType("DEGRADE");
+        evidence.setStrategyVersion(degrade.strategyVersion());
+        evidence.setRuleArtifactHash(degrade.artifactHash());
+        evidence.setExecutionMode("REAL");
+        evidence.setNodeStatus("DEGRADED");
+        evidence.setDegradeCode(degrade.degradeCode());
+        evidence.setDegradeSource("STRATEGY_ARTIFACT");
+        evidence.setDegradeReason(degrade.getMessage());
+        evidence.setErrorCode(degrade.degradeCode());
+        evidence.setErrorMsg(degrade.getMessage());
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("degradePath", path);
+        scope.put("releaseId", degrade.releaseId());
+        scope.put("strategyVersionId", degrade.strategyVersionId());
+        scope.put("strategyVersion", degrade.strategyVersion());
+        scope.put("artifactHash", degrade.artifactHash());
+        evidence.setImpactScope(jsonMapper.writeValueAsString(scope));
+        evidence.setStartTime(LocalDateTime.now());
+        evidence.setEndTime(evidence.getStartTime());
+        evidence.setCostTime(0L);
+        context.getStrategyNodes().add(evidence);
+        context.setAssessment(new RiskAssessment(outcome, null, null, null, null, null,
+            List.of(degrade.degradeCode())));
+    }
+
+    private void checkNodeTimeout(StrategyNode node, long nodeStartNanos, RiskDecisionNode evidence) {
+        Map<String, Object> configuration = node.configuration();
+        Long timeoutMs = longValue(configuration.get("timeoutMs") != null ? configuration.get("timeoutMs")
+            : configuration.get("timeoutMillis"));
+        if (timeoutMs == null || timeoutMs <= 0) {
+            return;
+        }
+        long elapsedMs = (System.nanoTime() - nodeStartNanos) / 1_000_000L;
+        if (elapsedMs > timeoutMs) {
+            evidence.setErrorCode("NODE_TIMEOUT");
+            evidence.setErrorMsg("节点执行超时: " + node.nodeId() + " elapsed=" + elapsedMs + "ms > " + timeoutMs + "ms");
+            throw new ServiceException(evidence.getErrorMsg(),
+                new java.util.concurrent.TimeoutException(evidence.getErrorMsg()));
+        }
+    }
+
+    private boolean handleNodeFailure(StrategyNode node, RiskDecisionNode evidence, RuntimeException exception,
+                                      StrategyAssessmentEvaluator.AssessmentBuilder assessment) {
+        String degradePath;
+        try {
+            degradePath = StrategyDegradePolicy.nodePath(node.configuration());
+        } catch (RuntimeException invalid) {
+            throw new ServiceException(invalid.getMessage(), invalid);
+        }
+        if (degradePath == null || StrategyDegradePolicy.FAIL.equals(degradePath)) {
+            evidence.setNodeStatus("FAIL");
+            if (evidence.getErrorCode() == null) {
+                evidence.setErrorCode("NODE_EXECUTION_FAILED");
+            }
+            if (evidence.getErrorMsg() == null) {
+                evidence.setErrorMsg(exception.getMessage());
+            }
+            return false;
+        }
+        String code = evidence.getErrorCode() != null ? evidence.getErrorCode()
+            : isTimeout(exception) ? "NODE_TIMEOUT" : "NODE_EXECUTION_FAILED";
+        if (!StrategyDegradePolicy.MANUAL.equals(degradePath)
+            && !StrategyDegradePolicy.WAITING_DATA.equals(degradePath)) {
+            throw new ServiceException("节点降级路径仅批准FAIL、MANUAL或WAITING_DATA: " + node.nodeId());
+        }
+        evidence.setNodeStatus("DEGRADED");
+        evidence.setDegradeCode(code);
+        evidence.setDegradeSource("STRATEGY_NODE");
+        evidence.setDegradeReason(exception.getMessage());
+        evidence.setErrorCode(code);
+        evidence.setErrorMsg(exception.getMessage());
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("nodeId", evidence.getNodeId());
+        scope.put("nodeType", node.nodeType());
+        scope.put("degradePath", degradePath);
+        scope.put("errorCode", code);
+        scope.put("timeoutMs", node.configuration().get("timeoutMs") != null
+            ? node.configuration().get("timeoutMs") : node.configuration().get("timeoutMillis"));
+        evidence.setImpactScope(jsonMapper.writeValueAsString(scope));
+        assessmentEvaluator.degrade(assessment, degradePath, code);
+        return true;
+    }
+
+    private boolean isTimeout(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof java.util.concurrent.TimeoutException
+                || current.getClass().getSimpleName().toLowerCase().contains("timeout")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private void executeSubStrategy(DecisionContext context, CompiledStrategy parent, StrategyNode node,
+                                    String prefix, StrategyAssessmentEvaluator.AssessmentBuilder assessment,
+                                    AtomicInteger callSeq, List<String> subPath, int depth,
+                                    RiskDecisionNode evidence) {
+        CompiledStrategy sub = parent.subStrategy(node.nodeId());
+        if (sub == null) {
+            throw new ServiceException("子策略节点未固定编译版本: " + node.nodeId());
+        }
+        if (depth >= MAX_RUNTIME_SUB_DEPTH) {
+            throw new ServiceException("子策略嵌套超过最大深度(" + MAX_RUNTIME_SUB_DEPTH + "): "
+                + String.join(" -> ", subPath) + " -> " + sub.strategyId() + ":" + sub.version());
+        }
+        String key = sub.strategyId() + ":" + sub.version();
+        if (subPath.contains(key)) {
+            throw new ServiceException("子策略存在循环引用: " + String.join(" -> ", subPath) + " -> " + key);
+        }
+        List<String> nestedPath = new java.util.ArrayList<>(subPath);
+        nestedPath.add(key);
+        List<String> subExecuted = strategyExecutor.execute(sub, context.getVariables());
+        String subPrefix = prefix + node.nodeId() + "/";
+        executeNodes(context, sub, subExecuted, subPrefix, assessment, callSeq, List.copyOf(nestedPath), depth + 1);
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("strategyId", sub.strategyId());
+        summary.put("version", sub.version());
+        summary.put("artifactHash", sub.artifactHash());
+        summary.put("executedNodeIds", subExecuted);
+        summary.put("nestedPath", List.copyOf(nestedPath));
+        evidence.setOutputSummary(jsonMapper.writeValueAsString(summary));
+    }
+
+    private void evaluateList(DecisionContext context, StrategyNode node, String evidenceNodeId,
                               StrategyAssessmentEvaluator.AssessmentBuilder assessment, RiskDecisionNode evidence) {
         Map<String, Object> configuration = node.configuration();
         String subjectType = text(configuration.get("subjectType"), "CUSTOMER");
@@ -98,12 +297,12 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
             return;
         }
         assessmentEvaluator.applyListEntries(node, matches.entries(), context.getVersion(), assessment)
-            .forEach(hit -> context.addRuleHit(node.nodeId(), hit));
+            .forEach(hit -> context.addRuleHit(evidenceNodeId, hit));
         evidence.setOutputSummary(jsonMapper.writeValueAsString(Map.of("available", matches.available(),
             "matchCount", matches.entries().size())));
     }
 
-    private void invokeModel(DecisionContext context, StrategyNode node,
+    private void invokeModel(DecisionContext context, StrategyNode node, String evidenceNodeId,
                              StrategyAssessmentEvaluator.AssessmentBuilder assessment,
                              RiskDecisionNode evidence, int callSeq) {
         Map<String, Object> configuration = node.configuration();
@@ -116,8 +315,10 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
         try {
             ModelInvocationResult result = modelInvocationService.execute(new ModelInvocationCommand(
                 context.getDecision().getDecisionId(), null, context.getDecision().getAttemptNo(), callSeq,
-                modelVersionId, modelInputs(node, context.getVariables()), timeoutMillis));
-            context.addModelResult(node.nodeId(), result.evidence());
+                modelVersionId, modelInputs(node, context.getVariables()), timeoutMillis,
+                context.getDecision().getProductId(), context.getDecision().getChannel(),
+                context.getDecision().getCustomerGroup()));
+            context.addModelResult(evidenceNodeId, result.evidence());
             assessmentEvaluator.applyModel(node, result.executionResult(), assessment);
             evidence.setOutputSummary(jsonMapper.writeValueAsString(Map.of(
                 "modelCode", result.evidence().getModelCode(), "modelVersion", result.evidence().getModelVersion(),
@@ -125,7 +326,7 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
         } catch (ServiceException exception) {
             RiskDecisionModel failedEvidence = invocationEvidence(exception);
             if (failedEvidence != null) {
-                context.addModelResult(node.nodeId(), failedEvidence);
+                context.addModelResult(evidenceNodeId, failedEvidence);
             }
             degradeModel(configuration, evidence, exception, "模型加载或真实调用失败", assessment);
         }
@@ -145,7 +346,15 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
     private void degradeModel(Map<String, Object> configuration, RiskDecisionNode evidence,
                               ServiceException exception, String source,
                               StrategyAssessmentEvaluator.AssessmentBuilder assessment) {
-        String action = text(configuration.get("onFailure"), "FAIL");
+        String action;
+        try {
+            action = StrategyDegradePolicy.nodePath(configuration);
+        } catch (RuntimeException invalid) {
+            throw new ServiceException(invalid.getMessage(), invalid);
+        }
+        if (action == null) {
+            action = StrategyDegradePolicy.FAIL;
+        }
         evidence.setErrorCode("MODEL_INVOCATION_FAILED");
         evidence.setErrorMsg(exception.getMessage());
         if ("FAIL".equals(action)) {
@@ -164,7 +373,10 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
         evidence.setDegradeCode("MODEL_INVOCATION_FAILED");
         evidence.setDegradeSource(source);
         evidence.setDegradeReason(exception.getMessage());
-        evidence.setImpactScope(jsonMapper.writeValueAsString(Map.of("nodeId", evidence.getNodeId())));
+        evidence.setErrorCode("MODEL_INVOCATION_FAILED");
+        evidence.setErrorMsg(exception.getMessage());
+        evidence.setImpactScope(jsonMapper.writeValueAsString(Map.of("nodeId", evidence.getNodeId(),
+            "degradePath", action, "modelVersionId", String.valueOf(configuration.get("modelVersionId")))));
         assessmentEvaluator.degrade(assessment, action, "MODEL_INVOCATION_FAILED");
     }
 
@@ -210,11 +422,11 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
         throw new ServiceException("名单节点缺少决策对象检索哈希");
     }
 
-    private RiskDecisionNode startNode(DecisionContext context, StrategyNode node) {
+    private RiskDecisionNode startNode(DecisionContext context, StrategyNode node, String evidenceNodeId) {
         RiskDecisionNode evidence = new RiskDecisionNode();
         evidence.setDecisionId(context.getDecision().getDecisionId());
         evidence.setAttemptNo(context.getDecision().getAttemptNo());
-        evidence.setNodeId(node.nodeId());
+        evidence.setNodeId(evidenceNodeId);
         evidence.setNodeName(node.nodeId());
         evidence.setNodeType(node.nodeType());
         evidence.setStrategyVersion(context.getVersion().strategyVersion());

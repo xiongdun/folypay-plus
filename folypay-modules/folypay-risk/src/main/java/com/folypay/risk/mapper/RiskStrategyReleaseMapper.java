@@ -27,6 +27,19 @@ public interface RiskStrategyReleaseMapper extends BaseMapperPlus<RiskStrategyRe
             .build());
     }
 
+    /** 查询已批准且到达计划生效时间的发布 */
+    default List<RiskStrategyRelease> selectDueReleases(java.time.LocalDateTime now) {
+        return selectList(QueryBuilder.lambda(RiskStrategyRelease.class)
+            .eq(RiskStrategyRelease::getApprovalStatus, "APPROVED")
+            .eq(RiskStrategyRelease::getReleaseStatus, "PENDING")
+            .le(RiskStrategyRelease::getEffectiveTime, now)
+            .and(query -> query.isNull(RiskStrategyRelease::getExpireTime)
+                .or().gt(RiskStrategyRelease::getExpireTime, now))
+            .orderByAsc(RiskStrategyRelease::getEffectiveTime)
+            .orderByAsc(RiskStrategyRelease::getReleaseId)
+            .build());
+    }
+
     /** 查询决策开始时可见的生效发布快照 */
     default List<RiskStrategyRelease> selectActiveByStrategyId(Long strategyId) {
         return selectList(QueryBuilder.lambda(RiskStrategyRelease.class)

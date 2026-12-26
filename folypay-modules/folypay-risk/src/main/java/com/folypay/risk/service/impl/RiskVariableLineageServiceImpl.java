@@ -10,23 +10,37 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.core.variable.VariableDependencyValidator;
+import com.folypay.risk.domain.RiskModel;
+import com.folypay.risk.domain.RiskModelVersion;
+import com.folypay.risk.domain.RiskStrategy;
+import com.folypay.risk.domain.RiskStrategyVersion;
 import com.folypay.risk.domain.RiskVariable;
 import com.folypay.risk.domain.RiskVariableLineage;
+import com.folypay.risk.domain.RiskVariableSet;
+import com.folypay.risk.domain.RiskVariableSetItem;
 import com.folypay.risk.domain.RiskVariableVersion;
 import com.folypay.risk.domain.bo.RiskVariableLineageBo;
 import com.folypay.risk.domain.vo.RiskVariableDependencyVo;
 import com.folypay.risk.domain.vo.RiskVariableImpactVo;
 import com.folypay.risk.domain.vo.RiskVariableLineageVo;
+import com.folypay.risk.mapper.RiskModelMapper;
+import com.folypay.risk.mapper.RiskModelVersionMapper;
+import com.folypay.risk.mapper.RiskStrategyMapper;
+import com.folypay.risk.mapper.RiskStrategyVersionMapper;
 import com.folypay.risk.mapper.RiskVariableLineageMapper;
 import com.folypay.risk.mapper.RiskVariableMapper;
+import com.folypay.risk.mapper.RiskVariableSetItemMapper;
+import com.folypay.risk.mapper.RiskVariableSetMapper;
 import com.folypay.risk.mapper.RiskVariableVersionMapper;
 import com.folypay.risk.service.IRiskVariableLineageService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +61,19 @@ public class RiskVariableLineageServiceImpl extends ServiceImpl<RiskVariableLine
     private final RiskVariableVersionMapper variableVersionMapper;
     private final RiskVariableMapper variableMapper;
     private final VariableDependencyValidator dependencyValidator;
+
+    @Autowired(required = false)
+    private RiskVariableSetItemMapper variableSetItemMapper;
+    @Autowired(required = false)
+    private RiskVariableSetMapper variableSetMapper;
+    @Autowired(required = false)
+    private RiskStrategyVersionMapper strategyVersionMapper;
+    @Autowired(required = false)
+    private RiskStrategyMapper strategyMapper;
+    @Autowired(required = false)
+    private RiskModelVersionMapper modelVersionMapper;
+    @Autowired(required = false)
+    private RiskModelMapper modelMapper;
 
     @Override
     public RiskVariableLineageVo queryById(Long lineageId) {
@@ -139,7 +166,86 @@ public class RiskVariableLineageServiceImpl extends ServiceImpl<RiskVariableLine
             nodes.putIfAbsent(lineage.getTargetType() + ':' + lineage.getTargetCode() + ':'
                 + lineage.getTargetVersion(), node);
         }
+        Set<String> downstreamCodes = new LinkedHashSet<>();
+        List<RiskVariableDependencyVo> downstreamVariables = new java.util.ArrayList<>();
+        for (RiskVariableLineage lineage : affected) {
+            if ("VARIABLE".equals(lineage.getTargetType())) {
+                downstreamCodes.add(lineage.getTargetCode());
+                RiskVariableDependencyVo node = new RiskVariableDependencyVo("VARIABLE",
+                    lineage.getTargetCode(), lineage.getTargetVersion());
+                if (!downstreamVariables.contains(node)) {
+                    downstreamVariables.add(node);
+                }
+            }
+        }
+        List<RiskVariableDependencyVo> variableSets = new java.util.ArrayList<>();
+        List<RiskVariableDependencyVo> strategies = new java.util.ArrayList<>();
+        List<RiskVariableDependencyVo> models = new java.util.ArrayList<>();
+        if (variableSetItemMapper != null && variableSetMapper != null) {
+            Set<String> impactedCodes = new LinkedHashSet<>(downstreamCodes);
+            impactedCodes.add(variableCode);
+            Map<Long, RiskVariableSet> loadedSets = new LinkedHashMap<>();
+            for (RiskVariableSetItem item : safeList(variableSetItemMapper.selectList(
+                QueryBuilder.lambda(RiskVariableSetItem.class).build()))) {
+                if (!impactedCodes.contains(item.getVariableCode()) || item.getVariableSetId() == null) {
+                    continue;
+                }
+                RiskVariableSet set = loadedSets.computeIfAbsent(item.getVariableSetId(),
+                    id -> variableSetMapper.selectById(id));
+                if (set == null) {
+                    continue;
+                }
+                RiskVariableDependencyVo setNode = new RiskVariableDependencyVo("VARIABLE_SET",
+                    set.getSetCode(), set.getVersionNo());
+                addIfAbsent(variableSets, setNode);
+                nodes.putIfAbsent("VARIABLE_SET:" + set.getSetCode() + ":" + set.getVersionNo(), setNode);
+                if (strategyVersionMapper != null) {
+                    for (RiskStrategyVersion version : safeList(strategyVersionMapper.selectByVariableSet(
+                        set.getVariableSetId(), set.getVersionNo()))) {
+                        String code = strategyCode(version.getStrategyId());
+                        RiskVariableDependencyVo node = new RiskVariableDependencyVo("STRATEGY", code,
+                            version.getVersionNo());
+                        addIfAbsent(strategies, node);
+                        nodes.putIfAbsent("STRATEGY:" + code + ":" + version.getVersionNo(), node);
+                    }
+                }
+                if (modelVersionMapper != null) {
+                    for (RiskModelVersion version : safeList(modelVersionMapper.selectByVariableSet(
+                        set.getVariableSetId(), set.getVersionNo()))) {
+                        String code = modelCode(version.getModelId());
+                        RiskVariableDependencyVo node = new RiskVariableDependencyVo("MODEL", code,
+                            version.getVersionNo());
+                        addIfAbsent(models, node);
+                        nodes.putIfAbsent("MODEL:" + code + ":" + version.getVersionNo(), node);
+                    }
+                }
+            }
+        }
         return new RiskVariableImpactVo(variableCode, List.copyOf(nodes.values()),
-            MapstructUtils.convert(affected, RiskVariableLineageVo.class));
+            MapstructUtils.convert(affected, RiskVariableLineageVo.class), downstreamVariables,
+            variableSets, strategies, models);
+    }
+
+    private <T> List<T> safeList(List<T> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private void addIfAbsent(List<RiskVariableDependencyVo> values, RiskVariableDependencyVo value) {
+        if (!values.contains(value)) {
+            values.add(value);
+        }
+    }
+
+    private String strategyCode(Long strategyId) {
+        RiskStrategy strategy = strategyMapper == null || strategyId == null ? null
+            : strategyMapper.selectById(strategyId);
+        return strategy == null || StringUtils.isBlank(strategy.getStrategyCode()) ? String.valueOf(strategyId)
+            : strategy.getStrategyCode();
+    }
+
+    private String modelCode(Long modelId) {
+        RiskModel model = modelMapper == null || modelId == null ? null : modelMapper.selectById(modelId);
+        return model == null || StringUtils.isBlank(model.getModelCode()) ? String.valueOf(modelId)
+            : model.getModelCode();
     }
 }

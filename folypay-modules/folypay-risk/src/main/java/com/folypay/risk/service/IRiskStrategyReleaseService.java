@@ -2,6 +2,7 @@ package com.folypay.risk.service;
 
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.risk.core.strategy.ShadowDiffSummary;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
 import com.folypay.risk.core.strategy.StrategyGuardrailMetrics;
@@ -12,6 +13,7 @@ import com.folypay.risk.domain.RiskExperiment;
 import com.folypay.risk.domain.bo.RiskStrategyReleaseBo;
 import com.folypay.risk.domain.bo.RiskStrategyRollbackBo;
 import com.folypay.risk.domain.vo.RiskStrategyReleaseVo;
+import com.folypay.risk.domain.vo.RiskStrategyShadowDiffVo;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -46,6 +48,9 @@ public interface IRiskStrategyReleaseService {
     /** 在指定时点激活发布，供确定性测试和调度调用 */
     RiskStrategyReleaseVo activateAt(Long releaseId, LocalDateTime activationTime);
 
+    /** 激活所有已批准且到达计划生效时间的发布 */
+    int activateDueReleases(LocalDateTime now);
+
     /** 暂停继续放量 */
     RiskStrategyReleaseVo pause(Long releaseId);
 
@@ -58,6 +63,10 @@ public interface IRiskStrategyReleaseService {
     /** 执行护栏，越界时告警并暂停继续放量 */
     StrategyGuardrailResult evaluateGuardrail(Long releaseId, StrategyGuardrailMetrics metrics);
 
+    /** 自动采集决策证据护栏指标并判断是否暂停及回滚 */
+    StrategyGuardrailResult evaluateGuardrailAutomatically(Long releaseId, LocalDateTime startTime,
+                                                            LocalDateTime endTime);
+
     /** 在单笔决策开始时固定发布ID及编译版本 */
     StrategyExecutionSession beginDecision(Long strategyId, StrategyRouteContext context);
 
@@ -66,6 +75,12 @@ public interface IRiskStrategyReleaseService {
 
     /** 保存影子结果与冠军差异，不影响主结论 */
     void recordShadowDiff(Long releaseId, StrategyShadowResult shadowResult);
+
+    /** 查询影子逐请求差异样本 */
+    List<RiskStrategyShadowDiffVo> queryShadowDiff(Long releaseId, LocalDateTime startTime, LocalDateTime endTime);
+
+    /** 按版本、产品、渠道、时间聚合影子差异 */
+    ShadowDiffSummary summarizeShadowDiff(Long releaseId, LocalDateTime startTime, LocalDateTime endTime);
 
     /** 实验审批通过后，通过新ONLINE发布替换冠军 */
     RiskStrategyReleaseVo promoteChallenger(RiskExperiment experiment, String approver, String opinion);

@@ -44,6 +44,9 @@ public class ModelInvocationService {
     @Autowired(required = false)
     private RiskOperationalMetrics operationalMetrics;
 
+    @Autowired(required = false)
+    private ModelChallengerService challengerService;
+
     /** 执行一次模型调用，成功或执行失败均独立保存输入、输出、版本、耗时和状态。 */
     public ModelInvocationResult execute(ModelInvocationCommand command) {
         long startNanos = System.nanoTime();
@@ -65,7 +68,10 @@ public class ModelInvocationService {
         validate(command);
         LocalDateTime startTime = LocalDateTime.now();
         long startNanos = System.nanoTime();
-        OnlineModelArtifact artifact = modelVersionService.loadOnline(command.modelVersionId());
+        Long effectiveVersionId = challengerService == null ? command.modelVersionId()
+            : challengerService.routeVersion(command.modelVersionId(), command.decisionId(), command.productId(),
+            command.channel(), command.customerGroup(), startTime);
+        OnlineModelArtifact artifact = modelVersionService.loadOnline(effectiveVersionId);
         RiskDecisionModel evidence = new RiskDecisionModel();
         evidence.setDecisionId(command.decisionId());
         evidence.setNodeRecordId(command.nodeRecordId());
@@ -93,11 +99,12 @@ public class ModelInvocationService {
             evidence.setInputHash(stored.hash());
             evidence.setEncryptionFlag(stored.encryptionFlag());
             ModelExecutor executor = modelExecutors.stream()
-                .filter(candidate -> candidate.supportedModelType().equalsIgnoreCase(artifact.metadata().modelType()))
+                .filter(candidate -> candidate.supports(artifact.metadata().modelType()))
                 .findFirst().orElseThrow(() -> new ServiceException("模型类型无可用执行器: " + artifact.metadata().modelType()));
             ModelExecutionResult result = invoke(executor, new ModelExecutionRequest(artifact.metadata(),
                 artifact.artifactContent(), command.inputs()), command.timeoutMillis());
             evidence.setOutputData(jsonMapper.writeValueAsString(result));
+            evidence.setContributionJson(jsonMapper.writeValueAsString(result.contributions()));
             evidence.setScore(result.score());
             evidence.setRiskLevel(result.grade());
             evidence.setReasonCode(truncate(String.join(",", result.reasonCodes()), 64));
@@ -110,6 +117,7 @@ public class ModelInvocationService {
             evidence.setErrorMsg(truncate(StringUtils.isBlank(exception.getMessage())
                 ? exception.getClass().getSimpleName() : exception.getMessage(), 1000));
             evidence.setOutputData("");
+            evidence.setContributionJson("[]");
             finish(evidence, startNanos);
             insertEvidence(evidence);
             String message = "模型调用失败，已独立保存失败证据: " + evidence.getModelCode();

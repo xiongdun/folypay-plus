@@ -2,6 +2,8 @@ package com.folypay.risk.core.decision;
 
 import com.folypay.risk.api.domain.RemoteRiskDecisionVersion;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
+import com.folypay.risk.api.domain.RemoteRiskSuggestion;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.enums.FinalFlag;
 import lombok.RequiredArgsConstructor;
@@ -42,14 +44,46 @@ public class DecisionResponseMapper {
         response.setRiskGrade(decision.getRiskLevel());
         response.setSuggestAmount(decision.getSuggestAmount());
         response.setSuggestRate(decision.getSuggestInterestRate());
+        response.setOriginalDecisionId(decision.getOriginalDecisionId());
         response.setReasonCodes(parseReasonCodes(decision.getReasonCodes()));
+        if (decision.getDispositionJson() != null && !decision.getDispositionJson().isBlank()) {
+            StoredDisposition stored = jsonMapper.readValue(decision.getDispositionJson(), StoredDisposition.class);
+            if (stored.dispositions() != null) {
+                response.setDispositions(stored.dispositions());
+            }
+            response.setSuggestion(stored.suggestion());
+        }
+        if (response.getSuggestion() == null && (decision.getSuggestAmount() != null
+            || decision.getSuggestInterestRate() != null || decision.getSuggestTerm() != null
+            || decision.getSuggestCatRate() != null || decision.getSuggestDownPaymentRate() != null
+            || decision.getSuggestDownPaymentAmount() != null || decision.getEarliestDisburseTime() != null)) {
+            RemoteRiskSuggestion suggestion = new RemoteRiskSuggestion();
+            suggestion.setAmount(decision.getSuggestAmount());
+            suggestion.setRate(decision.getSuggestInterestRate());
+            suggestion.setTerm(decision.getSuggestTerm());
+            suggestion.setCatRate(decision.getSuggestCatRate());
+            suggestion.setDownPaymentRate(decision.getSuggestDownPaymentRate());
+            suggestion.setDownPaymentAmount(decision.getSuggestDownPaymentAmount());
+            suggestion.setEarliestDisburseTime(decision.getEarliestDisburseTime());
+            suggestion.setRiskGrade(decision.getRiskLevel());
+            suggestion.setCurrency(decision.getCurrency());
+            response.setSuggestion(suggestion);
+        }
         response.setDegradeCode(decision.getDegradeCode());
         response.setTotalCostMs(decision.getCostTime());
+        response.setLatencyBudgetMs(decision.getLatencyBudgetMs());
+        response.setWaitReason(decision.getWaitReason());
         response.getExtensions().put("sceneCode", decision.getSceneCode());
         response.getExtensions().put("attemptNo", decision.getAttemptNo());
         response.getExtensions().put("errorCode", decision.getErrorCode());
+        if (decision.getDecisionDomain() != null && !decision.getDecisionDomain().isBlank()) {
+            response.getExtensions().put("decisionDomain", decision.getDecisionDomain());
+        }
         response.setVersions(toRemoteVersion(decision));
         return response;
+    }
+
+    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
     }
 
     private List<String> parseReasonCodes(String reasonCodes) {

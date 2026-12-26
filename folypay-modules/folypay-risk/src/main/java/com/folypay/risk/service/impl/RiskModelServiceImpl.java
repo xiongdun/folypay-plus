@@ -21,12 +21,16 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /** 风险模型主档服务实现。 */
 @Service
 @RequiredArgsConstructor
 public class RiskModelServiceImpl extends ServiceImpl<RiskModelMapper, RiskModel> implements IRiskModelService {
+
+    private static final Set<String> SUPPORTED_ALGORITHM_TYPES = Set.of("SCORECARD", "PMML", "ML_SERVICE");
 
     private final RiskModelMapper modelMapper;
     private final RiskModelVersionMapper modelVersionMapper;
@@ -63,9 +67,8 @@ public class RiskModelServiceImpl extends ServiceImpl<RiskModelMapper, RiskModel
         model.setCurrentVersion("");
         model.setChampionVersionId(null);
         model.setModelStatus("DRAFT");
-        if ("PMML".equalsIgnoreCase(model.getAlgorithmType())) {
-            throw new ServiceException("本次不开放PMML模型登记");
-        }
+        String algorithmType = validateAlgorithmType(model.getAlgorithmType());
+        model.setAlgorithmType(algorithmType);
         try {
             if (modelMapper.insert(model) <= 0) {
                 throw new ServiceException("模型主档保存失败");
@@ -86,17 +89,23 @@ public class RiskModelServiceImpl extends ServiceImpl<RiskModelMapper, RiskModel
         if (!Objects.equals(existing.getModelCode(), bo.getModelCode())) {
             throw new ServiceException("模型编码不可修改或复用");
         }
-        if ("PMML".equalsIgnoreCase(bo.getAlgorithmType())) {
-            throw new ServiceException("本次不开放PMML模型登记");
-        }
         existing.setModelName(bo.getModelName());
         existing.setModelPurpose(bo.getModelPurpose());
         existing.setSceneCode(bo.getSceneCode());
-        existing.setAlgorithmType(bo.getAlgorithmType());
+        existing.setAlgorithmType(validateAlgorithmType(bo.getAlgorithmType()));
         existing.setOwnerId(bo.getOwnerId());
         existing.setDescription(bo.getDescription());
         existing.setRemark(bo.getRemark());
         return modelMapper.updateById(existing) > 0;
+    }
+
+    private String validateAlgorithmType(String algorithmType) {
+        String normalized = algorithmType == null ? "" : algorithmType.trim().toUpperCase(Locale.ROOT);
+        if (!SUPPORTED_ALGORITHM_TYPES.contains(normalized)) {
+            throw new ServiceException("不支持的模型算法类型: " + algorithmType
+                + "，仅支持 SCORECARD/PMML/ML_SERVICE");
+        }
+        return normalized;
     }
 
     private RiskModel requireModel(Long modelId) {

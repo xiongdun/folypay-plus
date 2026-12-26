@@ -94,6 +94,18 @@ public class RiskExperimentController extends BaseController {
         return R.ok(experimentService.pause(experimentId));
     }
 
+    /** 终止实验，后续流量全部回落冠军。 */
+    @Operation(summary = "终止策略实验")
+    @SaCheckPermission("risk:strategy:edit")
+    @Log(title = "风险策略实验终止", businessType = BusinessType.UPDATE)
+    @PostMapping("/{experimentId}/terminate")
+    public R<RiskExperimentVo> terminate(@NotNull @PathVariable Long experimentId,
+                                         @RequestBody(required = false) java.util.Map<String, Object> body) {
+        String operator = body == null || body.get("operator") == null ? "" : body.get("operator").toString();
+        String reason = body == null || body.get("reason") == null ? "" : body.get("reason").toString();
+        return R.ok(experimentService.terminate(experimentId, operator, reason));
+    }
+
     /** 记录成熟样本评价，不自动晋级。 */
     @Operation(summary = "记录策略实验成熟样本评价")
     @SaCheckPermission("risk:strategy:edit")

@@ -473,5 +473,10 @@ class MallLoanApplyServiceImplTest {
         apply.setRiskResult("PASS");
         apply.setRiskProcessStatus("SUCCESS");
         apply.setRiskFinalFlag("Y");
+        apply.setApproveTime(LocalDateTime.now());
+        apply.setRiskDecisionExpireTime(LocalDateTime.now().plusMinutes(30));
+        apply.setApprovedAmount(apply.getLoanAmount());
+        apply.setApprovedTerm(apply.getLoanTerm());
+        apply.setApprovedRate(apply.getInterestRate());
     }
 }

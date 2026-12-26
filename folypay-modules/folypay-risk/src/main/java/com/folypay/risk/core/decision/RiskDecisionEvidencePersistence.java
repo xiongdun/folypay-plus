@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -92,9 +93,10 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
             node.setRuleArtifactHash(decision.getRuleArtifactHash());
             node.setExecutionMode("ONLINE");
             node.setNodeStatus("SUCCESS");
-            node.setStartTime(now);
-            node.setEndTime(now);
-            node.setCostTime(0L);
+            DecisionContext.StageTiming timing = context.stageTiming(nodeId);
+            node.setStartTime(timing == null ? now : timing.startTime());
+            node.setEndTime(timing == null ? now : timing.endTime());
+            node.setCostTime(timing == null ? 0L : timing.costTimeMs());
             nodes.add(node);
         }
         int sequence = nodes.size();
@@ -317,6 +319,25 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
         String eventType = FinalFlag.Y.getCode().equals(decision.getFinalFlag()) ? "DECISION_FINAL" : "DECISION_ROUTE";
         RiskOutboxEvent event = outboxFactory.create(decision, eventType);
         requireInserted(outboxEventMapper.insert(event) > 0, "决策 Outbox 保存失败");
+        if (decision.getDispositionJson() != null && !decision.getDispositionJson().isBlank()) {
+            Map<?, ?> envelope = jsonMapper.readValue(decision.getDispositionJson(), Map.class);
+            Object dispositions = envelope.get("dispositions");
+            if (dispositions instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> disposition
+                        && "STEP_UP".equals(String.valueOf(disposition.get("code")))) {
+                        Map<String, Object> details = new LinkedHashMap<>();
+                        details.put("instructionType", "STEP_UP_REQUEST");
+                        details.put("dispositionCode", "STEP_UP");
+                        details.put("requiredVerifications", disposition.get("requiredVerifications"));
+                        details.put("target", disposition.get("target"));
+                        RiskOutboxEvent instruction = outboxFactory.create(decision, "STEP_UP_REQUEST", details,
+                            "STEP_UP");
+                        requireInserted(outboxEventMapper.insert(instruction) > 0, "加验指令 Outbox 保存失败");
+                    }
+                }
+            }
+        }
     }
 
     private LocalDateTime localDateTime(java.time.Instant value, LocalDateTime fallback) {

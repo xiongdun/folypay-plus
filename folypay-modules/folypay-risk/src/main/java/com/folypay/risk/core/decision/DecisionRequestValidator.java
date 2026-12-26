@@ -7,6 +7,8 @@ import com.folypay.risk.enums.Scene;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 风险决策请求及场景必要上下文校验。
@@ -44,6 +46,55 @@ public class DecisionRequestValidator {
         if (request.getExtensions() == null) {
             throw new ServiceException("决策扩展字段不能为 null");
         }
+        validateSceneContext(request);
+    }
+
+    private void validateSceneContext(RemoteRiskDecisionBo request) {
+        if (Scene.LIMIT_ADJUST.getCode().equals(request.getSceneCode())) {
+            validateLimitAdjustContext(request);
+        } else if (Scene.POSTLOAN.getCode().equals(request.getSceneCode())) {
+            validatePostloanContext(request);
+        }
+    }
+
+    private void validateLimitAdjustContext(RemoteRiskDecisionBo request) {
+        Map<String, Object> snapshot = request.getContextSnapshot();
+        boolean hasAccount = StringUtils.isNotBlank(request.getBizNo())
+            || firstPresent(snapshot, List.of("contractNo", "contractId", "creditAccountId", "accountNo", "lineId")) != null;
+        if (!hasAccount) {
+            throw new ServiceException("额度调整决策缺少必要上下文: 合同或额度账户标识");
+        }
+        Object current = firstPresent(snapshot, List.of("currentAmount", "currentLimit", "currentCreditLimit"));
+        Object target = firstPresent(snapshot, List.of("targetAmount", "targetLimit", "targetCreditLimit"));
+        if (current == null || target == null) {
+            throw new ServiceException("额度调整决策缺少必要上下文: 当前额度与目标额度");
+        }
+        try {
+            new java.math.BigDecimal(current.toString());
+            new java.math.BigDecimal(target.toString());
+        } catch (NumberFormatException exception) {
+            throw new ServiceException("额度调整决策上下文: 当前额度与目标额度必须为数值");
+        }
+    }
+
+    private void validatePostloanContext(RemoteRiskDecisionBo request) {
+        Map<String, Object> snapshot = request.getContextSnapshot();
+        boolean hasRiskContext = StringUtils.isNotBlank(request.getBizNo())
+            || firstPresent(snapshot, List.of("loanNo", "contractNo", "contractId", "eventType", "triggerType",
+                "overdueDays", "loanContractId", "bizNo")) != null;
+        if (!hasRiskContext) {
+            throw new ServiceException("贷后风险决策缺少必要上下文: 客户借据、事件类型或逾期风险信号");
+        }
+    }
+
+    private Object firstPresent(Map<String, Object> snapshot, List<String> keys) {
+        for (String key : keys) {
+            Object value = snapshot.get(key);
+            if (value != null && StringUtils.isNotBlank(value.toString())) {
+                return value;
+            }
+        }
+        return null;
     }
 
     /**

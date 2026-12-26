@@ -1,7 +1,9 @@
 package com.folypay.risk.liteflow.decision;
 
 import com.folypay.risk.core.decision.DecisionContext;
+import com.folypay.risk.core.decision.DecisionOutcome;
 import com.folypay.risk.core.decision.DecisionStrategyExecutor;
+import com.folypay.risk.core.decision.RiskAssessment;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +24,13 @@ public class StrategyExecuteComponent extends NodeComponent {
 
     /** 执行策略计算节点。 */
     public void execute(DecisionContext context) {
-        strategyExecutor.execute(context);
+        context.beginStage("strategyExecute");
+        if (context.budgetExceeded()) {
+            context.setAssessment(new RiskAssessment(DecisionOutcome.WAITING_DATA, null, null, null, null, null,
+                java.util.List.of("LATENCY_BUDGET_EXCEEDED")));
+        } else {
+            strategyExecutor.execute(context);
+        }
         context.recordStep("strategyExecute");
     }
 }

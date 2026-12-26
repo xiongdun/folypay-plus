@@ -3,6 +3,7 @@ package com.folypay.risk.service.impl;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.decision.DecisionLineageResolver;
 import com.folypay.risk.core.decision.RiskDecisionOutboxFactory;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskOutboxEvent;
@@ -19,6 +20,7 @@ import com.folypay.risk.mapper.RiskReviewTaskMapper;
 import com.folypay.risk.service.IRiskDecisionService;
 import com.folypay.risk.service.IRiskReviewTaskService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -45,6 +48,9 @@ public class RiskReviewTransactionService {
     private final RiskDecisionOutboxFactory outboxFactory;
     private final JsonMapper jsonMapper;
 
+    @Autowired(required = false)
+    private DecisionLineageResolver lineageResolver;
+
     /** 首次提交仅形成待复核意见，第二人复核后形成唯一最终结论。 */
     @Transactional(rollbackFor = Exception.class)
     public RiskDecision complete(Long decisionId, Long reviewTaskId, String finalResult,
@@ -56,6 +62,9 @@ public class RiskReviewTransactionService {
             throw new ServiceException("复审任务与决策关联不一致");
         }
         RiskDecision current = requiredDecision(decisionId);
+        if (isSuperseded(decisionId)) {
+            throw new ServiceException("原决策已被重评新决策替代，迟到结论仅保留审计，不覆盖当前有效版本: " + decisionId);
+        }
         if (FinalFlag.Y.getCode().equals(current.getFinalFlag())) {
             RiskDecision existing = existingFinalResult(current, finalResult);
             ensureFinalOutbox(existing);
@@ -121,6 +130,18 @@ public class RiskReviewTransactionService {
         action.setSupplementUri(StringUtils.blankToDefault(supplementUri, ""));
         action.setSupplementDeadline(deadline);
         insertAction(action);
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("instructionType", "SUPPLEMENT_REQUEST");
+        details.put("supplementItems", items);
+        details.put("supplementUri", StringUtils.blankToDefault(supplementUri, ""));
+        details.put("supplementDeadline", deadline);
+        details.put("opinion", StringUtils.blankToDefault(opinion, ""));
+        String instructionKey = com.folypay.common.encrypt.utils.EncryptUtils.encryptBySha256(
+            itemJson + "|" + deadline + "|" + StringUtils.blankToDefault(supplementUri, "")).substring(0, 16);
+        RiskOutboxEvent instruction = outboxFactory.create(decision, "SUPPLEMENT_REQUEST", details, instructionKey);
+        if (outboxEventMapper.insert(instruction) <= 0) {
+            throw new ServiceException("补件指令 Outbox 保存失败");
+        }
         return reviewTaskMapper.selectById(reviewTaskId);
     }
 
@@ -170,6 +191,9 @@ public class RiskReviewTransactionService {
     public boolean timeout(Long reviewTaskId, LocalDateTime now) {
         RiskReviewTask task = requiredTask(reviewTaskId);
         RiskDecision decision = requiredDecision(task.getDecisionId());
+        if (isSuperseded(decision.getDecisionId())) {
+            return false;
+        }
         if (ReviewStatus.TIMEOUT.getCode().equals(task.getTaskStatus())
             && FinalFlag.Y.getCode().equals(decision.getFinalFlag())) {
             ensureFinalOutbox(decision);
@@ -216,6 +240,9 @@ public class RiskReviewTransactionService {
     @Transactional(rollbackFor = Exception.class)
     public RiskDecision recoverFinalResult(Long reviewTaskId) {
         RiskReviewTask task = requiredTask(reviewTaskId);
+        if (isSuperseded(task.getDecisionId())) {
+            throw new ServiceException("原决策已被重评新决策替代，禁止恢复旧版本Outbox: " + task.getDecisionId());
+        }
         RiskDecision decision = requiredDecision(task.getDecisionId());
         if (!FinalFlag.Y.getCode().equals(decision.getFinalFlag())) {
             throw new ServiceException("复审尚未形成最终结果");
@@ -350,6 +377,10 @@ public class RiskReviewTransactionService {
         }
         ensureFinalOutbox(current);
         return decisionService.queryEntityById(current.getDecisionId());
+    }
+
+    private boolean isSuperseded(Long decisionId) {
+        return lineageResolver != null && lineageResolver.isSuperseded(decisionId);
     }
 
     private void ensureFinalOutbox(RiskDecision decision) {

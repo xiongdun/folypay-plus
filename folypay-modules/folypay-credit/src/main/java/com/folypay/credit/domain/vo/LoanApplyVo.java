@@ -111,6 +111,27 @@ public class LoanApplyVo implements Serializable {
     /** 必要风险原因摘要 */
     private String riskReasonSummary;
 
+    /** 风险决策开始时固定的用信快照(JSON) */
+    private String riskSnapshot;
+
+    /** 用信快照SHA-256 */
+    private String riskSnapshotHash;
+
+    /** 用信快照固定时间 */
+    private LocalDateTime riskSnapshotTime;
+
+    /** 风险决策有效期截止时间 */
+    private LocalDateTime riskDecisionExpireTime;
+
+    /** 风险最终批准金额 */
+    private BigDecimal approvedAmount;
+
+    /** 风险最终批准期限 */
+    private Integer approvedTerm;
+
+    /** 风险最终批准利率 */
+    private BigDecimal approvedRate;
+
     /**
      * 审批人
      */

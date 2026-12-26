@@ -40,4 +40,10 @@ public class RepayPlanResult {
      */
     private BigDecimal totalAmount;
 
+    /** 按实际还款计划折算的 CAT 总年化成本 */
+    private BigDecimal catRate;
+
+    /** 利息、税费与服务费合计成本 */
+    private BigDecimal totalCost;
+
 }

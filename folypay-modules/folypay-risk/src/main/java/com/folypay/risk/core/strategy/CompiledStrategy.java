@@ -17,12 +17,14 @@ public final class CompiledStrategy {
     private final List<String> topologicalOrder;
     private final Map<String, StrategyNode> nodesById;
     private final Map<String, List<StrategyEdge>> outgoingEdges;
+    private final Map<String, CompiledStrategy> subStrategies;
     private final String normalizedContent;
     private final String artifactHash;
 
     CompiledStrategy(String strategyId, String version, String entryNodeId,
                      List<StrategyNode> nodes, List<StrategyEdge> edges, List<String> topologicalOrder,
                      Map<String, List<StrategyEdge>> outgoingEdges,
+                     Map<String, CompiledStrategy> subStrategies,
                      String normalizedContent, String artifactHash) {
         this.strategyId = strategyId;
         this.version = version;
@@ -31,6 +33,7 @@ public final class CompiledStrategy {
         this.edges = List.copyOf(edges);
         this.topologicalOrder = List.copyOf(topologicalOrder);
         this.outgoingEdges = outgoingEdges;
+        this.subStrategies = subStrategies == null ? Map.of() : Map.copyOf(subStrategies);
         this.normalizedContent = normalizedContent;
         this.artifactHash = artifactHash;
         Map<String, StrategyNode> nodeIndex = new TreeMap<>();
@@ -102,5 +105,15 @@ public final class CompiledStrategy {
 
     List<StrategyEdge> outgoingEdges(String nodeId) {
         return outgoingEdges.get(nodeId);
+    }
+
+    /** 读取编译期固定的子策略版本。 */
+    public CompiledStrategy subStrategy(String nodeId) {
+        return subStrategies.get(nodeId);
+    }
+
+    /** 返回按节点标识固定的子策略版本集合。 */
+    public Map<String, CompiledStrategy> subStrategies() {
+        return subStrategies;
     }
 }

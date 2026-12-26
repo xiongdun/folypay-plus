@@ -32,6 +32,7 @@ public class EvidencePersistComponent extends NodeComponent {
 
     /** 在同一本地事务中执行证据与结果保存节点。 */
     public void execute(DecisionContext context) {
+        context.beginStage("evidencePersist");
         context.recordStep("evidencePersist");
         RiskDecision decision = context.getDecision();
         decision.setEndTime(LocalDateTime.now());

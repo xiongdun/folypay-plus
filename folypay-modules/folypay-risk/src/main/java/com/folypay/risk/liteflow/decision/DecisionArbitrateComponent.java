@@ -22,6 +22,7 @@ public class DecisionArbitrateComponent extends NodeComponent {
 
     /** 执行裁决节点。 */
     public void execute(DecisionContext context) {
+        context.beginStage("decisionArbitrate");
         arbitrator.arbitrate(context);
         context.recordStep("decisionArbitrate");
     }

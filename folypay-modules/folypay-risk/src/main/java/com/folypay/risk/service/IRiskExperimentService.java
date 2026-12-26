@@ -50,4 +50,7 @@ public interface IRiskExperimentService {
 
     /** 按实验范围、时点和稳定哈希判断是否进入挑战者流量 */
     boolean isChallenger(Long experimentId, StrategyRouteContext context);
+
+    /** 终止实验，后续新请求全部回到冠军且保留历史记录 */
+    RiskExperimentVo terminate(Long experimentId, String operator, String reason);
 }

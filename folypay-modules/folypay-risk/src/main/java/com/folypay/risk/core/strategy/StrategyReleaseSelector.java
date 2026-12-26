@@ -49,7 +49,17 @@ public class StrategyReleaseSelector {
                 shadows.add(candidate);
             }
         }
-        return new StrategyExecutionSession(champion, primary, shadows);
+        return new StrategyExecutionSession(champion, primary, shadows, context, null, null);
+    }
+
+    /** 在固定会话上将挑战者版本设为本次主执行版本，并保留原冠军及影子集合。 */
+    public StrategyExecutionSession withChallenger(StrategyExecutionSession base, StrategyRuntimeRelease challenger,
+                                                   Long experimentId, String experimentGroup) {
+        if (base == null || challenger == null) {
+            throw new StrategyValidationException("实验路由缺少固定会话或挑战者版本");
+        }
+        return new StrategyExecutionSession(base.championRelease(), challenger, base.shadowReleases(),
+            base.routeContext(), experimentId, experimentGroup);
     }
 
     /**

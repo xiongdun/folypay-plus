@@ -3,6 +3,8 @@ package com.folypay.risk.service;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.encrypt.utils.EncryptUtils;
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
+import com.folypay.risk.api.domain.RemoteRiskSuggestion;
 import com.folypay.risk.core.decision.DecisionSnapshotCanonicalizer;
 import com.folypay.risk.core.decision.DecisionVersion;
 import com.folypay.risk.core.decision.RiskAssessment;
@@ -30,10 +32,12 @@ import com.folypay.risk.domain.vo.ModelReplayResultVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -81,25 +85,25 @@ public class DecisionReplayService {
                     + decision.getStrategyVersion() + "/" + decision.getRuleArtifactHash()
                     + ", actual=" + strategy.version() + "/" + strategy.artifactHash());
             }
-            List<String> replayedNodes = strategyExecutor.execute(strategy, snapshot);
             List<String> originalNodes = evidence.nodes().stream()
                 .filter(node -> Objects.equals(node.getAttemptNo(), decision.getAttemptNo()))
                 .filter(node -> !"TECHNICAL".equals(node.getNodeType()))
                 .map(node -> node.getNodeId()).toList();
             List<String> differences = new ArrayList<>();
-            if (!originalNodes.equals(replayedNodes)) {
-                differences.add("STRATEGY_NODES_DIFFERENT: original=" + originalNodes + ", replayed=" + replayedNodes);
-            }
             ReplayedModels replayedModels = replayModels(evidence, differences);
-            RiskAssessment replayed = replayAssessment(evidence, decision, strategy, snapshot, replayedNodes,
+            PreparedReplay replayed = replayAssessment(evidence, decision, strategy, snapshot, originalNodes,
                 replayedModels, differences);
             compareDecision(decision, originalMachineResult, replayed, differences);
             List<ModelReplayResultVo> models = replayedModels.reports();
             boolean consistent = differences.isEmpty();
+            OriginalDisposition originalDisposition = originalDisposition(decision);
             return new DecisionReplayReportVo(decisionId, consistent ? "CONSISTENT" : "DIFFERENT", consistent,
-                originalMachineResult, decision.getRiskResult(), replayed.outcome().name(), decision.getRiskScore(),
-                replayed.riskScore(), decision.getStrategyVersion(), decision.getRuleArtifactHash(), replayedNodes,
-                models, differences);
+                originalMachineResult, decision.getRiskResult(), replayed.assessment().outcome().name(),
+                decision.getRiskScore(), replayed.assessment().riskScore(), decision.getStrategyVersion(),
+                decision.getRuleArtifactHash(), replayed.replayedNodeIds(), models, differences,
+                originalDisposition.dispositions(), replayed.assessment().dispositions(),
+                originalDisposition.suggestion(), replayed.assessment().suggestion(),
+                replayed.originalDegradeCode(), replayed.replayedDegradeCode());
         } catch (RuntimeException exception) {
             return new DecisionReplayReportVo(decisionId, "REPLAY_FAILED", false, originalMachineResult,
                 decision.getRiskResult(), null, decision.getRiskScore(), null, decision.getStrategyVersion(),
@@ -143,40 +147,116 @@ public class DecisionReplayService {
         };
     }
 
-    private RiskAssessment replayAssessment(DecisionEvidence evidence, RiskDecision decision,
+    private PreparedReplay replayAssessment(DecisionEvidence evidence, RiskDecision decision,
                                             CompiledStrategy strategy, Map<String, Object> snapshot,
-                                            List<String> replayedNodes, ReplayedModels replayedModels,
+                                            List<String> originalNodes, ReplayedModels replayedModels,
                                             List<String> differences) {
         DecisionVersion version = new DecisionVersion(decision.getStrategyVersion(), decision.getReleaseId(),
             decision.getVariableSetVersion(), decision.getOfflineDataVersion(), decision.getEngineVersion(),
             decision.getRuleArtifactHash());
         StrategyAssessmentEvaluator.AssessmentBuilder assessment = assessmentEvaluator.builder();
-        int modelIndex = 0;
-        for (String nodeId : replayedNodes) {
+        String originalDegrade = originalDegradeCode(evidence, decision);
+        String[] replayedDegrade = {originalDegrade};
+        ModelCursor cursor = new ModelCursor(replayedModels.executions());
+        List<String> replayedNodes = new ArrayList<>();
+        replayNodes(evidence, decision, strategy, snapshot, version, assessment, replayedNodes, differences,
+            cursor, replayedDegrade, "", 0);
+        if (!originalNodes.equals(replayedNodes)) {
+            differences.add("STRATEGY_NODES_DIFFERENT: original=" + originalNodes + ", replayed=" + replayedNodes);
+        }
+        return new PreparedReplay(assessmentEvaluator.complete(assessment), List.copyOf(replayedNodes),
+            originalDegrade, replayedDegrade[0]);
+    }
+
+    private void replayNodes(DecisionEvidence evidence, RiskDecision decision, CompiledStrategy strategy,
+                             Map<String, Object> snapshot, DecisionVersion version,
+                             StrategyAssessmentEvaluator.AssessmentBuilder assessment, List<String> replayedNodes,
+                             List<String> differences, ModelCursor cursor, String[] replayedDegrade,
+                             String prefix, int depth) {
+        if (depth > 6) {
+            throw new ServiceException("回放子策略嵌套超过最大深度");
+        }
+        List<String> executed = strategyExecutor.execute(strategy, snapshot);
+        for (String nodeId : executed) {
             StrategyNode node = strategy.node(nodeId);
+            if (node == null) {
+                throw new ServiceException("回放执行结果引用了策略制品之外的节点: " + nodeId);
+            }
+            String evidenceNodeId = prefix + nodeId;
+            replayedNodes.add(evidenceNodeId);
             switch (node.nodeType()) {
-                case "RULE_SET", "DECISION_TABLE" -> assessmentEvaluator.evaluateRules(node, snapshot, version, assessment);
-                case "LIST" -> assessmentEvaluator.applyExistingHits(originalListHits(evidence, decision, nodeId), assessment);
+                case "RULE_SET", "DECISION_TABLE" ->
+                    assessmentEvaluator.evaluateRules(node, snapshot, version, assessment);
+                case "DECISION_TREE" ->
+                    assessmentEvaluator.evaluateDecisionTree(node, snapshot, version, assessment);
+                case "LIST" -> assessmentEvaluator.applyExistingHits(
+                    originalListHits(evidence, decision, evidenceNodeId), assessment);
                 case "MODEL", "SCORECARD" -> {
-                    ModelExecutionResult model = modelIndex < replayedModels.executions().size()
-                        ? replayedModels.executions().get(modelIndex) : null;
-                    modelIndex++;
+                    ModelExecutionResult model = cursor.next();
                     if (model != null) {
                         assessmentEvaluator.applyModel(node, model, assessment);
                     } else {
-                        String onFailure = Objects.toString(node.configuration().get("onFailure"), "FAIL");
+                        String onFailure = Objects.toString(node.configuration().get("onFailure"),
+                            Objects.toString(node.configuration().get("degradePath"), "FAIL"));
                         if ("MANUAL".equals(onFailure) || "WAITING_DATA".equals(onFailure)) {
                             assessmentEvaluator.degrade(assessment, onFailure, "MODEL_INVOCATION_FAILED");
+                            replayedDegrade[0] = "MODEL_INVOCATION_FAILED";
                         } else {
                             differences.add("MODEL_RESULT_UNAVAILABLE: node=" + nodeId);
                         }
                     }
                 }
                 case "LIMIT", "PRICING" -> assessmentEvaluator.applyAmountOrPricing(node, snapshot, assessment);
+                case "SUB_STRATEGY" -> {
+                    CompiledStrategy sub = strategy.subStrategy(nodeId);
+                    if (sub == null) {
+                        throw new ServiceException("回放缺少固定子策略版本: " + nodeId);
+                    }
+                    replayNodes(evidence, decision, sub, snapshot, version, assessment, replayedNodes, differences,
+                        cursor, replayedDegrade, prefix + nodeId + "/", depth + 1);
+                }
                 default -> throw new ServiceException("回放不支持的策略节点类型: " + node.nodeType());
             }
         }
-        return assessmentEvaluator.complete(assessment);
+    }
+
+    private String originalDegradeCode(DecisionEvidence evidence, RiskDecision decision) {
+        if (StringUtils.isNotBlank(decision.getDegradeCode())) {
+            return decision.getDegradeCode();
+        }
+        return evidence.nodes().stream()
+            .filter(node -> Objects.equals(node.getAttemptNo(), decision.getAttemptNo()))
+            .map(node -> node.getDegradeCode())
+            .filter(StringUtils::isNotBlank).findFirst().orElse(null);
+    }
+
+    private OriginalDisposition originalDisposition(RiskDecision decision) {
+        if (StringUtils.isNotBlank(decision.getDispositionJson())) {
+            try {
+                StoredDisposition stored = jsonMapper.readValue(decision.getDispositionJson(), StoredDisposition.class);
+                return new OriginalDisposition(stored.dispositions() == null ? List.of() : stored.dispositions(),
+                    stored.suggestion());
+            } catch (RuntimeException ignored) {
+                // 非结构化历史处置按空处置对比，避免回放中断
+            }
+        }
+        RemoteRiskSuggestion suggestion = null;
+        if (decision.getSuggestAmount() != null || decision.getSuggestInterestRate() != null
+            || decision.getSuggestTerm() != null || decision.getSuggestCatRate() != null
+            || decision.getSuggestDownPaymentRate() != null || decision.getSuggestDownPaymentAmount() != null
+            || decision.getEarliestDisburseTime() != null) {
+            suggestion = new RemoteRiskSuggestion();
+            suggestion.setAmount(decision.getSuggestAmount());
+            suggestion.setRate(decision.getSuggestInterestRate());
+            suggestion.setTerm(decision.getSuggestTerm());
+            suggestion.setCatRate(decision.getSuggestCatRate());
+            suggestion.setDownPaymentRate(decision.getSuggestDownPaymentRate());
+            suggestion.setDownPaymentAmount(decision.getSuggestDownPaymentAmount());
+            suggestion.setEarliestDisburseTime(decision.getEarliestDisburseTime());
+            suggestion.setRiskGrade(decision.getRiskLevel());
+            suggestion.setCurrency(decision.getCurrency());
+        }
+        return new OriginalDisposition(List.of(), suggestion);
     }
 
     private List<com.folypay.risk.domain.RiskDecisionRuleHit> originalListHits(DecisionEvidence evidence,
@@ -194,19 +274,97 @@ public class DecisionReplayService {
     }
 
     private void compareDecision(RiskDecision decision, String originalMachineResult,
-                                 RiskAssessment replayed, List<String> differences) {
-        if (!Objects.equals(originalMachineResult, replayed.outcome().name())) {
+                                 PreparedReplay replayed, List<String> differences) {
+        RiskAssessment assessment = replayed.assessment();
+        if (!Objects.equals(originalMachineResult, assessment.outcome().name())) {
             differences.add("DECISION_RESULT_DIFFERENT: original=" + originalMachineResult
-                + ", replayed=" + replayed.outcome().name());
+                + ", replayed=" + assessment.outcome().name());
         }
-        if (decimalDifferent(decision.getRiskScore(), replayed.riskScore())) {
+        if (decimalDifferent(decision.getRiskScore(), assessment.riskScore())) {
             differences.add("RISK_SCORE_DIFFERENT: original=" + decision.getRiskScore()
-                + ", replayed=" + replayed.riskScore());
+                + ", replayed=" + assessment.riskScore());
         }
-        if (!Objects.equals(decision.getRiskLevel(), replayed.riskGrade())) {
+        if (!Objects.equals(decision.getRiskLevel(), assessment.riskGrade())) {
             differences.add("RISK_LEVEL_DIFFERENT: original=" + decision.getRiskLevel()
-                + ", replayed=" + replayed.riskGrade());
+                + ", replayed=" + assessment.riskGrade());
         }
+        OriginalDisposition original = originalDisposition(decision);
+        if (!jsonMapper.writeValueAsString(original.dispositions())
+            .equals(jsonMapper.writeValueAsString(assessment.dispositions()))) {
+            differences.add("DISPOSITION_DIFFERENT: original=" + jsonMapper.writeValueAsString(original.dispositions())
+                + ", replayed=" + jsonMapper.writeValueAsString(assessment.dispositions()));
+        }
+        if (!suggestionEquals(original.suggestion(), assessment.suggestion())) {
+            differences.add("SUGGESTION_DIFFERENT: original=" + jsonMapper.writeValueAsString(original.suggestion())
+                + ", replayed=" + jsonMapper.writeValueAsString(assessment.suggestion()));
+        }
+        if (!Objects.equals(replayed.originalDegradeCode(), replayed.replayedDegradeCode())) {
+            differences.add("DEGRADE_DIFFERENT: original=" + replayed.originalDegradeCode()
+                + ", replayed=" + replayed.replayedDegradeCode());
+        }
+    }
+
+    private boolean suggestionEquals(RemoteRiskSuggestion original, RemoteRiskSuggestion replayed) {
+        RemoteRiskSuggestion left = original == null ? new RemoteRiskSuggestion() : original;
+        RemoteRiskSuggestion right = replayed == null ? new RemoteRiskSuggestion() : replayed;
+        return decimalEqual(left.getAmount(), right.getAmount())
+            && decimalEqual(left.getRate(), right.getRate())
+            && Objects.equals(left.getTerm(), right.getTerm())
+            && decimalEqual(left.getCatRate(), right.getCatRate())
+            && decimalEqual(left.getDownPaymentRate(), right.getDownPaymentRate())
+            && decimalEqual(left.getDownPaymentAmount(), right.getDownPaymentAmount())
+            && Objects.equals(left.getEarliestDisburseTime(), right.getEarliestDisburseTime());
+    }
+
+    private boolean decimalEqual(BigDecimal left, BigDecimal right) {
+        return left == null ? right == null : right != null && left.compareTo(right) == 0;
+    }
+
+    private Map<String, Object> parseModelInputs(String input) {
+        if (StringUtils.isBlank(input)) {
+            throw new ServiceException("模型输入快照为空，无法确定性回放");
+        }
+        try {
+            JsonNode root = jsonMapper.readTree(input);
+            if (root == null || !root.isObject()) {
+                throw new ServiceException("模型输入快照必须为JSON对象");
+            }
+            return jsonObject(root);
+        } catch (ServiceException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new ServiceException("模型输入快照JSON解析失败", exception);
+        }
+    }
+
+    private Map<String, Object> jsonObject(JsonNode node) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        node.properties().forEach(entry -> result.put(entry.getKey(), jsonValue(entry.getValue())));
+        return result;
+    }
+
+    private Object jsonValue(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        if (node.isNumber()) {
+            return node.decimalValue();
+        }
+        if (node.isBoolean()) {
+            return node.booleanValue();
+        }
+        if (node.isString()) {
+            return node.asString();
+        }
+        if (node.isArray()) {
+            List<Object> values = new ArrayList<>();
+            node.forEach(item -> values.add(jsonValue(item)));
+            return values;
+        }
+        if (node.isObject()) {
+            return jsonObject(node);
+        }
+        return node.asString();
     }
 
     private ReplayedModels replayModels(DecisionEvidence evidence, List<String> globalDifferences) {
@@ -217,6 +375,7 @@ public class DecisionReplayService {
             List<String> differences = new ArrayList<>();
             BigDecimal replayedScore = null;
             String replayedLevel = null;
+            String replayedContributionsJson = null;
             ModelExecutionResult execution = null;
             try {
                 HistoricalModelArtifact artifact = artifactStore.loadModel(original);
@@ -226,19 +385,25 @@ public class DecisionReplayService {
                 }
                 String input = payloadStorage.load(StringUtils.isBlank(original.getInputUri()) ? "DB" : "OSS",
                     original.getInputUri(), original.getInputSummary(), original.getInputHash());
-                Map<String, Object> inputs = jsonMapper.readValue(input, new TypeReference<>() {
-                });
+                Map<String, Object> inputs = parseModelInputs(input);
                 ModelMetadata metadata = new ModelMetadata(original.getModelCode(), artifact.modelType(),
                     original.getModelVersion(), artifact.variableSetCode(), artifact.variableSetVersion(),
-                    original.getArtifactHash(), artifact.approved());
+                    original.getArtifactHash(), artifact.approved(), artifact.engineVersion());
                 ModelExecutor executor = modelExecutors.stream()
-                    .filter(candidate -> candidate.supportedModelType().equalsIgnoreCase(artifact.modelType()))
+                    .filter(candidate -> candidate.supports(artifact.modelType()))
                     .findFirst().orElseThrow(() -> new ServiceException("历史模型类型无可用执行器: " + artifact.modelType()));
                 ModelExecutionResult replayed = executor.execute(new ModelExecutionRequest(metadata,
                     artifact.artifactContent(), inputs));
                 execution = replayed;
                 replayedScore = replayed.score();
                 replayedLevel = replayed.grade();
+                replayedContributionsJson = jsonMapper.writeValueAsString(replayed.contributions());
+                if (StringUtils.isNotBlank(original.getContributionJson())
+                    && !jsonMapper.readTree(original.getContributionJson()).equals(jsonMapper.readTree(
+                        replayedContributionsJson))) {
+                    differences.add("CONTRIBUTION_DIFFERENT: original=" + original.getContributionJson()
+                        + ", replayed=" + replayedContributionsJson);
+                }
                 if (decimalDifferent(original.getScore(), replayedScore)) {
                     differences.add("SCORE_DIFFERENT: original=" + original.getScore() + ", replayed=" + replayedScore);
                 }
@@ -255,12 +420,39 @@ public class DecisionReplayService {
             executions.add(execution);
             results.add(new ModelReplayResultVo(original.getModelCode(), original.getModelVersion(),
                 original.getArtifactHash(), original.getScore(), replayedScore, original.getRiskLevel(),
-                replayedLevel, differences.isEmpty(), differences));
+                replayedLevel, differences.isEmpty(), differences, original.getContributionJson(),
+                replayedContributionsJson));
         }
         return new ReplayedModels(List.copyOf(results), executions.stream().toList());
     }
 
     private record ReplayedModels(List<ModelReplayResultVo> reports, List<ModelExecutionResult> executions) {
+    }
+
+    private record PreparedReplay(RiskAssessment assessment, List<String> replayedNodeIds,
+                                   String originalDegradeCode, String replayedDegradeCode) {
+    }
+
+    private record OriginalDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
+    }
+
+    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
+    }
+
+    private static final class ModelCursor {
+        private final List<ModelExecutionResult> executions;
+        private int index;
+
+        private ModelCursor(List<ModelExecutionResult> executions) {
+            this.executions = executions;
+        }
+
+        private ModelExecutionResult next() {
+            if (index >= executions.size()) {
+                return null;
+            }
+            return executions.get(index++);
+        }
     }
 
     private String originalMachineResult(DecisionEvidence evidence) {

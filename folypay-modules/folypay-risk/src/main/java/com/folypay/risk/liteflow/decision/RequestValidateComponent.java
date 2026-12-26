@@ -22,6 +22,7 @@ public class RequestValidateComponent extends NodeComponent {
 
     /** 执行请求校验节点。 */
     public void execute(DecisionContext context) {
+        context.beginStage("requestValidate");
         validator.validate(context.getRequest());
         context.recordStep("requestValidate");
     }

@@ -47,7 +47,7 @@ public final class ModelVariableResolver implements VariableResolver {
         try {
             ModelVariableDefinition model = definition.model();
             ModelExecutor executor = executors.stream()
-                .filter(candidate -> candidate.supportedModelType().equalsIgnoreCase(model.metadata().modelType()))
+                .filter(candidate -> candidate.supports(model.metadata().modelType()))
                 .findFirst().orElseThrow(() -> new VariableResolutionException(
                     "没有匹配的模型执行器: " + model.metadata().modelType()));
             ModelExecutionResult result = executor.execute(new ModelExecutionRequest(model.metadata(),

@@ -15,7 +15,8 @@ public record VariableDefinition(
     String calculationVersion,
     List<String> dependencies,
     DerivedExpression expression,
-    ModelVariableDefinition model
+    ModelVariableDefinition model,
+    String sourceField
 ) {
     public VariableDefinition {
         if (variableCode == null || variableCode.isBlank() || dataType == null || dataType.isBlank()
@@ -30,6 +31,13 @@ public record VariableDefinition(
         if (source == VariableSource.MODEL && model == null) {
             throw new IllegalArgumentException("模型变量必须提供固定模型配置");
         }
+        sourceField = sourceField == null || sourceField.isBlank() ? null : sourceField.trim();
+    }
+
+    public VariableDefinition(String variableCode, String dataType, VariableSource source, String sourceCode,
+                              String calculationVersion, List<String> dependencies, DerivedExpression expression,
+                              ModelVariableDefinition model) {
+        this(variableCode, dataType, source, sourceCode, calculationVersion, dependencies, expression, model, null);
     }
 
     public static VariableDefinition basic(String code, String type, VariableSource source,

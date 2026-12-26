@@ -1,6 +1,7 @@
 package com.folypay.risk.mapper;
 
 import com.folypay.common.mybatis.core.mapper.BaseMapperPlus;
+import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.vo.RiskDashboardCountRow;
 import com.folypay.risk.domain.vo.RiskDashboardDailyRow;
@@ -32,4 +33,15 @@ public interface RiskDecisionMapper extends BaseMapperPlus<RiskDecision, RiskDec
         + "group by cast(create_time as date) order by stat_date")
     List<RiskDashboardDailyRow> selectDashboardDailyCounts(@Param("beginTime") LocalDateTime beginTime,
                                                            @Param("endTime") LocalDateTime endTime);
+
+    /** 按发布与决策时点查询决策记录，供护栏自动采集。 */
+    default List<RiskDecision> selectByReleaseAndTime(Long releaseId, LocalDateTime startTime,
+                                                      LocalDateTime endTime) {
+        return selectList(QueryBuilder.lambda(RiskDecision.class)
+            .eq(RiskDecision::getReleaseId, releaseId)
+            .ge(startTime != null, RiskDecision::getDecisionTime, startTime)
+            .le(endTime != null, RiskDecision::getDecisionTime, endTime)
+            .orderByAsc(RiskDecision::getDecisionId)
+            .build());
+    }
 }

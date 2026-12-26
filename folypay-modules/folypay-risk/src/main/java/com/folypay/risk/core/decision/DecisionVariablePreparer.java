@@ -6,6 +6,7 @@ import com.folypay.risk.core.model.ModelExecutor;
 import com.folypay.risk.core.model.OnlineModelArtifact;
 import com.folypay.risk.core.variable.ContextVariableResolver;
 import com.folypay.risk.core.variable.DerivedExpression;
+import com.folypay.risk.core.variable.DerivedExpressionParser;
 import com.folypay.risk.core.variable.DerivedVariableResolver;
 import com.folypay.risk.core.variable.ExternalVariableProvider;
 import com.folypay.risk.core.variable.ExternalVariableResolver;
@@ -25,6 +26,7 @@ import com.folypay.risk.domain.RiskVariableSet;
 import com.folypay.risk.domain.RiskVariableSetItem;
 import com.folypay.risk.domain.RiskVariableVersion;
 import com.folypay.risk.enums.MissingReason;
+import com.folypay.risk.config.properties.RiskLatencyProperties;
 import com.folypay.risk.enums.VariableSource;
 import com.folypay.risk.mapper.RiskVariableSetItemMapper;
 import com.folypay.risk.mapper.RiskVariableSetMapper;
@@ -32,6 +34,7 @@ import com.folypay.risk.mapper.RiskVariableVersionMapper;
 import com.folypay.risk.service.IRiskModelVersionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -63,6 +66,9 @@ public class DecisionVariablePreparer {
     private final ObjectProvider<OfflineVariableRepository> offlineVariableRepository;
     private volatile VariableResolutionEngine resolutionEngine;
 
+    @Autowired(required = false)
+    private RiskLatencyProperties latencyProperties;
+
     /**
      * 加载冻结变量定义并按依赖顺序执行上下文、派生、外部、Redis、离线和模型变量解析。
      *
@@ -84,7 +90,11 @@ public class DecisionVariablePreparer {
             throw new ServiceException("冻结变量集没有变量定义: " + variableSetId);
         }
         List<VariableDefinition> definitions = items.stream().map(item -> definition(item, context)).toList();
-        VariableResolutionResult result = engine().resolve(definitions, resolutionContext(context));
+        VariableResolutionEngine variableEngine = engine();
+        VariableResolutionContext resolutionContext = resolutionContext(context);
+        VariableResolutionResult result = latencyProperties != null && latencyProperties.isParallelDataSourcesEnabled()
+            ? variableEngine.resolveParallel(definitions, resolutionContext, latencyProperties.getParallelMaxThreads())
+            : variableEngine.resolve(definitions, resolutionContext);
         Map<String, Object> variables = new LinkedHashMap<>();
         Map<String, ResolvedVariable> resolvedVariables = new LinkedHashMap<>();
         Map<String, RiskVariableSetItem> itemsByCode = new LinkedHashMap<>();
@@ -110,11 +120,12 @@ public class DecisionVariablePreparer {
         List<String> dependencies = strings(logic.get("dependencies"));
         VariableSource source = VariableSource.valueOf(version.getSourceType());
         DerivedExpression expression = source == VariableSource.DERIVED
-            ? expression(logic.get("expression")) : null;
+            ? derivedExpression(logic) : null;
         ModelVariableDefinition model = source == VariableSource.MODEL
             ? model(logic, context) : null;
+        String sourceField = logic.get("sourceField") == null ? null : String.valueOf(logic.get("sourceField"));
         return new VariableDefinition(item.getVariableCode(), version.getDataType(), source, version.getSourceCode(),
-            version.getVersionNo(), dependencies, expression, model);
+            version.getVersionNo(), dependencies, expression, model, sourceField);
     }
 
     private boolean effectiveAt(RiskVariableVersion version, LocalDateTime decisionTime) {
@@ -183,23 +194,12 @@ public class DecisionVariablePreparer {
         }
     }
 
-    private DerivedExpression expression(Object value) {
-        if (!(value instanceof Map<?, ?> map)) {
-            throw new ServiceException("派生变量必须提供结构化expression");
+    private DerivedExpression derivedExpression(Map<String, Object> logic) {
+        try {
+            return DerivedExpressionParser.parseLogic(logic);
+        } catch (RuntimeException exception) {
+            throw new ServiceException("派生表达式非法: " + exception.getMessage(), exception);
         }
-        if (map.get("constant") != null) {
-            return new DerivedExpression.Constant(new BigDecimal(map.get("constant").toString()));
-        }
-        Object reference = map.get("reference") == null ? map.get("variableCode") : map.get("reference");
-        if (reference != null) {
-            return new DerivedExpression.Reference(reference.toString());
-        }
-        Object operator = map.get("operator");
-        if (operator != null) {
-            return new DerivedExpression.Binary(DerivedExpression.Operator.valueOf(operator.toString()),
-                expression(map.get("left")), expression(map.get("right")));
-        }
-        throw new ServiceException("派生表达式仅支持constant、reference和四则运算");
     }
 
     private List<String> strings(Object value) {

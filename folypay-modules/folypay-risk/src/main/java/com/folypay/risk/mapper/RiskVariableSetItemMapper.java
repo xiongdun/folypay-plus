@@ -12,6 +12,14 @@ import java.util.List;
  */
 public interface RiskVariableSetItemMapper extends BaseMapperPlus<RiskVariableSetItem, RiskVariableSetItemVo> {
 
+    /** 查询引用固定变量版本的变量集明细 */
+    default List<RiskVariableSetItem> selectByVariableVersionId(Long variableVersionId) {
+        return selectList(QueryBuilder.lambda(RiskVariableSetItem.class)
+            .eq(RiskVariableSetItem::getVariableVersionId, variableVersionId)
+            .orderByAsc(RiskVariableSetItem::getItemId)
+            .build());
+    }
+
     /** 查询变量集固定变量明细 */
     default List<RiskVariableSetItem> selectBySetId(Long variableSetId) {
         return selectList(QueryBuilder.lambda(RiskVariableSetItem.class)

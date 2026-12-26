@@ -3,6 +3,7 @@ package com.folypay.credit.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.folypay.common.core.exception.ServiceException;
+import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
@@ -54,6 +55,30 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     @Override
     public CreditOutboxEvent enqueueCreditDecision(CreditApply apply, RemoteApplyMessage message) {
         RemoteRiskDecisionBo request = requestFactory.creditSnapshot(apply, message);
+        return persistCreditDecisionRequest(request);
+    }
+
+    @Override
+    public CreditOutboxEvent enqueueCreditReevaluation(CreditApply apply, RemoteApplyMessage message, String requestId,
+                                                       Long originalDecisionId,
+                                                       java.util.Map<String, Object> verificationEvidence) {
+        if (StringUtils.isBlank(requestId) || originalDecisionId == null) {
+            throw new ServiceException("加验重评请求号或原决策ID不能为空");
+        }
+        RemoteRiskDecisionBo request = requestFactory.creditSnapshot(apply, message);
+        request.setRequestId(requestId);
+        request.setOriginalDecisionId(originalDecisionId);
+        request.setOccurredAt(LocalDateTime.now());
+        java.util.Map<String, Object> evidence = verificationEvidence == null
+            ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(verificationEvidence);
+        request.getExtensions().put("reassessmentTrigger", "STEP_UP");
+        request.getExtensions().put("originalDecisionId", originalDecisionId);
+        request.getExtensions().put("stepUpEvidence", evidence);
+        request.getContextSnapshot().put("stepUpEvidence", evidence);
+        return persistCreditDecisionRequest(request);
+    }
+
+    private CreditOutboxEvent persistCreditDecisionRequest(RemoteRiskDecisionBo request) {
         String payload = jsonMapper.writer()
             .with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
             .writeValueAsString(request);

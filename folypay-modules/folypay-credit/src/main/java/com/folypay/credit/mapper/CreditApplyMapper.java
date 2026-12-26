@@ -9,6 +9,7 @@ import com.folypay.common.mybatis.annotation.DataPermission;
 import com.folypay.common.mybatis.core.mapper.BaseMapperPlus;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.vo.CreditApplyVo;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
@@ -55,6 +56,27 @@ public interface CreditApplyMapper extends BaseMapperPlus<CreditApply, CreditApp
     default List<CreditApplyVo> selectAdminList(Wrapper<CreditApply> wrapper) {
         return this.selectVoList(wrapper);
     }
+
+    /**
+     * 按授信申请编号查询有效申请。
+     *
+     * @param applyNo 授信申请编号
+     * @return 授信申请
+     */
+    @Select("select * from credit_apply where del_flag = '0' and apply_no = #{applyNo}")
+    CreditApply selectByApplyNo(String applyNo);
+
+    /**
+     * 统计客户除当前申请外的历史授信申请数，用于判断是否新客。
+     *
+     * @param customerId 客户ID
+     * @param excludeApplyId 当前申请ID
+     * @return 历史申请数
+     */
+    @Select("select count(*) from credit_apply where del_flag = '0' and customer_id = #{customerId} "
+        + "and apply_id <> #{excludeApplyId}")
+    long countByCustomerExcludingApply(@Param("customerId") Long customerId,
+                                       @Param("excludeApplyId") Long excludeApplyId);
 
     @DataPermission({
         @DataColumn(key = "deptName", value = "create_dept"),

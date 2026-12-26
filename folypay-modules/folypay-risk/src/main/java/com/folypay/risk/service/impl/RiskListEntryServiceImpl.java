@@ -41,6 +41,8 @@ public class RiskListEntryServiceImpl extends ServiceImpl<RiskListEntryMapper, R
         "CUSTOMER", "DEVICE", "PHONE", "DOCUMENT", "IP", "BANK_ACCOUNT");
     private static final Set<String> SOURCE_TYPES = Set.of("MANUAL", "EXTERNAL", "STRATEGY", "REGULATORY");
     private static final Set<String> ACTIONS = Set.of("PASS", "REJECT", "MANUAL", "NONE");
+    private static final Set<String> CATEGORIES = Set.of("PERMANENT", "OBSERVATION", "CHALLENGE", "WHITELIST");
+    private static final Set<String> APPEAL_STATUSES = Set.of("NONE", "PENDING", "APPROVED", "REJECTED");
 
     private final RiskListEntryMapper listEntryMapper;
 
@@ -155,6 +157,24 @@ public class RiskListEntryServiceImpl extends ServiceImpl<RiskListEntryMapper, R
             RiskListEntryStatus.valueOf(entity.getEntryStatus());
         } catch (IllegalArgumentException exception) {
             throw new ServiceException("不支持的名单记录状态: " + entity.getEntryStatus());
+        }
+        if (StringUtils.isBlank(entity.getListCategory())) {
+            entity.setListCategory("PERMANENT");
+        }
+        if (!CATEGORIES.contains(entity.getListCategory())) {
+            throw new ServiceException("不支持的名单分级: " + entity.getListCategory());
+        }
+        if (StringUtils.isBlank(entity.getAppealStatus())) {
+            entity.setAppealStatus("NONE");
+        }
+        if (!APPEAL_STATUSES.contains(entity.getAppealStatus())) {
+            throw new ServiceException("不支持的申诉状态: " + entity.getAppealStatus());
+        }
+        if (StringUtils.isBlank(entity.getReviewRequiredFlag())) {
+            entity.setReviewRequiredFlag("N");
+        }
+        if (!"Y".equals(entity.getReviewRequiredFlag()) && !"N".equals(entity.getReviewRequiredFlag())) {
+            throw new ServiceException("审批标志只能为Y或N");
         }
     }
 

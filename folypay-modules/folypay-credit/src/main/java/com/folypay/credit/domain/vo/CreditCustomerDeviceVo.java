@@ -35,14 +35,17 @@ public class CreditCustomerDeviceVo implements Serializable {
     @Sensitive(strategy = SensitiveStrategy.CHINESE_NAME, perms = "credit:customer:sensitive")
     private String customerName;
 
+    @Sensitive(strategy = SensitiveStrategy.MASK_HIGH_SECURITY, perms = "credit:customer:sensitive")
     private String deviceId;
     private String brand;
     private String model;
     private String os;
     private String osVersion;
+    @Sensitive(strategy = SensitiveStrategy.MASK_HIGH_SECURITY, perms = "credit:customer:sensitive")
     private String imei;
     private String idfa;
     private String gaid;
+    @Sensitive(strategy = SensitiveStrategy.IPV4, perms = "credit:customer:sensitive")
     private String ip;
     private BigDecimal longitude;
     private BigDecimal latitude;
@@ -51,6 +54,12 @@ public class CreditCustomerDeviceVo implements Serializable {
     private String rooted;
     private String emulator;
     private String networkType;
+    private String deviceHash;
+    private String proxyFlag;
+    private String sensorConsistent;
+    private String captureVersion;
+    private String deviceRiskSummary;
+    private String missingReason;
     private LocalDateTime createTime;
 
 }

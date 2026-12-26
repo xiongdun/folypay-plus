@@ -6,6 +6,7 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.domain.RiskListEntry;
 import com.folypay.risk.domain.vo.RiskListEntryVo;
 import com.folypay.risk.enums.RiskListEntryStatus;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,4 +34,11 @@ public interface RiskListEntryMapper extends BaseMapperPlus<RiskListEntry, RiskL
             .or().gt(RiskListEntry::getExpireTime, decisionTime));
         return selectVoList(query);
     }
+
+    /**
+     * 查询已到失效时间的有效名单记录，用于自动过期任务。
+     */
+    @Select("select * from risk_list_entry where del_flag = '0' and entry_status = 'ACTIVE' "
+        + "and expire_time is not null and expire_time <= #{now} order by entry_id")
+    List<RiskListEntry> selectExpired(LocalDateTime now);
 }

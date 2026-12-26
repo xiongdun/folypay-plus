@@ -13,6 +13,16 @@ public interface ModelExecutor {
     String supportedModelType();
 
     /**
+     * 判断执行器是否支持指定模型类型。
+     *
+     * @param modelType 模型类型编码
+     * @return 是否支持
+     */
+    default boolean supports(String modelType) {
+        return supportedModelType() != null && supportedModelType().equalsIgnoreCase(modelType);
+    }
+
+    /**
      * 校验模型版本和制品后执行推理。
      *
      * @param request 模型执行请求

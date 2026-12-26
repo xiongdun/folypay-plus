@@ -3,7 +3,9 @@ package com.folypay.risk.service;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
+import com.folypay.risk.config.properties.RiskLatencyProperties;
 import com.folypay.risk.core.decision.DecisionChainExecutor;
+import com.folypay.risk.core.decision.DecisionLineageResolver;
 import com.folypay.risk.core.decision.DecisionContext;
 import com.folypay.risk.core.decision.DecisionRequestFingerprint;
 import com.folypay.risk.core.decision.DecisionRequestValidator;
@@ -39,6 +41,12 @@ public class DecisionApplicationService {
     @Autowired(required = false)
     private RiskOperationalMetrics operationalMetrics;
 
+    @Autowired(required = false)
+    private RiskLatencyProperties latencyProperties;
+
+    @Autowired(required = false)
+    private DecisionLineageResolver lineageResolver;
+
     /** 离线测试未配置复审持久化时保持原决策摘要;生产容器必须提供补件只读投影。 */
     @Autowired(required = false)
     private RiskSupplementProjectionService supplementProjectionService;
@@ -50,7 +58,7 @@ public class DecisionApplicationService {
      * @return 已有状态、最终结果或本次可重试技术失败
      */
     public RemoteRiskDecisionVo evaluate(RemoteRiskDecisionBo request) {
-        return evaluate(request, null);
+        return evaluate(request, request == null ? null : request.getOriginalDecisionId());
     }
 
     /**
@@ -102,7 +110,10 @@ public class DecisionApplicationService {
             return responseMapper.toRemote(decisionService.queryEntityById(decision.getDecisionId()));
         }
         decision = decisionService.queryEntityById(decision.getDecisionId());
+        long latencyBudgetMs = latencyProperties == null ? 0L : latencyProperties.budgetFor(request.getSceneCode());
+        decision.setLatencyBudgetMs(latencyBudgetMs);
         DecisionContext context = new DecisionContext(request, decision);
+        context.setLatencyBudgetMs(latencyBudgetMs);
         try {
             chainExecutor.execute(context);
             if (!context.isEvidencePersisted()) {
@@ -142,7 +153,17 @@ public class DecisionApplicationService {
      */
     public RemoteRiskDecisionVo getDecision(String sceneCode, String requestId) {
         requestValidator.validateBusinessKey(sceneCode, requestId);
-        RemoteRiskDecisionVo response = responseMapper.toRemote(decisionService.queryByRequest(sceneCode, requestId));
+        RiskDecision decision = decisionService.queryByRequest(sceneCode, requestId);
+        RemoteRiskDecisionVo response = responseMapper.toRemote(decision);
+        if (response != null && decision != null && lineageResolver != null) {
+            RiskDecision effective = lineageResolver.currentEffective(decision.getDecisionId());
+            if (effective != null && !effective.getDecisionId().equals(decision.getDecisionId())) {
+                response.getExtensions().put("superseded", true);
+                response.getExtensions().put("currentEffectiveDecisionId", effective.getDecisionId());
+            } else {
+                response.getExtensions().put("superseded", false);
+            }
+        }
         if (supplementProjectionService != null) {
             supplementProjectionService.fill(response);
         }
@@ -192,8 +213,7 @@ public class DecisionApplicationService {
 
     private boolean isCompleted(RiskDecision decision) {
         return FinalFlag.Y.getCode().equals(decision.getFinalFlag())
-            || ProcessStatus.SUCCESS.getCode().equals(decision.getProcessStatus())
-            || ProcessStatus.WAITING_DATA.getCode().equals(decision.getProcessStatus());
+            || ProcessStatus.SUCCESS.getCode().equals(decision.getProcessStatus());
     }
 
     private boolean isTimeout(RuntimeException exception) {

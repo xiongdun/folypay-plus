@@ -2,6 +2,8 @@ package com.folypay.risk.core.evidence;
 
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
+import com.folypay.risk.api.domain.RemoteRiskSuggestion;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskDecisionModel;
 import com.folypay.risk.domain.vo.DecisionDegradeVo;
@@ -17,6 +19,7 @@ import com.folypay.risk.domain.vo.RiskDecisionRuleHitVo;
 import com.folypay.risk.domain.vo.RiskDecisionVo;
 import com.folypay.risk.domain.vo.RiskReviewActionVo;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,6 +31,8 @@ import java.util.List;
  */
 @Component
 public class DecisionEvidenceAssembler {
+
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     /** 组装在线或归档详情，不改变任何证据时间。 */
     public RiskDecisionDetailVo toDetail(DecisionEvidence evidence) {
@@ -41,10 +46,25 @@ public class DecisionEvidenceAssembler {
         detail.setModels(MapstructUtils.convert(evidence.models(), RiskDecisionModelVo.class));
         detail.setReviewActions(MapstructUtils.convert(evidence.reviewActions(), RiskReviewActionVo.class));
         detail.setDegrades(degrades(evidence));
+        applyDisposition(detail, decision);
         detail.setVersions(versions(evidence));
         detail.setTimeline(timeline(evidence));
         detail.setArchived("ARCHIVED".equals(decision.getArchiveStatus()));
         return detail;
+    }
+
+    private void applyDisposition(RiskDecisionDetailVo detail, RiskDecision decision) {
+        if (StringUtils.isBlank(decision.getDispositionJson())) {
+            return;
+        }
+        StoredDisposition stored = jsonMapper.readValue(decision.getDispositionJson(), StoredDisposition.class);
+        if (stored.dispositions() != null) {
+            detail.setDispositions(stored.dispositions());
+        }
+        detail.setSuggestion(stored.suggestion());
+    }
+
+    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
     }
 
     private DecisionVersionEvidenceVo versions(DecisionEvidence evidence) {

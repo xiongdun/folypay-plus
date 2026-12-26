@@ -31,6 +31,13 @@ import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditInstallmentCommand;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
+import com.folypay.credit.domain.CreditProductRiskConfig;
+import com.folypay.credit.mapper.CreditCustomerFinanceMapper;
+import com.folypay.credit.service.CreditProductRiskConfigService;
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
+import com.folypay.risk.api.domain.RemoteRiskSuggestion;
+import org.springframework.test.util.ReflectionTestUtils;
+import java.util.Map;
 import com.folypay.credit.domain.CustomerInfo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
 import com.folypay.credit.domain.vo.CreditContractVo;
@@ -65,15 +72,18 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -543,6 +553,118 @@ class VersionedCreditGrantServiceImplDraftTest {
         when(offerWrapper.last(anyString())).thenReturn(offerWrapper);
         when(offerWrapper.one()).thenReturn(offer);
         when(identityService.currentKycStatus(900L)).thenReturn("PASS");
+    }
+
+    @Test
+    void riskOfferPersistsRiskSnapshotAndRecalculatedCat() {
+        CreditApply apply = ownedApply();
+        when(applyMapper.selectById(900L)).thenReturn(apply);
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(71L);
+        version.setVersionNo(2);
+        version.setStatus("FROZEN");
+        version.setRiskRequestId("CA900-V2");
+        when(versionWrapper.one()).thenReturn(version);
+        CreditProduct product = new CreditProduct();
+        product.setProductId(500L);
+        product.setProductType("INSTALLMENT");
+        product.setBizStatus("ON_SHELF");
+        product.setCurrency("MXN");
+        product.setMinAmount(new BigDecimal("500"));
+        product.setMaxAmount(new BigDecimal("50000"));
+        product.setMinTerm(3);
+        product.setMaxTerm(24);
+        product.setInterestRate(new BigDecimal("0.32"));
+        product.setCatRate(new BigDecimal("0.35"));
+        product.setTaxRate(new BigDecimal("0.16"));
+        product.setFeeRate(new BigDecimal("0.02"));
+        product.setRepayMethod("EQUAL_INSTALLMENT");
+        product.setRiskAutoGrant("Y");
+        when(productMapper.selectById(500L)).thenReturn(product);
+        CreditProductRiskConfig config = new CreditProductRiskConfig();
+        config.setRiskConfigId(88L);
+        config.setProductId(500L);
+        config.setVersionNo(2);
+        config.setBaseRate(new BigDecimal("0.32"));
+        config.setMinInterestRate(new BigDecimal("0.20"));
+        config.setMaxInterestRate(new BigDecimal("0.45"));
+        config.setRiskPremiumCap(new BigDecimal("0.15"));
+        config.setRiskGradeRatesJson("{\"A\":0.30}");
+        config.setCatCalcVersion("CAT_V2");
+        config.setMinAmount(new BigDecimal("500"));
+        config.setMaxAmount(new BigDecimal("20000"));
+        config.setTermOptionsJson("[12]");
+        config.setMinDownPaymentRate(new BigDecimal("0.10"));
+        config.setMaxDtiRate(new BigDecimal("0.40"));
+        config.setAutoEffectiveFlag("Y");
+        CreditProductRiskConfigService configService = mock(CreditProductRiskConfigService.class);
+        when(configService.resolveActive(eq(500L), any())).thenReturn(config);
+        CreditCustomerFinanceMapper financeMapper = mock(CreditCustomerFinanceMapper.class);
+        when(financeMapper.sumMonthlyIncome(900L)).thenReturn(new BigDecimal("10000"));
+        when(contractMapper.lambda()).thenReturn(contractWrapper);
+        when(contractWrapper.eq(any(), any())).thenReturn(contractWrapper);
+        when(contractWrapper.one()).thenReturn(null);
+        when(contractMapper.insert(any(CreditContract.class))).thenReturn(1);
+        when(offerMapper.insert(any(CreditApprovedOffer.class))).thenReturn(1);
+        when(versionMapper.updateById(any(CreditApplyVersion.class))).thenReturn(1);
+        when(applyMapper.updateById(any(CreditApply.class))).thenReturn(1);
+        VersionedCreditGrantServiceImpl configured = new VersionedCreditGrantServiceImpl(applyMapper, versionMapper,
+            offerMapper, contractMapper, lineMapper, productMapper, installmentProductResolver, commandMapper,
+            consentMapper, consentService, outboxMapper, paymentOrderMapper, customerInfoService, intakeService,
+            identityService, new CreditIdentityProperties(), new RiskSuggestionValidator(new RepayPlanEngine()),
+            new RepayPlanEngine(), requestFactory, riskService, riskDecisionProvider, bizStatusLogService,
+            new JsonMapper());
+        ReflectionTestUtils.setField(configured, "productRiskConfigService", configService);
+        ReflectionTestUtils.setField(configured, "financeMapper", financeMapper);
+        RiskResult risk = new RiskResult();
+        risk.setDecisionId(88L);
+        risk.setRequestId("CA900-V2");
+        risk.setProcessStatus("SUCCESS");
+        risk.setRiskResult("PASS");
+        risk.setFinalFlag(true);
+        risk.setGrade("A");
+        RemoteRiskSuggestion suggestion = new RemoteRiskSuggestion();
+        suggestion.setAmount(new BigDecimal("4000"));
+        suggestion.setTerm(12);
+        suggestion.setRate(new BigDecimal("0.42"));
+        suggestion.setRiskGrade("A");
+        risk.setSuggestion(suggestion);
+        RemoteRiskDisposition disposition = new RemoteRiskDisposition();
+        disposition.setCode("APPROVE_LOW_AMOUNT");
+        disposition.setPriority(1);
+        disposition.setParameters(Map.of("earliestDisburseTime", "2026-12-30T10:00:00"));
+        risk.setDispositions(List.of(disposition));
+        risk.setExtensions(Map.of("customerMessageKey", "MSG_LOW_AMOUNT"));
+
+        configured.applyRiskResult(900L, risk);
+
+        ArgumentCaptor<CreditApprovedOffer> offerCaptor = ArgumentCaptor.forClass(CreditApprovedOffer.class);
+        verify(offerMapper).insert(offerCaptor.capture());
+        CreditApprovedOffer offer = offerCaptor.getValue();
+        ArgumentCaptor<CreditContract> contractCaptor = ArgumentCaptor.forClass(CreditContract.class);
+        verify(contractMapper).insert(contractCaptor.capture());
+        assertAll(
+            () -> assertEquals("A", offer.getRiskGrade()),
+            () -> assertEquals(2, offer.getOfferVersion()),
+            () -> assertEquals("APPROVE_LOW_AMOUNT", offer.getDispositionCode()),
+            () -> assertEquals("MSG_LOW_AMOUNT", offer.getCustomerMessageKey()),
+            () -> assertEquals(88L, offer.getRiskDecisionId()),
+            () -> assertEquals(88L, offer.getRiskConfigId()),
+            () -> assertEquals(2, offer.getRiskConfigVersion()),
+            () -> assertEquals(0, new BigDecimal("4000").compareTo(offer.getApprovedAmount())),
+            () -> assertEquals(0, new BigDecimal("4000").compareTo(offer.getRiskSuggestAmount())),
+            () -> assertEquals(0, new BigDecimal("0.30").compareTo(offer.getInterestRate())),
+            () -> assertEquals(0, new BigDecimal("0.42").compareTo(offer.getRiskSuggestRate())),
+            () -> assertEquals("Y", offer.getTrialFlag()),
+            () -> assertEquals("CAT_V2", offer.getCatCalcVersion()),
+            () -> assertNotNull(offer.getCatRate()),
+            () -> assertTrue(offer.getCatRate().compareTo(BigDecimal.ZERO) > 0),
+            () -> assertNotNull(offer.getEarliestDisburseTime()),
+            () -> assertEquals(offer.getCatRate(), contractCaptor.getValue().getCatRate()),
+            () -> assertEquals("TRIAL_OFFERED", version.getStatus()),
+            () -> assertEquals(0, new BigDecimal("0.30").compareTo(apply.getApproveRate())),
+            () -> assertEquals(0, new BigDecimal("4000").compareTo(apply.getApproveAmount()))
+        );
     }
 
     private CreditApply ownedApply() {

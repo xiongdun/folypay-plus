@@ -51,6 +51,18 @@ public class RiskStrategyRelease extends BaseEntity {
     private String guardrailJson;
     /** 审批状态 */
     private String approvalStatus;
+    /** 提交人 */
+    private String submitter;
+    /** 所需审批人数(1单审 2双人复核) */
+    private Integer requiredApprovals;
+    /** 第二审批人 */
+    private String secondApprover;
+    /** 第二审批时间 */
+    private LocalDateTime secondApprovalTime;
+    /** 第二审批意见 */
+    private String secondApprovalOpinion;
+    /** 审批历史与违规尝试记录(JSON) */
+    private String approvalHistoryJson;
     /** 审批人 */
     private String approver;
     /** 审批时间 */

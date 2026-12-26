@@ -6,6 +6,7 @@ import com.folypay.risk.core.evidence.StoredEvidencePayload;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskDecisionNode;
 import com.folypay.risk.domain.RiskOutboxEvent;
+import org.mockito.ArgumentCaptor;
 import com.folypay.risk.domain.RiskDecisionPayload;
 import com.folypay.risk.mapper.RiskDecisionFeatureMapper;
 import com.folypay.risk.mapper.RiskDecisionModelMapper;
@@ -24,10 +25,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -70,6 +74,50 @@ class RiskDecisionEvidencePersistenceTest {
         assertTrue(context.isEvidencePersisted());
         verifyNoInteractions(ruleHitMapper);
         verifyNoInteractions(modelMapper);
+    }
+
+    @Test
+    @DisplayName("分层处置包含加验时同一事务保存最终结论与STEP_UP_REQUEST指令Outbox")
+    void shouldPersistStepUpInstructionOutboxWithFinalDecision() {
+        AtomicLong nodeIds = new AtomicLong(2000);
+        when(nodeMapper.insertBatch(anyList())).thenAnswer(invocation -> {
+            List<RiskDecisionNode> nodes = invocation.getArgument(0);
+            nodes.forEach(node -> node.setNodeRecordId(nodeIds.incrementAndGet()));
+            return true;
+        });
+        when(featureMapper.insertBatch(anyList())).thenReturn(true);
+        when(payloadMapper.insert(any(RiskDecisionPayload.class))).thenReturn(1);
+        when(outboxMapper.insert(any(RiskOutboxEvent.class))).thenReturn(1);
+        when(payloadStorage.store(any(), any(), any(), any())).thenAnswer(invocation -> {
+            String content = invocation.getArgument(3);
+            return new StoredEvidencePayload("DB", "", EncryptUtils.encryptBySha256(content), "N", content);
+        });
+        JsonMapper jsonMapper = JsonMapper.builder().build();
+        RiskDecisionOutboxFactory factory = new RiskDecisionOutboxFactory(jsonMapper,
+            new DecisionResponseMapper(jsonMapper));
+        RiskDecisionEvidencePersistence persistence = new RiskDecisionEvidencePersistence(nodeMapper, payloadMapper,
+            featureMapper, ruleHitMapper, modelMapper, outboxMapper, factory,
+            mock(IRiskReviewTaskService.class), jsonMapper, payloadStorage);
+        DecisionContext context = context();
+        context.getDecision().setRiskResult("PASS");
+        context.getDecision().setFinalFlag("Y");
+        context.setAssessment(new RiskAssessment(DecisionOutcome.PASS, null, null, "LOW", null, null,
+            List.of("PASS_STEP_UP")));
+        context.getDecision().setDispositionJson("{\"dispositions\":[{\"code\":\"STEP_UP\","
+            + "\"target\":\"CUSTOMER\",\"requiredVerifications\":[\"IDENTITY\",\"FACE\"]}],"
+            + "\"suggestion\":null}");
+
+        persistence.persist(context);
+
+        ArgumentCaptor<RiskOutboxEvent> captor = ArgumentCaptor.forClass(RiskOutboxEvent.class);
+        verify(outboxMapper, times(2)).insert(captor.capture());
+        List<RiskOutboxEvent> events = captor.getAllValues();
+        assertTrue(events.stream().anyMatch(event -> "DECISION_FINAL".equals(event.getEventType())));
+        RiskOutboxEvent stepUp = events.stream()
+            .filter(event -> "STEP_UP_REQUEST".equals(event.getEventType())).findFirst().orElseThrow();
+        assertTrue(stepUp.getEventId().startsWith("STEP_UP_REQUEST-900-1"));
+        assertTrue(stepUp.getPayloadData().contains("FACE"));
+        assertTrue(stepUp.getPayloadData().contains("STEP_UP_REQUEST"));
     }
 
     private DecisionContext context() {

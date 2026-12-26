@@ -71,6 +71,16 @@ public class RemoteRiskDecisionBo implements Serializable {
     private LocalDateTime occurredAt;
 
     /**
+     * 重新评估时关联的原决策ID（可选）
+     */
+    private Long originalDecisionId;
+
+    /**
+     * 决策域（可选，CREDIT 信用风险 FRAUD 反欺诈），缺省按场景默认域执行
+     */
+    private String decisionDomain;
+
+    /**
      * 决策时点上下文快照
      */
     private Map<String, Object> contextSnapshot = new LinkedHashMap<>();

@@ -11,19 +11,25 @@ import com.folypay.common.log.enums.BusinessType;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.redis.annotation.RepeatSubmit;
 import com.folypay.common.web.core.BaseController;
+import com.folypay.risk.core.model.ModelMonitoringAutoWindow;
+import com.folypay.risk.core.model.ModelMonitoringExecution;
 import com.folypay.risk.core.model.ModelMonitoringReport;
 import com.folypay.risk.core.model.ModelMonitoringWindow;
 import com.folypay.risk.domain.bo.RiskModelApprovalBo;
+import com.folypay.risk.domain.bo.RiskModelRejectBo;
 import com.folypay.risk.domain.bo.RiskModelRetireBo;
 import com.folypay.risk.domain.bo.RiskModelVersionBo;
+import com.folypay.risk.domain.vo.RiskModelMonitorSnapshotVo;
 import com.folypay.risk.domain.vo.RiskModelVersionVo;
 import com.folypay.risk.service.IRiskModelVersionService;
 import com.folypay.risk.service.ModelMonitoringService;
+import com.folypay.risk.service.RiskModelMonitoringAutoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,8 +38,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -46,6 +54,7 @@ import java.util.Objects;
 public class RiskModelVersionController extends BaseController {
     private final IRiskModelVersionService modelVersionService;
     private final ModelMonitoringService monitoringService;
+    private final RiskModelMonitoringAutoService autoMonitoringService;
 
     /** 分页查询模型版本。 */
     @Operation(summary = "分页查询模型版本")
@@ -112,6 +121,28 @@ public class RiskModelVersionController extends BaseController {
         return R.ok(modelVersionService.deploy(modelVersionId));
     }
 
+    /** 驳回待审批模型版本并保留驳回人与原因。 */
+    @Operation(summary = "驳回模型版本")
+    @SaCheckPermission("risk:model:deploy")
+    @Log(title = "风险模型版本驳回", businessType = BusinessType.GRANT)
+    @RepeatSubmit
+    @PutMapping("/{modelVersionId}/reject")
+    public R<RiskModelVersionVo> reject(@NotNull @PathVariable Long modelVersionId,
+                                        @Validated @RequestBody RiskModelRejectBo bo) {
+        return R.ok(modelVersionService.reject(modelVersionId, bo.getApproverId(), bo.getOpinion()));
+    }
+
+    /** 将已批准但未部署的版本标记为备用版本。 */
+    @Operation(summary = "标记模型备用版本")
+    @SaCheckPermission("risk:model:deploy")
+    @Log(title = "风险模型备用版本", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PutMapping("/{modelVersionId}/standby")
+    public R<RiskModelVersionVo> standby(@NotNull @PathVariable Long modelVersionId,
+                                         @Validated @RequestBody RiskModelRetireBo bo) {
+        return R.ok(modelVersionService.standby(modelVersionId, bo.getOperatorId(), bo.getReason()));
+    }
+
     /** 对固定窗口执行模型监控并输出告警及评估任务标记。 */
     @Operation(summary = "执行模型分布、质量和成熟效果监控")
     @SaCheckPermission("risk:model:query")
@@ -123,6 +154,31 @@ public class RiskModelVersionController extends BaseController {
             throw new ServiceException("监控窗口与路径中的模型版本不一致");
         }
         return R.ok(monitoringService.monitor(window));
+    }
+
+    /** 自动从决策证据和成熟标签取值并保存监控窗口快照。 */
+    @Operation(summary = "自动触发模型监控取值与评估任务")
+    @SaCheckPermission("risk:model:query")
+    @Log(title = "风险模型自动监控", businessType = BusinessType.OTHER)
+    @PostMapping("/{modelVersionId}/monitor/auto")
+    public R<ModelMonitoringExecution> autoMonitor(@NotNull @PathVariable Long modelVersionId,
+                                                   @Validated @RequestBody ModelMonitoringAutoWindow window) {
+        if (window == null || !Objects.equals(modelVersionId, window.modelVersionId())) {
+            throw new ServiceException("自动监控窗口与路径中的模型版本不一致");
+        }
+        return R.ok(autoMonitoringService.monitor(window));
+    }
+
+    /** 查询指定模型版本的监控快照历史与告警记录。 */
+    @Operation(summary = "查询模型监控报告与告警历史")
+    @SaCheckPermission("risk:model:query")
+    @GetMapping("/{modelVersionId}/monitor/reports")
+    public R<List<RiskModelMonitorSnapshotVo>> monitorReports(
+        @NotNull @PathVariable Long modelVersionId,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+        @RequestParam(required = false) String windowType) {
+        return R.ok(autoMonitoringService.reports(modelVersionId, from, to, windowType));
     }
 
     /** 授权退役并保留历史制品与调用证据。 */

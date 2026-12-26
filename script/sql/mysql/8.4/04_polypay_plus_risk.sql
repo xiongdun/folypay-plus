@@ -44,6 +44,22 @@ DROP TABLE IF EXISTS `risk_behavior_view`;
 DROP TABLE IF EXISTS `risk_alert`;
 DROP TABLE IF EXISTS `risk_action`;
 
+--
+-- risk control enhancement new tables
+DROP TABLE IF EXISTS `risk_feature_fact`;
+DROP TABLE IF EXISTS `risk_feature_value`;
+DROP TABLE IF EXISTS `risk_relation_node`;
+DROP TABLE IF EXISTS `risk_relation_edge`;
+DROP TABLE IF EXISTS `risk_list_hit_fact`;
+DROP TABLE IF EXISTS `risk_list_label_sample`;
+DROP TABLE IF EXISTS `risk_list_feature_wide`;
+DROP TABLE IF EXISTS `risk_list_institution_dim`;
+DROP TABLE IF EXISTS `risk_list_product_dim`;
+DROP TABLE IF EXISTS `risk_external_budget`;
+DROP TABLE IF EXISTS `risk_external_cache`;
+DROP TABLE IF EXISTS `risk_strategy_shadow_diff`;
+DROP TABLE IF EXISTS `risk_model_monitor_snapshot`;
+
 -- 2. Final tables and indexes
 CREATE TABLE `risk_action` (
   `action_id` BIGINT NOT NULL COMMENT '风险处置ID',
@@ -1229,6 +1245,428 @@ CREATE TABLE `risk_y_def` (
   KEY `idx_risk_y_def_status` (`y_status`),
   UNIQUE KEY `uk_risk_y_def_version` (`y_code`, `version_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='风险Y定义表';
+-- ----------------------------
+-- Risk control enhancement schema (incremental merged)
+-- ----------------------------
+alter table risk_decision add column decision_domain varchar(32) default '' comment '决策域(CREDIT LOAN LIMIT_ADJUST POSTLOAN FRAUD)';
+alter table risk_decision add column disposition_json text default null comment '分层处置及建议值(JSON)';
+alter table risk_decision add column suggest_down_payment_rate decimal(10,6) default null comment '建议首付比例';
+alter table risk_decision add column suggest_down_payment_amount decimal(18,2) default null comment '建议首付金额';
+alter table risk_decision add column earliest_disburse_time datetime(3) default null comment '建议最早放款时间(毫秒)';
+alter table risk_decision add column latency_budget_ms bigint(20) default 0 comment '决策时延预算(毫秒)';
+alter table risk_decision add column wait_reason varchar(64) default '' comment '等待原因编码';
+alter table risk_decision_rule_hit add column disposition_json text default null comment '规则输出分层处置(JSON)';
+alter table risk_decision_rule_hit add column rule_priority int(11) default 0 comment '规则优先级';
+alter table risk_decision_rule_hit add column mutex_group varchar(64) default '' comment '互斥组编码';
+alter table risk_decision_model add column contribution_json text default null comment '模型逐项贡献(JSON)';
+alter table risk_decision_model add column degrade_code varchar(64) default '' comment '模型降级编码';
+alter table risk_strategy_version add column degrade_policy_json text default null comment '策略级异常降级路径配置(JSON)';
+alter table risk_strategy_node add column node_semantics_json text default null comment '节点语义扩展(矩阵默认行、子树版本等JSON)';
+alter table risk_strategy_node add column degrade_path varchar(32) default '' comment '节点异常降级路径(FAIL/MANUAL/WAITING_DATA)';
+alter table risk_strategy_node add column timeout_ms bigint(20) default 0 comment '节点超时预算(毫秒)';
+alter table risk_sample add column auto_generated_flag char(1) default 'N' comment '是否自动回流生成(Y/N)';
+alter table risk_sample add column source_decision_version varchar(32) default '' comment '来源决策策略版本';
+alter table risk_sample_label add column auto_matured_flag char(1) default 'N' comment '是否自动成熟(Y/N)';
+alter table risk_list_entry add column list_category varchar(32) default 'PERMANENT' comment '名单分级(PERMANENT永久 OBSERVATION观察 CHALLENGE挑战 WHITELIST白名单)';
+alter table risk_list_entry add column appeal_status varchar(16) default 'NONE' comment '申诉状态(NONE无 PENDING待处理 APPROVED已纠正 REJECTED已驳回)';
+alter table risk_list_entry add column evidence_fact_id bigint(20) default null comment '关联名单命中事实ID';
+alter table risk_list_entry add column review_required_flag char(1) default 'N' comment '是否要求审批(Y/N)';
+alter table risk_action add column dispatch_mode varchar(16) default 'MANUAL' comment '派发模式(MANUAL人工 AUTO自动)';
+alter table risk_action add column high_impact_flag char(1) default 'N' comment '高影响处置标志(Y/N)';
+alter table risk_sample add unique index uk_risk_sample_decision_type (decision_id, sample_type);
+alter table risk_decision add index idx_risk_decision_domain (decision_domain, decision_time);
+alter table risk_list_entry add index idx_risk_list_entry_category (list_category, entry_status, expire_time);
+create table risk_feature_fact (
+  fact_id bigint(20) not null comment '事实ID',
+  subject_type varchar(32) not null comment '主体类型(CUSTOMER客户 APPLY申请 DEVICE设备 PHONE手机号 IDENTITY证件 ACCOUNT银行账户)',
+  subject_hash varchar(64) not null comment '主体哈希(HMAC-SHA256)',
+  fact_type varchar(64) not null comment '事实类型(APPLICATION申请 DISBURSEMENT放款 REPAYMENT还款 OVERDUE逾期 BLACKLIST名单 BEHAVIOR行为 DEVICE_DEVICE设备 RELATION关系)',
+  fact_code varchar(64) default '' comment '事实编码',
+  event_time datetime(3) not null comment '事件发生时间(毫秒)',
+  available_time datetime(3) not null comment '数据可用时间(毫秒)',
+  source_type varchar(32) default '' comment '来源类型',
+  source_id varchar(128) default '' comment '来源记录ID',
+  biz_apply_id bigint(20) default null comment '关联申请ID',
+  customer_id bigint(20) default null comment '客户ID',
+  amount decimal(18,2) default null comment '金额',
+  count_value decimal(18,6) default null comment '计数或权重值',
+  value_number decimal(38,10) default null comment '数值',
+  value_string varchar(500) default '' comment '字符串值',
+  value_json text default null comment '扩展值(JSON)',
+  currency char(3) default 'MXN' comment '币种',
+  data_version varchar(64) default '' comment '数据版本',
+  idempotency_key varchar(128) not null comment '幂等键',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (fact_id),
+  unique key uk_risk_feature_fact_idem (idempotency_key),
+  key idx_risk_feature_fact_subject (subject_type, subject_hash, fact_type, event_time),
+  key idx_risk_feature_fact_available (available_time),
+  key idx_risk_feature_fact_apply (biz_apply_id),
+  key idx_risk_feature_fact_customer (customer_id)
+) engine=innodb comment = '风险特征事实表';
+
+create table risk_feature_value (
+  value_id bigint(20) not null comment '特征值ID',
+  variable_code varchar(64) not null comment '变量编码',
+  variable_version varchar(32) not null comment '变量版本',
+  subject_type varchar(32) not null comment '主体类型',
+  subject_hash varchar(64) not null comment '主体哈希',
+  observation_time datetime(3) not null comment '观察时点(毫秒)',
+  available_time datetime(3) not null comment '可用时点(毫秒)',
+  window_start_time datetime(3) default null comment '窗口开始时间(毫秒)',
+  window_end_time datetime(3) default null comment '窗口结束时间(毫秒)',
+  data_type varchar(16) not null comment '数据类型(STRING NUMBER BOOLEAN DATETIME JSON)',
+  value_number decimal(38,10) default null comment '数值结果',
+  value_string text default null comment '字符串结果',
+  value_bool char(1) default null comment '布尔结果(Y/N)',
+  value_json text default null comment 'JSON结果',
+  count_value bigint(20) default 0 comment '窗口计数',
+  avg_per_day decimal(18,6) default null comment '窗口日均值',
+  baseline_value decimal(38,10) default null comment '自身历史基线',
+  deviation_rate decimal(18,6) default null comment '相对基线偏离度',
+  quality_status varchar(32) default 'NORMAL' comment '质量状态',
+  missing_reason varchar(32) default 'NONE' comment '缺失原因',
+  calc_logic_hash varchar(64) default '' comment '计算逻辑SHA-256',
+  engine_version varchar(32) default '' comment '计算引擎版本',
+  offline_data_version varchar(64) default '' comment '离线数据版本',
+  calc_time datetime(3) default null comment '计算时间(毫秒)',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (value_id),
+  unique key uk_risk_feature_value (variable_code, variable_version, subject_type, subject_hash, observation_time),
+  key idx_risk_feature_value_subject (subject_type, subject_hash, observation_time),
+  key idx_risk_feature_value_variable (variable_code, observation_time)
+) engine=innodb comment = '特征离线计算快照表';
+
+create table risk_relation_node (
+  node_id bigint(20) not null comment '节点ID',
+  node_type varchar(32) not null comment '节点类型(CUSTOMER DEVICE PHONE IDENTITY ADDRESS BANK_ACCOUNT CONTACT STORE)',
+  node_hash varchar(64) not null comment '节点哈希值',
+  first_seen_time datetime(3) default null comment '首次出现时间(毫秒)',
+  last_seen_time datetime(3) default null comment '最近出现时间(毫秒)',
+  risk_flag char(1) default 'N' comment '风险标记(Y/N)',
+  risk_level varchar(16) default '' comment '节点风险等级',
+  source_count int(11) default 0 comment '引用来源数',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (node_id),
+  unique key uk_risk_relation_node (node_type, node_hash),
+  key idx_risk_relation_node_seen (node_type, last_seen_time)
+) engine=innodb comment = '风险关系网络节点表';
+
+create table risk_relation_edge (
+  edge_id bigint(20) not null comment '边ID',
+  source_node_id bigint(20) not null comment '源节点ID',
+  target_node_id bigint(20) not null comment '目标节点ID',
+  relation_type varchar(32) not null comment '关系类型(SHARED_DEVICE SHARED_PHONE SHARED_ADDRESS CONTACT BANK_ACCOUNT STORE_VISIT)',
+  weight decimal(10,6) default 1.000000 comment '关系权重',
+  first_seen_time datetime(3) default null comment '首次出现时间(毫秒)',
+  last_seen_time datetime(3) default null comment '最近出现时间(毫秒)',
+  source_apply_id bigint(20) default null comment '来源申请ID',
+  source_decision_id bigint(20) default null comment '来源决策ID',
+  source_type varchar(32) default '' comment '来源类型',
+  evidence_ref varchar(500) default '' comment '证据引用',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (edge_id),
+  unique key uk_risk_relation_edge (source_node_id, target_node_id, relation_type),
+  key idx_risk_relation_edge_target (target_node_id, relation_type),
+  key idx_risk_relation_edge_seen (last_seen_time)
+) engine=innodb comment = '风险关系网络边表';
+
+create table risk_list_hit_fact (
+  hit_fact_id bigint(20) not null comment '命中事实ID',
+  subject_type varchar(32) not null comment '主体类型',
+  subject_hash varchar(64) not null comment '主体哈希',
+  subject_id bigint(20) default null comment '主体业务ID',
+  institution_id bigint(20) default null comment '机构ID',
+  institution_code varchar(64) default '' comment '机构编码',
+  product_id bigint(20) default null comment '产品ID',
+  product_code varchar(64) default '' comment '产品编码',
+  hit_type varchar(32) not null comment '命中类型(QUERY APPLICATION DISBURSEMENT OVERDUE CURRENT_OVERDUE)',
+  hit_status varchar(16) default 'ACTIVE' comment '命中状态(ACTIVE有效 RESOLVED已解决 NORMAL_SETTLED正常结清 EXPIRED已过期)',
+  severity varchar(16) default '' comment '严重度',
+  hit_time datetime(3) not null comment '命中时间(毫秒)',
+  available_time datetime(3) default null comment '数据可用时间(毫秒)',
+  source_type varchar(32) default '' comment '来源类型',
+  source_ref varchar(128) default '' comment '来源引用',
+  raw_identifier_hash varchar(64) default '' comment '原始标识哈希',
+  amount decimal(18,2) default null comment '涉及金额',
+  currency char(3) default 'MXN' comment '币种',
+  overdue_days int(11) default 0 comment '逾期天数',
+  idempotency_key varchar(128) not null comment '幂等键',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (hit_fact_id),
+  unique key uk_risk_list_hit_fact_idem (idempotency_key),
+  key idx_risk_list_hit_fact_subject (subject_type, subject_hash, hit_time),
+  key idx_risk_list_hit_fact_inst (institution_id, hit_type, hit_status),
+  key idx_risk_list_hit_fact_status (hit_status, hit_time)
+) engine=innodb comment = '名单原始命中事实表';
+
+create table risk_list_label_sample (
+  label_sample_id bigint(20) not null comment '名单样本标签ID',
+  hit_fact_id bigint(20) default null comment '名单命中事实ID',
+  subject_type varchar(32) not null comment '主体类型',
+  subject_hash varchar(64) not null comment '主体哈希',
+  institution_id bigint(20) default null comment '机构ID',
+  product_id bigint(20) default null comment '产品ID',
+  sample_type varchar(32) default 'INSTALLMENT' comment '样本口径(SHORT_LOAN短贷 INSTALLMENT分期)',
+  label_status varchar(16) default 'IMMATURE' comment '标签状态(IMMATURE未成熟 MATURE成熟 GREY灰样本 INVALID失效)',
+  good_bad_flag varchar(16) default '' comment '好坏标记(GOOD BAD GREY)',
+  overdue_days int(11) default 0 comment '逾期天数',
+  max_overdue_days int(11) default 0 comment '最大逾期天数',
+  observation_time datetime(3) not null comment '观察时点(毫秒)',
+  performance_start_time datetime(3) default null comment '表现期开始时间(毫秒)',
+  performance_end_time datetime(3) default null comment '表现期结束时间(毫秒)',
+  matured_time datetime(3) default null comment '成熟时间(毫秒)',
+  point_in_time_status varchar(16) default 'NOT_CHECKED' comment '时点校验状态(NOT_CHECKED PASSED FAILED)',
+  source_event_id varchar(64) default '' comment '来源事件编号',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (label_sample_id),
+  unique key uk_risk_list_label_sample (hit_fact_id, sample_type, observation_time),
+  key idx_risk_list_label_subject (subject_type, subject_hash, observation_time),
+  key idx_risk_list_label_maturity (label_status, performance_end_time)
+) engine=innodb comment = '名单样本标签成熟度表';
+
+create table risk_list_feature_wide (
+  feature_id bigint(20) not null comment '名单特征ID',
+  subject_type varchar(32) not null comment '主体类型',
+  subject_hash varchar(64) not null comment '主体哈希',
+  snapshot_time datetime(3) not null comment '快照时间(毫秒)',
+  institution_id bigint(20) default null comment '机构ID',
+  product_id bigint(20) default null comment '产品ID',
+  scoring_version varchar(32) not null comment '评分版本',
+  tier1_hit_count int(11) default 0 comment '高可信近端命中数',
+  tier2_hit_count int(11) default 0 comment '中可信命中数',
+  tier3_hit_count int(11) default 0 comment '低可信或远期命中数',
+  recent_hit_days int(11) default null comment '最近命中距今天数',
+  max_severity varchar(16) default '' comment '最大严重度',
+  institution_credibility decimal(10,6) default null comment '机构可信度',
+  product_similarity decimal(10,6) default null comment '产品相似度',
+  raw_score decimal(18,6) default null comment '原始评分',
+  list_level varchar(8) default '' comment '名单等级(A-E)',
+  detail_json text default null comment '评分构成明细(JSON)',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (feature_id),
+  unique key uk_risk_list_feature_wide (subject_type, subject_hash, snapshot_time, scoring_version),
+  key idx_risk_list_feature_level (list_level, snapshot_time),
+  key idx_risk_list_feature_inst (institution_id)
+) engine=innodb comment = '名单特征宽表与评分表';
+
+create table risk_list_institution_dim (
+  institution_id bigint(20) not null comment '机构ID',
+  institution_code varchar(64) not null comment '机构编码',
+  institution_name varchar(255) not null comment '机构名称',
+  institution_level varchar(32) default '' comment '机构层级',
+  institution_type varchar(32) default '' comment '机构类型(BANK FINTECH CREDIT_BUREAU RETAIL_CREDIT UNION)',
+  country_code char(2) default 'MX' comment '国家代码',
+  credibility_score decimal(10,6) default 1.000000 comment '机构可信度',
+  dim_status varchar(16) default 'ACTIVE' comment '维度状态(ACTIVE有效 INACTIVE停用)',
+  effective_time datetime(3) default null comment '生效时间(毫秒)',
+  expire_time datetime(3) default null comment '失效时间(毫秒)',
+  version_no int(11) default 1 comment '维度版本',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (institution_id),
+  unique key uk_risk_list_institution_code (institution_code),
+  key idx_risk_list_institution_type (institution_type, dim_status)
+) engine=innodb comment = '名单机构维表';
+
+create table risk_list_product_dim (
+  product_dim_id bigint(20) not null comment '产品维度ID',
+  product_code varchar(64) not null comment '产品编码',
+  product_name varchar(128) default '' comment '产品名称',
+  institution_id bigint(20) default null comment '所属机构ID',
+  product_type varchar(32) default '' comment '产品类型(CASH SHORT_LOAN INSTALLMENT CREDIT_CARD REVOLVING)',
+  term_min int(11) default 0 comment '最小期限',
+  term_max int(11) default 0 comment '最大期限',
+  installment_count int(11) default 0 comment '期数',
+  country_code char(2) default 'MX' comment '国家代码',
+  dim_status varchar(16) default 'ACTIVE' comment '维度状态(ACTIVE INACTIVE)',
+  effective_time datetime(3) default null comment '生效时间(毫秒)',
+  expire_time datetime(3) default null comment '失效时间(毫秒)',
+  version_no int(11) default 1 comment '维度版本',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (product_dim_id),
+  unique key uk_risk_list_product_code (product_code),
+  key idx_risk_list_product_inst (institution_id, product_type, dim_status)
+) engine=innodb comment = '名单产品维表';
+
+create table risk_external_budget (
+  budget_id bigint(20) not null comment '预算记录ID',
+  datasource_code varchar(64) not null comment '数据源编码',
+  period_type varchar(16) default 'DAILY' comment '周期类型(DAILY日 MONTHLY月)',
+  budget_date date not null comment '预算周期日期',
+  scene_code varchar(32) default '' comment '场景编码',
+  product_id bigint(20) default 0 comment '产品ID(0表示全部)',
+  quota_limit bigint(20) default 0 comment '调用配额上限(0不限额)',
+  used_count bigint(20) default 0 comment '已使用次数',
+  cost_limit decimal(18,4) default 0.0000 comment '成本预算上限',
+  cost_amount decimal(18,4) default 0.0000 comment '已发生成本',
+  alert_threshold decimal(10,6) default 0.800000 comment '告警阈值比例',
+  budget_status varchar(16) default 'ACTIVE' comment '预算状态(ACTIVE正常 THROTTLED限流 EXCEEDED超限)',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (budget_id),
+  unique key uk_risk_external_budget (datasource_code, period_type, budget_date, scene_code, product_id),
+  key idx_risk_external_budget_date (budget_date, datasource_code)
+) engine=innodb comment = '外部数据预算配额表';
+
+create table risk_external_cache (
+  cache_id bigint(20) not null comment '缓存ID',
+  datasource_code varchar(64) not null comment '数据源编码',
+  subject_type varchar(32) not null comment '主体类型',
+  subject_hash varchar(64) not null comment '主体哈希',
+  cache_key varchar(128) not null comment '缓存键',
+  data_version varchar(64) default '' comment '数据版本',
+  response_status varchar(16) default 'SUCCESS' comment '响应状态(SUCCESS成功 TIMEOUT超时 FAILED失败)',
+  response_json longtext default null comment '响应报文(JSON,敏感字段加密)',
+  response_hash varchar(64) default '' comment '响应SHA-256',
+  fetched_time datetime(3) default null comment '获取时间(毫秒)',
+  expire_time datetime(3) not null comment '缓存失效时间(毫秒)',
+  cost_amount decimal(18,4) default 0.0000 comment '本次调用成本',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (cache_id),
+  unique key uk_risk_external_cache_key (cache_key),
+  key idx_risk_external_cache_subject (datasource_code, subject_type, subject_hash),
+  key idx_risk_external_cache_expire (expire_time)
+) engine=innodb comment = '外部数据结果缓存表';
+
+create table risk_model_monitor_snapshot (
+  snapshot_id bigint(20) not null comment '监控快照ID',
+  model_id bigint(20) not null comment '模型ID',
+  model_version_id bigint(20) not null comment '模型版本ID',
+  model_code varchar(64) not null comment '模型编码',
+  model_version varchar(32) not null comment '模型版本',
+  window_type varchar(16) default 'DAILY' comment '窗口类型(DAILY WEEKLY MONTHLY)',
+  window_start_time datetime(3) not null comment '窗口开始时间(毫秒)',
+  window_end_time datetime(3) not null comment '窗口结束时间(毫秒)',
+  sample_count bigint(20) default 0 comment '观察样本数',
+  mature_sample_count bigint(20) default 0 comment '成熟样本数',
+  psi decimal(18,6) default null comment 'PSI稳定性指标',
+  ks decimal(18,6) default null comment 'KS区分度指标',
+  auc decimal(18,6) default null comment 'AUC区分度指标',
+  calibration decimal(18,6) default null comment '校准指标',
+  alert_level varchar(16) default 'NORMAL' comment '告警级别(NORMAL正常 WARN预警 BREACH越界)',
+  metrics_json text default null comment '完整指标(JSON)',
+  report_uri varchar(500) default '' comment '监控报告URI',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (snapshot_id),
+  unique key uk_risk_model_monitor_snapshot (model_version_id, window_type, window_start_time),
+  key idx_risk_model_monitor_alert (alert_level, window_end_time),
+  key idx_risk_model_monitor_model (model_id, window_end_time)
+) engine=innodb comment = '模型监控快照表';
+
+
+
+-- risk_strategy_release 发布审批强化字段
+alter table risk_strategy_release add column submitter varchar(64) default '' comment '提交人';
+alter table risk_strategy_release add column required_approvals int(11) default 1 comment '所需审批人数(1单审 2双人复核)';
+alter table risk_strategy_release add column second_approver varchar(64) default '' comment '第二审批人';
+alter table risk_strategy_release add column second_approval_time datetime(3) default null comment '第二审批时间(毫秒)';
+alter table risk_strategy_release add column second_approval_opinion varchar(500) default '' comment '第二审批意见';
+alter table risk_strategy_release add column approval_history_json text default null comment '审批与违规尝试记录(JSON)';
+
+
+-- 影子策略逐请求差异记录表（risk_strategy_shadow_diff）
+create table risk_strategy_shadow_diff (
+  diff_id bigint(20) not null comment '差异记录ID',
+  release_id bigint(20) not null comment '影子发布ID',
+  strategy_id bigint(20) default null comment '策略ID',
+  strategy_version_id bigint(20) default null comment '策略版本ID',
+  strategy_version varchar(32) default '' comment '策略版本号',
+  champion_release_id bigint(20) default null comment '冠军发布ID',
+  decision_id bigint(20) default null comment '决策ID',
+  request_id varchar(128) default '' comment '请求流水或稳定路由键',
+  product_id bigint(20) default null comment '产品ID',
+  channel varchar(32) default '' comment '渠道',
+  decision_time datetime(3) not null comment '决策时间(毫秒)',
+  different_flag char(1) default 'N' comment '是否与冠军不同(Y/N)',
+  failed_flag char(1) default 'N' comment '影子执行是否失败(Y/N)',
+  failure_reason varchar(500) default '' comment '影子失败原因',
+  impact_scope text default null comment '失败影响范围(JSON)',
+  champion_nodes_json text default null comment '冠军执行节点(JSON)',
+  shadow_nodes_json text default null comment '影子执行节点(JSON)',
+  result_summary_json text default null comment '差异摘要(JSON)',
+  create_dept bigint(20) default null comment '创建部门',
+  create_by bigint(20) default null comment '创建者',
+  create_time datetime(3) default null comment '创建时间(毫秒)',
+  update_by bigint(20) default null comment '更新者',
+  update_time datetime(3) default null comment '更新时间(毫秒)',
+  remark varchar(500) default null comment '备注',
+  del_flag char(1) default '0' comment '删除标志(0存在 1删除)',
+  primary key (diff_id),
+  key idx_risk_shadow_diff_release_time (release_id, decision_time),
+  key idx_risk_shadow_diff_group (strategy_version, product_id, channel, decision_time)
+) engine=innodb comment = '影子策略逐请求差异记录表';
+
 -- 4. Business test data: exactly 10 deterministic rows per table
 -- Rows use the reserved TEST ID range 910000000000000000+; no real customer data.
 -- store_employee rows are DISABLE with an invalid placeholder credential.
@@ -1676,4 +2114,159 @@ INSERT INTO `risk_strategy_node` (`strategy_node_id`, `strategy_version_id`, `no
 INSERT INTO `risk_strategy_node` (`strategy_node_id`, `strategy_version_id`, `node_code`, `node_name`, `node_type`, `node_seq`, `upstream_codes`, `route_condition`, `config_json`, `output_config`, `rule_artifact_hash`, `node_status`, `create_time`, `del_flag`) VALUES (920000000000170005, 920000000000150002, 'LIMIT', 'LIMIT', 'LIMIT', 1, '["POLICY"]', '[{"fromNodeId":"POLICY","condition":""}]', '{"amountVariable":"loanAmount","limitVariable":"riskAmountLimit"}', '{}', 'fccff385ac55e632f80815a14c6b457159a318194f644b35f738275ee22f3fa8', 'ENABLED', '2025-01-01 00:00:00', '0');
 INSERT INTO `risk_strategy_node` (`strategy_node_id`, `strategy_version_id`, `node_code`, `node_name`, `node_type`, `node_seq`, `upstream_codes`, `route_condition`, `config_json`, `output_config`, `rule_artifact_hash`, `node_status`, `create_time`, `del_flag`) VALUES (920000000000170006, 920000000000150002, 'PRICING', 'PRICING', 'PRICING', 2, '["LIMIT"]', '[{"fromNodeId":"LIMIT","condition":""}]', '{"baseRateVariable":"baseRate","riskPremiumVariable":"riskPremium"}', '{}', 'fccff385ac55e632f80815a14c6b457159a318194f644b35f738275ee22f3fa8', 'ENABLED', '2025-01-01 00:00:00', '0');
 
+
+-- risk_feature_fact (10 test rows)
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011000, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_1', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-01', '2025-01-01', 'TEST', 'TEST_SOURCE_ID_1', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_1', NULL, 'MXN', 'TEST_DATA_VERSION_1', 'TEST_RISK_FEATURE_FACT_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011001, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_2', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-02', '2025-01-02', 'TEST', 'TEST_SOURCE_ID_2', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_2', NULL, 'MXN', 'TEST_DATA_VERSION_2', 'TEST_RISK_FEATURE_FACT_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011002, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_3', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-03', '2025-01-03', 'TEST', 'TEST_SOURCE_ID_3', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_3', NULL, 'MXN', 'TEST_DATA_VERSION_3', 'TEST_RISK_FEATURE_FACT_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011003, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_4', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-04', '2025-01-04', 'TEST', 'TEST_SOURCE_ID_4', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_4', NULL, 'MXN', 'TEST_DATA_VERSION_4', 'TEST_RISK_FEATURE_FACT_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011004, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_5', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-05', '2025-01-05', 'TEST', 'TEST_SOURCE_ID_5', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_5', NULL, 'MXN', 'TEST_DATA_VERSION_5', 'TEST_RISK_FEATURE_FACT_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011005, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_6', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-06', '2025-01-06', 'TEST', 'TEST_SOURCE_ID_6', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_6', NULL, 'MXN', 'TEST_DATA_VERSION_6', 'TEST_RISK_FEATURE_FACT_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011006, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_7', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-07', '2025-01-07', 'TEST', 'TEST_SOURCE_ID_7', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_7', NULL, 'MXN', 'TEST_DATA_VERSION_7', 'TEST_RISK_FEATURE_FACT_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011007, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_8', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-08', '2025-01-08', 'TEST', 'TEST_SOURCE_ID_8', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_8', NULL, 'MXN', 'TEST_DATA_VERSION_8', 'TEST_RISK_FEATURE_FACT_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011008, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_9', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-09', '2025-01-09', 'TEST', 'TEST_SOURCE_ID_9', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_9', NULL, 'MXN', 'TEST_DATA_VERSION_9', 'TEST_RISK_FEATURE_FACT_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_fact` (`fact_id`, `subject_type`, `subject_hash`, `fact_type`, `fact_code`, `event_time`, `available_time`, `source_type`, `source_id`, `biz_apply_id`, `customer_id`, `amount`, `count_value`, `value_number`, `value_string`, `value_json`, `currency`, `data_version`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011009, 'CUSTOMER', 'TEST_RISK_FEATURE_FACT_10', 'APPLICATION', 'APPLY_SUBMIT', '2025-01-10', '2025-01-10', 'TEST', 'TEST_SOURCE_ID_10', NULL, NULL, NULL, NULL, NULL, 'TEST_VALUE_STRING_10', NULL, 'MXN', 'TEST_DATA_VERSION_10', 'TEST_RISK_FEATURE_FACT_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_feature_value (10 test rows)
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011100, 'TEST_VARIABLE_CODE_1', 'TEST_VARIABLE_VERSION_1', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_1', '2025-01-01', '2025-01-01', '2025-01-01 00:00:00', '2025-01-01 00:00:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_1', 'TEST_ENGINE_VERSION_1', 'TEST_OFFLINE_DATA_VERSION_1', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011101, 'TEST_VARIABLE_CODE_2', 'TEST_VARIABLE_VERSION_2', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_2', '2025-01-02', '2025-01-02', '2025-01-01 00:01:00', '2025-01-01 00:01:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_2', 'TEST_ENGINE_VERSION_2', 'TEST_OFFLINE_DATA_VERSION_2', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011102, 'TEST_VARIABLE_CODE_3', 'TEST_VARIABLE_VERSION_3', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_3', '2025-01-03', '2025-01-03', '2025-01-01 00:02:00', '2025-01-01 00:02:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_3', 'TEST_ENGINE_VERSION_3', 'TEST_OFFLINE_DATA_VERSION_3', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011103, 'TEST_VARIABLE_CODE_4', 'TEST_VARIABLE_VERSION_4', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_4', '2025-01-04', '2025-01-04', '2025-01-01 00:03:00', '2025-01-01 00:03:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_4', 'TEST_ENGINE_VERSION_4', 'TEST_OFFLINE_DATA_VERSION_4', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011104, 'TEST_VARIABLE_CODE_5', 'TEST_VARIABLE_VERSION_5', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_5', '2025-01-05', '2025-01-05', '2025-01-01 00:04:00', '2025-01-01 00:04:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_5', 'TEST_ENGINE_VERSION_5', 'TEST_OFFLINE_DATA_VERSION_5', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011105, 'TEST_VARIABLE_CODE_6', 'TEST_VARIABLE_VERSION_6', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_6', '2025-01-06', '2025-01-06', '2025-01-01 00:05:00', '2025-01-01 00:05:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_6', 'TEST_ENGINE_VERSION_6', 'TEST_OFFLINE_DATA_VERSION_6', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011106, 'TEST_VARIABLE_CODE_7', 'TEST_VARIABLE_VERSION_7', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_7', '2025-01-07', '2025-01-07', '2025-01-01 00:06:00', '2025-01-01 00:06:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_7', 'TEST_ENGINE_VERSION_7', 'TEST_OFFLINE_DATA_VERSION_7', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011107, 'TEST_VARIABLE_CODE_8', 'TEST_VARIABLE_VERSION_8', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_8', '2025-01-08', '2025-01-08', '2025-01-01 00:07:00', '2025-01-01 00:07:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_8', 'TEST_ENGINE_VERSION_8', 'TEST_OFFLINE_DATA_VERSION_8', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011108, 'TEST_VARIABLE_CODE_9', 'TEST_VARIABLE_VERSION_9', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_9', '2025-01-09', '2025-01-09', '2025-01-01 00:08:00', '2025-01-01 00:08:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_9', 'TEST_ENGINE_VERSION_9', 'TEST_OFFLINE_DATA_VERSION_9', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_feature_value` (`value_id`, `variable_code`, `variable_version`, `subject_type`, `subject_hash`, `observation_time`, `available_time`, `window_start_time`, `window_end_time`, `data_type`, `value_number`, `value_string`, `value_bool`, `value_json`, `count_value`, `avg_per_day`, `baseline_value`, `deviation_rate`, `quality_status`, `missing_reason`, `calc_logic_hash`, `engine_version`, `offline_data_version`, `calc_time`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011109, 'TEST_VARIABLE_CODE_10', 'TEST_VARIABLE_VERSION_10', 'CUSTOMER', 'TEST_RISK_FEATURE_VALUE_10', '2025-01-10', '2025-01-10', '2025-01-01 00:09:00', '2025-01-01 00:09:00', 'NUMBER', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 'NORMAL', 'NONE', 'TEST_CALC_LOGIC_HASH_10', 'TEST_ENGINE_VERSION_10', 'TEST_OFFLINE_DATA_VERSION_10', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_relation_node (10 test rows)
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011200, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_1', '2025-01-01 00:00:00', '2025-01-01 00:00:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011201, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_2', '2025-01-01 00:01:00', '2025-01-01 00:01:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011202, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_3', '2025-01-01 00:02:00', '2025-01-01 00:02:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011203, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_4', '2025-01-01 00:03:00', '2025-01-01 00:03:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011204, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_5', '2025-01-01 00:04:00', '2025-01-01 00:04:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011205, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_6', '2025-01-01 00:05:00', '2025-01-01 00:05:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011206, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_7', '2025-01-01 00:06:00', '2025-01-01 00:06:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011207, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_8', '2025-01-01 00:07:00', '2025-01-01 00:07:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011208, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_9', '2025-01-01 00:08:00', '2025-01-01 00:08:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_node` (`node_id`, `node_type`, `node_hash`, `first_seen_time`, `last_seen_time`, `risk_flag`, `risk_level`, `source_count`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011209, 'CUSTOMER', 'TEST_RISK_RELATION_NODE_10', '2025-01-01 00:09:00', '2025-01-01 00:09:00', 'N', 'TEST_RISK_LEVEL_', 0, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_relation_edge (10 test rows)
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011300, 910000000000011050, 910000000000011150, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:00:00', '2025-01-01 00:00:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011301, 910000000000011051, 910000000000011151, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:01:00', '2025-01-01 00:01:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011302, 910000000000011052, 910000000000011152, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:02:00', '2025-01-01 00:02:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011303, 910000000000011053, 910000000000011153, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:03:00', '2025-01-01 00:03:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011304, 910000000000011054, 910000000000011154, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:04:00', '2025-01-01 00:04:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011305, 910000000000011055, 910000000000011155, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:05:00', '2025-01-01 00:05:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011306, 910000000000011056, 910000000000011156, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:06:00', '2025-01-01 00:06:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011307, 910000000000011057, 910000000000011157, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:07:00', '2025-01-01 00:07:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011308, 910000000000011058, 910000000000011158, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:08:00', '2025-01-01 00:08:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_relation_edge` (`edge_id`, `source_node_id`, `target_node_id`, `relation_type`, `weight`, `first_seen_time`, `last_seen_time`, `source_apply_id`, `source_decision_id`, `source_type`, `evidence_ref`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011309, 910000000000011059, 910000000000011159, 'SHARED_DEVICE', 1.000000, '2025-01-01 00:09:00', '2025-01-01 00:09:00', NULL, NULL, 'TEST', 'TEST_EVIDENCE_REF_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_list_hit_fact (10 test rows)
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011400, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_1', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_1', NULL, 'TEST_RISK_LIST_HIT_FACT_1', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-01', '2025-01-01 00:00:00', 'TEST', 'TEST_SOURCE_REF_1', 'TEST_RAW_IDENTIFIER_HASH_1', NULL, 'MXN', 0, 'TEST_RISK_LIST_HIT_FACT_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011401, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_2', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_2', NULL, 'TEST_RISK_LIST_HIT_FACT_2', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-02', '2025-01-01 00:01:00', 'TEST', 'TEST_SOURCE_REF_2', 'TEST_RAW_IDENTIFIER_HASH_2', NULL, 'MXN', 1, 'TEST_RISK_LIST_HIT_FACT_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011402, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_3', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_3', NULL, 'TEST_RISK_LIST_HIT_FACT_3', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-03', '2025-01-01 00:02:00', 'TEST', 'TEST_SOURCE_REF_3', 'TEST_RAW_IDENTIFIER_HASH_3', NULL, 'MXN', 2, 'TEST_RISK_LIST_HIT_FACT_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011403, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_4', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_4', NULL, 'TEST_RISK_LIST_HIT_FACT_4', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-04', '2025-01-01 00:03:00', 'TEST', 'TEST_SOURCE_REF_4', 'TEST_RAW_IDENTIFIER_HASH_4', NULL, 'MXN', 3, 'TEST_RISK_LIST_HIT_FACT_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011404, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_5', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_5', NULL, 'TEST_RISK_LIST_HIT_FACT_5', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-05', '2025-01-01 00:04:00', 'TEST', 'TEST_SOURCE_REF_5', 'TEST_RAW_IDENTIFIER_HASH_5', NULL, 'MXN', 4, 'TEST_RISK_LIST_HIT_FACT_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011405, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_6', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_6', NULL, 'TEST_RISK_LIST_HIT_FACT_6', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-06', '2025-01-01 00:05:00', 'TEST', 'TEST_SOURCE_REF_6', 'TEST_RAW_IDENTIFIER_HASH_6', NULL, 'MXN', 5, 'TEST_RISK_LIST_HIT_FACT_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011406, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_7', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_7', NULL, 'TEST_RISK_LIST_HIT_FACT_7', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-07', '2025-01-01 00:06:00', 'TEST', 'TEST_SOURCE_REF_7', 'TEST_RAW_IDENTIFIER_HASH_7', NULL, 'MXN', 6, 'TEST_RISK_LIST_HIT_FACT_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011407, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_8', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_8', NULL, 'TEST_RISK_LIST_HIT_FACT_8', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-08', '2025-01-01 00:07:00', 'TEST', 'TEST_SOURCE_REF_8', 'TEST_RAW_IDENTIFIER_HASH_8', NULL, 'MXN', 7, 'TEST_RISK_LIST_HIT_FACT_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011408, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_9', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_9', NULL, 'TEST_RISK_LIST_HIT_FACT_9', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-09', '2025-01-01 00:08:00', 'TEST', 'TEST_SOURCE_REF_9', 'TEST_RAW_IDENTIFIER_HASH_9', NULL, 'MXN', 8, 'TEST_RISK_LIST_HIT_FACT_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_hit_fact` (`hit_fact_id`, `subject_type`, `subject_hash`, `subject_id`, `institution_id`, `institution_code`, `product_id`, `product_code`, `hit_type`, `hit_status`, `severity`, `hit_time`, `available_time`, `source_type`, `source_ref`, `raw_identifier_hash`, `amount`, `currency`, `overdue_days`, `idempotency_key`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011409, 'CUSTOMER', 'TEST_RISK_LIST_HIT_FACT_10', NULL, NULL, 'TEST_RISK_LIST_HIT_FACT_10', NULL, 'TEST_RISK_LIST_HIT_FACT_10', 'OVERDUE', 'ACTIVE', 'HIGH', '2025-01-10', '2025-01-01 00:09:00', 'TEST', 'TEST_SOURCE_REF_10', 'TEST_RAW_IDENTIFIER_HASH_10', NULL, 'MXN', 9, 'TEST_RISK_LIST_HIT_FACT_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_list_label_sample (10 test rows)
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011500, 910000000000011050, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_1', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 0, 0, '2025-01-01', NULL, '2025-01-01 00:00:00', '2025-01-01 00:00:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011501, 910000000000011051, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_2', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 1, 1, '2025-01-02', NULL, '2025-01-01 00:01:00', '2025-01-01 00:01:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011502, 910000000000011052, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_3', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 2, 2, '2025-01-03', NULL, '2025-01-01 00:02:00', '2025-01-01 00:02:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011503, 910000000000011053, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_4', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 3, 3, '2025-01-04', NULL, '2025-01-01 00:03:00', '2025-01-01 00:03:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011504, 910000000000011054, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_5', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 4, 4, '2025-01-05', NULL, '2025-01-01 00:04:00', '2025-01-01 00:04:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011505, 910000000000011055, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_6', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 5, 5, '2025-01-06', NULL, '2025-01-01 00:05:00', '2025-01-01 00:05:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011506, 910000000000011056, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_7', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 6, 6, '2025-01-07', NULL, '2025-01-01 00:06:00', '2025-01-01 00:06:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011507, 910000000000011057, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_8', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 7, 7, '2025-01-08', NULL, '2025-01-01 00:07:00', '2025-01-01 00:07:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011508, 910000000000011058, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_9', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 8, 8, '2025-01-09', NULL, '2025-01-01 00:08:00', '2025-01-01 00:08:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_label_sample` (`label_sample_id`, `hit_fact_id`, `subject_type`, `subject_hash`, `institution_id`, `product_id`, `sample_type`, `label_status`, `good_bad_flag`, `overdue_days`, `max_overdue_days`, `observation_time`, `performance_start_time`, `performance_end_time`, `matured_time`, `point_in_time_status`, `source_event_id`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011509, 910000000000011059, 'CUSTOMER', 'TEST_RISK_LIST_LABEL_SAMPLE_10', NULL, NULL, 'INSTALLMENT', 'MATURE', 'BAD', 9, 9, '2025-01-10', NULL, '2025-01-01 00:09:00', '2025-01-01 00:09:00', 'PASSED', 'TEST_SOURCE_EVENT_ID_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_list_feature_wide (10 test rows)
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011600, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_1', '2025-01-01', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011601, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_2', '2025-01-02', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011602, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_3', '2025-01-03', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011603, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_4', '2025-01-04', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011604, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_5', '2025-01-05', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011605, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_6', '2025-01-06', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011606, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_7', '2025-01-07', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011607, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_8', '2025-01-08', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011608, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_9', '2025-01-09', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_feature_wide` (`feature_id`, `subject_type`, `subject_hash`, `snapshot_time`, `institution_id`, `product_id`, `scoring_version`, `tier1_hit_count`, `tier2_hit_count`, `tier3_hit_count`, `recent_hit_days`, `max_severity`, `institution_credibility`, `product_similarity`, `raw_score`, `list_level`, `detail_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011609, 'CUSTOMER', 'TEST_RISK_LIST_FEATURE_WIDE_10', '2025-01-10', NULL, NULL, 'V1', 0, 0, 0, NULL, 'HIGH', NULL, NULL, NULL, 'B', NULL, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_list_institution_dim (10 test rows)
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011700, 'TEST_RISK_LIST_INSTITUTION_DIM_1', 'TEST_INSTITUTION_NAME_1', 'TEST_INSTITUTION_LEVEL_1', 'TEST_INSTITUTION_TYPE_1', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-01 00:00:00', 1, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011701, 'TEST_RISK_LIST_INSTITUTION_DIM_2', 'TEST_INSTITUTION_NAME_2', 'TEST_INSTITUTION_LEVEL_2', 'TEST_INSTITUTION_TYPE_2', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-02 00:00:00', 2, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011702, 'TEST_RISK_LIST_INSTITUTION_DIM_3', 'TEST_INSTITUTION_NAME_3', 'TEST_INSTITUTION_LEVEL_3', 'TEST_INSTITUTION_TYPE_3', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-03 00:00:00', 3, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011703, 'TEST_RISK_LIST_INSTITUTION_DIM_4', 'TEST_INSTITUTION_NAME_4', 'TEST_INSTITUTION_LEVEL_4', 'TEST_INSTITUTION_TYPE_4', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-04 00:00:00', 4, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011704, 'TEST_RISK_LIST_INSTITUTION_DIM_5', 'TEST_INSTITUTION_NAME_5', 'TEST_INSTITUTION_LEVEL_5', 'TEST_INSTITUTION_TYPE_5', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-05 00:00:00', 5, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011705, 'TEST_RISK_LIST_INSTITUTION_DIM_6', 'TEST_INSTITUTION_NAME_6', 'TEST_INSTITUTION_LEVEL_6', 'TEST_INSTITUTION_TYPE_6', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-06 00:00:00', 6, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011706, 'TEST_RISK_LIST_INSTITUTION_DIM_7', 'TEST_INSTITUTION_NAME_7', 'TEST_INSTITUTION_LEVEL_7', 'TEST_INSTITUTION_TYPE_7', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-07 00:00:00', 7, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011707, 'TEST_RISK_LIST_INSTITUTION_DIM_8', 'TEST_INSTITUTION_NAME_8', 'TEST_INSTITUTION_LEVEL_8', 'TEST_INSTITUTION_TYPE_8', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-08 00:00:00', 8, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011708, 'TEST_RISK_LIST_INSTITUTION_DIM_9', 'TEST_INSTITUTION_NAME_9', 'TEST_INSTITUTION_LEVEL_9', 'TEST_INSTITUTION_TYPE_9', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-09 00:00:00', 9, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_institution_dim` (`institution_id`, `institution_code`, `institution_name`, `institution_level`, `institution_type`, `country_code`, `credibility_score`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011709, 'TEST_RISK_LIST_INSTITUTION_DIM_10', 'TEST_INSTITUTION_NAME_10', 'TEST_INSTITUTION_LEVEL_10', 'TEST_INSTITUTION_TYPE_10', 'MX', 1.000000, 'ACTIVE', NULL, '2026-01-10 00:00:00', 10, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_list_product_dim (10 test rows)
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011800, 'TEST_RISK_LIST_PRODUCT_DIM_1', 'TEST_PRODUCT_NAME_1', NULL, 'TEST_PRODUCT_TYPE_1', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-01 00:00:00', 1, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011801, 'TEST_RISK_LIST_PRODUCT_DIM_2', 'TEST_PRODUCT_NAME_2', NULL, 'TEST_PRODUCT_TYPE_2', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-02 00:00:00', 2, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011802, 'TEST_RISK_LIST_PRODUCT_DIM_3', 'TEST_PRODUCT_NAME_3', NULL, 'TEST_PRODUCT_TYPE_3', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-03 00:00:00', 3, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011803, 'TEST_RISK_LIST_PRODUCT_DIM_4', 'TEST_PRODUCT_NAME_4', NULL, 'TEST_PRODUCT_TYPE_4', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-04 00:00:00', 4, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011804, 'TEST_RISK_LIST_PRODUCT_DIM_5', 'TEST_PRODUCT_NAME_5', NULL, 'TEST_PRODUCT_TYPE_5', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-05 00:00:00', 5, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011805, 'TEST_RISK_LIST_PRODUCT_DIM_6', 'TEST_PRODUCT_NAME_6', NULL, 'TEST_PRODUCT_TYPE_6', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-06 00:00:00', 6, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011806, 'TEST_RISK_LIST_PRODUCT_DIM_7', 'TEST_PRODUCT_NAME_7', NULL, 'TEST_PRODUCT_TYPE_7', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-07 00:00:00', 7, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011807, 'TEST_RISK_LIST_PRODUCT_DIM_8', 'TEST_PRODUCT_NAME_8', NULL, 'TEST_PRODUCT_TYPE_8', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-08 00:00:00', 8, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011808, 'TEST_RISK_LIST_PRODUCT_DIM_9', 'TEST_PRODUCT_NAME_9', NULL, 'TEST_PRODUCT_TYPE_9', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-09 00:00:00', 9, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_list_product_dim` (`product_dim_id`, `product_code`, `product_name`, `institution_id`, `product_type`, `term_min`, `term_max`, `installment_count`, `country_code`, `dim_status`, `effective_time`, `expire_time`, `version_no`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011809, 'TEST_RISK_LIST_PRODUCT_DIM_10', 'TEST_PRODUCT_NAME_10', NULL, 'TEST_PRODUCT_TYPE_10', 0, 0, 0, 'MX', 'ACTIVE', NULL, '2026-01-10 00:00:00', 10, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_external_budget (10 test rows)
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011900, 'TEST_DATASOURCE_CODE_1', 'DAILY', '2025-01-01', 'TEST_SCENE_CODE_1', 910000000000000000, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011901, 'TEST_DATASOURCE_CODE_2', 'DAILY', '2025-01-02', 'TEST_SCENE_CODE_2', 910000000000000001, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011902, 'TEST_DATASOURCE_CODE_3', 'DAILY', '2025-01-03', 'TEST_SCENE_CODE_3', 910000000000000002, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011903, 'TEST_DATASOURCE_CODE_4', 'DAILY', '2025-01-04', 'TEST_SCENE_CODE_4', 910000000000000003, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011904, 'TEST_DATASOURCE_CODE_5', 'DAILY', '2025-01-05', 'TEST_SCENE_CODE_5', 910000000000000004, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011905, 'TEST_DATASOURCE_CODE_6', 'DAILY', '2025-01-06', 'TEST_SCENE_CODE_6', 910000000000000005, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011906, 'TEST_DATASOURCE_CODE_7', 'DAILY', '2025-01-07', 'TEST_SCENE_CODE_7', 910000000000000006, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011907, 'TEST_DATASOURCE_CODE_8', 'DAILY', '2025-01-08', 'TEST_SCENE_CODE_8', 910000000000000007, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011908, 'TEST_DATASOURCE_CODE_9', 'DAILY', '2025-01-09', 'TEST_SCENE_CODE_9', 910000000000000008, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_budget` (`budget_id`, `datasource_code`, `period_type`, `budget_date`, `scene_code`, `product_id`, `quota_limit`, `used_count`, `cost_limit`, `cost_amount`, `alert_threshold`, `budget_status`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000011909, 'TEST_DATASOURCE_CODE_10', 'DAILY', '2025-01-10', 'TEST_SCENE_CODE_10', 910000000000000009, 0, 0, 0.0000, 0.0000, 0.800000, 'ACTIVE', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_external_cache (10 test rows)
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012000, 'TEST_DATASOURCE_CODE_1', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_1', 'TEST_RISK_EXTERNAL_CACHE_1', 'TEST_DATA_VERSION_1', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_1', '2025-01-01 00:00:00', '2025-01-01', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012001, 'TEST_DATASOURCE_CODE_2', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_2', 'TEST_RISK_EXTERNAL_CACHE_2', 'TEST_DATA_VERSION_2', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_2', '2025-01-01 00:01:00', '2025-01-02', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012002, 'TEST_DATASOURCE_CODE_3', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_3', 'TEST_RISK_EXTERNAL_CACHE_3', 'TEST_DATA_VERSION_3', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_3', '2025-01-01 00:02:00', '2025-01-03', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012003, 'TEST_DATASOURCE_CODE_4', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_4', 'TEST_RISK_EXTERNAL_CACHE_4', 'TEST_DATA_VERSION_4', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_4', '2025-01-01 00:03:00', '2025-01-04', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012004, 'TEST_DATASOURCE_CODE_5', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_5', 'TEST_RISK_EXTERNAL_CACHE_5', 'TEST_DATA_VERSION_5', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_5', '2025-01-01 00:04:00', '2025-01-05', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012005, 'TEST_DATASOURCE_CODE_6', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_6', 'TEST_RISK_EXTERNAL_CACHE_6', 'TEST_DATA_VERSION_6', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_6', '2025-01-01 00:05:00', '2025-01-06', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012006, 'TEST_DATASOURCE_CODE_7', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_7', 'TEST_RISK_EXTERNAL_CACHE_7', 'TEST_DATA_VERSION_7', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_7', '2025-01-01 00:06:00', '2025-01-07', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012007, 'TEST_DATASOURCE_CODE_8', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_8', 'TEST_RISK_EXTERNAL_CACHE_8', 'TEST_DATA_VERSION_8', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_8', '2025-01-01 00:07:00', '2025-01-08', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012008, 'TEST_DATASOURCE_CODE_9', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_9', 'TEST_RISK_EXTERNAL_CACHE_9', 'TEST_DATA_VERSION_9', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_9', '2025-01-01 00:08:00', '2025-01-09', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_external_cache` (`cache_id`, `datasource_code`, `subject_type`, `subject_hash`, `cache_key`, `data_version`, `response_status`, `response_json`, `response_hash`, `fetched_time`, `expire_time`, `cost_amount`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012009, 'TEST_DATASOURCE_CODE_10', 'CUSTOMER', 'TEST_RISK_EXTERNAL_CACHE_10', 'TEST_RISK_EXTERNAL_CACHE_10', 'TEST_DATA_VERSION_10', 'SUCCESS', NULL, 'TEST_RESPONSE_HASH_10', '2025-01-01 00:09:00', '2025-01-10', 0.0000, NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+-- risk_model_monitor_snapshot (10 test rows)
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012100, 910000000000000000, 910000000000000000, 'TEST_MODEL_CODE_1', 'TEST_MODEL_VERSION_1', 'TEST_WINDOW_TYPE', '2025-01-01', '2025-01-01', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_1', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012101, 910000000000000001, 910000000000000001, 'TEST_MODEL_CODE_2', 'TEST_MODEL_VERSION_2', 'TEST_WINDOW_TYPE', '2025-01-02', '2025-01-02', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_2', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012102, 910000000000000002, 910000000000000002, 'TEST_MODEL_CODE_3', 'TEST_MODEL_VERSION_3', 'TEST_WINDOW_TYPE', '2025-01-03', '2025-01-03', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_3', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012103, 910000000000000003, 910000000000000003, 'TEST_MODEL_CODE_4', 'TEST_MODEL_VERSION_4', 'TEST_WINDOW_TYPE', '2025-01-04', '2025-01-04', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_4', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012104, 910000000000000004, 910000000000000004, 'TEST_MODEL_CODE_5', 'TEST_MODEL_VERSION_5', 'TEST_WINDOW_TYPE', '2025-01-05', '2025-01-05', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_5', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012105, 910000000000000005, 910000000000000005, 'TEST_MODEL_CODE_6', 'TEST_MODEL_VERSION_6', 'TEST_WINDOW_TYPE', '2025-01-06', '2025-01-06', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_6', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012106, 910000000000000006, 910000000000000006, 'TEST_MODEL_CODE_7', 'TEST_MODEL_VERSION_7', 'TEST_WINDOW_TYPE', '2025-01-07', '2025-01-07', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_7', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012107, 910000000000000007, 910000000000000007, 'TEST_MODEL_CODE_8', 'TEST_MODEL_VERSION_8', 'TEST_WINDOW_TYPE', '2025-01-08', '2025-01-08', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_8', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012108, 910000000000000008, 910000000000000008, 'TEST_MODEL_CODE_9', 'TEST_MODEL_VERSION_9', 'TEST_WINDOW_TYPE', '2025-01-09', '2025-01-09', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_9', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+INSERT INTO `risk_model_monitor_snapshot` (`snapshot_id`, `model_id`, `model_version_id`, `model_code`, `model_version`, `window_type`, `window_start_time`, `window_end_time`, `sample_count`, `mature_sample_count`, `psi`, `ks`, `auc`, `calibration`, `alert_level`, `metrics_json`, `report_uri`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012109, 910000000000000009, 910000000000000009, 'TEST_MODEL_CODE_10', 'TEST_MODEL_VERSION_10', 'TEST_WINDOW_TYPE', '2025-01-10', '2025-01-10', 0, 0, NULL, NULL, NULL, NULL, 'NORMAL', NULL, 'TEST_REPORT_URI_10', NULL, NULL, '2025-01-01 00:00:00', NULL, NULL, NULL, '0');
+
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012200, 910000000000020001, 910000000000000001, 910000000000000101, 'V1', 910000000000020101, 910000000000003001, 'TEST_SHADOW_REQUEST_1', 910000000000000011, 'APP', '2025-01-01 12:00:00', 'N', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-01 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012201, 910000000000020002, 910000000000000002, 910000000000000102, 'V2', 910000000000020102, 910000000000003002, 'TEST_SHADOW_REQUEST_2', 910000000000000012, 'APP', '2025-01-02 12:00:00', 'Y', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-02 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012202, 910000000000020003, 910000000000000003, 910000000000000103, 'V3', 910000000000020103, 910000000000003003, 'TEST_SHADOW_REQUEST_3', 910000000000000013, 'APP', '2025-01-03 12:00:00', 'N', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-03 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012203, 910000000000020004, 910000000000000004, 910000000000000104, 'V4', 910000000000020104, 910000000000003004, 'TEST_SHADOW_REQUEST_4', 910000000000000014, 'APP', '2025-01-04 12:00:00', 'Y', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-04 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012204, 910000000000020005, 910000000000000005, 910000000000000105, 'V5', 910000000000020105, 910000000000003005, 'TEST_SHADOW_REQUEST_5', 910000000000000015, 'APP', '2025-01-05 12:00:00', 'N', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-05 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012205, 910000000000020006, 910000000000000006, 910000000000000106, 'V6', 910000000000020106, 910000000000003006, 'TEST_SHADOW_REQUEST_6', 910000000000000016, 'APP', '2025-01-06 12:00:00', 'Y', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-06 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012206, 910000000000020007, 910000000000000007, 910000000000000107, 'V7', 910000000000020107, 910000000000003007, 'TEST_SHADOW_REQUEST_7', 910000000000000017, 'APP', '2025-01-07 12:00:00', 'N', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-07 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012207, 910000000000020008, 910000000000000008, 910000000000000108, 'V8', 910000000000020108, 910000000000003008, 'TEST_SHADOW_REQUEST_8', 910000000000000018, 'APP', '2025-01-08 12:00:00', 'Y', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-08 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012208, 910000000000020009, 910000000000000009, 910000000000000109, 'V9', 910000000000020109, 910000000000003009, 'TEST_SHADOW_REQUEST_9', 910000000000000019, 'APP', '2025-01-09 12:00:00', 'N', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-09 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
+INSERT INTO `risk_strategy_shadow_diff` (`diff_id`, `release_id`, `strategy_id`, `strategy_version_id`, `strategy_version`, `champion_release_id`, `decision_id`, `request_id`, `product_id`, `channel`, `decision_time`, `different_flag`, `failed_flag`, `failure_reason`, `impact_scope`, `champion_nodes_json`, `shadow_nodes_json`, `result_summary_json`, `create_dept`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`, `del_flag`) VALUES (910000000000012209, 910000000000020010, 910000000000000010, 910000000000000110, 'V10', 910000000000020110, 910000000000003010, 'TEST_SHADOW_REQUEST_10', 910000000000000020, 'APP', '2025-01-10 12:00:00', 'Y', 'N', '', NULL, '["A"]', '["B"]', '{}', NULL, NULL, '2025-01-10 12:00:00', NULL, NULL, 'TEST_SHADOW_DIFF', '0');
 COMMIT;

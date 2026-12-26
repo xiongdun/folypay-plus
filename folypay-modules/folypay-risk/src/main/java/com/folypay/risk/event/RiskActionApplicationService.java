@@ -291,6 +291,7 @@ public class RiskActionApplicationService {
         command.setActionRequestId(action.getActionRequestId());
         command.setActionType(action.getActionType());
         command.setAlertId(alert.getAlertId());
+        command.setDecisionId(action.getDecisionId());
         command.setCustomerId(action.getCustomerId());
         command.setCreditContractId(action.getCreditContractId());
         command.setLoanContractId(action.getLoanContractId());

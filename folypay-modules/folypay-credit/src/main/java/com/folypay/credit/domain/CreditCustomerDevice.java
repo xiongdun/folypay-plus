@@ -136,6 +136,36 @@ public class CreditCustomerDevice extends BaseEntity {
     private String networkType;
 
     /**
+     * 设备标识哈希(HMAC-SHA256)
+     */
+    private String deviceHash;
+
+    /**
+     * 是否代理/VPN(0否 1是)
+     */
+    private String proxyFlag;
+
+    /**
+     * 传感器一致性(Y一致 N异常)
+     */
+    private String sensorConsistent;
+
+    /**
+     * 采集组件版本
+     */
+    private String captureVersion;
+
+    /**
+     * 设备风险摘要(JSON,不含明文标识)
+     */
+    private String deviceRiskSummary;
+
+    /**
+     * 设备标识缺失或采集版本不受支持原因
+     */
+    private String missingReason;
+
+    /**
      * 备注
      */
     private String remark;

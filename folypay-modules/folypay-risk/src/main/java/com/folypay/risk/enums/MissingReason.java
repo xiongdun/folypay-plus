@@ -23,7 +23,9 @@ public enum MissingReason {
     /** 数据获取失败 */
     FETCH_ERROR("FETCH_ERROR", "获取失败"),
     /** 数据源不可用 */
-    SOURCE_UNAVAILABLE("SOURCE_UNAVAILABLE", "数据源不可用");
+    SOURCE_UNAVAILABLE("SOURCE_UNAVAILABLE", "数据源不可用"),
+    /** 外部数据预算或配额已超限，本次未发起调用 */
+    BUDGET_EXCEEDED("BUDGET_EXCEEDED", "外部数据预算超限");
 
     /** 原因编码，与数据库及字典值一致 */
     private final String code;

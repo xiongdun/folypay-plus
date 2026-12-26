@@ -28,11 +28,14 @@ import com.folypay.credit.core.RepayPlanResult;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
+import com.folypay.credit.core.RiskSuggestionResolution;
 import com.folypay.credit.core.RiskSuggestionValidator;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditApprovedOffer;
 import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditProductRiskConfig;
+import com.folypay.credit.domain.CreditRiskStepUp;
 import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditInstallmentCommand;
 import com.folypay.credit.domain.CreditLine;
@@ -52,21 +55,27 @@ import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditApprovedOfferMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
+import com.folypay.credit.mapper.CreditCustomerFinanceMapper;
 import com.folypay.credit.mapper.CreditInstallmentCommandMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
 import com.folypay.credit.mapper.CreditPaymentOrderMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
+import com.folypay.credit.mapper.CreditRiskStepUpMapper;
+import com.folypay.credit.service.FraudDispositionReceiptService;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.CreditProductRiskConfigService;
 import com.folypay.credit.service.ICreditConsentService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICustomerInfoService;
 import com.folypay.credit.service.IIdentityVerificationService;
 import com.folypay.credit.service.IVersionedCreditGrantService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,8 +87,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 版本化授信申请、核准方案、客户确认、签署生效与额度激活。
@@ -110,6 +123,14 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public static final String OFFER_CONFIRM_COMMAND = "OFFER_CONFIRM_V2";
     public static final String OFFER_SIGN_COMMAND = "OFFER_SIGN_V2";
     private static final long OFFER_VALID_MINUTES = 30L;
+    public static final String PENDING_STEP_UP = "PENDING_STEP_UP";
+    public static final String DELAYED = "DELAYED";
+    public static final String TRIAL_OFFERED = "TRIAL_OFFERED";
+    public static final String REDUCED_OFFERED = "REDUCED_OFFERED";
+    public static final String SHORTENED_OFFERED = "SHORTENED_OFFERED";
+    public static final String DOWN_PAYMENT_OFFERED = "DOWN_PAYMENT_OFFERED";
+    private static final java.util.Set<String> CONFIRMABLE_STATUSES = java.util.Set.of(OFFERED, DELAYED,
+        TRIAL_OFFERED, REDUCED_OFFERED, SHORTENED_OFFERED, DOWN_PAYMENT_OFFERED);
 
     private final CreditApplyMapper applyMapper;
     private final CreditApplyVersionMapper versionMapper;
@@ -134,6 +155,18 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final ObjectProvider<CreditRiskDecisionService> riskDecisionProvider;
     private final IBizStatusLogService bizStatusLogService;
     private final JsonMapper jsonMapper;
+
+    @Autowired(required = false)
+    private CreditProductRiskConfigService productRiskConfigService;
+
+    @Autowired(required = false)
+    private CreditCustomerFinanceMapper financeMapper;
+
+    @Autowired(required = false)
+    private CreditRiskStepUpMapper stepUpMapper;
+
+    @Autowired(required = false)
+    private FraudDispositionReceiptService dispositionReceiptService;
 
     @Override
     public boolean handles(Long applyId) {
@@ -535,7 +568,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
         CreditApplyVersion version = requireVersion(apply.getApplyId(), offer.getVersionNo());
         if (!Objects.equals(version.getVersionId(), offer.getVersionId())
-            || !OFFERED.equals(version.getStatus()) || !"Y".equals(version.getRiskFinalFlag())
+            || !CONFIRMABLE_STATUSES.contains(version.getStatus()) || !"Y".equals(version.getRiskFinalFlag())
             || !"PASS".equals(version.getRiskResult())) {
             throw new ServiceException("方案来源版本不是当前有效最终通过版本");
         }
@@ -573,10 +606,11 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
         version.setStatus(CONFIRMED);
         versionMapper.updateById(version);
+        String fromBiz = apply.getBizStatus();
         apply.setBizStatus(GrantBizStatusEnum.PENDING_SIGN.getCode());
         applyMapper.updateById(apply);
-        record(apply, ProcessStatusEnum.SUCCESS.getCode(), ProcessStatusEnum.SUCCESS.getCode(),
-            GrantBizStatusEnum.APPROVED_PENDING.getCode(), GrantBizStatusEnum.PENDING_SIGN.getCode(),
+        record(apply, apply.getProcessStatus(), ProcessStatusEnum.SUCCESS.getCode(),
+            fromBiz, GrantBizStatusEnum.PENDING_SIGN.getCode(),
             "OFFER_CONFIRM", "customer", request.getRequestId());
         return receipt(command, "OFFER_CONFIRM");
     }
@@ -606,6 +640,10 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
         if (isExpired(offer)) {
             throw new ServiceException("核准方案已过期，不能签署");
+        }
+        if (offer.getEarliestDisburseTime() != null
+            && offer.getEarliestDisburseTime().isAfter(LocalDateTime.now())) {
+            throw new ServiceException("未到最早放款时间，不能激活额度或放款");
         }
         if (!OFFER_CONFIRMED.equals(offer.getStatus()) || offer.getAcceptedAt() == null) {
             throw new ServiceException("必须先接受当前方案版本才能签署");
@@ -735,6 +773,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             || !FROZEN.equals(version.getStatus())) {
             return;
         }
+        List<RemoteRiskDisposition> orderedDispositions = sortedDispositions(result);
         if ("FAIL".equals(result.getProcessStatus()) || "FAIL".equals(result.getRiskResult())) {
             apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
             apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
@@ -743,54 +782,79 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             return;
         }
         if ("REJECT".equals(result.getRiskResult()) && Boolean.TRUE.equals(result.getFinalFlag())) {
-            version.setStatus(REJECTED);
-            versionMapper.updateById(version);
-            copyRiskToApply(apply, version, result);
-            apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
-            apply.setBizStatus(GrantBizStatusEnum.REJECTED.getCode());
-            apply.setApprover("risk-system");
-            apply.setApproveTime(LocalDateTime.now());
-            apply.setApproveOpinion(StringUtils.substring(reason(result), 0, 500));
-            applyMapper.updateById(apply);
-            record(apply, ProcessStatusEnum.PROCESSING.getCode(), ProcessStatusEnum.SUCCESS.getCode(),
-                GrantBizStatusEnum.APPLYING.getCode(), GrantBizStatusEnum.REJECTED.getCode(),
-                "VERSIONED_RISK_FINAL_REJECT", "risk-system", result.getEventId());
+            rejectApplication(apply, version, result, orderedDispositions, "VERSIONED_RISK_FINAL_REJECT");
             return;
         }
         if (!"PASS".equals(result.getRiskResult()) || !Boolean.TRUE.equals(result.getFinalFlag())) {
+            if (hasDisposition(orderedDispositions, "STEP_UP")) {
+                handleStepUpDisposition(apply, version, result, orderedDispositions);
+                return;
+            }
+            recordManualReviewDispositions(apply, result, orderedDispositions);
             copyRiskToApply(apply, version, result);
             apply.setProcessStatus(ProcessStatusEnum.PROCESSING.getCode());
             apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
+            if ("MANUAL".equals(result.getRiskResult()) || hasDisposition(orderedDispositions, "MANUAL_REVIEW")) {
+                apply.setRiskReasonSummary(StringUtils.substring("MANUAL_REVIEW:" + reason(result), 0, 1000));
+            }
             applyMapper.updateById(apply);
             return;
         }
+        List<String> dispositions = dispositionCodes(result);
+        if (dispositions.contains("REJECT")) {
+            rejectApplication(apply, version, result, orderedDispositions, "VERSIONED_RISK_DISPOSITION_REJECT");
+            return;
+        }
+        if (dispositions.contains("STEP_UP")) {
+            handleStepUpDisposition(apply, version, result, orderedDispositions);
+            return;
+        }
         CreditProduct product = productMapper.selectById(apply.getProductId());
-        BigDecimal amount = result.getSuggestAmount() != null ? result.getSuggestAmount() : apply.getApplyAmount();
-        BigDecimal rate = result.getRate() != null ? result.getRate()
-            : product == null ? null : product.getInterestRate();
-        Integer term = apply.getApplyTerm();
-        String invalid = suggestionValidator.validate(apply, product, result, amount, term, rate, false);
-        if (invalid != null) {
+        CreditProductRiskConfig riskConfig = productRiskConfigService == null ? null
+            : productRiskConfigService.resolveActive(apply.getProductId(), LocalDateTime.now());
+        RiskSuggestionResolution resolution = null;
+        BigDecimal amount;
+        BigDecimal rate;
+        Integer term;
+        if (riskConfig != null) {
+            BigDecimal monthlyIncome = financeMapper == null ? null : financeMapper.sumMonthlyIncome(apply.getApplyId());
+            resolution = suggestionValidator.resolve(apply, product, riskConfig, result, false, monthlyIncome);
+            if (!resolution.passed()) {
+                blockOffer(apply, version, result, resolution.getError(), orderedDispositions);
+                return;
+            }
+            amount = resolution.getFinalAmount();
+            term = resolution.getFinalTerm();
+            rate = resolution.getFinalRate();
+        } else {
+            amount = result.effectiveSuggestAmount() != null ? result.effectiveSuggestAmount() : apply.getApplyAmount();
+            rate = result.effectiveSuggestRate() != null ? result.effectiveSuggestRate()
+                : product == null ? null : product.getInterestRate();
+            term = apply.getApplyTerm();
+            String invalid = suggestionValidator.validate(apply, product, result, amount, term, rate, false);
+            if (invalid != null) {
+                blockOffer(apply, version, result, invalid, orderedDispositions);
+                return;
+            }
+        }
+        try {
+            GangDowngrade downgrade = applyGangDowngrade(result, apply, product, amount, term);
+            amount = downgrade.amount();
+            term = downgrade.term();
+            CreditApprovedOffer offer = createOffer(apply, version, product, result, amount, term, rate, resolution);
+            recordOfferDispositionReceipts(apply, version, result, orderedDispositions, offer, product,
+                amount, term, rate);
+        } catch (RuntimeException exception) {
+            String message = StringUtils.blankToDefault(exception.getMessage(), "授信处置执行失败");
             version.setStatus(BLOCKED);
-            version.setRiskReasonSummary(invalid);
+            version.setRiskReasonSummary(message);
             versionMapper.updateById(version);
             copyRiskToApply(apply, version, result);
             apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
             apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-            apply.setRiskReasonSummary(invalid);
+            apply.setRiskReasonSummary(message);
             applyMapper.updateById(apply);
-            return;
-        }
-        try {
-            createOffer(apply, version, product, result, amount, term, rate);
-        } catch (ServiceException exception) {
-            version.setStatus(BLOCKED);
-            version.setRiskReasonSummary(exception.getMessage());
-            versionMapper.updateById(version);
-            apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
-            apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
-            apply.setRiskReasonSummary(exception.getMessage());
-            applyMapper.updateById(apply);
+            recordDispositionFailure(apply, result, orderedDispositions, "授信处置执行失败:" + message);
         }
     }
 
@@ -895,10 +959,507 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         return receipt;
     }
 
-    private void createOffer(CreditApply apply, CreditApplyVersion version, CreditProduct product,
-                             RiskResult risk, BigDecimal amount, Integer term, BigDecimal rate) {
+    private List<String> dispositionCodes(RiskResult result) {
+        if (result == null) {
+            return List.of();
+        }
+        List<String> codes = result.dispositionCodes();
+        if (codes != null && !codes.isEmpty()) {
+            return codes;
+        }
+        return StringUtils.isBlank(result.getRiskResult()) ? List.of() : List.of(result.getRiskResult());
+    }
+
+    private String dispositionLabel(List<String> dispositions) {
+        return dispositions.isEmpty() ? "PASS" : String.join(",", dispositions);
+    }
+
+    private static final Set<String> GRANT_OFFER_DISPOSITIONS = Set.of(
+        "APPROVE_LOW_AMOUNT", "REDUCE_LIMIT", "SHORTEN_TERM", "DELAY", "GANG_DOWNGRADE",
+        "ADJUST_DOWN_PAYMENT", "DOWN_PAYMENT_ADJUST", "ADJUST_DOWNPAYMENT", "OBSERVE");
+
+    private List<RemoteRiskDisposition> sortedDispositions(RiskResult result) {
+        if (result == null || result.getDispositions() == null) {
+            return List.of();
+        }
+        List<RemoteRiskDisposition> sorted = new ArrayList<>();
+        for (RemoteRiskDisposition disposition : result.getDispositions()) {
+            if (disposition != null && StringUtils.isNotBlank(disposition.getCode())) {
+                sorted.add(disposition);
+            }
+        }
+        sorted.sort(Comparator.comparingInt(item ->
+            item.getPriority() == null ? Integer.MAX_VALUE : item.getPriority()));
+        return sorted;
+    }
+
+    private RemoteRiskDisposition findDisposition(List<RemoteRiskDisposition> dispositions, String code) {
+        if (dispositions == null) {
+            return null;
+        }
+        for (RemoteRiskDisposition disposition : dispositions) {
+            if (disposition != null && code.equals(disposition.getCode())) {
+                return disposition;
+            }
+        }
+        return null;
+    }
+
+    private boolean hasDisposition(List<RemoteRiskDisposition> dispositions, String code) {
+        return findDisposition(dispositions, code) != null;
+    }
+
+    private RemoteRiskDisposition syntheticDisposition(String code, int priority, String description,
+                                                       RiskResult result) {
+        RemoteRiskDisposition disposition = new RemoteRiskDisposition();
+        disposition.setCode(code);
+        disposition.setPriority(priority);
+        disposition.setDescription(description);
+        disposition.setReasonCode(result != null && result.getReasons() != null && !result.getReasons().isEmpty()
+            ? result.getReasons().getFirst() : code);
+        return disposition;
+    }
+
+    private FraudDispositionReceiptService.ReceiptCommand receiptCommand(CreditApply apply, RiskResult result,
+                                                                          RemoteRiskDisposition disposition,
+                                                                          String status, String reason) {
+        FraudDispositionReceiptService.ReceiptCommand command =
+            new FraudDispositionReceiptService.ReceiptCommand();
+        command.setApplyId(apply.getApplyId());
+        command.setApplyNo(apply.getApplyNo());
+        command.setDecisionId(result.getDecisionId());
+        command.setRiskResult(result.getRiskResult());
+        command.setFinalFlag(result.getFinalFlag());
+        command.setDisposition(disposition);
+        command.setStatus(status);
+        command.setReason(reason);
+        return command;
+    }
+
+    private void persistReceipt(FraudDispositionReceiptService.ReceiptCommand command) {
+        if (dispositionReceiptService == null || command == null) {
+            return;
+        }
+        dispositionReceiptService.record(command);
+    }
+
+    private void rejectApplication(CreditApply apply, CreditApplyVersion version, RiskResult result,
+                                   List<RemoteRiskDisposition> dispositions, String action) {
+        version.setStatus(REJECTED);
+        versionMapper.updateById(version);
+        copyRiskToApply(apply, version, result);
+        apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
+        apply.setBizStatus(GrantBizStatusEnum.REJECTED.getCode());
+        apply.setApprover("risk-system");
+        apply.setApproveTime(LocalDateTime.now());
+        apply.setApproveOpinion(StringUtils.substring(reason(result), 0, 500));
+        applyMapper.updateById(apply);
+        record(apply, ProcessStatusEnum.PROCESSING.getCode(), ProcessStatusEnum.SUCCESS.getCode(),
+            GrantBizStatusEnum.APPLYING.getCode(), GrantBizStatusEnum.REJECTED.getCode(),
+            action, "risk-system", result.getEventId());
+        RemoteRiskDisposition reject = findDisposition(dispositions, "REJECT");
+        if (reject == null) {
+            reject = syntheticDisposition("REJECT", 1, "风险最终拒绝", result);
+        }
+        FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, reject,
+            FraudDispositionReceiptService.STATUS_SUCCESS, null);
+        Map<String, Object> structured = new LinkedHashMap<>();
+        structured.put("state", "REJECTED");
+        structured.put("riskResult", result.getRiskResult());
+        structured.put("reasonCodes", result.getReasons() == null ? List.of() : result.getReasons());
+        command.setStructuredResult(structured);
+        persistReceipt(command);
+    }
+
+    private void handleStepUpDisposition(CreditApply apply, CreditApplyVersion version, RiskResult result,
+                                         List<RemoteRiskDisposition> dispositions) {
+        if (stepUpMapper == null) {
+            String message = "加验指令执行失败:风险加验服务未配置";
+            recordDispositionFailure(apply, result, dispositions, message);
+            markDispositionRecovery(apply, version, result, message);
+            return;
+        }
+        try {
+            routeStepUp(apply, version, result, dispositionCodes(result));
+        } catch (RuntimeException exception) {
+            String message = "加验指令执行失败:"
+                + StringUtils.blankToDefault(exception.getMessage(), "加验服务异常");
+            recordDispositionFailure(apply, result, dispositions, message);
+            markDispositionRecovery(apply, version, result, message);
+            return;
+        }
+        RemoteRiskDisposition stepUp = findDisposition(dispositions, "STEP_UP");
+        if (stepUp != null) {
+            FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, stepUp,
+                FraudDispositionReceiptService.STATUS_SUCCESS, null);
+            command.setRequiredVerifications(stepUp.getRequiredVerifications() == null
+                ? new ArrayList<>() : new ArrayList<>(stepUp.getRequiredVerifications()));
+            Map<String, Object> structured = new LinkedHashMap<>();
+            structured.put("state", PENDING_STEP_UP);
+            structured.put("verificationTypes", stepUp.getRequiredVerifications() == null
+                ? List.of() : stepUp.getRequiredVerifications());
+            structured.put("dispositions", dispositionCodes(result));
+            command.setStructuredResult(structured);
+            persistReceipt(command);
+        }
+        for (RemoteRiskDisposition disposition : dispositions) {
+            if (disposition == null || "STEP_UP".equals(disposition.getCode())) {
+                continue;
+            }
+            if ("GANG_DOWNGRADE".equals(disposition.getCode())) {
+                FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, disposition,
+                    FraudDispositionReceiptService.STATUS_SUCCESS, null);
+                Map<String, Object> structured = new LinkedHashMap<>();
+                structured.put("state", "PENDING_CHALLENGE");
+                structured.put("parameters", disposition.getParameters() == null
+                    ? Map.of() : disposition.getParameters());
+                command.setStructuredResult(structured);
+                persistReceipt(command);
+            } else if ("MANUAL_REVIEW".equals(disposition.getCode())) {
+                FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, disposition,
+                    FraudDispositionReceiptService.STATUS_PROCESSING, "待加验完成后人工复核");
+                command.setStructuredResult(Map.of("state", "AWAITING_STEP_UP_COMPLETION"));
+                persistReceipt(command);
+            } else if (!"REJECT".equals(disposition.getCode())) {
+                FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, disposition,
+                    FraudDispositionReceiptService.STATUS_PROCESSING, "加验完成后重评执行");
+                command.setStructuredResult(Map.of("state", "DEFERRED_AFTER_STEP_UP"));
+                persistReceipt(command);
+            }
+        }
+    }
+
+    private void markDispositionRecovery(CreditApply apply, CreditApplyVersion version, RiskResult result,
+                                         String message) {
+        copyRiskToApply(apply, version, result);
+        apply.setProcessStatus(ProcessStatusEnum.PROCESSING.getCode());
+        apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
+        apply.setRiskReasonSummary(StringUtils.substring("DISPOSITION_RECOVERY:" + message, 0, 1000));
+        applyMapper.updateById(apply);
+    }
+
+    private void recordDispositionFailure(CreditApply apply, RiskResult result,
+                                          List<RemoteRiskDisposition> dispositions, String reason) {
+        if (result == null) {
+            return;
+        }
+        List<RemoteRiskDisposition> targets = dispositions == null ? List.of() : dispositions;
+        if (targets.isEmpty()) {
+            String code = result.primaryDispositionCode();
+            if (StringUtils.isBlank(code) || "PASS".equals(code)) {
+                return;
+            }
+            targets = List.of(syntheticDisposition(code, 1, "授信处置执行", result));
+        }
+        for (RemoteRiskDisposition disposition : targets) {
+            FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, disposition,
+                FraudDispositionReceiptService.STATUS_FAILED, reason);
+            Map<String, Object> structured = new LinkedHashMap<>();
+            structured.put("state", "RECOVERY_REQUIRED");
+            structured.put("outcome", "FAILED");
+            structured.put("riskResult", result.getRiskResult());
+            structured.put("reasonCodes", result.getReasons() == null ? List.of() : result.getReasons());
+            command.setStructuredResult(structured);
+            persistReceipt(command);
+        }
+    }
+
+    private void recordManualReviewDispositions(CreditApply apply, RiskResult result,
+                                                List<RemoteRiskDisposition> dispositions) {
+        boolean recordedManualReview = false;
+        for (RemoteRiskDisposition disposition : dispositions) {
+            if (disposition == null || StringUtils.isBlank(disposition.getCode())) {
+                continue;
+            }
+            String code = disposition.getCode();
+            if ("MANUAL_REVIEW".equals(code)) {
+                recordedManualReview = true;
+                FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, disposition,
+                    FraudDispositionReceiptService.STATUS_SUCCESS, null);
+                Map<String, Object> structured = new LinkedHashMap<>();
+                structured.put("state", "PENDING_MANUAL_REVIEW");
+                structured.put("reasonCodes", result.getReasons() == null ? List.of() : result.getReasons());
+                command.setStructuredResult(structured);
+                persistReceipt(command);
+            } else if (!"STEP_UP".equals(code) && !"REJECT".equals(code)) {
+                FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, disposition,
+                    FraudDispositionReceiptService.STATUS_PROCESSING, "等待人工复核后执行");
+                command.setStructuredResult(Map.of("state", "AWAITING_MANUAL_REVIEW"));
+                persistReceipt(command);
+            }
+        }
+        if (!recordedManualReview && "MANUAL".equals(result.getRiskResult())) {
+            RemoteRiskDisposition manual = syntheticDisposition("MANUAL_REVIEW", 10, "转人工复核", result);
+            FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, manual,
+                FraudDispositionReceiptService.STATUS_SUCCESS, null);
+            Map<String, Object> structured = new LinkedHashMap<>();
+            structured.put("state", "PENDING_MANUAL_REVIEW");
+            structured.put("reasonCodes", result.getReasons() == null ? List.of() : result.getReasons());
+            command.setStructuredResult(structured);
+            persistReceipt(command);
+        }
+    }
+
+    private void recordOfferDispositionReceipts(CreditApply apply, CreditApplyVersion version, RiskResult result,
+                                                List<RemoteRiskDisposition> dispositions, CreditApprovedOffer offer,
+                                                CreditProduct product, BigDecimal amount, Integer term,
+                                                BigDecimal rate) {
+        if (dispositions == null || dispositions.isEmpty()) {
+            return;
+        }
+        BigDecimal previousAmount = apply.getApplyAmount();
+        Integer previousTerm = apply.getApplyTerm();
+        BigDecimal previousRate = product == null ? null : product.getInterestRate();
+        for (RemoteRiskDisposition disposition : dispositions) {
+            if (disposition == null || StringUtils.isBlank(disposition.getCode())) {
+                continue;
+            }
+            String code = disposition.getCode();
+            if (!GRANT_OFFER_DISPOSITIONS.contains(code)) {
+                if ("REJECT".equals(code) || "STEP_UP".equals(code) || "MANUAL_REVIEW".equals(code)) {
+                    continue;
+                }
+                FraudDispositionReceiptService.ReceiptCommand skipped = receiptCommand(apply, result, disposition,
+                    FraudDispositionReceiptService.STATUS_PROCESSING, "授信阶段仅登记处置");
+                skipped.setStructuredResult(Map.of("state", "REGISTERED_ONLY"));
+                persistReceipt(skipped);
+                continue;
+            }
+            FraudDispositionReceiptService.ReceiptCommand command = receiptCommand(apply, result, disposition,
+                FraudDispositionReceiptService.STATUS_SUCCESS, null);
+            command.setPreviousAmount(previousAmount);
+            command.setAdjustedAmount(amount);
+            command.setPreviousTerm(previousTerm);
+            command.setAdjustedTerm(term);
+            command.setPreviousRate(previousRate);
+            command.setAdjustedRate(rate);
+            command.setLineChangeType(code);
+            if ("DELAY".equals(code)) {
+                command.setEarliestDisburseTime(offer.getEarliestDisburseTime() != null
+                    ? offer.getEarliestDisburseTime() : result.effectiveEarliestDisburseTime());
+            }
+            Map<String, Object> structured = new LinkedHashMap<>();
+            structured.put("offerId", offer.getOfferId());
+            structured.put("offerNo", offer.getOfferNo());
+            structured.put("offerVersion", offer.getOfferVersion());
+            structured.put("versionStatus", version.getStatus());
+            structured.put("dispositionCode", offer.getDispositionCode());
+            structured.put("trialFlag", offer.getTrialFlag());
+            if (offer.getEarliestDisburseTime() != null) {
+                structured.put("earliestDisburseTime", offer.getEarliestDisburseTime().toString());
+            }
+            if ("GANG_DOWNGRADE".equals(code)) {
+                structured.put("gangDowngrade", true);
+                structured.put("parameters", disposition.getParameters() == null
+                    ? Map.of() : disposition.getParameters());
+            }
+            command.setStructuredResult(structured);
+            persistReceipt(command);
+        }
+    }
+
+    private GangDowngrade applyGangDowngrade(RiskResult result, CreditApply apply, CreditProduct product,
+                                             BigDecimal amount, Integer term) {
+        RemoteRiskDisposition gang = findDisposition(sortedDispositions(result), "GANG_DOWNGRADE");
+        if (gang == null) {
+            return new GangDowngrade(amount, term);
+        }
+        Map<String, Object> parameters = gang.getParameters() == null ? Map.of() : gang.getParameters();
+        BigDecimal adjustedAmount = amount;
+        BigDecimal ratio = decimalValue(parameters.get("amountRatio"));
+        if (ratio != null && ratio.signum() > 0 && apply.getApplyAmount() != null) {
+            BigDecimal capped = apply.getApplyAmount().multiply(ratio).setScale(2, RoundingMode.HALF_UP);
+            if (capped.compareTo(adjustedAmount) < 0) {
+                adjustedAmount = capped;
+            }
+        }
+        BigDecimal capAmount = decimalValue(parameters.get("amount"));
+        if (capAmount != null && capAmount.signum() > 0 && capAmount.compareTo(adjustedAmount) < 0) {
+            adjustedAmount = capAmount;
+        }
+        Integer adjustedTerm = term;
+        Integer maxTerm = integerValue(parameters.get("maxTerm") != null
+            ? parameters.get("maxTerm") : parameters.get("term"));
+        if (maxTerm != null && maxTerm > 0 && (adjustedTerm == null || maxTerm < adjustedTerm)) {
+            adjustedTerm = maxTerm;
+        }
+        if (adjustedAmount == null || adjustedAmount.signum() <= 0 || adjustedTerm == null || adjustedTerm <= 0) {
+            throw new ServiceException("整团降级参数非法");
+        }
+        if (product != null) {
+            if (product.getMinAmount() != null && adjustedAmount.compareTo(product.getMinAmount()) < 0
+                || product.getMaxAmount() != null && adjustedAmount.compareTo(product.getMaxAmount()) > 0) {
+                throw new ServiceException("整团降级后额度不符合产品约束");
+            }
+            if (product.getMinTerm() != null && adjustedTerm < product.getMinTerm()
+                || product.getMaxTerm() != null && adjustedTerm > product.getMaxTerm()) {
+                throw new ServiceException("整团降级后期限不符合产品约束");
+            }
+        }
+        return new GangDowngrade(adjustedAmount, adjustedTerm);
+    }
+
+    private BigDecimal decimalValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        try {
+            return new BigDecimal(value.toString());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private Integer integerValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            return Integer.parseInt(value.toString());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private record GangDowngrade(BigDecimal amount, Integer term) {
+    }
+
+    private void routeStepUp(CreditApply apply, CreditApplyVersion version, RiskResult result,
+                             List<String> dispositions) {
+        LocalDateTime now = LocalDateTime.now();
+        List<String> verificationTypes = new ArrayList<>();
+        Integer attemptLimit = 3;
+        LocalDateTime earliestDisburseTime = result.effectiveEarliestDisburseTime();
+        LocalDateTime expireTime = now.plusHours(24);
+        if (result.getDispositions() != null) {
+            for (com.folypay.risk.api.domain.RemoteRiskDisposition disposition : result.getDispositions()) {
+                if (disposition == null || !"STEP_UP".equals(disposition.getCode())) {
+                    continue;
+                }
+                if (disposition.getRequiredVerifications() != null) {
+                    for (String type : disposition.getRequiredVerifications()) {
+                        if (StringUtils.isNotBlank(type) && !verificationTypes.contains(type)) {
+                            verificationTypes.add(type);
+                        }
+                    }
+                }
+                if (disposition.getParameters() != null) {
+                    Object limit = disposition.getParameters().get("attemptLimit");
+                    if (limit != null) {
+                        try {
+                            attemptLimit = Integer.parseInt(limit.toString());
+                        } catch (NumberFormatException ignored) {
+                            // 保持默认尝试次数
+                        }
+                    }
+                    Object expire = disposition.getParameters().get("expireTime");
+                    if (expire != null) {
+                        try {
+                            expireTime = LocalDateTime.parse(expire.toString());
+                        } catch (RuntimeException ignored) {
+                            // 保持默认过期时间
+                        }
+                    }
+                }
+            }
+        }
+        if (verificationTypes.isEmpty()) {
+            verificationTypes.add("FACE_MATCH");
+        }
+        List<String> created = new ArrayList<>();
+        if (stepUpMapper != null) {
+            for (String verificationType : verificationTypes) {
+                String requestId = "SUP-" + result.getDecisionId() + "-" + apply.getApplyId() + "-" + verificationType;
+                CreditRiskStepUp existing = stepUpMapper.selectByRequestId(requestId);
+                if (existing != null) {
+                    created.add(verificationType);
+                    continue;
+                }
+                CreditRiskStepUp stepUp = new CreditRiskStepUp();
+                stepUp.setStepUpId(IdWorker.getId());
+                stepUp.setStepUpNo("SU-" + stepUp.getStepUpId());
+                stepUp.setRequestId(requestId);
+                stepUp.setDecisionId(result.getDecisionId());
+                stepUp.setApplyId(apply.getApplyId());
+                stepUp.setCustomerId(apply.getCustomerId());
+                stepUp.setRiskDispositionCode("STEP_UP");
+                stepUp.setVerificationType(verificationType);
+                stepUp.setAttemptLimit(attemptLimit);
+                stepUp.setAttemptCount(0);
+                stepUp.setStepUpStatus("PENDING");
+                stepUp.setRequiredFlag("Y");
+                stepUp.setEarliestDisburseTime(earliestDisburseTime);
+                stepUp.setExpireTime(expireTime);
+                stepUp.setResultJson(jsonMapper.writeValueAsString(java.util.Map.of(
+                    "decisionId", result.getDecisionId(), "dispositions", dispositions)));
+                stepUp.setCreateTime(now);
+                stepUp.setUpdateTime(now);
+                stepUp.setDelFlag("0");
+                try {
+                    stepUpMapper.insert(stepUp);
+                } catch (DuplicateKeyException ignored) {
+                    // 幂等重放不重复建单
+                }
+                created.add(verificationType);
+            }
+        }
+        version.setStatus(PENDING_STEP_UP);
+        versionMapper.updateById(version);
+        copyRiskToApply(apply, version, result);
+        apply.setProcessStatus(ProcessStatusEnum.PROCESSING.getCode());
+        apply.setBizStatus(GrantBizStatusEnum.PENDING_STEP_UP.getCode());
+        apply.setRiskReasonSummary(StringUtils.substring("STEP_UP:" + String.join(",", verificationTypes)
+            + ";" + reason(result), 0, 1000));
+        applyMapper.updateById(apply);
+        record(apply, ProcessStatusEnum.PROCESSING.getCode(), ProcessStatusEnum.PROCESSING.getCode(),
+            GrantBizStatusEnum.APPLYING.getCode(), GrantBizStatusEnum.PENDING_STEP_UP.getCode(),
+            "RISK_STEP_UP_REQUIRED", "risk-system", result.getEventId());
+    }
+
+    private void blockOffer(CreditApply apply, CreditApplyVersion version, RiskResult result, String invalid,
+                            List<RemoteRiskDisposition> dispositions) {
+        version.setStatus(BLOCKED);
+        version.setRiskReasonSummary(invalid);
+        versionMapper.updateById(version);
+        copyRiskToApply(apply, version, result);
+        apply.setProcessStatus(ProcessStatusEnum.FAIL.getCode());
+        apply.setBizStatus(GrantBizStatusEnum.APPLYING.getCode());
+        apply.setRiskReasonSummary(invalid);
+        applyMapper.updateById(apply);
+        recordDispositionFailure(apply, result, dispositions, "授信处置校验失败:" + invalid);
+    }
+
+    private CreditApprovedOffer createOffer(CreditApply apply, CreditApplyVersion version, CreditProduct product,
+                                            RiskResult risk, BigDecimal amount, Integer term, BigDecimal rate) {
+        return createOffer(apply, version, product, risk, amount, term, rate, null);
+    }
+
+    private CreditApprovedOffer createOffer(CreditApply apply, CreditApplyVersion version, CreditProduct product,
+                                            RiskResult risk, BigDecimal amount, Integer term, BigDecimal rate,
+                                            RiskSuggestionResolution resolution) {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime validUntil = now.plusMinutes(OFFER_VALID_MINUTES);
+        List<String> dispositions = dispositionCodes(risk);
+        LocalDateTime earliestDisburseTime = risk.effectiveEarliestDisburseTime();
+        if (resolution != null && resolution.getEarliestDisburseTime() != null) {
+            earliestDisburseTime = resolution.getEarliestDisburseTime();
+        }
+        boolean delayed = dispositions.contains("DELAY");
+        if (delayed && earliestDisburseTime == null) {
+            throw new ServiceException("延迟放款处置缺少最早放款时间");
+        }
+        if (earliestDisburseTime != null && earliestDisburseTime.isAfter(now)) {
+            LocalDateTime minimumValidUntil = earliestDisburseTime.plusMinutes(OFFER_VALID_MINUTES);
+            if (validUntil.isBefore(minimumValidUntil)) {
+                validUntil = minimumValidUntil;
+            }
+        }
         if (product.getExpireDate() != null && product.getExpireDate().isBefore(validUntil)) {
             validUntil = product.getExpireDate();
         }
@@ -911,8 +1472,12 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         previewContract.setInterestRate(rate);
         previewContract.setRepayMethod(product.getRepayMethod());
         previewContract.setDisburseTime(now);
-        RepayPlanResult calculated = repayPlanEngine.generate(previewContract, product.getTaxRate(),
-            product.getFeeRate());
+        boolean resolutionPlanMatches = resolution != null && resolution.getRepayPlanResult() != null
+            && resolution.getFinalAmount() != null && resolution.getFinalAmount().compareTo(amount) == 0
+            && Objects.equals(resolution.getFinalTerm(), term);
+        RepayPlanResult calculated = resolutionPlanMatches
+            ? resolution.getRepayPlanResult()
+            : repayPlanEngine.generate(previewContract, product.getTaxRate(), product.getFeeRate());
         List<RemoteRepayScheduleVo> preview = calculated.getSchedules().stream().map(this::scheduleVo).toList();
         CreditContract contract = contractMapper.lambda().eq(CreditContract::getApplyId, apply.getApplyId()).one();
         if (contract == null) {
@@ -928,7 +1493,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
         contract.setContractAmount(amount);
         contract.setInterestRate(rate);
-        contract.setCatRate(product.getCatRate());
+        contract.setCatRate(calculated.getCatRate() != null ? calculated.getCatRate() : product.getCatRate());
         contract.setSignDate(null);
         contract.setEffectiveDate(null);
         contract.setExpireDate(product.getExpireDate());
@@ -959,11 +1524,57 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         offer.setRepaymentPreviewJson(json(preview));
         offer.setStatus(OFFER_ACTIVE);
         offer.setValidUntil(validUntil);
+        boolean trial = dispositions.contains("APPROVE_LOW_AMOUNT");
+        boolean reduced = dispositions.contains("REDUCE_LIMIT");
+        boolean shortened = dispositions.contains("SHORTEN_TERM");
+        boolean downPaymentAdjusted = dispositions.contains("ADJUST_DOWN_PAYMENT")
+            || dispositions.contains("DOWN_PAYMENT_ADJUST") || dispositions.contains("ADJUST_DOWNPAYMENT");
+        String versionStatus = OFFERED;
+        GrantBizStatusEnum applyStatus = GrantBizStatusEnum.APPROVED_PENDING;
+        String action = "VERSIONED_OFFER_READY";
+        if (delayed && earliestDisburseTime != null && earliestDisburseTime.isAfter(now)) {
+            versionStatus = DELAYED;
+            applyStatus = GrantBizStatusEnum.DELAYED;
+            action = "VERSIONED_OFFER_DELAYED";
+        } else if (trial) {
+            versionStatus = TRIAL_OFFERED;
+            applyStatus = GrantBizStatusEnum.TRIAL_PENDING;
+            action = "VERSIONED_OFFER_TRIAL";
+        } else if (reduced) {
+            versionStatus = REDUCED_OFFERED;
+            applyStatus = GrantBizStatusEnum.REDUCED_PENDING;
+            action = "VERSIONED_OFFER_REDUCED";
+        } else if (shortened) {
+            versionStatus = SHORTENED_OFFERED;
+            applyStatus = GrantBizStatusEnum.SHORTENED_PENDING;
+            action = "VERSIONED_OFFER_SHORTENED";
+        } else if (downPaymentAdjusted) {
+            versionStatus = DOWN_PAYMENT_OFFERED;
+            applyStatus = GrantBizStatusEnum.DOWN_PAYMENT_PENDING;
+            action = "VERSIONED_OFFER_DOWN_PAYMENT";
+        }
         offer.setContractId(contract.getContractId());
         offer.setContractVersion(version.getVersionNo());
+        offer.setRiskGrade(resolution != null ? resolution.getRiskGrade() : risk.effectiveRiskGrade());
+        offer.setDispositionCode(resolution != null ? resolution.getDispositionCode()
+            : StringUtils.blankToDefault(risk.primaryDispositionCode(), risk.getRiskResult()));
+        offer.setRiskDecisionId(risk.getDecisionId());
+        offer.setRiskSuggestAmount(resolution != null ? resolution.getSuggestAmount() : risk.getSuggestAmount());
+        offer.setRiskSuggestTerm(resolution != null ? resolution.getSuggestTerm() : version.getRiskSuggestTerm());
+        offer.setRiskSuggestRate(resolution != null ? resolution.getSuggestRate() : risk.getRate());
+        offer.setCustomerMessageKey(resolution != null ? resolution.getCustomerMessageKey()
+            : StringUtils.blankToDefault(risk.customerMessageKey(), "CREDIT_RESULT_" + offer.getDispositionCode()));
+        offer.setRiskConfigId(resolution == null ? null : resolution.getRiskConfigId());
+        offer.setRiskConfigVersion(resolution == null ? null : resolution.getRiskConfigVersion());
+        offer.setCatRate(calculated.getCatRate() != null ? calculated.getCatRate() : product.getCatRate());
+        offer.setCatCalcVersion(resolution != null ? resolution.getCatCalcVersion() : "CAT_V1");
+        offer.setEarliestDisburseTime(earliestDisburseTime);
+        offer.setTrialFlag(trial || (resolution != null && "Y".equals(resolution.getSaleTrialFlag())) ? "Y" : "N");
+        offer.setDownPaymentAmount(resolution == null ? null : resolution.getDownPaymentAmount());
+        offer.setDownPaymentRate(resolution == null ? null : resolution.getDownPaymentRate());
         offer.setCreateTime(now);
         offerMapper.insert(offer);
-        version.setStatus(OFFERED);
+        version.setStatus(versionStatus);
         versionMapper.updateById(version);
         copyRiskToApply(apply, version, risk);
         apply.setApproveAmount(amount);
@@ -971,13 +1582,16 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         apply.setApproveRate(rate);
         apply.setApproveTime(now);
         apply.setApprover("risk-system");
-        apply.setApproveOpinion("版本化风控核准方案");
-        apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
-        apply.setBizStatus(GrantBizStatusEnum.APPROVED_PENDING.getCode());
+        apply.setApproveOpinion("版本化风控核准方案:" + dispositionLabel(dispositions));
+        String toProcess = applyStatus == GrantBizStatusEnum.DELAYED ? ProcessStatusEnum.PROCESSING.getCode()
+            : ProcessStatusEnum.SUCCESS.getCode();
+        apply.setProcessStatus(toProcess);
+        apply.setBizStatus(applyStatus.getCode());
         applyMapper.updateById(apply);
-        record(apply, ProcessStatusEnum.PROCESSING.getCode(), ProcessStatusEnum.SUCCESS.getCode(),
-            GrantBizStatusEnum.APPLYING.getCode(), GrantBizStatusEnum.APPROVED_PENDING.getCode(),
-            "VERSIONED_OFFER_READY", "risk-system", risk.getEventId());
+        record(apply, ProcessStatusEnum.PROCESSING.getCode(), toProcess,
+            GrantBizStatusEnum.APPLYING.getCode(), applyStatus.getCode(),
+            action, "risk-system", risk.getEventId());
+        return offer;
     }
 
     private RemoteInstallmentPlanVo toPlan(CreditApprovedOffer offer) {
@@ -1025,9 +1639,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         version.setRiskResult(result.getRiskResult());
         version.setRiskFinalFlag(Boolean.TRUE.equals(result.getFinalFlag()) ? "Y" : "N");
         version.setRiskReasonSummary(reason(result));
-        version.setRiskSuggestAmount(result.getSuggestAmount());
-        version.setRiskSuggestTerm(apply.getApplyTerm());
-        version.setRiskSuggestRate(result.getRate());
+        version.setRiskSuggestAmount(result.effectiveSuggestAmount());
+        version.setRiskSuggestTerm(result.suggestTerm() != null ? result.suggestTerm() : apply.getApplyTerm());
+        version.setRiskSuggestRate(result.effectiveSuggestRate());
     }
 
     private void copyRiskToApply(CreditApply apply, CreditApplyVersion version, RiskResult result) {
@@ -1362,6 +1976,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         if (offer == null) {
             if (REJECTED.equals(version == null ? null : version.getStatus())) {
                 return "REJECTED";
+            }
+            if (PENDING_STEP_UP.equals(version == null ? null : version.getStatus())) {
+                return "STEP_UP";
             }
             return version != null && DRAFT.equals(version.getStatus()) ? "SUBMIT" : "RISK";
         }

@@ -173,6 +173,9 @@ public class CreditProductVo implements Serializable {
     /** 最终风险通过后是否允许自动授信生效(Y/N) */
     private String riskAutoGrant;
 
+    /** 当前生效风险配置版本ID */
+    private Long currentRiskConfigId;
+
     /**
      * 备注
      */

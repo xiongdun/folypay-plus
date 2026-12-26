@@ -10,9 +10,17 @@ import com.folypay.common.log.enums.BusinessType;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.redis.annotation.RepeatSubmit;
 import com.folypay.common.web.core.BaseController;
+import com.folypay.risk.domain.bo.RejectInferenceBo;
+import com.folypay.risk.domain.bo.RejectReleaseBo;
 import com.folypay.risk.domain.bo.RiskSampleBo;
 import com.folypay.risk.domain.vo.RiskSampleVo;
 import com.folypay.risk.service.IRiskSampleService;
+import com.folypay.risk.service.RejectInferenceConfig;
+import com.folypay.risk.service.RejectInferenceReport;
+import com.folypay.risk.service.RejectInferenceResult;
+import com.folypay.risk.service.RejectInferenceService;
+import com.folypay.risk.service.RejectReleaseResult;
+import com.folypay.risk.service.RejectSamplingReleaseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.NotBlank;
@@ -40,6 +48,8 @@ import java.util.List;
 @RequestMapping("/model/sample")
 public class RiskSampleController extends BaseController {
     private final IRiskSampleService sampleService;
+    private final RejectSamplingReleaseService rejectSamplingReleaseService;
+    private final RejectInferenceService rejectInferenceService;
 
     /** 分页查询样本。 */
     @Operation(summary = "分页查询风险样本")
@@ -95,5 +105,49 @@ public class RiskSampleController extends BaseController {
     @DeleteMapping("/{sampleIds}")
     public R<Void> remove(@NotEmpty @PathVariable Long[] sampleIds) {
         return toAjax(sampleService.deleteWithValidByIds(List.of(sampleIds), true));
+    }
+
+    /** 按批准比例或白名单对拒绝申请抽样放行或进入低额挑战流程。 */
+    @Operation(summary = "抽样放行或低额挑战拒绝申请")
+    @SaCheckPermission("risk:model:add")
+    @Log(title = "拒绝样本抽样放行", businessType = BusinessType.INSERT)
+    @RepeatSubmit
+    @PostMapping("/reject-release")
+    public R<RejectReleaseResult> rejectRelease(@RequestBody RejectReleaseBo bo) {
+        return R.ok(rejectSamplingReleaseService.release(bo));
+    }
+
+    /** 对拒绝样本执行独立拒绝推断并记录方法、口径与权重版本。 */
+    @Operation(summary = "执行拒绝推断")
+    @SaCheckPermission("risk:model:edit")
+    @Log(title = "拒绝推断", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{sampleId}/reject-inference")
+    public R<RejectInferenceResult> rejectInference(@NotNull @PathVariable Long sampleId,
+                                                     @RequestBody RejectInferenceBo bo) {
+        return R.ok(rejectInferenceService.infer(sampleId, new RejectInferenceConfig(bo.getMethod(),
+            bo.getWeightVersion(), bo.getSamplingRate(), bo.getInferredBadRate(), bo.getInverseMillsLambda())));
+    }
+
+    /** 生成区分观测样本与推断样本效果的拒绝推断报告。 */
+    @Operation(summary = "查询拒绝推断观测与推断样本效果报告")
+    @SaCheckPermission("risk:model:query")
+    @Log(title = "拒绝推断报告", businessType = BusinessType.OTHER)
+    @PostMapping("/reject-inference/report")
+    public R<RejectInferenceReport> rejectInferenceReport(@RequestBody RejectInferenceBo bo) {
+        return R.ok(rejectInferenceService.report(bo.getSampleIds()));
+    }
+
+    /** 将拒绝推断方法、参数、权重版本与报告冻结到模型版本训练范围。 */
+    @Operation(summary = "冻结拒绝推断口径至模型版本")
+    @SaCheckPermission("risk:model:edit")
+    @Log(title = "冻结拒绝推断口径", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/reject-inference/freeze/{modelVersionId}")
+    public R<RejectInferenceReport> freezeRejectInference(@NotNull @PathVariable Long modelVersionId,
+                                                           @RequestBody RejectInferenceBo bo) {
+        return R.ok(rejectInferenceService.freezeToModelVersion(modelVersionId, new RejectInferenceConfig(
+            bo.getMethod(), bo.getWeightVersion(), bo.getSamplingRate(), bo.getInferredBadRate(),
+            bo.getInverseMillsLambda()), bo.getSampleIds()));
     }
 }

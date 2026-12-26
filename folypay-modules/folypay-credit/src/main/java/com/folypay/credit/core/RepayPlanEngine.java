@@ -168,11 +168,53 @@ public class RepayPlanEngine {
             fee = fee.add(s.getFee());
             principal = principal.add(s.getPrincipal());
         }
+        BigDecimal totalCost = interest.add(tax).add(fee);
         r.setTotalInterest(interest);
         r.setTotalTax(tax);
         r.setTotalFee(fee);
-        r.setTotalAmount(principal.add(interest).add(tax).add(fee));
+        r.setTotalCost(totalCost);
+        r.setTotalAmount(principal.add(totalCost));
+        r.setCatRate(calculateCat(principal, schedules, totalCost));
         return r;
+    }
+
+    /**
+     * 按现金流折现求解月 IRR 后年化得到 CAT；费用、税费与利息全部进入口径。
+     */
+    private BigDecimal calculateCat(BigDecimal principal, List<RepaySchedule> schedules, BigDecimal totalCost) {
+        if (principal == null || principal.signum() <= 0 || schedules == null || schedules.isEmpty()
+            || totalCost == null || totalCost.signum() <= 0) {
+            return BigDecimal.ZERO.setScale(6, RoundingMode.HALF_UP);
+        }
+        int periods = schedules.size();
+        double low = 0d;
+        double high = 10d;
+        for (int i = 0; i < 100; i++) {
+            double mid = (low + high) / 2d;
+            if (npv(principal, schedules, periods, mid) > 0) {
+                high = mid;
+            } else {
+                low = mid;
+            }
+        }
+        double monthly = (low + high) / 2d;
+        double annual = Math.pow(1d + monthly, MONTHS_OF_YEAR) - 1d;
+        if (!Double.isFinite(annual) || annual < 0) {
+            return BigDecimal.ZERO.setScale(6, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.valueOf(annual).setScale(6, RoundingMode.HALF_UP);
+    }
+
+    private double npv(BigDecimal principal, List<RepaySchedule> schedules, int periods, double monthlyRate) {
+        double present = principal.doubleValue();
+        for (int index = 0; index < periods; index++) {
+            BigDecimal payment = schedules.get(index).getRemainAmount();
+            if (payment == null) {
+                continue;
+            }
+            present -= payment.doubleValue() / Math.pow(1d + monthlyRate, index + 1);
+        }
+        return present;
     }
 
     private BigDecimal monthRate(BigDecimal yearRate) {

@@ -27,6 +27,12 @@ public class CreditIdentityVerification extends BaseEntity {
     private String creditApplyNo;
     private String mallOrderNo;
     private Long customerId;
+    /** 触发本次加验的风险决策ID。 */
+    private Long decisionId;
+    /** 关联风险加验指令ID。 */
+    private Long stepUpId;
+    private Integer attemptLimit;
+    private Integer attemptNo;
     /** OCR/LIVENESS/FACE_MATCH。 */
     private String verificationType;
     /** 幂等请求要素SHA-256，不含影像或原始报文。 */

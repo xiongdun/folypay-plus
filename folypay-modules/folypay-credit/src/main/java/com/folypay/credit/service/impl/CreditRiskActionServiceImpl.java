@@ -10,11 +10,13 @@ import com.folypay.credit.domain.CreditRiskAction;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
 import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.mapper.CreditRiskActionMapper;
+import com.folypay.credit.service.CreditRiskStepUpService;
 import com.folypay.credit.service.IBizStatusLogService;
 import com.folypay.credit.service.ICollectionRecordService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditRiskActionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.SerializationFeature;
@@ -30,13 +32,16 @@ import java.util.Set;
 public class CreditRiskActionServiceImpl implements ICreditRiskActionService {
 
     private static final Set<String> ACTION_TYPES = Set.of(
-        "FREEZE", "UNFREEZE", "REDUCE_LIMIT", "COLLECTION", "OBSERVE", "MANUAL_CHECK");
+        "FREEZE", "UNFREEZE", "REDUCE_LIMIT", "COLLECTION", "STEP_UP", "OBSERVE", "MANUAL_CHECK");
 
     private final CreditRiskActionMapper actionMapper;
     private final ICreditLineService lineService;
     private final ICollectionRecordService collectionRecordService;
     private final JsonMapper jsonMapper;
     private final IBizStatusLogService bizStatusLogService;
+
+    @Autowired(required = false)
+    private CreditRiskStepUpService stepUpService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -57,6 +62,7 @@ public class CreditRiskActionServiceImpl implements ICreditRiskActionService {
         action.setActionRequestId(command.getActionRequestId());
         action.setActionType(command.getActionType());
         action.setAlertId(command.getAlertId());
+        action.setDecisionId(command.getDecisionId());
         action.setRequestPayload(payload);
         action.setRequestHash(requestHash);
         action.setReceiptNo("CR" + IdWorker.getId());
@@ -128,6 +134,16 @@ public class CreditRiskActionServiceImpl implements ICreditRiskActionService {
                 record.setCollectionResult("SUGGESTED");
                 record.setContent(StringUtils.blankToDefault(command.getCollectionContent(), command.getReason()));
                 receipt.setCollectionRecordId(collectionRecordService.insertRecord(record));
+            }
+            case "STEP_UP" -> {
+                if (stepUpService == null) {
+                    throw new ServiceException("风险加验服务未启用");
+                }
+                CreditRiskStepUpService.StepUpCreationResult created = stepUpService.createFromAction(command);
+                receipt.getVerificationOrderIds().addAll(created.verificationOrderIds());
+                receipt.getRequiredVerifications().addAll(created.requiredVerifications());
+                receipt.setRemainingAttempts(created.remainingAttempts());
+                receipt.setVerificationExpireTime(created.verificationExpireTime());
             }
             case "OBSERVE", "MANUAL_CHECK" -> {
                 // 观察和人工核查仅确认任务接收，不产生额度或催收账务副作用

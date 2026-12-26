@@ -66,6 +66,11 @@ public class RiskDecisionModelVo implements Serializable {
     private String modelStatus;
     /** 模型原因码 */
     private String reasonCode;
+    /** 模型逐项贡献(JSON) */
+    @Sensitive(strategy = SensitiveStrategy.CLEAR_TO_NULL, perms = "risk:decision:sensitive")
+    private String contributionJson;
+    /** 模型降级编码 */
+    private String degradeCode;
     /** 调用错误信息 */
     private String errorMsg;
     /** 开始时间 */

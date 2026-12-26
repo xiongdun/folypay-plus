@@ -50,6 +50,14 @@ public class RiskListEntry extends BaseEntity {
     private LocalDateTime expireTime;
     /** 记录状态 */
     private String entryStatus;
+    /** 名单分级(PERMANENT/OBSERVATION/CHALLENGE/WHITELIST) */
+    private String listCategory;
+    /** 申诉状态(NONE/PENDING/APPROVED/REJECTED) */
+    private String appealStatus;
+    /** 关联名单命中事实ID */
+    private Long evidenceFactId;
+    /** 是否要求审批(Y/N) */
+    private String reviewRequiredFlag;
     /** 备注 */
     private String remark;
     /** 删除标志(0存在 1删除) */

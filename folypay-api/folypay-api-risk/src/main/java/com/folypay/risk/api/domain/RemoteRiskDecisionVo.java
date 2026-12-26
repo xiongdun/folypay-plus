@@ -84,6 +84,21 @@ public class RemoteRiskDecisionVo implements Serializable {
     private RemoteRiskDecisionVersion versions;
 
     /**
+     * 重新评估关联的原决策ID
+     */
+    private Long originalDecisionId;
+
+    /**
+     * 分层处置建议
+     */
+    private List<RemoteRiskDisposition> dispositions = new ArrayList<>();
+
+    /**
+     * 风险额度、期限、利率、首付与最早放款时间建议
+     */
+    private RemoteRiskSuggestion suggestion;
+
+    /**
      * 降级编码
      */
     private String degradeCode;
@@ -92,6 +107,16 @@ public class RemoteRiskDecisionVo implements Serializable {
      * 总耗时(毫秒)
      */
     private Long totalCostMs;
+
+    /**
+     * 本次决策整体时延预算(毫秒)
+     */
+    private Long latencyBudgetMs;
+
+    /**
+     * 等待数据原因编码
+     */
+    private String waitReason;
 
     /** 当前复审任务最近一次补件要求的项目编码,如INCOME/IDENTITY */
     private List<String> supplementItems = new ArrayList<>();
