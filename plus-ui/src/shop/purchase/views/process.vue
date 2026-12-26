@@ -24,7 +24,7 @@
         <section v-for="order in orders" :key="order.orderId" class="shop-card purchase-process__order">
           <h2>{{ t('shop.purchase.order') }} {{ order.orderNo }}</h2>
           <p>{{ order.payType === 'FULL' ? t('shop.purchase.full') : t('shop.purchase.installment') }} · {{ formatPrice(Number(order.totalAmount)) }}</p>
-          <p>{{ t('shop.purchase.status') }}: {{ orderStatusLabel(order.status) }}</p>
+          <p>{{ t('shop.purchase.status') }}: {{ orderStatusLabel(customerOrderStatus(order, state.collections[order.orderNo] || [])) }}</p>
           <p v-if="order.pickupCode" class="purchase-process__pickup">
             {{ t('shop.purchase.orderPickupCode') }}: <strong class="purchase-process__pickup-code">{{ order.pickupCode }}</strong>
             <span>{{ t('shop.purchase.orderPickupCodeHint') }}</span>
@@ -98,7 +98,7 @@ import { ElMessage } from 'element-plus';
 import { formatPrice } from '@/shop/utils/format';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as api from '../api';
-import { customerNextStep } from '../next-step';
+import { customerNextStep, customerOrderStatus } from '../next-step';
 import type { Collection, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from '../types';
 
 const { t } = useI18n();

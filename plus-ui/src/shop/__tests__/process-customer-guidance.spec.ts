@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
-import { customerNextStep } from '../purchase/next-step';
+import { customerNextStep, customerOrderStatus } from '../purchase/next-step';
 import { purchaseEn, purchaseEs, purchaseZh } from '../purchase/i18n';
 import type { Collection, Delivery, PurchaseOrder } from '../purchase/types';
 
@@ -43,6 +43,12 @@ describe('客户流程订单取货码与下一步提示', () => {
 
   it('已确认收款且未登记交付时提示等待门店交付', () => {
     expect(customerNextStep(order(), [collection('SUCCESS')], [], { lifecycleStatus: 'ACTIVE' })).toBe('WAIT_STAFF_DELIVERY');
+  });
+
+  it('全款已收款待交付时展示已付款而不是待付款', () => {
+    expect(customerOrderStatus(order(), [collection('SUCCESS')])).toBe('PAID_WAIT_DELIVERY');
+    expect(customerOrderStatus(order(), [collection('WAIT_CONFIRM')])).toBe('UNPAID');
+    expect(customerOrderStatus(order({ status: 'COMPLETED' }), [collection('SUCCESS')])).toBe('COMPLETED');
   });
 
   it('门店登记交付待确认时提示确认收到商品', () => {

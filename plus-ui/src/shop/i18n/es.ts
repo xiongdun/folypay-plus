@@ -93,6 +93,7 @@ export default {
     listTitle: 'Mis pedidos',
     detailTitle: 'Detalle del pedido',
     unpaid: 'Por pagar',
+    paid_wait_delivery: 'Pagado / Pendiente de entrega',
     completed: 'Completado',
     cancelled: 'Cancelado',
     pending_credit: 'Pendiente de evaluación de crédito',

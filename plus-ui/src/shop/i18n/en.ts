@@ -93,6 +93,7 @@ export default {
     listTitle: 'My orders',
     detailTitle: 'Order details',
     unpaid: 'Unpaid',
+    paid_wait_delivery: 'Paid / Awaiting delivery',
     completed: 'Completed',
     cancelled: 'Cancelled',
     pending_credit: 'Pending credit review',

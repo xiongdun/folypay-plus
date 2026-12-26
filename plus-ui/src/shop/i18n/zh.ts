@@ -93,6 +93,7 @@ export default {
     listTitle: '我的订单',
     detailTitle: '订单详情',
     unpaid: '待付款',
+    paid_wait_delivery: '已付款 / 待交付',
     completed: '已完成',
     cancelled: '已取消',
     pending_credit: '待授信',

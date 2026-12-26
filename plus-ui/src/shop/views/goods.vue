@@ -3,7 +3,7 @@
     <div v-if="info" class="shop-container goods__layout">
       <!-- 商品图片:手机上在信息上方,PC 上在左侧 -->
       <div class="goods__gallery">
-        <el-carousel v-model="activeImage" height="auto" indicator-position="outside" arrow="hover" :autoplay="false">
+        <el-carousel height="auto" indicator-position="outside" arrow="hover" :autoplay="false" @change="onImageChange">
           <el-carousel-item v-for="(url, index) in imageList" :key="index">
             <img
               class="goods__image"
@@ -111,19 +111,56 @@ const requestImage = (index: number) => {
   }
 };
 
-// 大图按需下载：先保证首图，首图完成后再预取下一张，避免隐藏轮播项同时抢占带宽
+const signedUrlExpiresAt = (url: string): number => {
+  try {
+    const params = new URL(url).searchParams;
+    const date = params.get('X-Amz-Date');
+    const expires = Number(params.get('X-Amz-Expires'));
+    const match = date?.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+    if (!match || !Number.isFinite(expires)) {
+      return Number.POSITIVE_INFINITY;
+    }
+    const issuedAt = Date.UTC(
+      Number(match[1]), Number(match[2]) - 1, Number(match[3]),
+      Number(match[4]), Number(match[5]), Number(match[6])
+    );
+    return issuedAt + expires * 1000;
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+};
+
+const refreshExpiringImages = async (indexes: number[]) => {
+  const expiring = indexes.some(index => {
+    const url = imageList.value[index];
+    return url && signedUrlExpiresAt(url) <= Date.now() + 5000;
+  });
+  if (!expiring || !info.value) {
+    return;
+  }
+  try {
+    info.value = (await getGoods(info.value.goodsId, shop.apiLang())).data;
+  } catch {
+    // 刷新签名失败时保留原地址，由后续点击重试
+  }
+};
+
+// 大图按需下载：先保证当前图，再预取下一张，避免隐藏轮播项同时抢占带宽
 watch(imageList, () => {
-  activeImage.value = 0;
+  const index = Math.min(activeImage.value, Math.max(0, imageList.value.length - 1));
   requestedImages.clear();
-  requestImage(0);
-}, { immediate: true });
-watch(activeImage, index => {
   requestImage(index);
   requestImage(index + 1);
-});
+}, { immediate: true });
+const onImageChange = async (index: number) => {
+  activeImage.value = index;
+  await refreshExpiringImages([index, index + 1]);
+  requestImage(index);
+  requestImage(index + 1);
+};
 const onImageLoad = (index: number) => {
   if (index === 0 && activeImage.value === 0) {
-    requestImage(1);
+    void refreshExpiringImages([1]).then(() => requestImage(1));
   }
 };
 
@@ -253,9 +290,22 @@ onMounted(async () => {
     }
   }
 
-  &__actions .el-button {
-    width: 100%;
-    font-size: 17px;
+  &__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+
+    .el-button {
+      width: 100%;
+      min-width: 0;
+      margin-left: 0;
+      font-size: 16px;
+    }
+
+    .el-button:first-child {
+      grid-column: 1 / -1;
+    }
   }
 
   &__description {
@@ -276,11 +326,6 @@ onMounted(async () => {
   @media (min-width: 768px) {
     &__layout {
       grid-template-columns: 1fr 1fr;
-    }
-
-    &__actions .el-button {
-      width: auto;
-      min-width: 240px;
     }
   }
 }

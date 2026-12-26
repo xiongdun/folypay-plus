@@ -4,6 +4,7 @@
  */
 export const ORDER_STATUS_CODES = [
   'UNPAID',
+  'PAID_WAIT_DELIVERY',
   'COMPLETED',
   'CANCELLED',
   'PENDING_CREDIT',
