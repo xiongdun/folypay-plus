@@ -100,6 +100,9 @@ export interface CreditPlan {
   totalAmount?: CreditNumeric;
   currency?: string;
   expireTime?: string;
+  expireAt?: string;
+  confirmBefore?: string;
+  signBefore?: string;
   repaymentPreview?: CreditRepaymentItem[];
 }
 
@@ -116,8 +119,12 @@ export interface CreditGrantState {
   supplementDeadline?: string;
   dueTime?: string;
   offerId?: number;
+  offerVersion?: number;
   offerStatus?: string;
   plan?: CreditPlan;
+  serverTime?: string;
+  canConfirm?: boolean;
+  canRenew?: boolean;
   accepted?: boolean;
   signed?: boolean;
   contractId?: number;

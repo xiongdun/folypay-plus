@@ -32,6 +32,7 @@ import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
@@ -196,6 +197,11 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     @Override
     public RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) {
         return requiredVersionedGrantService().confirmOffer(request);
+    }
+
+    @Override
+    public RemoteCreditActionVo renewCreditOffer(RemoteCreditOfferRenewBo request) {
+        return requiredVersionedGrantService().renewOffer(request);
     }
 
     @Override

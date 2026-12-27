@@ -56,12 +56,26 @@ describe('purchase credit presentation', () => {
 
   it('rejects incomplete or expired offer plans from confirmation', () => {
     expect(normalizeCreditPlan({ amount: '100' })).toBeNull();
-    const expired = normalizeCreditPlan(rawPlan({ expireTime: '2020-01-01 00:00:00' }));
+    const expired = normalizeCreditPlan(rawPlan({ status: 'EXPIRED', expireTime: '2020-01-01 00:00:00' }));
     expect(isCreditOfferExpired(expired)).toBe(true);
     expect(canConfirmCreditOffer({ offerId: 1 }, expired)).toBe(false);
     const active = normalizeCreditPlan(rawPlan());
-    expect(canConfirmCreditOffer({ offerId: 1 }, active)).toBe(true);
+    expect(canConfirmCreditOffer({ offerId: 1, canConfirm: true, offerStatus: 'ACTIVE' }, active)).toBe(true);
     expect(canConfirmCreditOffer({}, active)).toBe(false);
+  });
+
+  it('uses the server action instead of the browser clock for confirmation', () => {
+    const serverAvailable = normalizeCreditPlan(rawPlan({
+      status: 'AVAILABLE',
+      expireTime: '2020-01-01T00:00:00-06:00'
+    }));
+    expect(canConfirmCreditOffer({ offerId: 1, canConfirm: true, offerStatus: 'ACTIVE' }, serverAvailable)).toBe(true);
+
+    const browserFuture = normalizeCreditPlan(rawPlan({
+      status: 'AVAILABLE',
+      expireTime: '2099-01-01T00:00:00-06:00'
+    }));
+    expect(canConfirmCreditOffer({ offerId: 1, canConfirm: false, offerStatus: 'ACTIVE' }, browserFuture)).toBe(false);
   });
 
   it('classifies customer-visible risk result states', () => {
@@ -89,12 +103,13 @@ describe('purchase credit presentation', () => {
   it('maps unavailable offer reasons and supplement item labels to safe i18n keys', () => {
     expect(creditOfferUnavailableReason({ offerStatus: 'REPLACED' }, null)).toBe('REPLACED');
     expect(creditOfferUnavailableReason({ offerStatus: 'CANCELLED' }, null)).toBe('CANCELLED');
-    expect(creditOfferUnavailableReason({}, normalizeCreditPlan(rawPlan({ expireTime: '2020-01-01 00:00:00' }))))
+    expect(creditOfferUnavailableReason({}, normalizeCreditPlan(rawPlan({ status: 'EXPIRED', expireTime: '2020-01-01 00:00:00' }))))
       .toBe('EXPIRED');
     expect(creditSupplementItemKey('INCOME_DOCUMENT')).toBe('shop.purchase.credit.result.supplement.supplementItems.income');
     expect(creditSupplementItemKey('OTHER_SUPPLEMENT')).toBe('shop.purchase.credit.result.supplement.supplementItems.other');
     expect(creditSupplementItemKey('UNKNOWN_INTERNAL_CODE')).toBe('shop.purchase.credit.result.supplement.supplementItems.other');
     expect(normalizeCreditDateTime('2026-12-25 02:19:33')).toBe('2026-12-25T02:19:33');
+    expect(normalizeCreditDateTime('2026-12-27T12:07:00-06:00')).toBe('2026-12-27T12:07:00-06:00');
     expect(normalizeCreditDateTime(undefined)).toBe('');
   });
 

@@ -7,6 +7,7 @@ import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
+import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteRepayScheduleVo;
@@ -315,6 +316,9 @@ class VersionedCreditGrantServiceImplDraftTest {
         assertEquals(0, new BigDecimal("994.85").compareTo(
             state.getPlan().getRepaymentPreview().getFirst().getRemainAmount()));
         assertEquals("SUCCESS", state.getRiskProcessStatus());
+        assertEquals(2, state.getOfferVersion());
+        assertTrue(state.getCanConfirm());
+        assertEquals(java.time.ZoneOffset.ofHours(-6), state.getServerTime().getOffset());
         verify(riskService, never()).getDecision(anyString(), anyString());
     }
 
@@ -446,6 +450,80 @@ class VersionedCreditGrantServiceImplDraftTest {
     }
 
     @Test
+    void confirmOfferPersistsIndependentSigningDeadline() {
+        CreditApply apply = ownedApply();
+        apply.setProcessStatus("SUCCESS");
+        apply.setBizStatus("APPROVED_PENDING");
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(71L);
+        version.setVersionNo(2);
+        version.setStatus("OFFERED");
+        version.setRiskFinalFlag("Y");
+        version.setRiskResult("PASS");
+        CreditApprovedOffer offer = new CreditApprovedOffer();
+        offer.setOfferId(21L);
+        offer.setOfferNo("OF-1");
+        offer.setApplyId(900L);
+        offer.setVersionId(71L);
+        offer.setVersionNo(2);
+        offer.setOfferVersion(2);
+        offer.setStatus("ACTIVE");
+        offer.setProductId(500L);
+        offer.setValidUntil(LocalDateTime.now(offerLifecycleZone()).plusMinutes(5));
+        offer.setValidUntilZone("America/Mexico_City");
+        CreditProduct product = new CreditProduct();
+        product.setProductId(500L);
+        product.setExpireDate(LocalDateTime.now().plusDays(30));
+        CreditCustomerConsent consent = new CreditCustomerConsent();
+        consent.setConsentMethod("EXPRESS");
+        consent.setEvidence("EVIDENCE");
+        var lifecycle = new com.folypay.credit.service.CreditOfferLifecycle(
+            new com.folypay.credit.config.properties.CreditOfferProperties());
+        ReflectionTestUtils.setField(service, "offerLifecycle", lifecycle);
+        assertTrue(lifecycle.signingDeadline(java.time.Instant.now(), product.getExpireDate())
+            .atZone(lifecycle.businessZone()).toInstant().isAfter(java.time.Instant.now()));
+
+        when(applyWrapper.one()).thenReturn(apply);
+        when(offerMapper.selectById(21L)).thenReturn(offer);
+        when(versionWrapper.one()).thenReturn(version);
+        when(identityService.currentKycStatus(900L)).thenReturn("PASS");
+        when(consentMapper.lambda()).thenReturn(consentWrapper);
+        when(consentWrapper.eq(any(), any())).thenReturn(consentWrapper);
+        when(consentWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class)))
+            .thenReturn(consentWrapper);
+        when(consentWrapper.list()).thenReturn(List.of(consent));
+        when(commandMapper.lambda()).thenReturn(commandWrapper);
+        when(commandWrapper.eq(any(), any())).thenReturn(commandWrapper);
+        when(commandWrapper.one()).thenReturn(null);
+        when(commandMapper.insert(any(CreditInstallmentCommand.class))).thenReturn(1);
+        when(productMapper.selectById(500L)).thenReturn(product);
+        when(offerMapper.update(isNull(), any())).thenReturn(1);
+        when(versionMapper.updateById(any(CreditApplyVersion.class))).thenReturn(1);
+        when(applyMapper.updateById(any(CreditApply.class))).thenReturn(1);
+
+        var request = new com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo();
+        request.setRequestId("CONFIRM-1");
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(7L);
+        request.setMallOrderNo("MP1");
+        request.setCreditApplyNo("CA900");
+        request.setOfferId(21L);
+        request.setOfferVersion(2);
+        LocalDateTime earliest = LocalDateTime.now(offerLifecycleZone()).plusMinutes(30).minusSeconds(2);
+        service.confirmOffer(request);
+        LocalDateTime latest = LocalDateTime.now(offerLifecycleZone()).plusMinutes(30).plusSeconds(2);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<CreditApprovedOffer>>
+            updateCaptor = ArgumentCaptor.forClass(
+                com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper.class);
+        verify(offerMapper).update(isNull(), updateCaptor.capture());
+        assertTrue(updateCaptor.getValue().getParamNameValuePairs().values().stream()
+            .filter(LocalDateTime.class::isInstance).map(LocalDateTime.class::cast)
+            .anyMatch(value -> !value.isBefore(earliest) && !value.isAfter(latest)));
+    }
+
+    @Test
     void signedContractAndLineUseProductExpiry() {
         CreditApply apply = ownedApply();
         CreditApplyVersion version = new CreditApplyVersion();
@@ -520,6 +598,10 @@ class VersionedCreditGrantServiceImplDraftTest {
         request.setEvidenceResourceRef("oss://evidence/sign");
         request.setEvidenceSha256("a".repeat(64));
         return request;
+    }
+
+    private java.time.ZoneId offerLifecycleZone() {
+        return java.time.ZoneId.of("America/Mexico_City");
     }
 
     private CreditApprovedOffer signedOffer() {
@@ -665,6 +747,82 @@ class VersionedCreditGrantServiceImplDraftTest {
             () -> assertEquals(0, new BigDecimal("0.30").compareTo(apply.getApproveRate())),
             () -> assertEquals(0, new BigDecimal("4000").compareTo(apply.getApproveAmount()))
         );
+    }
+
+    @Test
+    void renewOfferCreatesNextVersionOnceAndKeepsApprovedTerms() {
+        CreditApply apply = ownedApply();
+        apply.setProcessStatus("SUCCESS");
+        apply.setBizStatus("APPROVED_PENDING");
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(71L);
+        version.setVersionNo(2);
+        version.setStatus("OFFERED");
+        version.setRiskFinalFlag("Y");
+        version.setRiskResult("PASS");
+        CreditApprovedOffer old = signedOffer();
+        old.setApplyId(900L);
+        old.setVersionId(71L);
+        old.setVersionNo(2);
+        old.setStatus("ACTIVE");
+        old.setValidUntil(LocalDateTime.now().minusMinutes(1));
+        old.setProductId(500L);
+        CreditContract contract = new CreditContract();
+        contract.setContractId(31L);
+        contract.setProcessStatus("SIGNING");
+        contract.setBizStatus("PENDING");
+        CreditProduct product = new CreditProduct();
+        product.setProductId(500L);
+        product.setExpireDate(LocalDateTime.now().plusDays(30));
+
+        when(applyWrapper.one()).thenReturn(apply);
+        when(offerMapper.selectById(21L)).thenReturn(old);
+        when(versionWrapper.one()).thenReturn(version);
+        when(offerMapper.lambda()).thenReturn(offerWrapper);
+        when(offerWrapper.eq(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.ne(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class),
+            any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(offerWrapper);
+        when(offerWrapper.last(anyString())).thenReturn(offerWrapper);
+        when(offerWrapper.one()).thenReturn(old);
+        when(commandMapper.lambda()).thenReturn(commandWrapper);
+        when(commandWrapper.eq(any(), any())).thenReturn(commandWrapper);
+        when(commandWrapper.one()).thenReturn(null);
+        when(commandMapper.insert(any(CreditInstallmentCommand.class))).thenReturn(1);
+        when(productMapper.selectById(500L)).thenReturn(product);
+        when(contractMapper.selectById(31L)).thenReturn(contract);
+        when(paymentOrderMapper.selectCount(any())).thenReturn(0L);
+        when(offerMapper.update(isNull(), any())).thenReturn(1);
+        when(offerMapper.insert(any(CreditApprovedOffer.class))).thenReturn(1);
+
+        RemoteCreditOfferRenewBo request = new RemoteCreditOfferRenewBo();
+        request.setRequestId("RENEW-1");
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(7L);
+        request.setMallOrderNo("MP1");
+        request.setCreditApplyNo("CA900");
+        request.setOfferId(21L);
+        request.setOfferVersion(2);
+
+        var first = service.renewOffer(request);
+        ArgumentCaptor<CreditApprovedOffer> offerCaptor = ArgumentCaptor.forClass(CreditApprovedOffer.class);
+        ArgumentCaptor<CreditInstallmentCommand> commandCaptor = ArgumentCaptor.forClass(CreditInstallmentCommand.class);
+        verify(offerMapper).insert(offerCaptor.capture());
+        verify(commandMapper).insert(commandCaptor.capture());
+        CreditApprovedOffer renewed = offerCaptor.getValue();
+        when(commandWrapper.one()).thenReturn(commandCaptor.getValue());
+        var retry = service.renewOffer(request);
+
+        assertEquals("SUCCESS", first.getStatus());
+        assertEquals(first.getReceiptNo(), retry.getReceiptNo());
+        assertEquals(3, renewed.getOfferVersion());
+        assertEquals("ACTIVE", renewed.getStatus());
+        assertEquals(0, old.getApprovedAmount().compareTo(renewed.getApprovedAmount()));
+        assertEquals(0, old.getInterestRate().compareTo(renewed.getInterestRate()));
+        assertEquals("America/Mexico_City", renewed.getValidUntilZone());
+        assertEquals("OFFER_RENEW_V1", commandCaptor.getValue().getCommandType());
+        assertEquals("OFFERED", version.getStatus());
+        verify(offerMapper).insert(any(CreditApprovedOffer.class));
     }
 
     private CreditApply ownedApply() {

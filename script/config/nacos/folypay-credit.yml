@@ -44,6 +44,13 @@ snail-job:
   host:
 
 credit:
+  offer:
+    # 客户核对并确认方案的期限；从方案生成时刻开始计算
+    confirmation-valid-minutes: ${CREDIT_OFFER_CONFIRMATION_VALID_MINUTES:30}
+    # 客户确认成功后独立计算签署期限，不沿用即将耗尽的确认期限
+    signing-valid-minutes: ${CREDIT_OFFER_SIGNING_VALID_MINUTES:30}
+    # 新方案写入和远程绝对时间展示使用的业务时区；历史无时区方案仍按部署系统时区兼容
+    zone-id: ${CREDIT_OFFER_ZONE_ID:America/Mexico_City}
   risk:
     outbox-batch-size: 100
     reconcile-batch-size: 100

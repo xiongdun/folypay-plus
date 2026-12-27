@@ -27,6 +27,7 @@ import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
@@ -190,6 +191,11 @@ public class MallCreditService {
     /** 客户本人确认当前核准方案版本。 */
     public RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) {
         return remoteCreditService.confirmCreditOffer(request);
+    }
+
+    /** 客户本人幂等重出当前过期且满足条件的方案版本。 */
+    public RemoteCreditActionVo renewCreditOffer(RemoteCreditOfferRenewBo request) {
+        return remoteCreditService.renewCreditOffer(request);
     }
 
     /** 客户本人签署已确认的核准方案对应合同。 */

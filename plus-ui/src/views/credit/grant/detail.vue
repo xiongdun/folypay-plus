@@ -29,6 +29,13 @@
             <el-descriptions-item label="核准期限/利率">{{ detail.apply.approveTerm ?? '-' }} 期 / {{ creditPercent(detail.apply.approveRate) }}</el-descriptions-item>
             <el-descriptions-item label="审批意见">{{ detail.apply.approveOpinion || '-' }}</el-descriptions-item>
           </el-descriptions>
+          <el-descriptions title="当前方案可用性" :column="3" border class="section-gap">
+            <el-descriptions-item label="方案状态">{{ detail.currentOfferStatus ? creditStatusLabel(detail.currentOfferStatus) : '-' }}</el-descriptions-item>
+            <el-descriptions-item label="方案版本">{{ detail.currentOfferVersion ? `v${detail.currentOfferVersion}` : '-' }}</el-descriptions-item>
+            <el-descriptions-item label="截止时间">{{ parseTime(detail.currentOfferDeadline) || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="客户可重新获取">{{ detail.currentOfferCanRenew ? '是' : '否' }}</el-descriptions-item>
+            <el-descriptions-item label="服务端时间" :span="2">{{ parseTime(detail.serverTime) || '-' }}</el-descriptions-item>
+          </el-descriptions>
         </el-card>
 
         <credit-detail-section title="风险摘要">

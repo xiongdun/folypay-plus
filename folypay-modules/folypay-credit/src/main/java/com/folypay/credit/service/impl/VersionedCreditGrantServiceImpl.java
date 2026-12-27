@@ -13,6 +13,7 @@ import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
@@ -22,6 +23,7 @@ import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.ConsentInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.config.properties.CreditIdentityProperties;
+import com.folypay.credit.config.properties.CreditOfferProperties;
 import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
@@ -64,6 +66,7 @@ import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.mapper.CreditRiskStepUpMapper;
 import com.folypay.credit.service.FraudDispositionReceiptService;
 import com.folypay.credit.service.IBizStatusLogService;
+import com.folypay.credit.service.CreditOfferLifecycle;
 import com.folypay.credit.service.CreditProductRiskConfigService;
 import com.folypay.credit.service.ICreditConsentService;
 import com.folypay.credit.service.ICreditIntakeService;
@@ -86,6 +89,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -122,7 +126,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     public static final String CUSTOMER_ACTOR = "CUSTOMER";
     public static final String OFFER_CONFIRM_COMMAND = "OFFER_CONFIRM_V2";
     public static final String OFFER_SIGN_COMMAND = "OFFER_SIGN_V2";
-    private static final long OFFER_VALID_MINUTES = 30L;
+    public static final String OFFER_RENEW_COMMAND = "OFFER_RENEW_V1";
     public static final String PENDING_STEP_UP = "PENDING_STEP_UP";
     public static final String DELAYED = "DELAYED";
     public static final String TRIAL_OFFERED = "TRIAL_OFFERED";
@@ -158,6 +162,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
 
     @Autowired(required = false)
     private CreditProductRiskConfigService productRiskConfigService;
+
+    @Autowired(required = false)
+    private CreditOfferLifecycle offerLifecycle = new CreditOfferLifecycle(new CreditOfferProperties());
 
     @Autowired(required = false)
     private CreditCustomerFinanceMapper financeMapper;
@@ -465,6 +472,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
         CreditApplyVersion latest = latestVersion(apply.getApplyId());
         CreditApprovedOffer offer = currentOffer(apply.getApplyId());
+        Instant now = offerLifecycle.now();
         RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
         state.setApplyId(apply.getApplyId());
         state.setApplyNo(apply.getApplyNo());
@@ -482,12 +490,13 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
         if (offer != null) {
             state.setOfferId(offer.getOfferId());
-            state.setOfferStatus(effectiveOfferStatus(offer));
+            state.setOfferVersion(offer.getOfferVersion());
+            state.setOfferStatus(offerLifecycle.effectiveStatus(offer, now));
             state.setAccepted(offer.getAcceptedAt() != null);
             state.setAcceptedTime(offer.getAcceptedAt());
             state.setSigned(offer.getSignedAt() != null);
             state.setSignedTime(offer.getSignedAt());
-            state.setPlan(toPlan(offer));
+            state.setPlan(toPlan(offer, now));
             if (offer.getVersionNo() != null) {
                 state.setActiveVersion(offer.getVersionNo());
                 state.setActiveVersionStatus(offer.getStatus());
@@ -512,6 +521,11 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             }
         }
         state.setNextStep(resolveNextStep(apply, latest, offer, state));
+        state.setServerTime(offerLifecycle.serverTime(now));
+        state.setCanConfirm(offer != null && "CONFIRM".equals(state.getNextStep())
+            && OFFER_ACTIVE.equals(state.getOfferStatus()));
+        state.setCanRenew(offer != null && offerLifecycle.canRenew(offer, now)
+            && isRenewEligible(apply, latest, offer));
         state.setRequiredConsentType(identityProperties.getRequiredConsentType());
         return state;
     }
@@ -573,7 +587,12 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             throw new ServiceException("方案来源版本不是当前有效最终通过版本");
         }
         requireKycAndConsent(apply);
-        LocalDateTime now = LocalDateTime.now();
+        Instant confirmedAt = offerLifecycle.now();
+        LocalDateTime now = LocalDateTime.ofInstant(confirmedAt, offerLifecycle.businessZone());
+        LocalDateTime signValidUntil = signingDeadlineFor(offer, confirmedAt);
+        if (!signValidUntil.atZone(offerLifecycle.zoneOf(offer)).toInstant().isAfter(confirmedAt)) {
+            throw new ServiceException("授信产品已过期,不能确认方案");
+        }
         CreditInstallmentCommand command = newCommand(request.getRequestId(), OFFER_CONFIRM_COMMAND, apply, offer,
             hash, now);
         command.setPlanId(offer.getOfferNo());
@@ -592,6 +611,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         }
         int claimed = offerMapper.update(null, Wrappers.<CreditApprovedOffer>lambdaUpdate()
             .set(CreditApprovedOffer::getStatus, OFFER_CONFIRMED)
+            .set(CreditApprovedOffer::getSignValidUntil, signValidUntil)
             .set(CreditApprovedOffer::getAcceptedRequestId, request.getRequestId())
             .set(CreditApprovedOffer::getAcceptedAt, now)
             .eq(CreditApprovedOffer::getOfferId, offer.getOfferId())
@@ -613,6 +633,89 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             fromBiz, GrantBizStatusEnum.PENDING_SIGN.getCode(),
             "OFFER_CONFIRM", "customer", request.getRequestId());
         return receipt(command, "OFFER_CONFIRM");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RemoteCreditActionVo renewOffer(RemoteCreditOfferRenewBo request) {
+        validateRenew(request);
+        CreditApply apply = requireOwnedApply(request.getCreditApplyNo(), request.getMallOrderNo(),
+            request.getCustomerUserId());
+        CreditApprovedOffer offer = requireOffer(request.getOfferId(), apply.getApplyId(), request.getOfferVersion());
+        String hash = renewHash(request);
+        CreditInstallmentCommand existing = commandMapper.lambda()
+            .eq(CreditInstallmentCommand::getRequestId, request.getRequestId()).one();
+        if (existing != null) {
+            requireCommand(existing, OFFER_RENEW_COMMAND, hash, apply.getApplyId());
+            return receipt(existing, "OFFER_RENEW");
+        }
+        requireCustomerActor(request.getActorType());
+        Instant renewedAt = offerLifecycle.now();
+        if (!offerLifecycle.canRenew(offer, renewedAt)) {
+            throw new ServiceException("当前方案仍有效或不允许重新获取");
+        }
+        CreditApprovedOffer current = currentOffer(apply.getApplyId());
+        if (current == null || !Objects.equals(current.getOfferId(), offer.getOfferId())) {
+            throw new ServiceException("方案版本已被替换，请刷新当前状态");
+        }
+        CreditApplyVersion version = requireVersion(apply.getApplyId(), offer.getVersionNo());
+        if (!isRenewEligible(apply, version, offer, renewedAt)) {
+            throw new ServiceException("当前申请不满足重新获取方案条件");
+        }
+        if (OFFER_SIGNED.equals(offer.getStatus()) || offer.getSignedAt() != null) {
+            throw new ServiceException("方案已签署，不能重新获取方案");
+        }
+        if (downPaymentSucceeded(apply)) {
+            throw new ServiceException("已有成功首付，不能重新获取方案");
+        }
+        CreditProduct product = productMapper.selectById(offer.getProductId());
+        if (product == null) {
+            throw new ServiceException("授信产品不存在，不能重新获取方案");
+        }
+        CreditContract contract = offer.getContractId() == null ? null : contractMapper.selectById(offer.getContractId());
+        if (contract != null && (CreditContractStatusEnum.EFFECTIVE.getCode().equals(contract.getBizStatus())
+            || "SIGNED".equals(contract.getProcessStatus()))) {
+            throw new ServiceException("合同已生效，不能重新获取方案");
+        }
+        LocalDateTime now = LocalDateTime.ofInstant(renewedAt, java.time.ZoneId.systemDefault());
+        CreditApprovedOffer renewed = nextOffer(offer, product, renewedAt, now);
+        CreditInstallmentCommand command = newCommand(request.getRequestId(), OFFER_RENEW_COMMAND, apply, offer,
+            hash, now);
+        command.setPlanId(renewed.getOfferNo());
+        command.setPlanVersion(renewed.getOfferVersion());
+        command.setStatus("SUCCESS");
+        try {
+            commandMapper.insert(command);
+        } catch (DuplicateKeyException exception) {
+            CreditInstallmentCommand concurrent = commandMapper.lambda()
+                .eq(CreditInstallmentCommand::getRequestId, request.getRequestId()).one();
+            if (concurrent == null) {
+                throw exception;
+            }
+            requireCommand(concurrent, OFFER_RENEW_COMMAND, hash, apply.getApplyId());
+            return receipt(concurrent, "OFFER_RENEW");
+        }
+        int replaced = offerMapper.update(null, Wrappers.<CreditApprovedOffer>lambdaUpdate()
+            .set(CreditApprovedOffer::getStatus, OFFER_REPLACED)
+            .set(CreditApprovedOffer::getReplacedAt, now)
+            .eq(CreditApprovedOffer::getOfferId, offer.getOfferId())
+            .in(CreditApprovedOffer::getStatus, OFFER_ACTIVE, OFFER_CONFIRMED, OFFER_EXPIRED));
+        if (replaced != 1) {
+            throw new ServiceException("方案重新获取发生并发变化,请刷新");
+        }
+        offerMapper.insert(renewed);
+        version.setStatus(OFFERED);
+        versionMapper.updateById(version);
+        String fromBiz = apply.getBizStatus();
+        apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
+        apply.setBizStatus(GrantBizStatusEnum.APPROVED_PENDING.getCode());
+        applyMapper.updateById(apply);
+        record(apply, ProcessStatusEnum.SUCCESS.getCode(), ProcessStatusEnum.SUCCESS.getCode(),
+            fromBiz, GrantBizStatusEnum.APPROVED_PENDING.getCode(),
+            "OFFER_RENEW", "customer", request.getRequestId());
+        RemoteCreditActionVo result = receipt(command, "OFFER_RENEW");
+        result.setReason("已生成方案v" + renewed.getOfferVersion() + "，请重新核对确认");
+        return result;
     }
 
     @Override
@@ -1443,8 +1546,10 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private CreditApprovedOffer createOffer(CreditApply apply, CreditApplyVersion version, CreditProduct product,
                                             RiskResult risk, BigDecimal amount, Integer term, BigDecimal rate,
                                             RiskSuggestionResolution resolution) {
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime validUntil = now.plusMinutes(OFFER_VALID_MINUTES);
+        Instant issuedAt = offerLifecycle.now();
+        LocalDateTime now = LocalDateTime.ofInstant(issuedAt, java.time.ZoneId.systemDefault());
+        java.time.ZoneId offerZone = offerLifecycle.businessZone();
+        LocalDateTime validUntil = offerLifecycle.confirmationDeadline(issuedAt);
         List<String> dispositions = dispositionCodes(risk);
         LocalDateTime earliestDisburseTime = risk.effectiveEarliestDisburseTime();
         if (resolution != null && resolution.getEarliestDisburseTime() != null) {
@@ -1455,15 +1560,14 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             throw new ServiceException("延迟放款处置缺少最早放款时间");
         }
         if (earliestDisburseTime != null && earliestDisburseTime.isAfter(now)) {
-            LocalDateTime minimumValidUntil = earliestDisburseTime.plusMinutes(OFFER_VALID_MINUTES);
-            if (validUntil.isBefore(minimumValidUntil)) {
-                validUntil = minimumValidUntil;
+            Instant minimumValidUntil = earliestDisburseTime.atZone(java.time.ZoneId.systemDefault()).toInstant()
+                .plus(offerLifecycle.confirmationValidity());
+            if (validUntil.atZone(offerZone).toInstant().isBefore(minimumValidUntil)) {
+                validUntil = LocalDateTime.ofInstant(minimumValidUntil, offerZone);
             }
         }
-        if (product.getExpireDate() != null && product.getExpireDate().isBefore(validUntil)) {
-            validUntil = product.getExpireDate();
-        }
-        if (!validUntil.isAfter(now)) {
+        validUntil = offerLifecycle.capToProductExpiry(validUntil, product.getExpireDate(), offerZone);
+        if (!validUntil.atZone(offerZone).toInstant().isAfter(issuedAt)) {
             throw new ServiceException("授信产品已过期,不能生成可接受方案");
         }
         LoanContract previewContract = new LoanContract();
@@ -1524,6 +1628,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         offer.setRepaymentPreviewJson(json(preview));
         offer.setStatus(OFFER_ACTIVE);
         offer.setValidUntil(validUntil);
+        offer.setValidUntilZone(offerZone.getId());
         boolean trial = dispositions.contains("APPROVE_LOW_AMOUNT");
         boolean reduced = dispositions.contains("REDUCE_LIMIT");
         boolean shortened = dispositions.contains("SHORTEN_TERM");
@@ -1594,11 +1699,11 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         return offer;
     }
 
-    private RemoteInstallmentPlanVo toPlan(CreditApprovedOffer offer) {
+    private RemoteInstallmentPlanVo toPlan(CreditApprovedOffer offer, Instant now) {
         RemoteInstallmentPlanVo plan = new RemoteInstallmentPlanVo();
         plan.setPlanId(offer.getOfferNo());
         plan.setPlanVersion(offer.getOfferVersion());
-        plan.setStatus(planStatus(offer));
+        plan.setStatus(planStatus(offer, now));
         plan.setAmount(offer.getApprovedAmount());
         plan.setTerm(offer.getTerm());
         plan.setInterestRate(offer.getInterestRate());
@@ -1606,7 +1711,10 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         plan.setTaxAmount(offer.getTaxAmount());
         plan.setTotalAmount(offer.getTotalAmount());
         plan.setCurrency(offer.getCurrency());
-        plan.setExpireTime(offer.getValidUntil());
+        plan.setExpireTime(offerLifecycle.activeDeadline(offer));
+        plan.setExpireAt(offerLifecycle.currentDeadline(offer));
+        plan.setConfirmBefore(offerLifecycle.confirmationDeadlineOf(offer));
+        plan.setSignBefore(offerLifecycle.signingDeadlineOf(offer));
         if (StringUtils.isNotBlank(offer.getRepaymentPreviewJson())) {
             plan.setRepaymentPreview(new ArrayList<>(jsonMapper.readValue(offer.getRepaymentPreviewJson(),
                 new TypeReference<List<RemoteRepayScheduleVo>>() { })));
@@ -1944,28 +2052,16 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     }
 
     private boolean isExpired(CreditApprovedOffer offer) {
-        return offer.getValidUntil() == null || !offer.getValidUntil().isAfter(LocalDateTime.now());
+        return offerLifecycle.isExpired(offer, offerLifecycle.now());
     }
 
     private String effectiveOfferStatus(CreditApprovedOffer offer) {
-        if ((OFFER_ACTIVE.equals(offer.getStatus()) || OFFER_CONFIRMED.equals(offer.getStatus()))
-            && isExpired(offer)) {
-            return OFFER_EXPIRED;
-        }
-        return offer.getStatus();
+        return offerLifecycle.effectiveStatus(offer, offerLifecycle.now());
     }
 
-    private String planStatus(CreditApprovedOffer offer) {
-        if (OFFER_SIGNED.equals(offer.getStatus())) {
-            return OFFER_SIGNED;
-        }
-        if (OFFER_CONFIRMED.equals(offer.getStatus())) {
-            return OFFER_CONFIRMED;
-        }
-        if (isExpired(offer)) {
-            return OFFER_EXPIRED;
-        }
-        return "AVAILABLE";
+    private String planStatus(CreditApprovedOffer offer, Instant now) {
+        String status = offerLifecycle.effectiveStatus(offer, now);
+        return OFFER_ACTIVE.equals(status) ? "AVAILABLE" : status;
     }
 
     private String resolveNextStep(CreditApply apply, CreditApplyVersion version, CreditApprovedOffer offer,
@@ -2046,6 +2142,12 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             + "|" + request.getOfferId() + "|" + request.getOfferVersion());
     }
 
+    private String renewHash(RemoteCreditOfferRenewBo request) {
+        return sha256(OFFER_RENEW_COMMAND + "|" + request.getRequestId() + "|" + request.getActorType() + "|"
+            + request.getCustomerUserId() + "|" + request.getMallOrderNo() + "|" + request.getCreditApplyNo()
+            + "|" + request.getOfferId() + "|" + request.getOfferVersion());
+    }
+
     private String signHash(RemoteCreditOfferSignBo request) {
         return sha256(OFFER_SIGN_COMMAND + "|" + request.getRequestId() + "|" + request.getActorType() + "|"
             + request.getCustomerUserId() + "|" + request.getMallOrderNo() + "|" + request.getCreditApplyNo()
@@ -2073,6 +2175,100 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             || request.getEvidenceSha256() == null || !request.getEvidenceSha256().matches("[a-fA-F0-9]{64}")) {
             throw new ServiceException("合同签署的版本、合同或证据不完整");
         }
+    }
+
+    private void validateRenew(RemoteCreditOfferRenewBo request) {
+        if (request == null || StringUtils.isBlank(request.getRequestId())
+            || StringUtils.isBlank(request.getActorType()) || request.getCustomerUserId() == null
+            || StringUtils.isBlank(request.getMallOrderNo()) || StringUtils.isBlank(request.getCreditApplyNo())
+            || request.getOfferId() == null || request.getOfferVersion() == null) {
+            throw new ServiceException("方案重新获取要素不完整");
+        }
+    }
+
+    private LocalDateTime signingDeadlineFor(CreditApprovedOffer offer, Instant confirmedAt) {
+        CreditProduct product = productMapper.selectById(offer.getProductId());
+        if (product == null) {
+            throw new ServiceException("授信产品不存在，不能确认方案");
+        }
+        return offerLifecycle.signingDeadline(confirmedAt, product.getExpireDate(), offerLifecycle.zoneOf(offer));
+    }
+
+    private boolean isRenewEligible(CreditApply apply, CreditApplyVersion version, CreditApprovedOffer offer) {
+        return isRenewEligible(apply, version, offer, offerLifecycle.now());
+    }
+
+    private boolean isRenewEligible(CreditApply apply, CreditApplyVersion version, CreditApprovedOffer offer,
+                                    Instant now) {
+        if (apply == null || version == null || offer == null
+            || !Objects.equals(version.getVersionId(), offer.getVersionId())
+            || !Objects.equals(version.getVersionNo(), offer.getVersionNo())
+            || !("CONFIRMED".equals(version.getStatus()) || CONFIRMABLE_STATUSES.contains(version.getStatus()))
+            || !"Y".equals(version.getRiskFinalFlag()) || !"PASS".equals(version.getRiskResult())
+            || OFFER_SIGNED.equals(offer.getStatus()) || offer.getSignedAt() != null
+            || offer.getReplacedAt() != null || downPaymentSucceeded(apply)) {
+            return false;
+        }
+        CreditProduct product = productMapper.selectById(offer.getProductId());
+        if (product == null) {
+            return false;
+        }
+        return product.getExpireDate() == null || product.getExpireDate()
+            .atZone(java.time.ZoneId.systemDefault()).toInstant().isAfter(now);
+    }
+
+    private CreditApprovedOffer nextOffer(CreditApprovedOffer source, CreditProduct product, Instant renewedAt,
+                                          LocalDateTime now) {
+        java.time.ZoneId offerZone = offerLifecycle.businessZone();
+        LocalDateTime validUntil = offerLifecycle.capToProductExpiry(
+            offerLifecycle.confirmationDeadline(renewedAt), product.getExpireDate(), offerZone);
+        if (!validUntil.atZone(offerZone).toInstant().isAfter(renewedAt)) {
+            throw new ServiceException("授信产品已过期,不能重新生成方案");
+        }
+        CreditApprovedOffer highest = offerMapper.lambda().eq(CreditApprovedOffer::getApplyId, source.getApplyId())
+            .orderByDesc(CreditApprovedOffer::getOfferVersion, CreditApprovedOffer::getOfferId)
+            .last("limit 1").one();
+        int nextVersion = (highest == null ? source.getOfferVersion() : highest.getOfferVersion()) + 1;
+        CreditApprovedOffer target = new CreditApprovedOffer();
+        target.setOfferId(IdWorker.getId());
+        target.setOfferNo("OF" + target.getOfferId());
+        target.setApplyId(source.getApplyId());
+        target.setVersionId(source.getVersionId());
+        target.setVersionNo(source.getVersionNo());
+        target.setOfferVersion(nextVersion);
+        target.setCustomerId(source.getCustomerId());
+        target.setProductId(source.getProductId());
+        target.setMallOrderNo(source.getMallOrderNo());
+        target.setApprovedAmount(source.getApprovedAmount());
+        target.setTerm(source.getTerm());
+        target.setInterestRate(source.getInterestRate());
+        target.setFeeAmount(source.getFeeAmount());
+        target.setTaxAmount(source.getTaxAmount());
+        target.setTotalAmount(source.getTotalAmount());
+        target.setCurrency(source.getCurrency());
+        target.setRepaymentPreviewJson(source.getRepaymentPreviewJson());
+        target.setStatus(OFFER_ACTIVE);
+        target.setValidUntil(validUntil);
+        target.setValidUntilZone(offerZone.getId());
+        target.setContractId(source.getContractId());
+        target.setContractVersion(source.getContractVersion());
+        target.setRiskGrade(source.getRiskGrade());
+        target.setDispositionCode(source.getDispositionCode());
+        target.setRiskDecisionId(source.getRiskDecisionId());
+        target.setRiskSuggestAmount(source.getRiskSuggestAmount());
+        target.setRiskSuggestTerm(source.getRiskSuggestTerm());
+        target.setRiskSuggestRate(source.getRiskSuggestRate());
+        target.setCustomerMessageKey(source.getCustomerMessageKey());
+        target.setRiskConfigId(source.getRiskConfigId());
+        target.setRiskConfigVersion(source.getRiskConfigVersion());
+        target.setCatRate(source.getCatRate());
+        target.setCatCalcVersion(source.getCatCalcVersion());
+        target.setEarliestDisburseTime(source.getEarliestDisburseTime());
+        target.setTrialFlag(source.getTrialFlag());
+        target.setDownPaymentAmount(source.getDownPaymentAmount());
+        target.setDownPaymentRate(source.getDownPaymentRate());
+        target.setCreateTime(now);
+        return target;
     }
 
     private String json(Object value) {

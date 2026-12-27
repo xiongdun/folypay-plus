@@ -47,6 +47,16 @@
       <el-button class="shop-tap" type="primary" :loading="loading" @click="$emit('refresh')">
         {{ t('shop.installment.refresh') }}
       </el-button>
+      <el-button
+        v-if="canRenew"
+        class="shop-tap"
+        type="primary"
+        :loading="renewing"
+        :disabled="renewing"
+        @click="$emit('renew')"
+      >
+        {{ t('shop.purchase.credit.offer.renew') }}
+      </el-button>
     </div>
   </section>
 </template>
@@ -69,6 +79,7 @@ import type { CreditGrantState } from '../types';
 const props = defineProps<{
   state: CreditGrantState | null;
   loading?: boolean;
+  renewing?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -86,6 +97,7 @@ const RESULT_KEYS: Record<CreditResultKind, string> = {
 };
 
 const kind = computed(() => creditResultKind(props.state));
+const canRenew = computed(() => props.state?.canRenew === true);
 const kindKey = computed(() => RESULT_KEYS[kind.value]);
 const titleKey = computed(() => `shop.purchase.credit.result.${kindKey.value}.title`);
 const descriptionKey = computed(() => {

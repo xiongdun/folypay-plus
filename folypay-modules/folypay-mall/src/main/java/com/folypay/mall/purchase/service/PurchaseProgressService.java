@@ -146,8 +146,13 @@ public class PurchaseProgressService {
                     vo.setAllowedActions(List.of());
                 }
                 case "REJECTED", "OFFER_UNAVAILABLE" -> {
-                    vo.setNextAction("CANCEL_AND_CHOOSE_OTHER");
-                    vo.setAllowedActions(List.of("CANCEL_ATTEMPT"));
+                    if (Boolean.TRUE.equals(credit.getCanRenew())) {
+                        vo.setNextAction("RENEW_OFFER");
+                        vo.setAllowedActions(List.of("RENEW_OFFER"));
+                    } else {
+                        vo.setNextAction("CANCEL_AND_CHOOSE_OTHER");
+                        vo.setAllowedActions(List.of("CANCEL_ATTEMPT"));
+                    }
                 }
                 default -> vo.setNextAction("WAIT_CREDIT_RESULT");
             }

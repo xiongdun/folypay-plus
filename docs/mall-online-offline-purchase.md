@@ -15,8 +15,8 @@
 
 - `credit_apply` 新流程写 `mall_user_id` 与 `versioned_business_key=商城订单号`；旧申请这两列为空，旧语义保留。
 - `credit_apply_version` 保存每个可编辑草稿/正式冻结版本、独立 `request_id`、内容哈希和风险请求号。状态为 `DRAFT/FROZEN/OFFERED/CONFIRMED/SIGNED/REJECTED/BLOCKED/SUPERSEDED`，只有有效 `FROZEN` 版本能形成当前方案。
-- `credit_approved_offer` 保存版本化核准方案、有效期、费用与预览、客户接受和签署状态。风控通过只生成 `ACTIVE` 方案；客户接受后为 `CONFIRMED`，签署并生效后为 `SIGNED`，过期/替换/取消分别为 `EXPIRED/REPLACED/CANCELLED`。合同在签署前是 `SIGNING/PENDING`，签署后在同一信贷事务变为 `SIGNED/EFFECTIVE` 并开立 `NORMAL` 额度。
-- 客户确认和签署命令写入 `credit_installment_command`，新命令类型是 `OFFER_CONFIRM_V2/OFFER_SIGN_V2`，以请求号和内容哈希幂等；新 API 只接受本人 `actorType=CUSTOMER`。
+- `credit_approved_offer` 保存版本化核准方案、确认截止、签署截止、费用与预览、客户接受和签署状态。风控通过只生成 `ACTIVE` 方案；客户在原确认截止前接受后为 `CONFIRMED` 并获得独立 `sign_valid_until`，签署并生效后为 `SIGNED`。有效状态按绝对时刻投影为 `EXPIRED`，替换/取消为 `REPLACED/CANCELLED`。合同在签署前是 `SIGNING/PENDING`，签署后在同一信贷事务变为 `SIGNED/EFFECTIVE` 并开立 `NORMAL` 额度。
+- 客户确认、重新获取和签署命令写入 `credit_installment_command`，新命令类型是 `OFFER_CONFIRM_V2/OFFER_RENEW_V1/OFFER_SIGN_V2`，以请求号和内容哈希幂等；新 API 只接受本人 `actorType=CUSTOMER`。
 - 版本化申请的首付、支付查询按商城账户 ID 定位，内部合同和支付单仍使用 credit 客户ID；取消沿用原远程接口但会作废方案、终止未占用合同并关闭额度。完整迁移见信贷版本化增量脚本，本说明不复制实现细节。
 
 迁移：`script/sql/legacy/ry-mall-online-offline-purchase.sql`、`script/sql/legacy/postgres/ry-mall-online-offline-purchase.sql` 及对应回滚脚本。仅应用于商城库；不重写历史订单。
@@ -110,9 +110,12 @@
 - 商城订单创建后只投递建草稿命令；客户设置 `mall.purchase.enabled` 并正常登录后，从自身流程订单进入新 H5 授信页。资料保存只生成 `DRAFT`，不触发最终风控；同一 `requestId` 重试返回原结果，不同内容拒绝。
 - 客户完成身份和授权后正式提交：`POST /app/purchase-credit/{orderNo}/submit`，body 为 `{requestId, application}`。`application` 复用分期资料结构；服务端覆盖订单、产品、金额、客户和币种。成功后版本为 `FROZEN`，仅对该冻结版本执行最终风控；旧版本回写只留审计，不能替换当前决定。
 - 风控通过只生成当前 `ACTIVE` 核准方案（带 version/额度/期数/利率/费用/有效时间/预览），不是合同和可用额度。客户本人 `POST /app/purchase-credit/{orderNo}/offer/confirm`，body `{requestId, offerId, offerVersion}`；员工代办或旧/过期方案确认被拒绝。
+- 方案确认、签署期限和业务时区由 `credit.offer.confirmation-valid-minutes/signing-valid-minutes/zone-id` 配置。状态返回带偏移量的 `expireAt/confirmBefore/signBefore/serverTime` 及服务端动作 `canConfirm/canRenew`；H5 只用服务端动作决定门禁。确认成功后从确认时刻起计算独立签署期限，确认截止到达不会让刚确认的方案立即过期。
+- 尚未签署、付款或形成借据且满足当前版本/风险/产品条件的过期方案，客户本人可调用 `POST /app/purchase-credit/{orderNo}/offer/renew`，body `{requestId, offerId, offerVersion}`。服务端保留旧版本为 `REPLACED`，复制已核准条款生成递增 `offerVersion` 的新 `ACTIVE` 方案并等待客户重新确认；不重新下单、不重新付款。相同请求重试返回首次回执。
 - 确认后为 `CONFIRMED`，合同仍是待签文本。客户本人 `POST /app/purchase-credit/{orderNo}/offer/sign`，body `{requestId, offerId, offerVersion, contractId, contractVersion, evidenceResourceRef, evidenceSha256}`；原契约对金额/版本幂等，签署证据使用受控资源引用。签名字段只是传输变量，不记录客户浏览器日志。
 - 签署成功后同一信贷事务把合同置为生效并激活额度；任一失败整笔回滚。只有额度激活后首付入口才接受当前已被接受的方案、有效合同、准确首付金额币种和正确商城客户/订单。首付最终成功沿用原支付幂等，内部支付客户 ID 由服务解析。
-- 运维查询 `GET /app/purchase-credit/{orderNo}/state` 得到 `applyNo/customerUserId/creditCustomerId/latestVersion/latestVersionStatus/activeVersion/riskStatus/riskFinal/offerId/offerStatus/accepted/signed/contractId/contractVersion/contractStatus/contractEffective/lineId/lineStatus/lineAvailableAmount/nextStep`。时间与编号核对使用 `credit_apply_version`、`credit_approved_offer`、`credit_contract`、`credit_line` 与 `biz_status_log`；版本号是申请版本号，`offerVersion` 是对应方案版本，`contractVersion` 是合同版本，不能混用。
+- 运维查询 `GET /app/purchase-credit/{orderNo}/state` 得到 `applyNo/customerUserId/creditCustomerId/latestVersion/latestVersionStatus/activeVersion/riskStatus/riskFinal/offerId/offerVersion/offerStatus/serverTime/canConfirm/canRenew/accepted/signed/contractId/contractVersion/contractStatus/contractEffective/lineId/lineStatus/lineAvailableAmount/nextStep`。时间与编号核对使用 `credit_apply_version`、`credit_approved_offer`、`credit_contract`、`credit_line` 与 `biz_status_log`；`latestVersion` 是申请版本号，`offerVersion` 是方案版本，`contractVersion` 是合同版本，不能混用。
+- 方案时效迁移：`script/sql/legacy/ry-credit-offer-continuity.sql` 或 PostgreSQL 对应脚本只增加可空的 `valid_until_zone/sign_valid_until`。历史方案没有时区时沿用部署系统时区，不回填或平移旧截止时间。
 - 本地集成测试从草稿、身份/授权前置、正式冻结、旧版本晚到隔离、方案接受、签署事务回滚/激活到首付入口完整覆盖；测试环境 H2 用内部信用客户 ID 验证旧接口兼容，旧分期前端 108 项测试保持通过。当前未提供独立运营后台页面，运营方可通过状态接口和上述数据库事实核对，不能把 Mock/本地测试结果称为生产审批验收。
 
 ## 全款退款与线下转线上

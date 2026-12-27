@@ -102,8 +102,10 @@
           :state="state"
           :plan="creditPlan"
           :confirming="confirming"
+          :renewing="renewing"
           :loading="loading"
           @confirm="confirmOffer"
+          @renew="renewOffer"
           @refresh="load()"
           @back="backToProcess"
         />
@@ -113,6 +115,9 @@
         <section class="shop-card">
           <h2>{{ t('shop.installment.contract.title') }}</h2>
           <p>{{ t('shop.purchase.credit.contractMeta', { id: state?.contractId || '-', version: state?.contractVersion || '-' }) }}</p>
+          <p v-if="state?.plan?.signBefore || state?.plan?.expireAt">
+            {{ t('shop.purchase.credit.signExpires') }}: {{ formatDateTime(state.plan.signBefore || state.plan.expireAt) }}
+          </p>
           <div class="credit-uploads credit-uploads--single">
             <UploadTile
               :label="t('shop.installment.contract.selectSignature')"
@@ -151,7 +156,9 @@
         <CreditResultPanel
           :state="state"
           :loading="loading"
+          :renewing="renewing"
           @refresh="load()"
+          @renew="renewOffer"
           @back="backToProcess"
         />
       </template>
@@ -183,6 +190,7 @@ import { normalizeCreditPlan } from '../credit-presentation';
 import type { CreditGrantState } from '../types';
 import { collectShopDeviceInfo } from '@/shop/utils/deviceSignals';
 import { createBehaviorTracker, fieldCodeFromTarget } from '@/shop/utils/behaviorTracker';
+import { formatDateTime } from '@/shop/utils/format';
 
 const { t, te } = useI18n();
 const { codeLabel } = useShopLabels();
@@ -202,6 +210,7 @@ const loading = ref(false);
 const saving = ref(false);
 const submitting = ref(false);
 const confirming = ref(false);
+const renewing = ref(false);
 const message = ref('');
 const messageType = ref<'success' | 'warning' | 'error' | 'info'>('info');
 const uploaded = reactive<Record<string, any>>({});
@@ -276,6 +285,17 @@ function restoreDraftApplication(application: Record<string, unknown>) {
   behaviorConsentSaved.value = behaviorConsent.value;
 }
 function submitKey() { return `purchase-credit:submit:${orderNo}`; }
+function renewKey() {
+  return `purchase-credit:renew:${orderNo}:${state.value?.offerId || ''}:${state.value?.offerVersion || ''}`;
+}
+function renewRequestId() {
+  const key = renewKey();
+  const existing = localStorage.getItem(key);
+  if (existing) return existing;
+  const requestId = purchaseApi.purchaseRequestId('renew');
+  localStorage.setItem(key, requestId);
+  return requestId;
+}
 function submitPayloadKey() { return `${submitKey()}:payload`; }
 function getSubmitRequestId() { return localStorage.getItem(submitKey()) || ''; }
 function ensureSubmitRequestId() {
@@ -550,10 +570,10 @@ async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
   } catch (e: any) { show(t('shop.purchase.credit.identityFailed', { message: e?.message || '' }), 'error'); }
 }
 async function confirmOffer() {
-  if (confirming.value || !state.value?.offerId) return;
+  if (confirming.value || !state.value?.offerId || !state.value?.offerVersion || state.value.canConfirm !== true) return;
   confirming.value = true;
   try {
-    await purchaseApi.confirmCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('offer'), offerId: state.value.offerId, offerVersion: state.value.latestVersion! });
+    await purchaseApi.confirmCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('offer'), offerId: state.value.offerId, offerVersion: state.value.offerVersion });
     await load();
     showAndToast(t('shop.purchase.credit.offerConfirmed'), 'success');
   } catch (e: any) {
@@ -564,10 +584,30 @@ async function confirmOffer() {
     confirming.value = false;
   }
 }
-async function sign() {
-  if (!signature.value || !state.value?.offerId || !state.value.contractId || !state.value.contractVersion) return show(t('shop.purchase.credit.uploadSignatureFirst'), 'warning');
+async function renewOffer() {
+  if (renewing.value || !state.value?.offerId || !state.value?.offerVersion || state.value.canRenew !== true) return;
+  renewing.value = true;
+  const key = renewKey();
   try {
-    await purchaseApi.signCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('sign'), offerId: state.value.offerId, offerVersion: state.value.latestVersion!, contractId: state.value.contractId, contractVersion: state.value.contractVersion, evidenceResourceRef: signature.value.evidenceResourceRef, evidenceSha256: signature.value.evidenceSha256 });
+    await purchaseApi.renewCreditOffer(orderNo, {
+      requestId: renewRequestId(),
+      offerId: state.value.offerId,
+      offerVersion: state.value.offerVersion
+    });
+    localStorage.removeItem(key);
+    await load();
+    showAndToast(t('shop.purchase.credit.offer.renewed'), 'success');
+  } catch (e: any) {
+    await load();
+    showAndToast(t('shop.purchase.credit.offer.renewFailed', { message: e?.message || '' }), 'error');
+  } finally {
+    renewing.value = false;
+  }
+}
+async function sign() {
+  if (!signature.value || !state.value?.offerId || !state.value?.offerVersion || !state.value?.contractId || !state.value?.contractVersion) return show(t('shop.purchase.credit.uploadSignatureFirst'), 'warning');
+  try {
+    await purchaseApi.signCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('sign'), offerId: state.value.offerId, offerVersion: state.value.offerVersion, contractId: state.value.contractId, contractVersion: state.value.contractVersion, evidenceResourceRef: signature.value.evidenceResourceRef, evidenceSha256: signature.value.evidenceSha256 });
     show(t('shop.purchase.credit.signed'), 'success'); await load();
   } catch (e: any) { show(t('shop.purchase.credit.signFailed', { message: e?.message || '' }), 'error'); }
 }

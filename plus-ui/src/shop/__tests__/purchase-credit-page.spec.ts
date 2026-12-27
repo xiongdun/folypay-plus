@@ -131,6 +131,18 @@ describe('versioned purchase credit H5 page', () => {
     expect(panel).toContain(':disabled="!canConfirm || confirming"');
   });
 
+  it('offers idempotent renewal only from server-granted actions', () => {
+    const page = readFileSync(new URL('../purchase/views/credit.vue', import.meta.url), 'utf8');
+    const offer = readFileSync(new URL('../purchase/components/CreditOfferPanel.vue', import.meta.url), 'utf8');
+    const result = readFileSync(new URL('../purchase/components/CreditResultPanel.vue', import.meta.url), 'utf8');
+    expect(page).toContain('renewCreditOffer');
+    expect(page).toContain('state.value.canRenew !== true');
+    expect(page).toContain('purchase-credit:renew:');
+    expect(page).toContain('offerVersion: state.value.offerVersion');
+    expect(offer).toContain('v-if="state?.canRenew"');
+    expect(result).toContain('v-if="canRenew"');
+  });
+
   it('shows disbursement and repayment progress instead of stale delivery prompt after delivery confirmation', () => {
     const process = readFileSync(new URL('../purchase/views/process.vue', import.meta.url), 'utf8');
     const parsed = parse(process, { filename: 'process.vue' });

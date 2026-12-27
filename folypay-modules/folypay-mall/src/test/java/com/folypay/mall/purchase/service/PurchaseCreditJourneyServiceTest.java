@@ -352,6 +352,32 @@ class PurchaseCreditJourneyServiceTest {
         assertEquals(1, captor.getValue().getEvents().size());
     }
 
+    @Test
+    void renewOfferForwardsOwnedOrderAndCustomerActor() {
+        when(orderQuery.one()).thenReturn(order("CA1"));
+        var result = new com.folypay.credit.api.domain.RemoteCreditActionVo();
+        result.setStatus("SUCCESS");
+        result.setActionType("OFFER_RENEW");
+        when(mallCreditService.renewCreditOffer(any())).thenReturn(result);
+        var bo = new com.folypay.mall.purchase.domain.bo.PurchaseCreditRenewBo();
+        bo.setRequestId("RENEW-1");
+        bo.setOfferId(21L);
+        bo.setOfferVersion(3);
+
+        assertSame(result, service.renewOffer("MP1", bo));
+
+        org.mockito.ArgumentCaptor<com.folypay.credit.api.domain.RemoteCreditOfferRenewBo> captor =
+            org.mockito.ArgumentCaptor.forClass(com.folypay.credit.api.domain.RemoteCreditOfferRenewBo.class);
+        verify(mallCreditService).renewCreditOffer(captor.capture());
+        assertEquals("RENEW-1", captor.getValue().getRequestId());
+        assertEquals("CUSTOMER", captor.getValue().getActorType());
+        assertEquals(7L, captor.getValue().getCustomerUserId());
+        assertEquals("MP1", captor.getValue().getMallOrderNo());
+        assertEquals("CA1", captor.getValue().getCreditApplyNo());
+        assertEquals(21L, captor.getValue().getOfferId());
+        assertEquals(3, captor.getValue().getOfferVersion());
+    }
+
     private MallOrder order(String creditApplyNo) {
         MallOrder order = new MallOrder();
         order.setOrderId(101L);

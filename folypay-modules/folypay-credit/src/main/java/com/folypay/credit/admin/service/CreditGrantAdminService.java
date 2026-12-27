@@ -16,8 +16,10 @@ import com.folypay.credit.admin.domain.vo.CreditGrantAdminDetailVo;
 import com.folypay.credit.domain.ApproveLog;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
+import com.folypay.credit.domain.CreditApprovedOffer;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
+import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.bo.CreditApplyBo;
 import com.folypay.credit.domain.vo.ApproveLogVo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
@@ -26,7 +28,10 @@ import com.folypay.credit.mapper.ApproveLogMapper;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
+import com.folypay.credit.mapper.CreditApprovedOfferMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
+import com.folypay.credit.mapper.CreditProductMapper;
+import com.folypay.credit.service.CreditOfferLifecycle;
 import com.folypay.credit.service.ICreditApplyService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +40,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +69,15 @@ public class CreditGrantAdminService {
     @Autowired(required = false)
     private CreditApplyVersionMapper creditApplyVersionMapper;
 
+    @Autowired(required = false)
+    private CreditApprovedOfferMapper creditApprovedOfferMapper;
+
+    @Autowired(required = false)
+    private CreditProductMapper creditProductMapper;
+
+    @Autowired(required = false)
+    private CreditOfferLifecycle offerLifecycle;
+
     public PageResult<CreditApplyVo> page(CreditApplyBo bo, PageQuery pageQuery) {
         Map<String, Object> params = bo.getParams();
         Page<CreditApplyVo> page = applyMapper.selectAdminPage(pageQuery.build(),
@@ -87,6 +102,7 @@ public class CreditGrantAdminService {
         CreditGrantAdminDetailVo vo = new CreditGrantAdminDetailVo();
         vo.setApply(apply);
         vo.setApplyVersion(versionOf(apply));
+        fillCurrentOffer(vo, applyId);
         List<CreditContract> contracts = contractMapper.selectList(Wrappers.<CreditContract>lambdaQuery()
             .eq(CreditContract::getApplyId, applyId)
             .orderByDesc(CreditContract::getContractId)
@@ -111,6 +127,34 @@ public class CreditGrantAdminService {
         vo.setMallSummary(remoteSummaryService.mallSummary(apply.getMallOrderNo()));
         vo.setReviews(reviewService.listByBusiness(OVERRIDE_COMMAND, applyId));
         return vo;
+    }
+
+    /** 管理读模型只投影当前方案的绝对时效，不改写已经发生且真实的风控结果。 */
+    private void fillCurrentOffer(CreditGrantAdminDetailVo vo, Long applyId) {
+        if (creditApprovedOfferMapper == null || offerLifecycle == null) {
+            return;
+        }
+        CreditApprovedOffer offer = creditApprovedOfferMapper.lambda()
+            .eq(CreditApprovedOffer::getApplyId, applyId)
+            .ne(CreditApprovedOffer::getStatus, "REPLACED")
+            .orderByDesc(CreditApprovedOffer::getOfferVersion, CreditApprovedOffer::getOfferId)
+            .last("limit 1").one();
+        Instant now = offerLifecycle.now();
+        vo.setServerTime(offerLifecycle.serverTime(now));
+        if (offer == null) {
+            return;
+        }
+        String status = offerLifecycle.effectiveStatus(offer, now);
+        vo.setCurrentOfferStatus(status);
+        vo.setCurrentOfferVersion(offer.getOfferVersion());
+        vo.setCurrentOfferDeadline(offerLifecycle.currentDeadline(offer));
+        boolean productValid = true;
+        if (creditProductMapper != null) {
+            CreditProduct product = creditProductMapper.selectById(offer.getProductId());
+            productValid = product != null && (product.getExpireDate() == null || product.getExpireDate()
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().isAfter(now));
+        }
+        vo.setCurrentOfferCanRenew(offerLifecycle.canRenew(offer, now) && productValid);
     }
 
     private String riskRequestIdOf(Long applyId, String applyNo) {

@@ -345,6 +345,8 @@ CREATE TABLE `credit_approved_offer` (
   `repayment_preview_json` LONGTEXT DEFAULT NULL COMMENT '还款预览JSON，不写实际还款计划',
   `status` VARCHAR(24) NOT NULL COMMENT 'ACTIVE/CONFIRMED/SIGNED/EXPIRED/REPLACED/CANCELLED',
   `valid_until` DATETIME(6) NOT NULL COMMENT '方案有效期',
+  `valid_until_zone` VARCHAR(64) DEFAULT NULL COMMENT '新方案有效期业务时区；历史空值按部署系统时区解释',
+  `sign_valid_until` DATETIME(6) DEFAULT NULL COMMENT '客户确认后的独立签署截止时间',
   `accepted_request_id` VARCHAR(128) DEFAULT NULL COMMENT '客户确认请求号',
   `accepted_at` DATETIME(6) DEFAULT NULL COMMENT '客户确认时间',
   `signed_request_id` VARCHAR(128) DEFAULT NULL COMMENT '客户签署请求号',

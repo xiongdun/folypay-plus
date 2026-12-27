@@ -14,6 +14,7 @@ import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
@@ -34,6 +35,7 @@ import com.folypay.mall.mapper.MallGoodsMapper;
 import com.folypay.mall.mapper.MallOrderItemMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditConfirmBo;
+import com.folypay.mall.purchase.domain.bo.PurchaseCreditRenewBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditSignBo;
 import com.folypay.mall.service.impl.InstallmentProfileValidator;
 import lombok.RequiredArgsConstructor;
@@ -196,6 +198,20 @@ public class PurchaseCreditJourneyService {
         request.setOfferId(bo.getOfferId());
         request.setOfferVersion(bo.getOfferVersion());
         return mallCreditService.confirmCreditOffer(request);
+    }
+
+    /** 客户本人幂等重出当前过期且可重出的授信方案，不创建新订单或付款。 */
+    public RemoteCreditActionVo renewOffer(String orderNo, PurchaseCreditRenewBo bo) {
+        MallOrder order = requireOwnedCreditOrder(orderNo);
+        RemoteCreditOfferRenewBo request = new RemoteCreditOfferRenewBo();
+        request.setRequestId(bo.getRequestId());
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(order.getUserId());
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(order.getCreditApplyNo());
+        request.setOfferId(bo.getOfferId());
+        request.setOfferVersion(bo.getOfferVersion());
+        return mallCreditService.renewCreditOffer(request);
     }
 
     /** 客户本人签署当前方案对应合同，成功后同步真实合同引用。 */

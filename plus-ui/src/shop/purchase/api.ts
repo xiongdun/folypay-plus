@@ -93,6 +93,10 @@ export function confirmCreditOffer(orderNo: string, data: { requestId: string; o
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/confirm`, method: 'post', data });
 }
 
+export function renewCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/renew`, method: 'post', data });
+}
+
 export function saveCreditDraft(orderNo: string, data: { requestId: string; application: unknown }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/draft`, method: 'post', data });
 }
