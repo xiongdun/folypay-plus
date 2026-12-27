@@ -365,7 +365,9 @@ class IdentityVerificationServiceImplH2Test {
         whenResult("FACE_MATCH", "PASS", "0.80");
         service.start(request("REQ-FACE-OLD", "MO1", "CA1", "FACE_MATCH", DOC_HASH));
         assertEquals("PASS", service.currentKycStatus(1L));
-        assertNotNull(customerMapper.lambda().eq(CreditCustomer::getApplyId, 1L).one().getKycCompletedTime());
+        CreditCustomer passedCustomer = customerMapper.lambda().eq(CreditCustomer::getApplyId, 1L).one();
+        assertNotNull(passedCustomer.getKycCompletedTime());
+        assertEquals("NORMAL", passedCustomer.getBizStatus());
 
         String newDocument = DigestUtil.sha256Hex("document-v2");
         RemoteIdentityVerificationVo replacement = service.start(request("REQ-OCR-NEW", "MO1", "CA1", "OCR", newDocument));

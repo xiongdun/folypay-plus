@@ -61,21 +61,17 @@ class RiskOutboxDispatchServiceTest {
         RiskOutboxDispatchService.OutboxDispatchResult second = service.dispatchDue(now, 10);
         verify(mapper).markFailure(eq(1L), eq(2), eq("DEAD"), isNull(), eq(now), eq("credit callback timeout"));
 
-        when(mapper.selectById(1L)).thenReturn(current.get(), event(1L, "DECISION_FINAL-900-1", "PENDING", 0, 2));
+        when(mapper.selectById(1L)).thenReturn(current.get(), event(1L, "DECISION_FINAL-900-1", "PENDING", 0, 2),
+            event(1L, "DECISION_FINAL-900-1", "SUCCESS", 0, 2));
         when(mapper.resetForManualReplay(1L, now)).thenReturn(1);
         RiskOutboxEvent replayed = service.manualReplay(1L, now);
-        assertEquals("PENDING", replayed.getPublishStatus());
-        assertEquals(0, replayed.getRetryCount());
-
-        current.set(event(1L, "DECISION_FINAL-900-1", "PENDING", 0, 2));
-        RiskOutboxDispatchService.OutboxDispatchResult third = service.dispatchDue(now, 10);
         verify(mapper).markSuccess(1L, now);
+        assertEquals("SUCCESS", replayed.getPublishStatus());
 
         assertAll(
             () -> assertEquals(0, first.delivered()),
             () -> assertEquals(1, first.failed()),
             () -> assertEquals(1, second.dead()),
-            () -> assertEquals(1, third.delivered()),
             () -> assertEquals(List.of("DECISION_FINAL-900-1", "DECISION_FINAL-900-1", "DECISION_FINAL-900-1"),
                 deliveredEventIds),
             () -> assertTrue(deliveredPayloads.stream().allMatch("{\"riskResult\":\"PASS\"}"::equals)),

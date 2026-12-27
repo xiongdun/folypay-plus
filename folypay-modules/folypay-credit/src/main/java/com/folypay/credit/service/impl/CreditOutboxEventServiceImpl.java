@@ -262,7 +262,7 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void markSubmitted(Long outboxId, Long decisionId) {
         CreditOutboxEvent event = required(outboxId);
         if ("SUCCESS".equals(event.getPublishStatus())) {

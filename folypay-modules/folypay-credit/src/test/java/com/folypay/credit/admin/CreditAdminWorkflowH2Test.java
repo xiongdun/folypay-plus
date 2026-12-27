@@ -35,6 +35,8 @@ import com.folypay.credit.admin.service.CreditRemoteSummaryService;
 import com.folypay.credit.admin.service.CreditCollectionAdminService;
 import com.folypay.credit.admin.mapper.CreditAdminCollectionCaseMapper;
 import com.folypay.credit.admin.mapper.CreditCollectionAdminMapper;
+import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
 import com.folypay.credit.domain.CollectionRecord;
 import com.folypay.credit.domain.bo.CreditApplyBo;
 import com.folypay.credit.domain.bo.CollectionRecordBo;
@@ -374,7 +376,7 @@ class CreditAdminWorkflowH2Test {
             Mockito.mock(CreditApplyMapper.class), Mockito.mock(CreditLineMapper.class),
             Mockito.mock(RepayScheduleMapper.class), Mockito.mock(RepayApplyMapper.class),
             Mockito.mock(CreditPaymentOrderMapper.class), loanService, commandExecutor,
-            Mockito.mock(CreditRemoteSummaryService.class));
+            Mockito.mock(CreditRemoteSummaryService.class), Mockito.mock(RiskService.class));
         CreditAdminCommandBo command = new CreditAdminCommandBo();
         command.setRequestId("LOAN-DISBURSE-REPLAY-1");
         command.setExpectedVersion(before.getUpdateTime().toString());
@@ -390,6 +392,48 @@ class CreditAdminWorkflowH2Test {
         }
         verify(loanService, times(1)).disburse(31L);
         verify(applyMapper, times(2)).selectAdminById(31L);
+    }
+
+    @Test
+    void loanRecoverQueriesRiskResultAndReplayIsIdempotent() {
+        LoanApplyMapper applyMapper = Mockito.mock(LoanApplyMapper.class);
+        LoanApplyVo before = loanVo(32L, "APPLYING", LocalDateTime.of(2026, 12, 27, 8, 30));
+        before.setApplyNo("LA-RECOVER-32");
+        before.setProcessStatus("FAIL");
+        LoanApplyVo after = loanVo(32L, "TO_DISBURSE", LocalDateTime.of(2026, 12, 27, 8, 31));
+        after.setApplyNo("LA-RECOVER-32");
+        after.setRiskDecisionId(213710367244162050L);
+        after.setRiskResult("PASS");
+        after.setRiskProcessStatus("SUCCESS");
+        after.setRiskFinalFlag("Y");
+        when(applyMapper.selectAdminById(32L)).thenReturn(before, after);
+        RiskService riskService = Mockito.mock(RiskService.class);
+        RiskResult decision = RiskResult.pass(700);
+        decision.setDecisionId(213710367244162050L);
+        decision.setRequestId("LA-RECOVER-32");
+        when(riskService.getDecision("LOAN", "LA-RECOVER-32")).thenReturn(decision);
+        ILoanApplyService loanService = Mockito.mock(ILoanApplyService.class);
+        CreditLoanAdminService service = new CreditLoanAdminService(applyMapper,
+            Mockito.mock(LoanContractMapper.class), Mockito.mock(CreditContractMapper.class),
+            Mockito.mock(CreditApplyMapper.class), Mockito.mock(CreditLineMapper.class),
+            Mockito.mock(RepayScheduleMapper.class), Mockito.mock(RepayApplyMapper.class),
+            Mockito.mock(CreditPaymentOrderMapper.class), loanService, commandExecutor,
+            Mockito.mock(CreditRemoteSummaryService.class), riskService);
+        CreditAdminCommandBo command = new CreditAdminCommandBo();
+        command.setRequestId("LOAN-RECOVER-1");
+        command.setExpectedVersion(before.getUpdateTime().toString());
+        command.setReason("手工按风险结果恢复");
+
+        CreditCommandReceiptVo first = service.recover(32L, command, "alice");
+        CreditCommandReceiptVo replay = service.recover(32L, command, "alice");
+
+        assertEquals("LOAN_RECOVER", ((Map<?, ?>) first.getResult()).get("action"));
+        assertEquals("TO_DISBURSE", ((Map<?, ?>) first.getResult()).get("bizStatus"));
+        assertEquals(213710367244162050L, ((Number) ((Map<?, ?>) first.getResult()).get("riskDecisionId")).longValue());
+        assertFalse(first.isIdempotentReplay());
+        assertTrue(replay.isIdempotentReplay());
+        verify(riskService, times(1)).getDecision("LOAN", "LA-RECOVER-32");
+        verify(loanService, times(1)).applyRiskResult(eq(32L), any(RiskResult.class));
     }
 
     @Test

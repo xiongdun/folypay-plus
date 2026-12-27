@@ -51,34 +51,18 @@ public class RiskOutboxDispatchService {
                 break;
             }
             processed++;
-            Integer version = event.getVersion() == null ? 0 : event.getVersion();
-            if (outboxEventMapper.claim(event.getOutboxId(), version, now) <= 0) {
-                continue;
-            }
-            try {
-                publisher.publish(event);
-                if (outboxEventMapper.markSuccess(event.getOutboxId(), now) <= 0) {
-                    throw new ServiceException("Outbox成功状态保存冲突: " + event.getOutboxId());
-                }
-                delivered++;
-                count("delivered");
-            } catch (RuntimeException exception) {
-                FailureState state = failureState(event, now, exception);
-                outboxEventMapper.markFailure(event.getOutboxId(), state.retryCount(), state.status(),
-                    state.nextRetryTime(), now, state.error());
-                if (OutboxStatus.DEAD.getCode().equals(state.status())) {
-                    dead++;
-                    count("dead");
-                } else {
-                    failed++;
-                    count("retry");
+            switch (deliver(event, now)) {
+                case DELIVERED -> delivered++;
+                case DEAD -> dead++;
+                case RETRY -> failed++;
+                case SKIPPED -> {
                 }
             }
         }
         return new OutboxDispatchResult(delivered, failed, dead, recovered);
     }
 
-    /** 人工重投死信/失败事件，复用同一事件行和事件编号，已成功事件拒绝重投。 */
+    /** 人工重投死信/失败事件并立即同步发布；复用同一事件行和编号，已成功事件拒绝重投。 */
     public RiskOutboxEvent manualReplay(Long outboxId, LocalDateTime now) {
         RiskOutboxEvent event = outboxId == null ? null : outboxEventMapper.selectById(outboxId);
         if (event == null) {
@@ -93,7 +77,36 @@ public class RiskOutboxDispatchService {
         if (outboxEventMapper.resetForManualReplay(outboxId, now) <= 0) {
             throw new ServiceException("Outbox事件状态冲突，无法重投: " + event.getEventId());
         }
+        RiskOutboxEvent reset = outboxEventMapper.selectById(outboxId);
+        if (reset == null || deliver(reset, now) == DeliveryOutcome.SKIPPED) {
+            throw new ServiceException("Outbox事件状态冲突，无法重投: " + event.getEventId());
+        }
         return outboxEventMapper.selectById(outboxId);
+    }
+
+    private DeliveryOutcome deliver(RiskOutboxEvent event, LocalDateTime now) {
+        Integer version = event.getVersion() == null ? 0 : event.getVersion();
+        if (outboxEventMapper.claim(event.getOutboxId(), version, now) <= 0) {
+            return DeliveryOutcome.SKIPPED;
+        }
+        try {
+            publisher.publish(event);
+            if (outboxEventMapper.markSuccess(event.getOutboxId(), now) <= 0) {
+                throw new ServiceException("Outbox成功状态保存冲突: " + event.getOutboxId());
+            }
+            count("delivered");
+            return DeliveryOutcome.DELIVERED;
+        } catch (RuntimeException exception) {
+            FailureState state = failureState(event, now, exception);
+            outboxEventMapper.markFailure(event.getOutboxId(), state.retryCount(), state.status(),
+                state.nextRetryTime(), now, state.error());
+            if (OutboxStatus.DEAD.getCode().equals(state.status())) {
+                count("dead");
+                return DeliveryOutcome.DEAD;
+            }
+            count("retry");
+            return DeliveryOutcome.RETRY;
+        }
     }
 
     private void count(String result) {
@@ -119,6 +132,10 @@ public class RiskOutboxDispatchService {
     }
 
     private record FailureState(String status, int retryCount, LocalDateTime nextRetryTime, String error) {
+    }
+
+    private enum DeliveryOutcome {
+        DELIVERED, RETRY, DEAD, SKIPPED
     }
 
     /** 单批投递结果，便于监控与任务回执。 */

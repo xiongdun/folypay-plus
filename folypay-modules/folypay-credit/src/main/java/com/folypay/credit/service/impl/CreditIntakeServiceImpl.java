@@ -235,8 +235,7 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         if (current == null) {
             throw new ServiceException("原申请客户档案不存在");
         }
-        CreditCustomer customer = buildCustomerHead(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
-        customer.setId(current.getId());
+        CreditCustomer customer = mergeCustomerHead(current, request.getPayload(), apply);
         customerMapper.updateById(customer);
         clearCurrentPartitions(apply.getApplyId());
         saveEmployments(request.getPayload(), apply.getApplyId(), apply.getCustomerId());
@@ -271,11 +270,10 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
             throw new ServiceException("版本化授信客户资料不完整");
         }
         CreditCustomer current = customerMapper.lambda().eq(CreditCustomer::getApplyId, apply.getApplyId()).one();
-        CreditCustomer customer = buildCustomerHead(message, apply.getApplyId(), apply.getCustomerId());
+        CreditCustomer customer = mergeCustomerHead(current, message, apply);
         if (current == null) {
             customerMapper.insert(customer);
         } else {
-            customer.setId(current.getId());
             customerMapper.updateById(customer);
         }
         if (replace) {
@@ -382,6 +380,23 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         apply.setGoodsName(applyInfo.getGoodsName());
         apply.setMallOrderNo(applyInfo.getMallOrderNo());
         apply.setApplyAmount(applyInfo.getGoodsPrice().subtract(downPayment));
+    }
+
+    private CreditCustomer mergeCustomerHead(CreditCustomer current, RemoteApplyMessage message, CreditApply apply) {
+        CreditCustomer customer = buildCustomerHead(message, apply.getApplyId(), apply.getCustomerId());
+        if (current == null) {
+            return customer;
+        }
+        customer.setId(current.getId());
+        if (StringUtils.isNotBlank(current.getProcessStatus())) {
+            customer.setProcessStatus(current.getProcessStatus());
+        }
+        if (StringUtils.isNotBlank(current.getBizStatus())) {
+            customer.setBizStatus(current.getBizStatus());
+        }
+        customer.setKycLevel(current.getKycLevel());
+        customer.setKycCompletedTime(current.getKycCompletedTime());
+        return customer;
     }
 
     private CreditCustomer buildCustomerHead(RemoteApplyMessage message, Long applyId, Long customerId) {

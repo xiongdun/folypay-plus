@@ -1,6 +1,7 @@
 package com.folypay.credit.service.impl;
 
 import cn.hutool.crypto.digest.DigestUtil;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.folypay.common.core.exception.ServiceException;
@@ -19,6 +20,7 @@ import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditIdentityVerification;
 import com.folypay.credit.domain.CreditIdentityVerificationResult;
 import com.folypay.credit.enums.ConsentMethodEnum;
+import com.folypay.credit.enums.CustomerBizStatusEnum;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
@@ -492,11 +494,17 @@ public class IdentityVerificationServiceImpl implements IIdentityVerificationSer
     /** 独立事务调用点；子类离线故障测试可模拟本地KYC保存失败。 */
     protected void updateKycStatus(Long applyId) {
         String status = currentKycStatus(applyId);
-        customerMapper.update(null, Wrappers.<CreditCustomer>lambdaUpdate()
+        LambdaUpdateWrapper<CreditCustomer> update = Wrappers.<CreditCustomer>lambdaUpdate()
             .eq(CreditCustomer::getApplyId, applyId)
             .set(CreditCustomer::getProcessStatus, status)
             .set(CreditCustomer::getKycLevel, "PASS".equals(status) ? "VERIFIED" : "PENDING")
-            .set(CreditCustomer::getKycCompletedTime, "PASS".equals(status) ? LocalDateTime.now() : null));
+            .set(CreditCustomer::getKycCompletedTime, "PASS".equals(status) ? LocalDateTime.now() : null);
+        if ("PASS".equals(status)) {
+            update.setSql("biz_status = case when biz_status is null or biz_status = '"
+                + CustomerBizStatusEnum.POTENTIAL.getCode() + "' then '"
+                + CustomerBizStatusEnum.NORMAL.getCode() + "' else biz_status end");
+        }
+        customerMapper.update(null, update);
     }
 
     private List<CreditIdentityVerification> activeRequired(Long applyId) {
