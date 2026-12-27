@@ -1,5 +1,6 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import { shopRequest } from '@/shop/utils/shopRequest';
+import { createRequestId } from '@/utils/crypto';
 import type { Collection, CreditDraft, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
 
 const base = '/mall/app';
@@ -104,5 +105,5 @@ export function signCreditOffer(orderNo: string, data: { requestId: string; offe
 }
 
 export function purchaseRequestId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return createRequestId(prefix);
 }

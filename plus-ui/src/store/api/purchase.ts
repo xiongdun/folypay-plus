@@ -1,5 +1,6 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import { storeRequest } from '@/store/utils/request';
+import { createRequestId } from '@/utils/crypto';
 
 const base = '/mall/store/workbench';
 
@@ -40,5 +41,5 @@ export function registerFlowOnlineRefund(orderNo: string, collectionId: string |
 }
 
 export function flowRequestId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return createRequestId(prefix);
 }

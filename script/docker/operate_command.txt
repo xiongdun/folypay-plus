@@ -80,7 +80,7 @@ docker run -d \
 --restart always \
 folypay/folypay-resource:6.1.0
 
-bash script/docker/release.sh --services folypay-ui
+bash script/docker/release.sh --services folypay-ui up
 docker run -d --name folypay-ui -p 9300:80 --add-host=host.docker.internal:host-gateway -e GATEWAY_UPSTREAM=host.docker.internal:9200 -e SNAILAI_UPSTREAM=host.docker.internal:9282 --restart always folypay-ui:6.1.0
 
 mvn clean package -DskipTests

@@ -1,5 +1,7 @@
+import { createRequestId } from '@/utils/crypto';
+
 export function createStoreRequestId(prefix: 'order' | 'delivery'): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return createRequestId(prefix);
 }
 
 function canonical(value: unknown): unknown {

@@ -39,6 +39,7 @@ import type {
 import { clearInstallmentUi, readInstallmentUi, writeInstallmentUi } from '@/shop/installment/uiStorage';
 import { firstErrorField, hasSectionContent, invalidateOcrForDocumentReplacement, validateInstallmentApplication } from '@/shop/installment/validation';
 import type { InstallmentFieldErrors } from '@/shop/installment/validation';
+import { createRequestId } from '@/utils/crypto';
 
 const SECTIONS: InstallmentDraftSection[] = ['PERSONAL', 'ADDRESS', 'EMPLOYMENT', 'CONTACTS', 'BANK', 'DOCUMENTS', 'CONSENTS'];
 const MAX_POLL_ATTEMPTS = 20;
@@ -49,7 +50,7 @@ const PAYMENT_CHANNELS = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
 const PAYMENT_NO_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 function requestId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return createRequestId(prefix);
 }
 
 export interface IdentityEvidence {
