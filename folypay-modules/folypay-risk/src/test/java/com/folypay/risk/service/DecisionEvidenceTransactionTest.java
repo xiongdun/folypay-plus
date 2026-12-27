@@ -24,10 +24,12 @@ import com.folypay.risk.core.evidence.DecisionEvidenceRepository;
 import com.folypay.risk.core.evidence.EvidenceObjectStorage;
 import com.folypay.risk.core.evidence.MyBatisDecisionEvidenceRepository;
 import com.folypay.risk.core.evidence.TieredEvidencePayloadStorage;
+import com.folypay.risk.core.outbox.RiskOutboxPublisher;
 import com.folypay.risk.config.properties.RiskEvidenceProperties;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskDecisionArchive;
 import com.folypay.risk.domain.RiskDecisionModel;
+import com.folypay.risk.domain.RiskOutboxEvent;
 import com.folypay.risk.domain.RiskReviewTask;
 import com.folypay.risk.domain.bo.RiskDecisionBo;
 import com.folypay.risk.domain.bo.RiskDecisionFeatureBo;
@@ -99,6 +101,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -152,12 +155,15 @@ class DecisionEvidenceTransactionTest {
     private RiskDecisionNodeMapper nodeMapper;
     @Autowired
     private RiskDecisionPayloadMapper payloadMapper;
+    @Autowired
+    private RecordingRiskOutboxPublisher outboxPublisher;
 
     @BeforeEach
     void setUp() throws Exception {
         try (var connection = dataSource.getConnection()) {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("risk-evidence-h2.sql"));
         }
+        outboxPublisher.events.clear();
     }
 
     @Test
@@ -191,6 +197,25 @@ class DecisionEvidenceTransactionTest {
             () -> assertEquals("FRAUD_SCORECARD", value("SELECT model_code FROM risk_decision_model")),
             () -> assertEquals("DECISION_FINAL", value("SELECT event_type FROM risk_outbox_event")),
             () -> assertEquals(64, ((String) value("SELECT payload_hash FROM risk_outbox_event")).length())
+        );
+    }
+
+    @Test
+    @DisplayName("最终 PASS 证据事务提交后立即发布 Outbox 事件并标记发布成功")
+    void shouldDispatchFinalOutboxImmediatelyAfterTransactionCommit() {
+        RemoteRiskDecisionBo request = DecisionTestFixture.request("REQ-H2-IMMEDIATE-DISPATCH");
+
+        RemoteRiskDecisionVo response = applicationService.evaluate(request);
+
+        assertAll(
+            () -> assertEquals("PASS", response.getRiskResult()),
+            () -> assertTrue(response.getFinalFlag()),
+            () -> assertEquals(1, outboxPublisher.events.size()),
+            () -> assertEquals("DECISION_FINAL", outboxPublisher.events.getFirst().getEventType()),
+            () -> assertEquals("SUCCESS", value("SELECT publish_status FROM risk_outbox_event "
+                + "WHERE event_type = 'DECISION_FINAL'")),
+            () -> assertNotNull(value("SELECT published_time FROM risk_outbox_event "
+                + "WHERE event_type = 'DECISION_FINAL'"))
         );
     }
 
@@ -601,6 +626,10 @@ class DecisionEvidenceTransactionTest {
             () -> assertEquals(1, countWhere("risk_review_action", "action_type = 'REQUEST_SUPPLEMENT'")),
             () -> assertEquals(1, countWhere("risk_review_action", "action_type = 'SUBMIT_SUPPLEMENT'")),
             () -> assertEquals(1, countWhere("risk_outbox_event", "event_type = 'SUPPLEMENT_REQUEST'")),
+            () -> assertEquals("SUCCESS", value("SELECT publish_status FROM risk_outbox_event "
+                + "WHERE event_type = 'SUPPLEMENT_REQUEST'")),
+            () -> assertTrue(outboxPublisher.events.stream()
+                .anyMatch(event -> "SUPPLEMENT_REQUEST".equals(event.getEventType()))),
             () -> assertEquals("PASS", result.getRiskResult()),
             () -> assertEquals(result.getDecisionId(), repeated.getDecisionId()),
             () -> assertEquals(machine.getDecisionId(),
@@ -629,7 +658,11 @@ class DecisionEvidenceTransactionTest {
             () -> assertEquals("REJECT", recovered.getRiskResult()),
             () -> assertTrue(recovered.getFinalFlag()),
             () -> assertTrue(recovered.getReasonCodes().contains("SUPPLEMENT_TIMEOUT")),
-            () -> assertEquals(1, countWhere("risk_outbox_event", "event_type = 'REVIEW_CALLBACK'"))
+            () -> assertEquals(1, countWhere("risk_outbox_event", "event_type = 'REVIEW_CALLBACK'")),
+            () -> assertEquals("SUCCESS", value("SELECT publish_status FROM risk_outbox_event "
+                + "WHERE event_type = 'REVIEW_CALLBACK'")),
+            () -> assertTrue(outboxPublisher.events.stream()
+                .anyMatch(event -> "REVIEW_CALLBACK".equals(event.getEventType())))
         );
     }
 
@@ -934,6 +967,17 @@ class DecisionEvidenceTransactionTest {
         }
 
         @Bean
+        RecordingRiskOutboxPublisher riskOutboxPublisher() {
+            return new RecordingRiskOutboxPublisher();
+        }
+
+        @Bean
+        RiskOutboxDispatchService riskOutboxDispatchService(RiskOutboxEventMapper outboxMapper,
+                                                              RecordingRiskOutboxPublisher publisher) {
+            return new RiskOutboxDispatchService(outboxMapper, publisher);
+        }
+
+        @Bean
         RiskDecisionOutboxFactory riskDecisionOutboxFactory(JsonMapper jsonMapper,
                                                              DecisionResponseMapper responseMapper) {
             return new RiskDecisionOutboxFactory(jsonMapper, responseMapper);
@@ -968,6 +1012,16 @@ class DecisionEvidenceTransactionTest {
                                               RiskReviewActionMapper reviewActionMapper) {
             return new RiskReviewServiceImpl(reviewTaskService, reviewTransactionService,
                 decisionApplicationService, reviewActionMapper);
+        }
+    }
+
+    static class RecordingRiskOutboxPublisher implements RiskOutboxPublisher {
+
+        private final List<RiskOutboxEvent> events = new CopyOnWriteArrayList<>();
+
+        @Override
+        public void publish(RiskOutboxEvent event) {
+            events.add(event);
         }
     }
 }

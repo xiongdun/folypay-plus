@@ -63,6 +63,7 @@ public class RiskDecisionOutboxFactory {
         Map<String, Object> headers = new java.util.LinkedHashMap<>();
         headers.put("sceneCode", decision.getSceneCode() == null ? "" : decision.getSceneCode());
         headers.put("eventType", eventType);
+        headers.put("attemptNo", decision.getAttemptNo() == null ? 0 : decision.getAttemptNo());
         if (details != null && !details.isEmpty()) {
             headers.put("instructionType", details.getOrDefault("instructionType", eventType));
         }

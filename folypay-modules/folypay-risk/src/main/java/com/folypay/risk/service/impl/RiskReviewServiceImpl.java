@@ -92,6 +92,20 @@ public class RiskReviewServiceImpl implements IRiskReviewService {
     }
 
     @Override
+    public RemoteRiskDecisionVo reassessAsync(Long reviewTaskId, RemoteRiskDecisionBo request,
+                                              Long operatorId, String operatorName) {
+        RiskReviewTask task = requiredTask(reviewTaskId);
+        RiskDecision original = decisionApplicationService.getDecisionEntity(task.getDecisionId());
+        validateReassessment(task, original, request, operatorId);
+        RemoteRiskDecisionVo existing = decisionApplicationService.getDecision(request.getSceneCode(), request.getRequestId());
+        if (existing != null) {
+            closeSuccessfulReassessment(reviewTaskId, request.getRequestId(), existing, operatorId, operatorName);
+            return existing;
+        }
+        return decisionApplicationService.accept(request, original.getDecisionId());
+    }
+
+    @Override
     public int closeExpiredSupplements(LocalDateTime now, int limit) {
         int closed = 0;
         for (RiskReviewTask task : reviewTaskService.findExpiredSupplements(now, limit)) {

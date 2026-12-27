@@ -79,6 +79,17 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     }
 
     private CreditOutboxEvent persistCreditDecisionRequest(RemoteRiskDecisionBo request) {
+        return persistCreditDecisionRequest(request, request.getSceneCode(), String.valueOf(request.getBizId()));
+    }
+
+    @Override
+    public CreditOutboxEvent enqueueDecisionRequest(RemoteRiskDecisionBo request, String aggregateType,
+                                                    String aggregateId) {
+        return persistCreditDecisionRequest(request, aggregateType, aggregateId);
+    }
+
+    private CreditOutboxEvent persistCreditDecisionRequest(RemoteRiskDecisionBo request, String aggregateType,
+                                                           String aggregateId) {
         String payload = jsonMapper.writer()
             .with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
             .writeValueAsString(request);
@@ -86,8 +97,8 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
         CreditOutboxEvent event = new CreditOutboxEvent();
         event.setEventId(request.getSceneCode() + ":" + request.getRequestId());
         event.setEventType(EVENT_TYPE);
-        event.setAggregateType(request.getSceneCode());
-        event.setAggregateId(String.valueOf(request.getBizId()));
+        event.setAggregateType(aggregateType);
+        event.setAggregateId(aggregateId);
         event.setSceneCode(request.getSceneCode());
         event.setRequestId(request.getRequestId());
         event.setContextVersion(RiskDecisionRequestFactory.CREDIT_CONTEXT_VERSION);
@@ -158,6 +169,19 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
     @Override
     public CreditOutboxEvent queryById(Long outboxId) {
         return outboxEventMapper.selectById(outboxId);
+    }
+
+    @Override
+    public CreditOutboxEvent queryDecisionRequest(String sceneCode, String requestId) {
+        if (StringUtils.isBlank(sceneCode) || StringUtils.isBlank(requestId)) {
+            return null;
+        }
+        return outboxEventMapper.selectList(Wrappers.<CreditOutboxEvent>lambdaQuery()
+            .eq(CreditOutboxEvent::getEventType, EVENT_TYPE)
+            .eq(CreditOutboxEvent::getSceneCode, sceneCode)
+            .eq(CreditOutboxEvent::getRequestId, requestId)
+            .orderByDesc(CreditOutboxEvent::getOutboxId)
+            .last("limit 1")).stream().findFirst().orElse(null);
     }
 
     @Override
@@ -234,6 +258,22 @@ public class CreditOutboxEventServiceImpl extends ServiceImpl<CreditOutboxEventM
         event.setNextRetryTime(LocalDateTime.now().plusSeconds(Math.min(300L, 5L * (retry + 1))));
         event.setLastError(error == null ? "未知风险投递异常" :
             error.substring(0, Math.min(error.length(), 2000)));
+        update(event);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void markSubmitted(Long outboxId, Long decisionId) {
+        CreditOutboxEvent event = required(outboxId);
+        if ("SUCCESS".equals(event.getPublishStatus())) {
+            return;
+        }
+        event.setDecisionId(decisionId);
+        event.setResultPayload(null);
+        event.setPublishStatus("PROCESSING");
+        event.setLastRetryTime(LocalDateTime.now());
+        event.setNextRetryTime(LocalDateTime.now().plusMinutes(5));
+        event.setLastError(null);
         update(event);
     }
 

@@ -45,7 +45,23 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('purchaseApi.getCreditDraft(orderNo)');
     expect(source).toContain('restoreInstallmentApplication(application');
     expect(source).toContain("onMounted(() => load({ restoreDraft: true }))");
-    expect(source).toContain('consent.value = restored.consents.length > 0');
+    expect(source).toContain("consent.value = restored.consents.some(item => item.consentType !== 'BEHAVIOR_EVENT')");
+    expect(source).toContain("behaviorConsent.value = restored.consents.some(item => item.consentType === 'BEHAVIOR_EVENT')");
+  });
+
+  it('collects truthful H5 device basics and uploads behavior events only with explicit saved consent', () => {
+    expect(source).toContain('collectShopDeviceInfo');
+    expect(source).toContain('device: initialDevice');
+    expect(source).toContain('createBehaviorTracker');
+    expect(source).toContain('reportCreditBehaviorEvents');
+    expect(source).toContain('behaviorConsent');
+    expect(source).toContain('ensureBehaviorConsentPersisted');
+    expect(source).toContain('uploadBehaviorEvents');
+    expect(source).toContain('@change="onFieldChange"');
+    expect(source).toContain('@copy="onClipboard"');
+    expect(source).toContain('@paste="onClipboard"');
+    expect(source).toContain("shop.purchase.credit.behaviorConsent");
+    expect(source).toContain('catch');
   });
 
   it('saves and moves to identity verification before freezing a version', () => {

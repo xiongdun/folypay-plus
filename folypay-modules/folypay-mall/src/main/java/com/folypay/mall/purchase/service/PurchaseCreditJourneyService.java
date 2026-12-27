@@ -5,6 +5,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.satoken.utils.LoginHelper;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
@@ -22,6 +26,8 @@ import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallGoods;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.MallOrderItem;
+import com.folypay.mall.domain.bo.AppCreditBehaviorReportBo;
+import com.folypay.mall.domain.bo.AppCreditDeviceReportBo;
 import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
 import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.mapper.MallGoodsMapper;
@@ -142,6 +148,40 @@ public class PurchaseCreditJourneyService {
         submit.setVersion(saved.getVersion());
         submit.setApplication(application);
         return mallCreditService.submitCreditVersion(submit);
+    }
+
+    /** 校验本人订单归属并转发浏览器可真实采集的设备基础信号。 */
+    public RemoteCreditDeviceReportResult reportDevice(String orderNo, AppCreditDeviceReportBo bo) {
+        if (bo == null || bo.getDevice() == null) {
+            throw new ServiceException("设备信号不能为空");
+        }
+        MallOrder order = requireOwnedCreditOrder(orderNo);
+        RemoteCreditDeviceReportBo request = new RemoteCreditDeviceReportBo();
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(order.getCreditApplyNo());
+        request.setCustomerUserId(order.getUserId());
+        request.setDevice(bo.getDevice());
+        return mallCreditService.reportCreditDevice(request);
+    }
+
+    /** 校验本人订单归属并转发行为事件批次，授权由信贷侧从申请解析。 */
+    public RemoteCreditBehaviorReceiptVo reportBehaviorEvents(String orderNo, AppCreditBehaviorReportBo bo) {
+        if (bo == null || bo.getEvents() == null || bo.getEvents().isEmpty()) {
+            throw new ServiceException("行为事件批次不能为空");
+        }
+        MallOrder order = requireOwnedCreditOrder(orderNo);
+        RemoteCreditBehaviorReportBo request = new RemoteCreditBehaviorReportBo();
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(order.getCreditApplyNo());
+        request.setCustomerUserId(order.getUserId());
+        request.setBatchNo(bo.getBatchNo());
+        request.setSessionId(bo.getSessionId());
+        request.setSourcePlatform(bo.getSourcePlatform());
+        request.setSdkVersion(bo.getSdkVersion());
+        request.setDeviceId(bo.getDeviceId());
+        request.setIp(bo.getIp());
+        request.setEvents(bo.getEvents());
+        return mallCreditService.reportCreditBehaviorEvents(request);
     }
 
     /** 客户本人确认当前有效核准方案版本。 */

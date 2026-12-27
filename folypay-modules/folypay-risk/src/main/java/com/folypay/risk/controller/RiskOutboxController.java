@@ -54,7 +54,7 @@ public class RiskOutboxController extends BaseController {
         return R.ok(outboxEventService.queryById(outboxId));
     }
 
-    /** 人工重投失败/死信事件，复用原事件编号保证幂等。 */
+    /** 人工重投失败/死信/待发布事件并立即同步发布，复用原事件编号保证幂等。 */
     @Operation(summary = "人工重投风险Outbox事件")
     @SaCheckPermission("risk:outbox:retry")
     @Log(title = "风险Outbox人工重投", businessType = BusinessType.UPDATE)

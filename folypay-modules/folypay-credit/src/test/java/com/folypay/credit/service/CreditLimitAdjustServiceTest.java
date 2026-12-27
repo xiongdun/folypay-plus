@@ -344,6 +344,40 @@ class CreditLimitAdjustServiceTest {
         verify(riskService, times(1)).getDecision("LIMIT_ADJUST", "LA-PENDING");
     }
 
+    @Test
+    @DisplayName("异步受理返回处理中，事件最终结果按原请求号幂等回写额度且重复事件不重复调额")
+    void shouldApplyAsyncResultByRequestIdIdempotently() {
+        RiskResult pending = new RiskResult();
+        pending.setDecisionId(907L);
+        pending.setProcessStatus("PENDING");
+        pending.setFinalFlag(false);
+        when(riskService.evaluate(any(RemoteRiskDecisionBo.class))).thenReturn(pending);
+
+        CreditLimitAdjustVo accepted = service.adjust(bo("LA-ASYNC", "8500", "异步降额", "POSTLOAN"), "alice");
+        assertAll(
+            () -> assertEquals("PROCESSING", accepted.getStatus()),
+            () -> assertTrue(accepted.getRetryable()),
+            () -> assertEquals(907L, accepted.getDecisionId()),
+            () -> assertEquals(new BigDecimal("10000"), storedLine.getTotalAmount())
+        );
+        verify(lineMapper, never()).updateById(any(CreditLine.class));
+
+        RiskResult approved = passResult(907L, "8500", "B");
+        CreditLimitAdjustVo applied = service.applyRiskResult("LA-ASYNC", approved);
+        assertAll(
+            () -> assertEquals("SUCCESS", applied.getStatus()),
+            () -> assertEquals(new BigDecimal("8500"), storedLine.getTotalAmount()),
+            () -> assertEquals("DECREASE", applied.getLineChangeType())
+        );
+        CreditLimitAdjustVo duplicate = service.applyRiskResult("LA-ASYNC", approved);
+        assertAll(
+            () -> assertEquals("SUCCESS", duplicate.getStatus()),
+            () -> assertTrue(duplicate.getIdempotentReplay())
+        );
+        verify(lineMapper, times(1)).updateById(any(CreditLine.class));
+        verify(lineLogMapper, times(1)).insert(any(CreditLineLog.class));
+    }
+
     private CreditLimitAdjustBo bo(String requestId, String target, String reason, String source) {
         CreditLimitAdjustBo bo = new CreditLimitAdjustBo();
         bo.setRequestId(requestId);

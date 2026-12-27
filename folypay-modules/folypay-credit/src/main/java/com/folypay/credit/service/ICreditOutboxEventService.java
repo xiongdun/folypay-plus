@@ -31,6 +31,10 @@ public interface ICreditOutboxEventService {
     CreditOutboxEvent enqueueCreditReevaluation(CreditApply apply, RemoteApplyMessage message, String requestId,
                                                 Long originalDecisionId, Map<String, Object> verificationEvidence);
 
+    /** 为任意主链路场景写入固定风险决策请求（如用信审批、额度调整）。 */
+    CreditOutboxEvent enqueueDecisionRequest(com.folypay.risk.api.domain.RemoteRiskDecisionBo request,
+                                             String aggregateType, String aggregateId);
+
     /** 将贷后风险事件写入调用方的本地事务。 */
     CreditOutboxEvent enqueuePostloanEvent(RemoteRiskEventBo event);
 
@@ -39,6 +43,9 @@ public interface ICreditOutboxEventService {
 
     /** 按主键查询 Outbox。 */
     CreditOutboxEvent queryById(Long outboxId);
+
+    /** 按场景与请求号查询既有决策请求 Outbox。 */
+    CreditOutboxEvent queryDecisionRequest(String sceneCode, String requestId);
 
     /** 查询一个有限批次的待投递及可恢复记录。 */
     List<CreditOutboxEvent> listPending(int batchSize);
@@ -57,6 +64,9 @@ public interface ICreditOutboxEventService {
 
     /** 独立事务记录可重试失败。 */
     void markRetry(Long outboxId, String error);
+
+    /** 独立事务记录风险已异步受理，等待事件回写或对账恢复。 */
+    void markSubmitted(Long outboxId, Long decisionId);
 
     /** 独立事务标记决策请求及本地回写均已完成。 */
     void markCompleted(Long outboxId);

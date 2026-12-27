@@ -65,4 +65,12 @@ public class CreditLoanAdminController extends BaseController {
                                            @Valid @RequestBody CreditAdminCommandBo bo) {
         return R.ok(loanAdminService.disburse(loanApplyId, bo, CreditAdminActor.current()));
     }
+
+    @SaCheckPermission("credit:loan:apply:approve")
+    @Log(title = "用信风险结果手工恢复", businessType = BusinessType.UPDATE)
+    @PostMapping("/{loanApplyId}/recover")
+    public R<CreditCommandReceiptVo> recover(@PathVariable Long loanApplyId,
+                                             @Valid @RequestBody CreditAdminCommandBo bo) {
+        return R.ok(loanAdminService.recover(loanApplyId, bo, CreditAdminActor.current()));
+    }
 }

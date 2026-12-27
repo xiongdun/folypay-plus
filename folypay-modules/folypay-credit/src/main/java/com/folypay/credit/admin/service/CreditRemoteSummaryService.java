@@ -5,8 +5,12 @@ import com.folypay.mall.api.RemoteMallService;
 import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 import com.folypay.risk.api.RemoteRiskService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.dubbo.common.constants.CommonConstants;
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcContext;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -26,6 +30,16 @@ public class CreditRemoteSummaryService {
     @DubboReference(check = false, timeout = 1200, retries = 0)
     private RemoteMallService remoteMallService;
 
+    @Value("${credit.remote-summary.timeout-ms:1200}")
+    private long timeoutMs = 1200L;
+
+    @PostConstruct
+    void validateTimeoutConfig() {
+        if (timeoutMs <= 0) {
+            throw new IllegalStateException("credit.remote-summary.timeout-ms必须大于0");
+        }
+    }
+
     /**
      * 按原业务键查询风险摘要，只返回授权摘要字段，不返回敏感变量、完整模型输入或原始征信。
      */
@@ -35,7 +49,7 @@ public class CreditRemoteSummaryService {
             return unavailable(result, "风险服务未装配");
         }
         try {
-            RemoteRiskDecisionVo decision = remoteRiskService.getDecision(sceneCode, bizNo);
+            RemoteRiskDecisionVo decision = invokeWithTimeout(() -> remoteRiskService.getDecision(sceneCode, bizNo));
             if (decision == null) {
                 result.setStatus("NOT_FOUND");
                 result.setMessage("未查询到风险决策摘要");
@@ -83,7 +97,8 @@ public class CreditRemoteSummaryService {
             return unavailable(result, "商城服务未装配");
         }
         try {
-            RemoteInstallmentOrderSummaryVo order = remoteMallService.getInstallmentOrderSummary(orderNo);
+            RemoteInstallmentOrderSummaryVo order =
+                invokeWithTimeout(() -> remoteMallService.getInstallmentOrderSummary(orderNo));
             if (order == null) {
                 result.setStatus("NOT_FOUND");
                 result.setMessage("未查询到关联商城订单摘要");
@@ -97,6 +112,15 @@ public class CreditRemoteSummaryService {
             unavailable(result, "商城订单摘要暂不可用");
         }
         return result;
+    }
+
+    private <T> T invokeWithTimeout(java.util.function.Supplier<T> invocation) {
+        RpcContext.getClientAttachment().setAttachment(CommonConstants.TIMEOUT_KEY, String.valueOf(timeoutMs));
+        try {
+            return invocation.get();
+        } finally {
+            RpcContext.getClientAttachment().removeAttachment(CommonConstants.TIMEOUT_KEY);
+        }
     }
 
     private CreditRemoteSummaryVo envelope(String source) {

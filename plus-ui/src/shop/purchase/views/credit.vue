@@ -1,5 +1,5 @@
 <template>
-  <div class="shop-page purchase-credit">
+  <div class="shop-page purchase-credit" @change="onFieldChange" @copy="onClipboard" @paste="onClipboard">
     <div class="shop-container purchase-credit__body">
       <h1>{{ t('shop.purchase.credit.title') }}</h1>
       <el-alert v-if="message" :title="message" :type="messageType" :closable="false" />
@@ -58,6 +58,7 @@
               />
             </div>
             <el-checkbox v-model="consent" class="credit-consent">{{ t('shop.purchase.credit.consent') }}</el-checkbox>
+            <el-checkbox v-model="behaviorConsent" class="credit-consent" @change="onBehaviorConsentChange">{{ t('shop.purchase.credit.behaviorConsent') }}</el-checkbox>
             <div class="purchase-credit__actions">
               <el-button class="shop-tap" :loading="saving" :disabled="submitting" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
               <el-button class="shop-tap" type="primary" :loading="submitting" :disabled="saving" @click="submit">{{ state?.nextStep === 'SUBMIT' ? t('shop.installment.submit') : t('shop.purchase.credit.saveAndVerify') }}</el-button>
@@ -180,6 +181,8 @@ import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
 import { normalizeCreditPlan } from '../credit-presentation';
 import type { CreditGrantState } from '../types';
+import { collectShopDeviceInfo } from '@/shop/utils/deviceSignals';
+import { createBehaviorTracker, fieldCodeFromTarget } from '@/shop/utils/behaviorTracker';
 
 const { t, te } = useI18n();
 const { codeLabel } = useShopLabels();
@@ -187,8 +190,12 @@ const route = useRoute();
 const router = useRouter();
 const processNo = route.params.processNo as string;
 const orderNo = route.params.orderNo as string;
-const app = reactive<any>(createEmptyApplication('es'));
+const initialDevice = collectShopDeviceInfo();
+const app = reactive<any>({ ...createEmptyApplication('es'), device: initialDevice });
+const behaviorTracker = createBehaviorTracker({ pageCode: 'purchase_credit_form', deviceId: initialDevice.deviceId });
 const consent = ref(false);
+const behaviorConsent = ref(false);
+const behaviorConsentSaved = ref(false);
 const state = ref<CreditGrantState | null>(null);
 const progress = ref<{ nextAction?: string } | null>(null);
 const loading = ref(false);
@@ -264,7 +271,9 @@ function restoreDraftApplication(application: Record<string, unknown>) {
       };
     }
   }
-  consent.value = restored.consents.length > 0;
+  consent.value = restored.consents.some(item => item.consentType !== 'BEHAVIOR_EVENT');
+  behaviorConsent.value = restored.consents.some(item => item.consentType === 'BEHAVIOR_EVENT');
+  behaviorConsentSaved.value = behaviorConsent.value;
 }
 function submitKey() { return `purchase-credit:submit:${orderNo}`; }
 function submitPayloadKey() { return `${submitKey()}:payload`; }
@@ -373,7 +382,13 @@ async function uploadSignature(file: File) {
   finally { uploading.SIGNATURE = false; }
 }
 function prepare() {
+  ensureDevice();
   syncSubmittedConsent(!!getSubmitRequestId());
+  if (!consent.value) {
+    showAndToast(t('shop.installment.errors.CONSENT_REQUIRED'), 'error');
+    scrollToTop();
+    return false;
+  }
   const errors = validateInstallmentApplication(app);
   if (Object.keys(errors).length) {
     showAndToast(validationErrorMessage(errors), 'error');
@@ -382,22 +397,69 @@ function prepare() {
   }
   return true;
 }
-function syncSubmittedConsent(preservePending = false) {
-  const consentType = state.value?.requiredConsentType || 'IDENTITY_VERIFICATION';
-  const existing = app.consents?.[0];
-  if (preservePending && consent.value && existing
-    && existing.consentType === consentType && existing.noticeVersion && existing.consentMethod
-    && existing.consentTime && existing.evidence) {
-    return;
-  }
-  const consentTime = new Date().toISOString();
-  app.consents = consent.value ? [{
+function consentRecord(consentType: string, consentTime: string) {
+  return {
     consentType,
     noticeVersion: 'v1',
     consentMethod: 'EXPRESS',
     consentTime,
     evidence: `web-checkbox:v1:${consentTime}`
-  }] : [];
+  };
+}
+function matchingConsent(consentType: string) {
+  return (app.consents || []).find((item: any) => item.consentType === consentType
+    && item.noticeVersion && item.consentMethod && item.consentTime && item.evidence);
+}
+function syncSubmittedConsent(preservePending = false) {
+  const consentType = state.value?.requiredConsentType || 'IDENTITY_VERIFICATION';
+  const consentTime = new Date().toISOString();
+  const identity = consent.value
+    ? (preservePending && matchingConsent(consentType) || consentRecord(consentType, consentTime))
+    : undefined;
+  const behavior = behaviorConsent.value
+    ? (preservePending && matchingConsent('BEHAVIOR_EVENT') || consentRecord('BEHAVIOR_EVENT', consentTime))
+    : undefined;
+  app.consents = [identity, behavior].filter(Boolean);
+}
+function ensureDevice() {
+  if (!app.device?.deviceId) app.device = collectShopDeviceInfo();
+  return app.device;
+}
+function onBehaviorConsentChange() {
+  behaviorConsentSaved.value = false;
+}
+function onFieldChange(event: Event) {
+  const fieldCode = fieldCodeFromTarget(event.target);
+  if (fieldCode) behaviorTracker.recordFieldChange(fieldCode);
+}
+function onClipboard() {
+  behaviorTracker.recordCopyPaste();
+}
+async function uploadBehaviorEvents() {
+  if (!behaviorConsent.value) return;
+  try {
+    const batch = behaviorTracker.takeBatch();
+    if (!batch.events.length) return;
+    await purchaseApi.reportCreditBehaviorEvents(orderNo, {
+      ...batch,
+      ...(app.device?.deviceId ? { deviceId: app.device.deviceId } : {})
+    });
+  } catch {
+    // 行为采集关闭、授权未保存或网络异常时静默降级，不展示成功也不阻断提交。
+  }
+}
+async function ensureBehaviorConsentPersisted() {
+  if (!behaviorConsent.value || behaviorConsentSaved.value) return;
+  try {
+    syncSubmittedConsent(!!getSubmitRequestId());
+    await purchaseApi.saveCreditDraft(orderNo, {
+      requestId: purchaseApi.purchaseRequestId('consent'),
+      application: cleanDraftValue(buildSubmitPayload(app, 'consent'))
+    });
+    behaviorConsentSaved.value = true;
+  } catch {
+    behaviorConsentSaved.value = false;
+  }
 }
 async function saveDraft() {
   if (saving.value || submitting.value) return;
@@ -406,6 +468,8 @@ async function saveDraft() {
     syncSubmittedConsent();
     const payload = cleanDraftValue(buildSubmitPayload(app, 'draft'));
     await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: payload });
+    behaviorConsentSaved.value = behaviorConsent.value;
+    await uploadBehaviorEvents();
     clearSubmitRequestId();
     const errors = validateInstallmentApplication(app);
     if (Object.keys(errors).length) {
@@ -432,6 +496,8 @@ async function submit() {
   }
   submitting.value = true;
   try {
+    await ensureBehaviorConsentPersisted();
+    if (behaviorConsent.value && behaviorConsentSaved.value) await uploadBehaviorEvents();
     const pendingId = getSubmitRequestId();
     let requestId = ensureSubmitRequestId();
     let payload = buildSubmitPayload(app, requestId);

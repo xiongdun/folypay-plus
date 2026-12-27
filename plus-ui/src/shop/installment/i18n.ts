@@ -26,6 +26,7 @@ export const installmentEs = {
   upload: { choose: 'Elegir imagen', replace: 'Reemplazar imagen', uploaded: 'Imagen cargada; guarda el borrador para confirmar', processing: 'Procesando imagen...', hint: 'JPG, PNG o WebP; máximo 10 MB. Se eliminan los metadatos.' },
   consent: {
     title: 'Autorizaciones', privacy: 'Acepto el aviso de privacidad y la consulta necesaria para evaluar mi solicitud.', biometric: 'Autorizo el tratamiento de mis datos biométricos para verificar mi identidad.',
+    behaviorEvent: 'Autorizo la recopilación de eventos de comportamiento de esta solicitud (como cambios de campo y copiar/pegar) para la evaluación de riesgo.',
     grant: 'Registrar autorizaciones', revoke: 'Revocar autorización biométrica', revoked: 'Autorización revocada; la verificación se detuvo', required: 'Debes otorgar las autorizaciones requeridas'
   },
   verification: {
@@ -111,7 +112,9 @@ export const installmentEn = {
   },
   upload: { choose: 'Choose image', replace: 'Replace image', uploaded: 'Image uploaded; save the draft to confirm', processing: 'Processing image...', hint: 'JPG, PNG or WebP; up to 10 MB. Metadata is removed.' },
   consent: {
-    title: 'Authorizations', privacy: 'I accept the privacy notice and the checks needed to assess my application.', biometric: 'I authorize biometric data processing to verify my identity.', grant: 'Record authorizations',
+    title: 'Authorizations', privacy: 'I accept the privacy notice and the checks needed to assess my application.', biometric: 'I authorize biometric data processing to verify my identity.',
+    behaviorEvent: 'I authorize collecting behavior events from this application (such as field changes and copy/paste) for risk assessment.',
+    grant: 'Record authorizations',
     revoke: 'Revoke biometric authorization', revoked: 'Authorization revoked; verification has stopped', required: 'Required authorizations must be granted'
   },
   verification: {
@@ -188,7 +191,7 @@ export const installmentZh = {
     clabe: 'CLABE（18 位数字）', bankCode: '银行代码', ineFront: 'INE 正面', ineBack: 'INE 背面', addressProof: '地址证明', incomeProof: '收入证明', bankCard: '银行卡', formal: '正式就业', informal: '非正式就业', independent: '自雇', retired: '退休'
   },
   upload: { choose: '选择图片', replace: '替换图片', uploaded: '影像已上传，保存草稿后生效', processing: '正在处理图片...', hint: '支持 JPG、PNG、WebP，不超过 10 MB，上传前移除元数据。' },
-  consent: { title: '授权', privacy: '同意隐私告知以及评估申请所需的查询。', biometric: '授权为身份核验处理生物识别信息。', grant: '提交授权', revoke: '撤回生物识别授权', revoked: '授权已撤回，核验已停止', required: '必须先完成所需授权' },
+  consent: { title: '授权', privacy: '同意隐私告知以及评估申请所需的查询。', biometric: '授权为身份核验处理生物识别信息。', behaviorEvent: '授权采集本申请的行为事件（如字段修改、复制粘贴）用于风险评估。', grant: '提交授权', revoke: '撤回生物识别授权', revoked: '授权已撤回，核验已停止', required: '必须先完成所需授权' },
   verification: {
     title: '身份验证', ocr: '证件识别（OCR）', liveness: '活体检测', faceMatch: '人脸比对', start: '开始', retry: '重新核验', processing: '核验处理中，可稍后刷新或重新进入', pendingReview: '核验需要人工复核，尚未通过', pass: '核验通过', reject: '核验未通过',
     technicalFailure: '核验未能完成，申请不会被自动视为通过', expired: '核验已过期，请重新发起', notStarted: '尚未开始', required: '必需', confidence: '置信度', reviewFields: '请核对识别字段', nativeUnavailable: '当前浏览器不支持原生活体，请使用受批准 App 或已启用的 H5 渠道；本次不会标记完成。',

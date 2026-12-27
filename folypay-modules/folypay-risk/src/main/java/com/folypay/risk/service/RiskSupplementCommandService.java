@@ -54,6 +54,15 @@ public class RiskSupplementCommandService {
 
     /** 提交补件并按原请求号恢复关联重评,不创建无关联申请。 */
     public RemoteRiskSupplementResultVo submit(RemoteRiskSupplementSubmitBo request) {
+        return submitInternal(request, false);
+    }
+
+    /** 异步受理补件提交与关联重评，立即返回处理中状态与关联决策编号。 */
+    public RemoteRiskSupplementResultVo submitAsync(RemoteRiskSupplementSubmitBo request) {
+        return submitInternal(request, true);
+    }
+
+    private RemoteRiskSupplementResultVo submitInternal(RemoteRiskSupplementSubmitBo request, boolean async) {
         validate(request);
         RiskDecision original = requiredOriginal(request.getDecisionId());
         validateOwnership(original, request.getCustomerId(), request.getBizId(), request.getBizNo());
@@ -85,9 +94,12 @@ public class RiskSupplementCommandService {
             reviewService.submitSupplement(task.getReviewTaskId(), request.getItemCodes(),
                 auditUri(request), "CUSTOMER_SUPPLEMENT", operatorId(task), operatorName);
         }
-        RemoteRiskDecisionVo reassessment = reviewService.reassess(task.getReviewTaskId(),
-            buildReassessment(original, request, reassessmentRequestId),
-            operatorId(task), operatorName(request.getCustomerId()));
+        RemoteRiskDecisionBo reassessmentRequest = buildReassessment(original, request, reassessmentRequestId);
+        RemoteRiskDecisionVo reassessment = async
+            ? reviewService.reassessAsync(task.getReviewTaskId(), reassessmentRequest,
+                operatorId(task), operatorName(request.getCustomerId()))
+            : reviewService.reassess(task.getReviewTaskId(), reassessmentRequest,
+                operatorId(task), operatorName(request.getCustomerId()));
         return result(request, original, reassessmentRequestId, reassessment, task.getTaskStatus(), false);
     }
 

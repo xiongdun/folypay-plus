@@ -18,6 +18,8 @@ import {
   getInstallmentIdentity,
   getInstallmentJourney,
   recoverInstallmentIdentity,
+  reportInstallmentBehaviorEvents,
+  reportInstallmentDevice,
   saveInstallmentDraft,
   signInstallmentContract,
   startInstallmentIdentity
@@ -41,6 +43,21 @@ describe('分期 REST 与实际控制器的路径契约', () => {
       '/mall/app/installment/ORDER%201/drafts/PERSONAL'
     ]);
     expect(mocks.request.mock.calls[2][0]).toMatchObject({ method: 'put', data: { content: '{}', version: 0 } });
+  });
+
+  it('设备与行为事件代理使用本人订单路径且不传客户身份', async () => {
+    await reportInstallmentDevice('O1', { device: { deviceId: 'device-1', captureSource: 'H5', captureVersion: 'h5-1.0' } });
+    await reportInstallmentBehaviorEvents('O1', {
+      batchNo: 'B1', sessionId: 'S1', sourcePlatform: 'H5', sdkVersion: 'h5-1.0', deviceId: 'device-1',
+      events: [{ eventNo: 'E1', eventType: 'PAGE_ENTER', pageCode: 'installment_form', eventTime: '2026-12-27T10:00:00.000', clientTime: '2026-12-27T10:00:00.000', attributes: {} }]
+    });
+    expect(mocks.request.mock.calls.map(call => call[0].url)).toEqual([
+      '/mall/app/installment/O1/device', '/mall/app/installment/O1/behavior/events'
+    ]);
+    expect(mocks.request.mock.calls[0][0].data).toEqual({ device: expect.objectContaining({ captureSource: 'H5' }) });
+    expect(mocks.request.mock.calls[0][0].data.device).not.toHaveProperty('rooted');
+    expect(mocks.request.mock.calls[1][0].data).not.toHaveProperty('customerUserId');
+    expect(mocks.request.mock.calls[1][0].data).not.toHaveProperty('consentId');
   });
 
   it('身份 start/get/recover 使用原请求号', async () => {

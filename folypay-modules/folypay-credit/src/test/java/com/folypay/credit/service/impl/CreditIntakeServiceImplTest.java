@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -327,6 +328,44 @@ class CreditIntakeServiceImplTest {
         verify(applyMapper, never()).insert(any(CreditApply.class));
         verify(outboxService, never()).enqueueCreditDecision(any(), any());
         verify(riskDecisionService, never()).triggerAfterCommit(any());
+        ArgumentCaptor<CreditCustomer> customerCaptor = ArgumentCaptor.forClass(CreditCustomer.class);
+        verify(customerMapper, times(1)).updateById(customerCaptor.capture());
+        assertEquals("PASS", customerCaptor.getValue().getProcessStatus());
+        assertEquals("NORMAL", customerCaptor.getValue().getBizStatus());
+        assertEquals("VERIFIED", customerCaptor.getValue().getKycLevel());
+        assertEquals(LocalDateTime.of(2026, 12, 27, 8, 16, 10),
+            customerCaptor.getValue().getKycCompletedTime());
+    }
+
+    @Test
+    void saveVersionedProfilePreservesExistingKycAndBizState() {
+        CreditCustomer existing = new CreditCustomer();
+        existing.setId(99L);
+        existing.setApplyId(1L);
+        existing.setCustomerId(100L);
+        existing.setProcessStatus("PASS");
+        existing.setBizStatus("NORMAL");
+        existing.setKycLevel("VERIFIED");
+        LocalDateTime completedTime = LocalDateTime.of(2026, 12, 27, 8, 16, 10);
+        existing.setKycCompletedTime(completedTime);
+        when(customerMapper.lambda()).thenReturn(customerWrapper);
+        when(customerWrapper.eq(any(), any())).thenReturn(customerWrapper);
+        when(customerWrapper.one()).thenReturn(existing);
+        RemoteApplyMessage message = buildMessage();
+        message.getCustomerInfo().setCustomerName("Juan Perez Updated");
+
+        service.saveVersionedProfile(message, formalApply("APPLYING"), false);
+
+        ArgumentCaptor<CreditCustomer> captor = ArgumentCaptor.forClass(CreditCustomer.class);
+        verify(customerMapper).updateById(captor.capture());
+        CreditCustomer saved = captor.getValue();
+        assertEquals(99L, saved.getId());
+        assertEquals("PASS", saved.getProcessStatus());
+        assertEquals("NORMAL", saved.getBizStatus());
+        assertEquals("VERIFIED", saved.getKycLevel());
+        assertEquals(completedTime, saved.getKycCompletedTime());
+        assertEquals("Juan Perez Updated", saved.getCustomerName());
+        verify(customerMapper, never()).insert(any(CreditCustomer.class));
     }
 
     @Test
@@ -377,6 +416,10 @@ class CreditIntakeServiceImplTest {
         customer.setId(99L);
         customer.setApplyId(1L);
         customer.setCustomerId(100L);
+        customer.setProcessStatus("PASS");
+        customer.setBizStatus("NORMAL");
+        customer.setKycLevel("VERIFIED");
+        customer.setKycCompletedTime(LocalDateTime.of(2026, 12, 27, 8, 16, 10));
         lenient().when(customerMapper.lambda()).thenReturn(customerWrapper);
         lenient().when(customerWrapper.eq(any(), any())).thenReturn(customerWrapper);
         lenient().when(customerWrapper.one()).thenReturn(customer);

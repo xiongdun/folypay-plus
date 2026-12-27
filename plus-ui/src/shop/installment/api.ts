@@ -3,7 +3,9 @@ import { shopRequest } from '@/shop/utils/shopRequest';
 import type {
   ConfirmPlanCommand,
   InstallmentActionReceipt,
+  InstallmentBehaviorReport,
   InstallmentContractContent,
+  InstallmentDeviceInfo,
   InstallmentDraft,
   InstallmentFileReceipt,
   InstallmentJourney,
@@ -56,6 +58,14 @@ export function submitInstallmentApplication(orderNo: string, data: SubmitApplic
     data,
     headers: { isEncrypt: 'true', repeatSubmit: false }
   });
+}
+
+export function reportInstallmentDevice(orderNo: string, data: { device: InstallmentDeviceInfo }): InstallmentRequest<{ accepted: boolean; applyNo?: string; missingReason?: string }> {
+  return shopRequest({ url: `${base}/${encodeURIComponent(orderNo)}/device`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
+}
+
+export function reportInstallmentBehaviorEvents(orderNo: string, data: InstallmentBehaviorReport): InstallmentRequest<{ batchNo?: string; accepted: boolean; receivedCount: number; insertedCount: number; duplicateCount: number }> {
+  return shopRequest({ url: `${base}/${encodeURIComponent(orderNo)}/behavior/events`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
 }
 
 export function startInstallmentIdentity(orderNo: string, data: VerificationCommand): InstallmentRequest<InstallmentVerification> {

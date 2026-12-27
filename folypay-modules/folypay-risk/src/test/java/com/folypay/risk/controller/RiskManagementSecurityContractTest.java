@@ -48,7 +48,7 @@ class RiskManagementSecurityContractTest {
         RiskAlertController.class, RiskListEntryController.class, RiskListMonitorController.class,
         RiskListDimensionController.class, RiskListLifecycleController.class, ModelChallengerController.class,
         RiskOutboxController.class, RiskInsiderController.class, FraudFeedbackController.class,
-        RiskOperationsController.class);
+        RiskOperationsController.class, RiskProvisioningController.class);
 
     @BeforeAll
     static void initializeSaTokenContext() {

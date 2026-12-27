@@ -48,4 +48,13 @@ public interface ICreditConsentService {
      */
     CreditCustomerConsent requireValidConsent(Long consentId, Long applyId, String consentType);
 
+    /**
+     * 从申请已落库授权中解析指定类型的最新有效授权: 未撤回且证据、同意方式满足最低要求。
+     *
+     * @param applyId     授信申请ID
+     * @param consentType 授权类型
+     * @return 有效的授权记录
+     */
+    CreditCustomerConsent requireActiveValidConsent(Long applyId, String consentType);
+
 }

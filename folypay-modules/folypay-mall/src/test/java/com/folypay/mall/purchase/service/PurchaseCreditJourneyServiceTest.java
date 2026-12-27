@@ -5,6 +5,10 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
@@ -12,11 +16,14 @@ import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.apply.ApplyHeader;
 import com.folypay.credit.api.domain.apply.ApplyInfo;
 import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
+import com.folypay.credit.api.domain.apply.DeviceInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.mall.config.properties.MallPurchaseProperties;
 import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.MallOrderItem;
+import com.folypay.mall.domain.bo.AppCreditBehaviorReportBo;
+import com.folypay.mall.domain.bo.AppCreditDeviceReportBo;
 import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
 import com.folypay.mall.domain.vo.MallOrderItemVo;
 import com.folypay.mall.domain.vo.MallOrderVo;
@@ -273,6 +280,76 @@ class PurchaseCreditJourneyServiceTest {
 
         verify(outboxDispatcher, never()).recoverCreditDraft(any());
         verify(mallCreditService, never()).getCreditGrantState(any(), any());
+    }
+
+    @Test
+    void reportDeviceForwardsOwnedOrderContextAndDevice() {
+        when(orderQuery.one()).thenReturn(order("CA1"));
+        AppCreditDeviceReportBo bo = new AppCreditDeviceReportBo();
+        DeviceInfo device = new DeviceInfo();
+        device.setDeviceId("H5-DEVICE");
+        device.setCaptureSource("H5");
+        bo.setDevice(device);
+        RemoteCreditDeviceReportResult result = new RemoteCreditDeviceReportResult();
+        result.setAccepted(true);
+        when(mallCreditService.reportCreditDevice(any())).thenReturn(result);
+
+        assertSame(result, service.reportDevice("MP1", bo));
+
+        org.mockito.ArgumentCaptor<RemoteCreditDeviceReportBo> captor =
+            org.mockito.ArgumentCaptor.forClass(RemoteCreditDeviceReportBo.class);
+        verify(mallCreditService).reportCreditDevice(captor.capture());
+        assertEquals("MP1", captor.getValue().getMallOrderNo());
+        assertEquals("CA1", captor.getValue().getCreditApplyNo());
+        assertEquals(7L, captor.getValue().getCustomerUserId());
+        assertEquals("H5-DEVICE", captor.getValue().getDevice().getDeviceId());
+    }
+
+    @Test
+    void reportBehaviorRejectsCrossCustomerOrderBeforeCallingCredit() {
+        MallOrder other = order("CA1");
+        other.setUserId(99L);
+        when(orderQuery.one()).thenReturn(other);
+        AppCreditBehaviorReportBo bo = new AppCreditBehaviorReportBo();
+        bo.setBatchNo("BATCH-1");
+        var event = new com.folypay.credit.api.domain.RemoteCreditBehaviorEventItemBo();
+        event.setEventNo("EVT-1");
+        event.setEventType("PAGE_ENTER");
+        event.setEventTime(java.time.LocalDateTime.now());
+        bo.setEvents(java.util.List.of(event));
+
+        assertThrows(ServiceException.class, () -> service.reportBehaviorEvents("MP1", bo));
+
+        verify(mallCreditService, never()).reportCreditBehaviorEvents(any());
+    }
+
+    @Test
+    void reportBehaviorForwardsOwnedOrderAndBatchWithoutClientIdentity() {
+        when(orderQuery.one()).thenReturn(order("CA1"));
+        AppCreditBehaviorReportBo bo = new AppCreditBehaviorReportBo();
+        bo.setBatchNo("BATCH-1");
+        bo.setSessionId("SESSION-1");
+        bo.setSourcePlatform("H5");
+        bo.setDeviceId("RAW-DEVICE");
+        var event = new com.folypay.credit.api.domain.RemoteCreditBehaviorEventItemBo();
+        event.setEventNo("EVT-1");
+        event.setEventType("PAGE_ENTER");
+        event.setEventTime(java.time.LocalDateTime.now());
+        bo.setEvents(java.util.List.of(event));
+        RemoteCreditBehaviorReceiptVo result = new RemoteCreditBehaviorReceiptVo();
+        result.setAccepted(true);
+        when(mallCreditService.reportCreditBehaviorEvents(any())).thenReturn(result);
+
+        assertSame(result, service.reportBehaviorEvents("MP1", bo));
+
+        org.mockito.ArgumentCaptor<RemoteCreditBehaviorReportBo> captor =
+            org.mockito.ArgumentCaptor.forClass(RemoteCreditBehaviorReportBo.class);
+        verify(mallCreditService).reportCreditBehaviorEvents(captor.capture());
+        assertEquals("MP1", captor.getValue().getMallOrderNo());
+        assertEquals("CA1", captor.getValue().getCreditApplyNo());
+        assertEquals(7L, captor.getValue().getCustomerUserId());
+        assertEquals("BATCH-1", captor.getValue().getBatchNo());
+        assertEquals(1, captor.getValue().getEvents().size());
     }
 
     private MallOrder order(String creditApplyNo) {
