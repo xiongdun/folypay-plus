@@ -82,31 +82,7 @@ public class DubboRiskServiceImpl implements RiskService {
     }
 
     private RiskResult mapResponse(RemoteRiskDecisionVo response) {
-        RiskResult result = new RiskResult();
-        result.setDecisionId(response.getDecisionId());
-        result.setRequestId(response.getRequestId());
-        result.setProcessStatus(response.getProcessStatus());
-        result.setRiskResult(response.getRiskResult());
-        result.setFinalFlag(Boolean.TRUE.equals(response.getFinalFlag()));
-        result.setScore(response.getRiskScore());
-        result.setFraudScore(response.getFraudScore());
-        result.setGrade(response.getRiskGrade());
-        result.setReasons(response.getReasonCodes());
-        result.setSuggestAmount(response.getSuggestAmount());
-        result.setRate(response.getSuggestRate());
-        result.setVersions(response.getVersions());
-        result.setDegrade(response.getDegradeCode());
-        result.setCost(response.getTotalCostMs());
-        result.setSupplementItems(response.getSupplementItems());
-        result.setSupplementDeadline(response.getSupplementDeadline());
-        result.setDueTime(response.getDueTime());
-        result.setReviewStatus(response.getReviewStatus());
-        result.setDispositions(response.getDispositions() == null ? new java.util.ArrayList<>()
-            : new java.util.ArrayList<>(response.getDispositions()));
-        result.setSuggestion(response.getSuggestion());
-        result.setExtensions(response.getExtensions() == null ? new java.util.LinkedHashMap<>()
-            : new java.util.LinkedHashMap<>(response.getExtensions()));
-        return result;
+        return com.folypay.credit.core.RiskResponseMapper.toRiskResult(response);
     }
 
 }

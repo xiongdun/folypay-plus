@@ -109,6 +109,30 @@ public class CreditConsentServiceImpl implements ICreditConsentService {
         }
     }
 
+    @Override
+    public CreditCustomerConsent requireActiveValidConsent(Long applyId, String consentType) {
+        if (applyId == null || StringUtils.isBlank(consentType)) {
+            throw new ServiceException("授权申请或授权类型不能为空");
+        }
+        List<CreditCustomerConsent> active = consentMapper.lambda()
+            .eq(CreditCustomerConsent::getApplyId, applyId)
+            .eq(CreditCustomerConsent::getConsentType, consentType)
+            .isNull(CreditCustomerConsent::getRevokedTime)
+            .orderByDesc(CreditCustomerConsent::getId).list();
+        if (active == null || active.isEmpty()) {
+            throw new ServiceException("授权记录不存在或已撤回");
+        }
+        ServiceException lastError = null;
+        for (CreditCustomerConsent consent : active) {
+            try {
+                return requireValidConsent(consent.getId(), applyId, consentType);
+            } catch (ServiceException exception) {
+                lastError = exception;
+            }
+        }
+        throw lastError == null ? new ServiceException("授权记录无效") : lastError;
+    }
+
     /**
      * require valid consent
      *

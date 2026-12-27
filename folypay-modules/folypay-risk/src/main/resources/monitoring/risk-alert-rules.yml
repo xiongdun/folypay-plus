@@ -73,6 +73,27 @@ groups:
           severity: critical
         annotations:
           summary: 风险Outbox存在死信
+      - alert: RiskOutboxStreamPublishFailure
+        expr: sum(rate(risk_outbox_publish_total{result="failure"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 风险Outbox写入Redis Stream持续失败
+      - alert: RiskOutboxDispatchRetryHigh
+        expr: sum(rate(risk_outbox_dispatch_total{result="retry"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 风险Outbox投递重试速率超过每秒1条
+      - alert: RiskOutboxDispatchDeadLetter
+        expr: sum(increase(risk_outbox_dispatch_total{result="dead"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 风险Outbox存在新进入死信的事件
       - alert: RiskActionFailureOrMismatch
         expr: sum(risk_action_backlog{status="FAILED"}) + sum(risk_action_reconcile_mismatches) > 0
         for: 5m

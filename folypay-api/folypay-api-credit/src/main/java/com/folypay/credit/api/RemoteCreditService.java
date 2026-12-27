@@ -2,6 +2,10 @@ package com.folypay.credit.api;
 
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
@@ -194,6 +198,16 @@ public interface RemoteCreditService {
      */
     default RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit offer signing is not implemented");
+    }
+
+    /** 由商城校验订单归属后上报客户设备基础信号，信贷侧再次校验申请归属并保存。 */
+    default RemoteCreditDeviceReportResult reportCreditDevice(RemoteCreditDeviceReportBo request) {
+        throw new UnsupportedOperationException("Credit device signal report is not implemented");
+    }
+
+    /** 由商城校验订单归属后上报客户行为事件批次，信贷侧解析有效行为授权并幂等落库。 */
+    default RemoteCreditBehaviorReceiptVo reportCreditBehaviorEvents(RemoteCreditBehaviorReportBo request) {
+        throw new UnsupportedOperationException("Credit behavior event report is not implemented");
     }
 
     /** 按既有申请幂等补全正式资料，不创建第二份客户、申请或风险请求。 */

@@ -84,6 +84,20 @@ class MallCreditServiceTest {
     }
 
     @Test
+    void creditCustomerSignalReportsDelegateToRemoteCreditService() {
+        MallCreditService service = service();
+        var deviceRequest = new com.folypay.credit.api.domain.RemoteCreditDeviceReportBo();
+        var behaviorRequest = new com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo();
+        var deviceResult = new com.folypay.credit.api.domain.RemoteCreditDeviceReportResult();
+        var behaviorResult = new com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo();
+        when(remoteCreditService.reportCreditDevice(deviceRequest)).thenReturn(deviceResult);
+        when(remoteCreditService.reportCreditBehaviorEvents(behaviorRequest)).thenReturn(behaviorResult);
+
+        assertEquals(deviceResult, service.reportCreditDevice(deviceRequest));
+        assertEquals(behaviorResult, service.reportCreditBehaviorEvents(behaviorRequest));
+    }
+
+    @Test
     void creditReferenceAllowsProviderExternalTimeoutToReturnStructuredResult() throws Exception {
         Field field = MallCreditService.class.getDeclaredField("remoteCreditService");
         DubboReference reference = field.getAnnotation(DubboReference.class);

@@ -49,7 +49,7 @@ api-decrypt:
 
 snail-job:
   enabled: true
-  # 需要在 SnailJob 后台组管理创建对应名称的组
+  # 需要在 SnailJob 后台组管理创建对应名称的组，并注册 riskDecisionRecoveryJob 与既有 riskOutboxPublishJob 等任务
   group: "folypay_group"
   token: "SJ_cKqBTPzCsWA3VyuCfFoccmuIEGXjr5KT"
   server:
@@ -62,6 +62,22 @@ snail-job:
 
 # 信贷风控增强能力：全部默认关闭；真实外部供应商未取得环境证据前不得启用或标记 ACTIVE
 risk:
+  outbox:
+    # 风险事件投递通道：redis-stream（默认，Redis Stream）或 http
+    channel: ${RISK_OUTBOX_CHANNEL:redis-stream}
+  event-stream:
+    # 风险事件流 key 与近似裁剪长度；共享 Redis 禁止配置会静默清除未消费事件的淘汰策略
+    key: ${RISK_EVENT_STREAM_KEY:risk:decision:events}
+    max-len: ${RISK_EVENT_STREAM_MAX_LEN:10000}
+  decision:
+    # SnailJob riskDecisionRecoveryJob 单批恢复决策数量
+    recovery-batch-size: ${RISK_DECISION_RECOVERY_BATCH_SIZE:50}
+    # 恢复扫描最小等待窗口（秒），避免刚受理仍在执行的决策被重复触发
+    recovery-min-age-seconds: ${RISK_DECISION_RECOVERY_MIN_AGE_SECONDS:30}
+    # PROCESSING 滞留超时（秒），超时后可被恢复任务重新抢占
+    recovery-processing-timeout-seconds: ${RISK_DECISION_RECOVERY_PROCESSING_TIMEOUT_SECONDS:300}
+    # FAIL 状态最大尝试次数，达到后保持 FAIL 等待人工处理
+    recovery-max-attempts: ${RISK_DECISION_RECOVERY_MAX_ATTEMPTS:5}
   latency:
     default-budget-ms: ${RISK_LATENCY_DEFAULT_BUDGET_MS:3000}
     parallel-data-sources-enabled: ${RISK_LATENCY_PARALLEL_DATA_SOURCES_ENABLED:true}

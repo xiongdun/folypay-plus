@@ -17,6 +17,10 @@ import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
@@ -166,6 +170,16 @@ public class MallCreditService {
     /** 按正式提交请求号恢复版本回执。 */
     public RemoteCreditVersionVo getCreditVersionByRequest(String requestId, Long customerUserId, String mallOrderNo) {
         return remoteCreditService.getCreditVersionByRequest(requestId, customerUserId, mallOrderNo);
+    }
+
+    /** 商城校验本人订单归属后转发客户设备基础信号到信贷侧。 */
+    public RemoteCreditDeviceReportResult reportCreditDevice(RemoteCreditDeviceReportBo request) {
+        return remoteCreditService.reportCreditDevice(request);
+    }
+
+    /** 商城校验本人订单归属后转发行为事件批次，授权由信贷侧解析。 */
+    public RemoteCreditBehaviorReceiptVo reportCreditBehaviorEvents(RemoteCreditBehaviorReportBo request) {
+        return remoteCreditService.reportCreditBehaviorEvents(request);
     }
 
     /** 查询当前核准方案、客户确认、签署、合同和额度事实。 */

@@ -2,6 +2,7 @@ import type { AxiosPromise } from '@/utils/api-types';
 import { shopRequest } from '@/shop/utils/shopRequest';
 import { createRequestId } from '@/utils/crypto';
 import type { Collection, CreditDraft, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
+import type { InstallmentBehaviorReport, InstallmentDeviceInfo } from '@/shop/installment/types';
 
 const base = '/mall/app';
 
@@ -98,6 +99,14 @@ export function saveCreditDraft(orderNo: string, data: { requestId: string; appl
 
 export function submitCreditApplication(orderNo: string, data: { requestId: string; application: unknown }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/submit`, method: 'post', data });
+}
+
+export function reportCreditDevice(orderNo: string, data: { device: InstallmentDeviceInfo }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/device`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
+}
+
+export function reportCreditBehaviorEvents(orderNo: string, data: InstallmentBehaviorReport) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/behavior/events`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
 }
 
 export function signCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number; contractId: number; contractVersion: number; evidenceResourceRef: string; evidenceSha256: string }) {

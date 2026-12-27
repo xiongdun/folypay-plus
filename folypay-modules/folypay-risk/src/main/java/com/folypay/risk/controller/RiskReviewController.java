@@ -153,7 +153,7 @@ public class RiskReviewController extends BaseController {
     @PostMapping("/{reviewTaskId}/reassess")
     public R<RemoteRiskDecisionVo> reassess(@NotNull @PathVariable Long reviewTaskId,
                                             @RequestBody RemoteRiskDecisionBo request) {
-        return R.ok(reviewService.reassess(reviewTaskId, request, LoginHelper.getUserId(), LoginHelper.getUsername()));
+        return R.ok(reviewService.reassessAsync(reviewTaskId, request, LoginHelper.getUserId(), LoginHelper.getUsername()));
     }
 
     /** 恢复同一最终结果的 Outbox，credit 也可按原业务键查询。 */

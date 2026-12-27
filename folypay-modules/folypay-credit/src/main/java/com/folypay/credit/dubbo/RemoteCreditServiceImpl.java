@@ -5,6 +5,10 @@ import org.apache.dubbo.config.annotation.DubboService;
 import com.folypay.credit.api.RemoteCreditService;
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
@@ -36,6 +40,7 @@ import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.credit.domain.vo.CreditLineVo;
 import com.folypay.credit.domain.vo.LoanContractVo;
 import com.folypay.credit.service.ICreditApplyService;
+import com.folypay.credit.service.ICreditCustomerSignalService;
 import com.folypay.credit.service.ICreditIntakeService;
 import com.folypay.credit.service.ICreditLineService;
 import com.folypay.credit.service.ICreditRiskActionService;
@@ -68,6 +73,7 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     private final ILoanApplyService loanApplyService;
     private final IIdentityVerificationService identityVerificationService;
     private final IInstallmentJourneyService installmentJourneyService;
+    private final ICreditCustomerSignalService creditCustomerSignalService;
 
     @Autowired(required = false)
     private IInstallmentPaymentService installmentPaymentService;
@@ -195,6 +201,16 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     @Override
     public RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) {
         return requiredVersionedGrantService().signOfferContract(request);
+    }
+
+    @Override
+    public RemoteCreditDeviceReportResult reportCreditDevice(RemoteCreditDeviceReportBo request) {
+        return creditCustomerSignalService.reportDevice(request);
+    }
+
+    @Override
+    public RemoteCreditBehaviorReceiptVo reportCreditBehaviorEvents(RemoteCreditBehaviorReportBo request) {
+        return creditCustomerSignalService.reportBehaviorEvents(request);
     }
 
     @Override

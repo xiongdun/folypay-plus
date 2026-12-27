@@ -31,7 +31,7 @@
       </button>
     </div>
 
-    <el-form label-position="top" :model="store.application" @submit.prevent>
+    <el-form label-position="top" :model="store.application" @submit.prevent @change="onFieldChange" @copy="onClipboard" @paste="onClipboard">
       <div v-show="store.activeSection === 'PERSONAL'" role="tabpanel" class="application-form__grid">
         <el-form-item :label="t('shop.installment.form.name')" :error="fieldError('customerInfo.customerName')">
           <el-input id="customerInfo-customerName" v-model="store.application.customerInfo.customerName" autocomplete="name" />
@@ -140,6 +140,9 @@
         <el-checkbox :model-value="hasConsent('BIOMETRIC')" class="shop-tap" :disabled="store.saving" @change="value => setConsent('BIOMETRIC', !!value)">
           {{ t('shop.installment.consent.biometric') }}
         </el-checkbox>
+        <el-checkbox id="consents-behavior" :model-value="hasConsent('BEHAVIOR_EVENT')" class="shop-tap" :disabled="store.saving" @change="value => setConsent('BEHAVIOR_EVENT', !!value)">
+          {{ t('shop.installment.consent.behaviorEvent') }}
+        </el-checkbox>
         <p v-if="store.fieldErrors['consents.0']" class="application-form__error" role="alert">{{ fieldError('consents.0') }}</p>
       </div>
     </el-form>
@@ -164,6 +167,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus/es';
 import DocumentUpload from './DocumentUpload.vue';
 import { useInstallmentStore } from '@/shop/store/installment';
+import { fieldCodeFromTarget } from '@/shop/utils/behaviorTracker';
 import type { InstallmentDraftSection } from '@/shop/installment/types';
 
 const { t, te } = useI18n();
@@ -193,6 +197,15 @@ function hasConsent(type: string): boolean {
 async function setConsent(type: string, granted: boolean) {
   if (granted) await store.grantConsent(type, '1.0');
   else await store.revokeConsent(type);
+}
+
+function onFieldChange(event: Event) {
+  const fieldCode = fieldCodeFromTarget(event.target);
+  if (fieldCode) store.trackBehaviorFieldChange(fieldCode);
+}
+
+function onClipboard() {
+  store.trackBehaviorCopyPaste();
 }
 
 async function focusFirstError() {
@@ -241,6 +254,7 @@ async function submitApplication() {
   if (store.errorCode) await focusFirstError();
 }
 
+onMounted(() => store.startBehaviorTracking());
 watch(() => store.lastErrorField, focusFirstError);
 </script>
 

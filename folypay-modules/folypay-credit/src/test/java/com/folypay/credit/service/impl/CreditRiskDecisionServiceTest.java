@@ -176,6 +176,87 @@ class CreditRiskDecisionServiceTest {
     }
 
     @Test
+    void testReconcileUsesVersionedRiskRequestId() {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(1L);
+        apply.setApplyNo("CA1");
+        when(creditApplyMapper.selectList(any())).thenReturn(List.of(apply));
+        when(loanApplyMapper.selectList(any())).thenReturn(List.of());
+        com.folypay.credit.mapper.CreditApplyVersionMapper versionMapper =
+            mock(com.folypay.credit.mapper.CreditApplyVersionMapper.class);
+        com.folypay.credit.domain.CreditApplyVersion version = new com.folypay.credit.domain.CreditApplyVersion();
+        version.setApplyId(1L);
+        version.setVersionNo(2);
+        version.setRiskRequestId("CA1-V2");
+        when(versionMapper.selectLatestByApplyId(1L)).thenReturn(version);
+        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
+            "creditApplyVersionMapper", versionMapper);
+        RiskResult pass = result("PASS");
+        pass.setRequestId("CA1-V2");
+        when(riskService.getDecision("CREDIT", "CA1-V2")).thenReturn(pass);
+
+        int recovered = decisionService.reconcile(100);
+
+        assertEquals(1, recovered);
+        verify(riskService).getDecision("CREDIT", "CA1-V2");
+        verify(riskService, never()).getDecision("CREDIT", "CA1");
+        verify(creditApplyService).applyRiskResult(1L, pass);
+    }
+
+    @Test
+    void testReconcileCoversLimitAdjustAndProcessingSupplements() {
+        when(creditApplyMapper.selectList(any())).thenReturn(List.of());
+        when(loanApplyMapper.selectList(any())).thenReturn(List.of());
+        com.folypay.credit.mapper.CreditRiskActionMapper actionMapper =
+            mock(com.folypay.credit.mapper.CreditRiskActionMapper.class);
+        com.folypay.credit.service.CreditLimitAdjustService adjustService =
+            mock(com.folypay.credit.service.CreditLimitAdjustService.class);
+        com.folypay.credit.mapper.CreditInstallmentSupplementMapper supplementMapper =
+            mock(com.folypay.credit.mapper.CreditInstallmentSupplementMapper.class);
+        InstallmentJourneyServiceImpl journeyService = mock(InstallmentJourneyServiceImpl.class);
+        com.folypay.credit.domain.CreditRiskAction action = new com.folypay.credit.domain.CreditRiskAction();
+        action.setCreditActionId(5L);
+        action.setActionRequestId("LIM-1");
+        action.setActionType("LIMIT_ADJUST");
+        action.setActionStatus("PROCESSING");
+        when(actionMapper.selectList(any())).thenReturn(List.of(action));
+        RiskResult limitResult = result("PASS");
+        limitResult.setRequestId("LIM-1");
+        when(riskService.getDecision("LIMIT_ADJUST", "LIM-1")).thenReturn(limitResult);
+        com.folypay.credit.domain.CreditInstallmentSupplement supplement =
+            new com.folypay.credit.domain.CreditInstallmentSupplement();
+        supplement.setSupplementId(6L);
+        supplement.setApplyId(1L);
+        supplement.setCustomerId(2L);
+        supplement.setRequestId("SUP-1");
+        supplement.setStatus("PROCESSING");
+        when(supplementMapper.selectList(any())).thenReturn(List.of(supplement));
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(1L);
+        apply.setApplyNo("CA1");
+        apply.setMallOrderNo("MO1");
+        when(creditApplyMapper.selectById(1L)).thenReturn(apply);
+        com.folypay.credit.api.domain.RemoteCreditActionVo receipt =
+            new com.folypay.credit.api.domain.RemoteCreditActionVo();
+        receipt.setStatus("SUCCESS");
+        when(journeyService.getSupplement("MO1", "CA1", 2L, "SUP-1")).thenReturn(receipt);
+        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
+            "creditRiskActionMapper", actionMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
+            "creditLimitAdjustService", adjustService);
+        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
+            "creditInstallmentSupplementMapper", supplementMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
+            "installmentJourneyService", journeyService);
+
+        int recovered = decisionService.reconcile(100);
+
+        assertEquals(2, recovered);
+        verify(adjustService).applyRiskResult("LIM-1", limitResult);
+        verify(journeyService).getSupplement("MO1", "CA1", 2L, "SUP-1");
+    }
+
+    @Test
     void testCompensationReusesSameOutboxRequest() {
         CreditOutboxEvent event = buildEvent("RETRY");
         when(outboxService.listPending(50)).thenReturn(List.of(event));
@@ -189,6 +270,26 @@ class CreditRiskDecisionServiceTest {
         verify(riskService).getDecision("CREDIT", "CA1");
         verify(riskService).evaluate(any(RemoteRiskDecisionBo.class));
         verify(creditApplyService).applyRiskResult(eq(1L), any(RiskResult.class));
+    }
+
+    @Test
+    void testPendingAcceptResponseIsMarkedSubmittedAndNotTreatedAsFailure() {
+        CreditOutboxEvent event = buildEvent("PENDING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult pending = new RiskResult();
+        pending.setDecisionId(88L);
+        pending.setRequestId("CA1");
+        pending.setProcessStatus("PENDING");
+        pending.setFinalFlag(false);
+        when(riskService.evaluate(any())).thenReturn(pending);
+
+        decisionService.process(10L);
+
+        verify(outboxService).markSubmitted(10L, 88L);
+        verify(creditApplyService).applyRiskResult(1L, pending);
+        verify(outboxService, never()).saveDecision(any(), any());
+        verify(outboxService, never()).markCompleted(any());
+        verify(outboxService, never()).markRetry(any(), any());
     }
 
     @Test

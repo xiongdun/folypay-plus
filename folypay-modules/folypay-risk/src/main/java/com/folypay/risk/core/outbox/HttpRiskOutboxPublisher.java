@@ -4,6 +4,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.risk.domain.RiskOutboxEvent;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -12,6 +13,7 @@ import org.springframework.web.client.RestClient;
  * HTTP 回调通道的 Outbox 投递实现；未配置外部地址时显式失败以进入重试/死信，不伪造成功。
  */
 @Component
+@ConditionalOnProperty(prefix = "risk.outbox", name = "channel", havingValue = "http")
 public class HttpRiskOutboxPublisher implements RiskOutboxPublisher {
 
     private final RestClient restClient;

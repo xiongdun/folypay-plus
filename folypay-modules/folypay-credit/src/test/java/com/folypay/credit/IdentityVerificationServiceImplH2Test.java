@@ -953,6 +953,57 @@ class IdentityVerificationServiceImplH2Test {
     }
 
     @Test
+    void supplementAsyncAcceptanceThenEventReassessmentWritebackIsIdempotent() {
+        RiskResult current = currentSupplementDecision();
+        Mockito.when(riskService.getDecision("CREDIT", "CA1")).thenReturn(current);
+        RemoteInstallmentSupplementSubmitBo request = supplementRequest("SUPPLEMENT-ASYNC-EVENT-1");
+        RemoteRiskSupplementResultVo accepted = new RemoteRiskSupplementResultVo();
+        accepted.setRequestId("SUPPLEMENT-ASYNC-EVENT-1");
+        accepted.setDecisionId(100L);
+        accepted.setReassessmentDecisionId(301L);
+        accepted.setReassessmentRequestId("REASSESS-ASYNC-1");
+        accepted.setProcessStatus("PROCESSING");
+        accepted.setReviewStatus("REASSESSING");
+        accepted.setFinalFlag(false);
+        Mockito.when(riskService.submitSupplement(Mockito.any())).thenReturn(accepted);
+
+        RemoteCreditActionVo receipt = journeyService.submitSupplement(request);
+
+        assertEquals("PROCESSING", receipt.getStatus());
+        assertEquals(301L, receipt.getReassessmentDecisionId());
+        assertEquals("REASSESS-ASYNC-1", receipt.getReassessmentRequestId());
+        CreditInstallmentSupplement stored = supplementMapper.lambda()
+            .eq(CreditInstallmentSupplement::getRequestId, "SUPPLEMENT-ASYNC-EVENT-1").one();
+        assertEquals("PROCESSING", stored.getStatus());
+        assertEquals("REASSESS-ASYNC-1", stored.getReassessmentRequestId());
+        assertEquals(301L, stored.getReassessmentDecisionId());
+
+        RiskResult eventResult = new RiskResult();
+        eventResult.setDecisionId(301L);
+        eventResult.setRequestId("REASSESS-ASYNC-1");
+        eventResult.setProcessStatus("SUCCESS");
+        eventResult.setRiskResult("PASS");
+        eventResult.setFinalFlag(true);
+        eventResult.setReviewStatus("COMPLETED");
+        RemoteCreditActionVo written = journeyService.applyReassessmentResult("REASSESS-ASYNC-1", 301L, eventResult);
+
+        assertEquals("SUCCESS", written.getStatus());
+        assertEquals("PASS", written.getRiskResult());
+        assertEquals("COMPLETED", written.getReviewStatus());
+        CreditInstallmentSupplement completed = supplementMapper.selectById(stored.getSupplementId());
+        assertEquals("SUCCESS", completed.getStatus());
+        assertEquals("PASS", completed.getRiskResult());
+        assertEquals("COMPLETED", completed.getReviewStatus());
+
+        RemoteCreditActionVo duplicate = journeyService.applyReassessmentResult("REASSESS-ASYNC-1", 301L, eventResult);
+        assertEquals(written.getReceiptNo(), duplicate.getReceiptNo());
+        assertEquals("SUCCESS", duplicate.getStatus());
+        Mockito.verify(riskService, Mockito.times(1)).submitSupplement(Mockito.any());
+        Mockito.verify(riskService, Mockito.never()).getSupplement(Mockito.anyString(), Mockito.anyLong(),
+            Mockito.anyLong(), Mockito.anyString());
+    }
+
+    @Test
     void consentRevokeReceiptIsIdempotentAndBlocksIdentityImmediately() {
         RemoteInstallmentConsentRevokeBo revoke = new RemoteInstallmentConsentRevokeBo();
         revoke.setRequestId("REVOKE-REQUEST-1");

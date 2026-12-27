@@ -26,6 +26,7 @@ import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
 import com.folypay.credit.core.identity.IdentityEvidenceStorage;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditIdentityVerification;
@@ -487,6 +488,44 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
         return riskRequest;
     }
 
+    /**
+     * 按原补件请求号幂等回写异步重评事件结果。
+     */
+    public RemoteCreditActionVo applyReassessmentResult(String reassessmentRequestId, Long reassessmentDecisionId,
+                                                       RiskResult result) {
+        if (result == null || (StringUtils.isBlank(reassessmentRequestId) && reassessmentDecisionId == null)) {
+            return null;
+        }
+        CreditInstallmentSupplement fact = StringUtils.isNotBlank(reassessmentRequestId)
+            ? supplementMapper.lambda()
+                .eq(CreditInstallmentSupplement::getReassessmentRequestId, reassessmentRequestId).one()
+            : null;
+        if (fact == null && reassessmentDecisionId != null) {
+            fact = supplementMapper.lambda()
+                .eq(CreditInstallmentSupplement::getReassessmentDecisionId, reassessmentDecisionId).one();
+        }
+        if (fact == null) {
+            return null;
+        }
+        if ("SUCCESS".equals(fact.getStatus()) || "REJECTED".equals(fact.getStatus())) {
+            return supplementReceipt(fact);
+        }
+        RemoteRiskSupplementResultVo mapped = new RemoteRiskSupplementResultVo();
+        mapped.setRequestId(fact.getRequestId());
+        mapped.setDecisionId(fact.getRiskDecisionId());
+        mapped.setReassessmentDecisionId(result.getDecisionId() != null
+            ? result.getDecisionId() : reassessmentDecisionId);
+        mapped.setReassessmentRequestId(StringUtils.isNotBlank(result.getRequestId())
+            ? result.getRequestId() : reassessmentRequestId);
+        mapped.setProcessStatus(result.getProcessStatus());
+        mapped.setRiskResult(result.getRiskResult());
+        mapped.setFinalFlag(result.getFinalFlag());
+        mapped.setReviewStatus(result.getReviewStatus());
+        Long supplementId = fact.getSupplementId();
+        CreditInstallmentSupplement saved = transaction().execute(status -> applySupplementResult(supplementId, mapped));
+        return supplementReceipt(saved);
+    }
+
     private CreditInstallmentSupplement applySupplementResult(Long supplementId, RemoteRiskSupplementResultVo result) {
         CreditInstallmentSupplement fact = supplementMapper.selectById(supplementId);
         if (fact == null) {
@@ -690,9 +729,10 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
             || "Y".equals(apply.getRiskFinalFlag())) {
             return List.of();
         }
-        RiskResult decision = riskService.getDecision("CREDIT", apply.getApplyNo());
+        String requestId = effectiveRiskRequestId(apply);
+        RiskResult decision = riskService.getDecision("CREDIT", requestId);
         if (decision == null || !Objects.equals(apply.getRiskDecisionId(), decision.getDecisionId())
-            || StringUtils.isNotBlank(decision.getRequestId()) && !apply.getApplyNo().equals(decision.getRequestId())
+            || StringUtils.isNotBlank(decision.getRequestId()) && !requestId.equals(decision.getRequestId())
             || !"SUPPLEMENT".equals(decision.getRiskResult()) || Boolean.TRUE.equals(decision.getFinalFlag())
             || "FAIL".equals(decision.getProcessStatus()) || decision.getSupplementItems() == null) {
             return List.of();
@@ -706,6 +746,21 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
             supplement.setStatus(status);
             return supplement;
         }).toList();
+    }
+
+    private String effectiveRiskRequestId(CreditApply apply) {
+        if (creditApplyVersionMapper != null) {
+            try {
+                CreditApplyVersion version = creditApplyVersionMapper.selectLatestByApplyId(apply.getApplyId());
+                if (version != null && StringUtils.isNotBlank(version.getRiskRequestId())) {
+                    return version.getRiskRequestId();
+                }
+            } catch (RuntimeException exception) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).debug("解析版本化授信请求号失败,applyId={}",
+                    apply.getApplyId(), exception);
+            }
+        }
+        return apply.getApplyNo();
     }
 
     private RemoteInstallmentPlanVo buildOfferedPlan(CreditApply apply, CreditInstallmentCommand selected) {

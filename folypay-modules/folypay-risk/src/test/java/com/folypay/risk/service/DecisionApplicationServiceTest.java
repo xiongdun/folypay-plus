@@ -227,6 +227,152 @@ class DecisionApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("异步受理立即返回处理中，后台执行完成后可查询最终结果")
+    void shouldAcceptAsyncImmediatelyAndCompleteInBackground() throws Exception {
+        InMemoryRiskDecisionService store = new InMemoryRiskDecisionService(4);
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        DecisionChainExecutor blockingChain = context -> {
+            entered.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("测试链释放超时");
+                }
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(exception);
+            }
+            fixture.realChain.execute(context);
+        };
+        DecisionApplicationService application = fixture.applicationService(blockingChain);
+        RemoteRiskDecisionBo request = DecisionTestFixture.request("REQ-ASYNC-ACCEPT");
+        try {
+            RemoteRiskDecisionVo accepted = application.accept(request);
+            assertAll(
+                () -> assertNotNull(accepted.getDecisionId()),
+                () -> assertFalse(Boolean.TRUE.equals(accepted.getFinalFlag())),
+                () -> assertEquals(ProcessStatus.PENDING.getCode(), accepted.getProcessStatus())
+            );
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            release.countDown();
+
+            RemoteRiskDecisionVo completed = null;
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                RemoteRiskDecisionVo current = application.getDecision("CREDIT", "REQ-ASYNC-ACCEPT");
+                if (current != null && Boolean.TRUE.equals(current.getFinalFlag())) {
+                    completed = current;
+                    break;
+                }
+                Thread.sleep(20L);
+            }
+            assertNotNull(completed);
+            RemoteRiskDecisionVo finalResult = completed;
+            assertAll(
+                () -> assertEquals("PASS", finalResult.getRiskResult()),
+                () -> assertEquals(1, store.decisionCount()),
+                () -> assertEquals(1, store.finalWrites())
+            );
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    @DisplayName("异步执行技术失败写入失败事件且保持可恢复FAIL")
+    void shouldPublishFailureEventWhenAsyncExecutionFails() throws Exception {
+        InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        DecisionApplicationService application = fixture.applicationService(context -> {
+            throw new IllegalStateException("model unavailable");
+        });
+        com.folypay.risk.mapper.RiskOutboxEventMapper outboxMapper =
+            org.mockito.Mockito.mock(com.folypay.risk.mapper.RiskOutboxEventMapper.class);
+        com.folypay.risk.core.decision.RiskDecisionOutboxFactory outboxFactory =
+            new com.folypay.risk.core.decision.RiskDecisionOutboxFactory(fixture.jsonMapper, fixture.responseMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "outboxEventMapper", outboxMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "outboxFactory", outboxFactory);
+        org.mockito.ArgumentCaptor<com.folypay.risk.domain.RiskOutboxEvent> captor =
+            org.mockito.ArgumentCaptor.forClass(com.folypay.risk.domain.RiskOutboxEvent.class);
+
+        application.accept(DecisionTestFixture.request("REQ-ASYNC-FAIL"));
+        org.mockito.Mockito.verify(outboxMapper, org.mockito.Mockito.timeout(5000)).insert(captor.capture());
+        com.folypay.risk.domain.RiskOutboxEvent failureEvent = captor.getValue();
+        assertAll(
+            () -> assertEquals("DECISION_FAILED", failureEvent.getEventType()),
+            () -> assertTrue(failureEvent.getEventId().startsWith("DECISION_FAILED-")),
+            () -> assertTrue(failureEvent.getPayloadData().contains("DECISION_EXECUTION_ERROR")),
+            () -> assertEquals(0, store.finalWrites())
+        );
+
+        RemoteRiskDecisionVo recovered = null;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            RemoteRiskDecisionVo current = application.getDecision("CREDIT", "REQ-ASYNC-FAIL");
+            if (current != null && ProcessStatus.FAIL.getCode().equals(current.getProcessStatus())) {
+                recovered = current;
+                break;
+            }
+            Thread.sleep(20L);
+        }
+        assertNotNull(recovered);
+        assertEquals(ProcessStatus.FAIL.getCode(), recovered.getProcessStatus());
+    }
+
+    @Test
+    @DisplayName("恢复任务按受理快照重新执行待处理决策且不新建决策主体")
+    void shouldRecoverPendingDecisionFromAcceptedSnapshot() {
+        InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        DecisionApplicationService application = fixture.applicationService(fixture.realChain);
+        RemoteRiskDecisionBo request = DecisionTestFixture.request("REQ-RECOVER-PENDING");
+        RiskDecision pending = new RiskDecision();
+        pending.setSceneCode(request.getSceneCode());
+        pending.setRequestId(request.getRequestId());
+        pending.setRequestHash(fixture.fingerprint.calculate(request));
+        pending.setProcessStatus(ProcessStatus.PENDING.getCode());
+        pending.setFinalFlag("N");
+        pending.setAttemptNo(0);
+        store.insertDecision(pending);
+        com.folypay.risk.mapper.RiskDecisionMapper decisionMapper =
+            org.mockito.Mockito.mock(com.folypay.risk.mapper.RiskDecisionMapper.class);
+        com.folypay.risk.mapper.RiskDecisionPayloadMapper payloadMapper =
+            org.mockito.Mockito.mock(com.folypay.risk.mapper.RiskDecisionPayloadMapper.class);
+        com.folypay.risk.core.evidence.EvidencePayloadStorage payloadStorage =
+            org.mockito.Mockito.mock(com.folypay.risk.core.evidence.EvidencePayloadStorage.class);
+        com.folypay.risk.domain.RiskDecisionPayload row = new com.folypay.risk.domain.RiskDecisionPayload();
+        row.setStorageType("OSS");
+        row.setPayloadUri("oss://risk/payload/1");
+        row.setPayloadSummary("summary");
+        row.setPayloadHash("hash");
+        org.mockito.Mockito.when(decisionMapper.selectRecoverable(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt()))
+            .thenReturn(List.of(store.queryEntityById(pending.getDecisionId())));
+        org.mockito.Mockito.when(payloadMapper.selectOne(org.mockito.ArgumentMatchers.any())).thenReturn(row);
+        org.mockito.Mockito.when(payloadStorage.load(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(fixture.jsonMapper.writeValueAsString(request));
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "decisionMapper", decisionMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "decisionPayloadMapper", payloadMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "evidencePayloadStorage", payloadStorage);
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "configuredJsonMapper", fixture.jsonMapper);
+
+        int recovered = application.recoverPending(10);
+
+        RemoteRiskDecisionVo result = application.getDecision("CREDIT", "REQ-RECOVER-PENDING");
+        assertAll(
+            () -> assertEquals(1, recovered),
+            () -> assertEquals(1, store.decisionCount()),
+            () -> assertEquals(1, store.finalWrites()),
+            () -> assertEquals("PASS", result.getRiskResult()),
+            () -> assertTrue(result.getFinalFlag())
+        );
+    }
+
+    @Test
     @DisplayName("活跃处理中请求直接返回进度，超时处理中主体允许原键恢复")
     void shouldReturnActiveProgressAndRecoverStaleProcessing() {
         InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();

@@ -15,6 +15,7 @@ import com.folypay.credit.admin.domain.vo.CreditCommandReceiptVo;
 import com.folypay.credit.admin.domain.vo.CreditGrantAdminDetailVo;
 import com.folypay.credit.domain.ApproveLog;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.bo.CreditApplyBo;
@@ -23,10 +24,13 @@ import com.folypay.credit.domain.vo.CreditApplyVo;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.mapper.ApproveLogMapper;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.service.ICreditApplyService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,6 +43,7 @@ import java.util.Objects;
 /**
  * 授信运营查询、人工审批与人工推翻双人复核边界，复用原授信领域事务和风险最终结论校验。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CreditGrantAdminService {
@@ -54,6 +59,9 @@ public class CreditGrantAdminService {
     private final CreditAdminReviewService reviewService;
     private final CreditRemoteSummaryService remoteSummaryService;
     private final JsonMapper jsonMapper;
+
+    @Autowired(required = false)
+    private CreditApplyVersionMapper creditApplyVersionMapper;
 
     public PageResult<CreditApplyVo> page(CreditApplyBo bo, PageQuery pageQuery) {
         Map<String, Object> params = bo.getParams();
@@ -99,10 +107,24 @@ public class CreditGrantAdminService {
             .and(wrapper -> wrapper.eq(ApproveLog::getBizId, applyId).or().eq(ApproveLog::getBizNo, apply.getApplyNo()))
             .orderByAsc(ApproveLog::getLogId));
         vo.setApprovals(approvals);
-        vo.setRiskSummary(remoteSummaryService.riskSummary("CREDIT", apply.getApplyNo()));
+        vo.setRiskSummary(remoteSummaryService.riskSummary("CREDIT", riskRequestIdOf(applyId, apply.getApplyNo())));
         vo.setMallSummary(remoteSummaryService.mallSummary(apply.getMallOrderNo()));
         vo.setReviews(reviewService.listByBusiness(OVERRIDE_COMMAND, applyId));
         return vo;
+    }
+
+    private String riskRequestIdOf(Long applyId, String applyNo) {
+        if (creditApplyVersionMapper != null) {
+            try {
+                CreditApplyVersion version = creditApplyVersionMapper.selectLatestByApplyId(applyId);
+                if (version != null && StringUtils.isNotBlank(version.getRiskRequestId())) {
+                    return version.getRiskRequestId();
+                }
+            } catch (RuntimeException exception) {
+                log.debug("解析版本化授信风险请求号失败,applyId={}", applyId, exception);
+            }
+        }
+        return applyNo;
     }
 
     public CreditCommandReceiptVo approve(Long applyId, CreditGrantCommandBo bo, String actorId) {

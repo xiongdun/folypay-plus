@@ -540,6 +540,8 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         entity.setAppVersion(item.getAppVersion());
         entity.setRooted(boolToFlag(item.getRooted()));
         entity.setEmulator(boolToFlag(item.getEmulator()));
+        entity.setProxyFlag(boolToFlag(item.getProxy()));
+        entity.setSensorConsistent(sensorFlag(item.getSensorConsistent()));
         entity.setNetworkType(item.getNetworkType());
         deviceMapper.insert(entity);
     }
@@ -565,7 +567,17 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
     }
 
     private String boolToFlag(Boolean value) {
-        return value != null && value ? "1" : "0";
+        if (value == null) {
+            return "";
+        }
+        return value ? "1" : "0";
+    }
+
+    private String sensorFlag(Boolean value) {
+        if (value == null) {
+            return "";
+        }
+        return value ? "Y" : "N";
     }
 
     /**

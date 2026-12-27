@@ -25,6 +25,7 @@ import com.folypay.credit.core.RiskService;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditProduct;
+import com.folypay.credit.domain.CreditOutboxEvent;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.CreditPaymentOrder;
@@ -185,15 +186,15 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             if (reEvaluateRisk) {
                 RiskResult existing = riskService.getDecision("LOAN", apply.getApplyNo());
                 result = isFinalRiskDecision(existing) ? existing
-                    : evaluateWithFixedSnapshot(apply);
+                    : submitWithFixedSnapshot(apply);
             } else if (apply.getRiskDecisionId() != null
                 || ProcessStatusEnum.FAIL.getCode().equals(apply.getProcessStatus())) {
                 result = riskService.getDecision("LOAN", apply.getApplyNo());
                 if (result == null && apply.getRiskDecisionId() == null) {
-                    result = evaluateWithFixedSnapshot(apply);
+                    result = submitWithFixedSnapshot(apply);
                 }
             } else {
-                result = evaluateWithFixedSnapshot(apply);
+                result = submitWithFixedSnapshot(apply);
             }
         } catch (RuntimeException exception) {
             log.warn("用信风控评估异常,applyNo={},reEvaluateRisk={},error={}",
@@ -572,7 +573,33 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
         return result;
     }
 
-    private RiskResult evaluateWithFixedSnapshot(LoanApply apply) {
+    private RiskResult submitWithFixedSnapshot(LoanApply apply) {
+        RemoteRiskDecisionBo request = fixedSnapshotRequest(apply);
+        CreditOutboxEvent outbox = ensureLoanOutbox(apply, request);
+        RiskResult result = riskService.evaluate(request);
+        if (outbox != null && outbox.getOutboxId() != null && result != null
+            && result.getDecisionId() != null && isPendingRiskResult(result)) {
+            outboxEventService.markSubmitted(outbox.getOutboxId(), result.getDecisionId());
+        }
+        return result;
+    }
+
+    private CreditOutboxEvent ensureLoanOutbox(LoanApply apply, RemoteRiskDecisionBo request) {
+        String requestId = StringUtils.blankToDefault(request.getRequestId(), apply.getApplyNo());
+        CreditOutboxEvent existing = outboxEventService.queryDecisionRequest("LOAN", requestId);
+        if (existing != null) {
+            return existing;
+        }
+        return outboxEventService.enqueueDecisionRequest(request, "LOAN", String.valueOf(apply.getLoanApplyId()));
+    }
+
+    private boolean isPendingRiskResult(RiskResult result) {
+        String status = result.getProcessStatus();
+        return "PENDING".equalsIgnoreCase(status) || "PROCESSING".equalsIgnoreCase(status)
+            || "WAITING_DATA".equalsIgnoreCase(status);
+    }
+
+    private RemoteRiskDecisionBo fixedSnapshotRequest(LoanApply apply) {
         RemoteRiskDecisionBo request = loadFixedSnapshot(apply);
         if (request == null) {
             request = requestFactory.loanSnapshot(apply);
@@ -585,7 +612,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             apply.setRiskSnapshotTime(LocalDateTime.now());
             applyMapper.updateById(apply);
         }
-        return riskService.evaluate(request);
+        return request;
     }
 
     private RemoteRiskDecisionBo loadFixedSnapshot(LoanApply apply) {

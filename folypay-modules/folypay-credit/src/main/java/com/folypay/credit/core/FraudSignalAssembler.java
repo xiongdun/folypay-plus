@@ -304,12 +304,16 @@ public class FraudSignalAssembler {
             device == null ? null : flagValue(device.getSensorConsistent()),
             booleanValue(summary.get("sensorConsistent")),
             messageDevice == null ? null : messageDevice.getSensorConsistent());
-        boolean highRisk = Boolean.TRUE.equals(booleanValue(summary.get("highRisk")))
+        boolean summaryHighRisk = Boolean.TRUE.equals(booleanValue(summary.get("highRisk")))
             || isHighRiskLevel(summary.get("riskLevel"));
         boolean environmentRisk = Boolean.TRUE.equals(rooted) || Boolean.TRUE.equals(emulator)
             || Boolean.TRUE.equals(proxy) || Boolean.TRUE.equals(tampered) || Boolean.TRUE.equals(hook)
-            || Boolean.FALSE.equals(sensorConsistent) || highRisk;
-        signals.put(FraudSignalCodes.DEVICE_ENVIRONMENT_RISK_FLAG, environmentRisk);
+            || Boolean.FALSE.equals(sensorConsistent) || summaryHighRisk;
+        boolean hasEnvironmentSignal = rooted != null || emulator != null || proxy != null
+            || tampered != null || hook != null || sensorConsistent != null || summaryHighRisk;
+        if (hasEnvironmentSignal) {
+            signals.put(FraudSignalCodes.DEVICE_ENVIRONMENT_RISK_FLAG, environmentRisk);
+        }
         putBooleanIfPresent(signals, FraudSignalCodes.DEVICE_ROOTED_FLAG, rooted);
         putBooleanIfPresent(signals, FraudSignalCodes.DEVICE_EMULATOR_FLAG, emulator);
         putBooleanIfPresent(signals, FraudSignalCodes.DEVICE_PROXY_FLAG, proxy);

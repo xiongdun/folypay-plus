@@ -36,16 +36,16 @@ class RemoteRiskServiceImplTest {
         supplementApplication);
 
     @Test
-    @DisplayName("决策执行与结果查询原样委托应用服务")
+    @DisplayName("决策异步受理与结果查询原样委托应用服务")
     void shouldDelegateDecisionMethods() {
         RemoteRiskDecisionBo request = new RemoteRiskDecisionBo();
         RemoteRiskDecisionVo expected = new RemoteRiskDecisionVo();
-        when(decisionApplication.evaluate(request)).thenReturn(expected);
+        when(decisionApplication.accept(request)).thenReturn(expected);
         when(decisionApplication.getDecision("CREDIT", "REQ-1")).thenReturn(expected);
 
         assertSame(expected, provider.evaluate(request));
         assertSame(expected, provider.getDecision("CREDIT", "REQ-1"));
-        verify(decisionApplication).evaluate(request);
+        verify(decisionApplication).accept(request);
         verify(decisionApplication).getDecision("CREDIT", "REQ-1");
         verifyNoInteractions(eventApplication);
     }
@@ -77,12 +77,12 @@ class RemoteRiskServiceImplTest {
     void shouldDelegateSupplementCommands() {
         RemoteRiskSupplementSubmitBo request = new RemoteRiskSupplementSubmitBo();
         RemoteRiskSupplementResultVo expected = new RemoteRiskSupplementResultVo();
-        when(supplementApplication.submit(request)).thenReturn(expected);
+        when(supplementApplication.submitAsync(request)).thenReturn(expected);
         when(supplementApplication.get("CREDIT", 100L, 7L, "REQ-S1")).thenReturn(expected);
 
         assertSame(expected, provider.submitSupplement(request));
         assertSame(expected, provider.getSupplement("CREDIT", 100L, 7L, "REQ-S1"));
-        verify(supplementApplication).submit(request);
+        verify(supplementApplication).submitAsync(request);
         verify(supplementApplication).get("CREDIT", 100L, 7L, "REQ-S1");
         verifyNoInteractions(decisionApplication);
         verifyNoInteractions(eventApplication);
@@ -105,11 +105,11 @@ class RemoteRiskServiceImplTest {
     void shouldPropagateTimeoutWithoutMockPass() {
         RemoteRiskDecisionBo request = new RemoteRiskDecisionBo();
         RuntimeException timeout = new RuntimeException("Dubbo invocation timeout");
-        when(decisionApplication.evaluate(request)).thenThrow(timeout);
+        when(decisionApplication.accept(request)).thenThrow(timeout);
 
         RuntimeException actual = assertThrows(RuntimeException.class, () -> provider.evaluate(request));
         assertSame(timeout, actual);
-        verify(decisionApplication).evaluate(request);
+        verify(decisionApplication).accept(request);
         verifyNoInteractions(eventApplication);
     }
 }

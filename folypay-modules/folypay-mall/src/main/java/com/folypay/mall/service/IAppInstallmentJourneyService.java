@@ -2,6 +2,10 @@ package com.folypay.mall.service;
 
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
+import com.folypay.mall.domain.bo.AppCreditBehaviorReportBo;
+import com.folypay.mall.domain.bo.AppCreditDeviceReportBo;
 import com.folypay.mall.domain.bo.AppIdentityVerificationStartBo;
 import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
@@ -81,4 +85,10 @@ public interface IAppInstallmentJourneyService {
     /** 查询本人合同的受控引用或短期下载地址。 */
     AppContractContentVo getContractContent(String orderNo, Long contractId, Integer contractVersion,
                                             boolean temporaryUrlRequired);
+
+    /** 校验本人订单归属并转发设备基础信号到信贷侧。 */
+    RemoteCreditDeviceReportResult reportDevice(String orderNo, AppCreditDeviceReportBo bo);
+
+    /** 校验本人订单归属并转发行为事件批次到信贷侧，授权由信贷侧解析。 */
+    RemoteCreditBehaviorReceiptVo reportBehaviorEvents(String orderNo, AppCreditBehaviorReportBo bo);
 }

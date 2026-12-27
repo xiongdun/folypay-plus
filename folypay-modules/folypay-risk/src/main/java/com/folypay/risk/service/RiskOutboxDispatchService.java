@@ -6,6 +6,9 @@ import com.folypay.risk.core.outbox.RiskOutboxPublisher;
 import com.folypay.risk.domain.RiskOutboxEvent;
 import com.folypay.risk.enums.OutboxStatus;
 import com.folypay.risk.mapper.RiskOutboxEventMapper;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -23,6 +26,9 @@ public class RiskOutboxDispatchService {
 
     private final RiskOutboxEventMapper outboxEventMapper;
     private final RiskOutboxPublisher publisher;
+
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
 
     public RiskOutboxDispatchService(RiskOutboxEventMapper outboxEventMapper, RiskOutboxPublisher publisher) {
         this.outboxEventMapper = outboxEventMapper;
@@ -55,14 +61,17 @@ public class RiskOutboxDispatchService {
                     throw new ServiceException("Outbox成功状态保存冲突: " + event.getOutboxId());
                 }
                 delivered++;
+                count("delivered");
             } catch (RuntimeException exception) {
                 FailureState state = failureState(event, now, exception);
                 outboxEventMapper.markFailure(event.getOutboxId(), state.retryCount(), state.status(),
                     state.nextRetryTime(), now, state.error());
                 if (OutboxStatus.DEAD.getCode().equals(state.status())) {
                     dead++;
+                    count("dead");
                 } else {
                     failed++;
+                    count("retry");
                 }
             }
         }
@@ -85,6 +94,16 @@ public class RiskOutboxDispatchService {
             throw new ServiceException("Outbox事件状态冲突，无法重投: " + event.getEventId());
         }
         return outboxEventMapper.selectById(outboxId);
+    }
+
+    private void count(String result) {
+        if (meterRegistry == null) {
+            return;
+        }
+        Counter.builder("risk_outbox_dispatch_total")
+            .tag("result", result)
+            .register(meterRegistry)
+            .increment();
     }
 
     private FailureState failureState(RiskOutboxEvent event, LocalDateTime now, RuntimeException exception) {

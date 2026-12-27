@@ -1,0 +1,52 @@
+groups:
+  - name: folypay-credit-risk-event-stream
+    rules:
+      - alert: CreditRiskEventStreamBacklogHigh
+        expr: max(credit_risk_event_stream_length{stream="events"}) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: credit风险事件流积压超过1000条
+      - alert: CreditRiskEventStreamPendingHigh
+        expr: max(credit_risk_event_stream_pending{stream="events"}) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: credit风险事件流待确认消息超过100条
+      - alert: CreditRiskEventStreamLagHigh
+        expr: max(credit_risk_event_stream_lag{stream="events"}) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: credit风险事件流消费滞后超过1000条
+      - alert: CreditRiskEventConsumerPendingHigh
+        expr: max(credit_risk_event_consumer_pending{group="credit-risk-decision"}) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: credit风险事件单消费者待确认消息超过100条
+      - alert: CreditRiskEventDeadLetter
+        expr: sum(increase(credit_risk_event_consume_total{result="dlq"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: credit消费风险事件进入死信流
+      - alert: CreditRiskEventDeadLetterBacklog
+        expr: max(credit_risk_event_stream_length{stream="dlq"}) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: credit风险事件死信流存在待人工处理消息
+      - alert: CreditRiskEventConsumeFailureHigh
+        expr: sum(rate(credit_risk_event_consume_total{result=~"retry|dlq"}[5m])) / clamp_min(sum(rate(credit_risk_event_consume_total[5m])), 0.001) > 0.10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: credit风险事件消费失败率超过10%

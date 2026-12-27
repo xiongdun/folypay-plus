@@ -148,6 +148,53 @@ export interface ConsentInfo {
   consentTime: string;
 }
 
+export interface InstallmentDeviceInfo {
+  deviceId?: string;
+  brand?: string;
+  model?: string;
+  os?: string;
+  osVersion?: string;
+  imei?: string;
+  idfa?: string;
+  gaid?: string;
+  ip?: string;
+  longitude?: number;
+  latitude?: number;
+  simOperator?: string;
+  appVersion?: string;
+  rooted?: boolean;
+  emulator?: boolean;
+  networkType?: string;
+  proxy?: boolean;
+  tampered?: boolean;
+  hook?: boolean;
+  sensorConsistent?: boolean;
+  captureVersion?: string;
+  captureSource?: string;
+  installTime?: string;
+  lastActiveTime?: string;
+}
+
+export interface InstallmentBehaviorEvent {
+  eventNo: string;
+  eventType: 'PAGE_ENTER' | 'FIELD_CHANGE' | 'COPY_PASTE';
+  pageCode: string;
+  fieldCode?: string;
+  eventTime: string;
+  clientTime: string;
+  attributes: Record<string, unknown>;
+}
+
+export interface InstallmentBehaviorReport {
+  batchNo: string;
+  sessionId: string;
+  sourcePlatform: 'H5';
+  sdkVersion: string;
+  deviceId?: string;
+  ip?: string;
+  events: InstallmentBehaviorEvent[];
+}
+
 export interface InstallmentApplicationData {
   customerInfo: CustomerBasicInfo;
   addresses: AddressInfo[];
@@ -157,6 +204,7 @@ export interface InstallmentApplicationData {
   finances: FinanceInfo[];
   documents: InstallmentDocument[];
   consents: ConsentInfo[];
+  device?: InstallmentDeviceInfo;
 }
 
 export interface InstallmentDraft {

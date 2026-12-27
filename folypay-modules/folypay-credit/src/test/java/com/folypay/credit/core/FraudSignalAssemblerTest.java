@@ -134,6 +134,26 @@ class FraudSignalAssemblerTest {
     }
 
     @Test
+    @DisplayName("仅含基础字段的设备不生成伪造的环境风险或阴性信号")
+    void shouldNotFabricateEnvironmentSignalsForBasicH5Device() {
+        when(deviceMapper.selectByApplyId(1L)).thenReturn(List.of());
+        RemoteApplyMessage message = new RemoteApplyMessage();
+        DeviceInfo messageDevice = new DeviceInfo();
+        messageDevice.setDeviceId("H5-DEVICE-1");
+        messageDevice.setCaptureSource("H5");
+        message.setDevice(messageDevice);
+
+        Map<String, Object> signals = assembler.assemble(apply(), message, product(new BigDecimal("10000")));
+
+        assertAll(
+            () -> assertFalse(signals.containsKey(FraudSignalCodes.DEVICE_ENVIRONMENT_RISK_FLAG)),
+            () -> assertFalse(signals.containsKey(FraudSignalCodes.DEVICE_ROOTED_FLAG)),
+            () -> assertFalse(signals.containsKey(FraudSignalCodes.DEVICE_EMULATOR_FLAG)),
+            () -> assertFalse(signals.containsKey(FraudSignalCodes.DEVICE_SENSOR_CONSISTENT_FLAG))
+        );
+    }
+
+    @Test
     @DisplayName("行为序列按事件时间计算时长、字段修改、复制粘贴与批量提交特征，无事件不生成特征")
     void shouldAssembleBehaviorSequenceSignalsAndSkipWithoutEvents() {
         when(behaviorEventMapper.selectByApplyId(1L)).thenReturn(List.of(
