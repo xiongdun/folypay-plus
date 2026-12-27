@@ -19,6 +19,7 @@ import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskDecisionPayload;
 import com.folypay.risk.domain.RiskOutboxEvent;
 import com.folypay.risk.enums.FinalFlag;
+import com.folypay.risk.enums.OutboxStatus;
 import com.folypay.risk.enums.ProcessStatus;
 import com.folypay.risk.mapper.RiskDecisionMapper;
 import com.folypay.risk.mapper.RiskDecisionPayloadMapper;
@@ -97,6 +98,9 @@ public class DecisionApplicationService {
     private RiskDecisionOutboxFactory outboxFactory;
 
     @Autowired(required = false)
+    private RiskOutboxDispatchService outboxDispatchService;
+
+    @Autowired(required = false)
     private RiskDecisionMapper decisionMapper;
 
     @Autowired(required = false)
@@ -155,14 +159,18 @@ public class DecisionApplicationService {
         try {
             requestValidator.validate(request);
             String requestHash = requestFingerprint.calculate(request);
-            RiskDecision decision = decisionService.queryByRequest(request.getSceneCode(), request.getRequestId());
-            if (decision == null) {
-                decision = newDecision(request, requestHash, originalDecisionId);
-                try {
-                    decisionService.insertDecision(decision);
-                } catch (DuplicateKeyException exception) {
+            RiskDecision decision;
+            boolean newlyCreated = false;
+            try {
+                RiskDecision candidate = newDecision(request, requestHash, originalDecisionId);
+                if (Boolean.TRUE.equals(decisionService.insertDecision(candidate))) {
+                    decision = candidate;
+                    newlyCreated = true;
+                } else {
                     decision = decisionService.queryByRequest(request.getSceneCode(), request.getRequestId());
                 }
+            } catch (DuplicateKeyException exception) {
+                decision = decisionService.queryByRequest(request.getSceneCode(), request.getRequestId());
             }
             verifyRequestHash(decision, requestHash);
             if (originalDecisionId != null && !originalDecisionId.equals(decision.getOriginalDecisionId())) {
@@ -172,7 +180,7 @@ public class DecisionApplicationService {
                 response = responseMapper.toRemote(decision);
                 return response;
             }
-            persistAcceptedRequest(decision, request);
+            persistAcceptedRequest(decision, request, newlyCreated);
             response = responseMapper.toRemote(decision);
             scheduleAcceptedExecution(decision.getDecisionId(), request);
             return response;
@@ -347,11 +355,21 @@ public class DecisionApplicationService {
                 .last("limit 1"));
             if (existing == null) {
                 outboxEventMapper.insert(event);
+                dispatchOutboxAfterCommit(event.getOutboxId());
+            } else if (OutboxStatus.PENDING.getCode().equals(existing.getPublishStatus())
+                || OutboxStatus.FAIL.getCode().equals(existing.getPublishStatus())) {
+                dispatchOutboxAfterCommit(existing.getOutboxId());
             }
         } catch (DuplicateKeyException ignored) {
             // 同一尝试的失败事件由唯一事件编号保证幂等。
         } catch (RuntimeException exception) {
             log.warn("风险决策失败事件保存失败,decisionId={}", decisionId, exception);
+        }
+    }
+
+    private void dispatchOutboxAfterCommit(Long outboxId) {
+        if (outboxDispatchService != null && outboxId != null) {
+            outboxDispatchService.dispatchAfterCommit(outboxId);
         }
     }
 
@@ -421,17 +439,19 @@ public class DecisionApplicationService {
         return recovered;
     }
 
-    private void persistAcceptedRequest(RiskDecision decision, RemoteRiskDecisionBo request) {
+    private void persistAcceptedRequest(RiskDecision decision, RemoteRiskDecisionBo request, boolean newlyCreated) {
         if (decisionPayloadMapper == null || evidencePayloadStorage == null || configuredJsonMapper == null) {
             return;
         }
         try {
-            RiskDecisionPayload existing = decisionPayloadMapper.selectOne(Wrappers.<RiskDecisionPayload>lambdaQuery()
-                .eq(RiskDecisionPayload::getDecisionId, decision.getDecisionId())
-                .eq(RiskDecisionPayload::getPayloadType, "REQUEST_INPUT")
-                .last("limit 1"));
-            if (existing != null) {
-                return;
+            if (!newlyCreated) {
+                RiskDecisionPayload existing = decisionPayloadMapper.selectOne(Wrappers.<RiskDecisionPayload>lambdaQuery()
+                    .eq(RiskDecisionPayload::getDecisionId, decision.getDecisionId())
+                    .eq(RiskDecisionPayload::getPayloadType, "REQUEST_INPUT")
+                    .last("limit 1"));
+                if (existing != null) {
+                    return;
+                }
             }
             String payload = configuredJsonMapper.writeValueAsString(request);
             StoredEvidencePayload stored = evidencePayloadStorage.store(decision.getDecisionId(), 0,

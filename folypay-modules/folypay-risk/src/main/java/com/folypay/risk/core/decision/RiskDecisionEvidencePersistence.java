@@ -20,7 +20,9 @@ import com.folypay.risk.mapper.RiskDecisionPayloadMapper;
 import com.folypay.risk.mapper.RiskDecisionRuleHitMapper;
 import com.folypay.risk.mapper.RiskOutboxEventMapper;
 import com.folypay.risk.service.IRiskReviewTaskService;
+import com.folypay.risk.service.RiskOutboxDispatchService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -49,6 +51,9 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
     private final IRiskReviewTaskService reviewTaskService;
     private final JsonMapper jsonMapper;
     private final EvidencePayloadStorage payloadStorage;
+
+    @Autowired(required = false)
+    private RiskOutboxDispatchService outboxDispatchService;
 
     @Override
     public void persist(DecisionContext context) {
@@ -319,6 +324,7 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
         String eventType = FinalFlag.Y.getCode().equals(decision.getFinalFlag()) ? "DECISION_FINAL" : "DECISION_ROUTE";
         RiskOutboxEvent event = outboxFactory.create(decision, eventType);
         requireInserted(outboxEventMapper.insert(event) > 0, "决策 Outbox 保存失败");
+        dispatchOutboxAfterCommit(event.getOutboxId());
         if (decision.getDispositionJson() != null && !decision.getDispositionJson().isBlank()) {
             Map<?, ?> envelope = jsonMapper.readValue(decision.getDispositionJson(), Map.class);
             Object dispositions = envelope.get("dispositions");
@@ -334,6 +340,7 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
                         RiskOutboxEvent instruction = outboxFactory.create(decision, "STEP_UP_REQUEST", details,
                             "STEP_UP");
                         requireInserted(outboxEventMapper.insert(instruction) > 0, "加验指令 Outbox 保存失败");
+                        dispatchOutboxAfterCommit(instruction.getOutboxId());
                     }
                 }
             }
@@ -358,6 +365,12 @@ public class RiskDecisionEvidencePersistence implements DecisionEvidencePersiste
     private void requireInserted(boolean inserted, String message) {
         if (!inserted) {
             throw new ServiceException(message);
+        }
+    }
+
+    private void dispatchOutboxAfterCommit(Long outboxId) {
+        if (outboxDispatchService != null && outboxId != null) {
+            outboxDispatchService.dispatchAfterCommit(outboxId);
         }
     }
 }

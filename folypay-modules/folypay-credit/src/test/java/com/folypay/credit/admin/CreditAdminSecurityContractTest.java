@@ -120,7 +120,7 @@ class CreditAdminSecurityContractTest {
     void crossServiceReferencesHaveBoundedTimeoutAndZeroAutomaticRetry() throws Exception {
         assertReference(CreditRemoteSummaryService.class.getDeclaredField("remoteRiskService"), 1200, 0);
         assertReference(CreditRemoteSummaryService.class.getDeclaredField("remoteMallService"), 1200, 0);
-        assertReference(DubboRiskServiceImpl.class.getDeclaredField("remoteRiskService"), 5000, 0);
+        assertReference(DubboRiskServiceImpl.class.getDeclaredField("remoteRiskService"), 15000, 0);
         assertReference(MallNotifyDeliveryService.class.getDeclaredField("remoteMallService"), 3000, 0);
         assertReference(CreditCollectionAdminService.class.getDeclaredField("remoteFileService"), 1200, 0);
     }

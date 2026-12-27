@@ -4,12 +4,19 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.api.domain.RemoteRiskDecisionVo;
 import com.folypay.risk.core.decision.DecisionChainExecutor;
+import com.folypay.risk.core.evidence.EvidencePayloadStorage;
+import com.folypay.risk.core.evidence.StoredEvidencePayload;
 import com.folypay.risk.domain.RiskDecision;
+import com.folypay.risk.domain.RiskDecisionPayload;
 import com.folypay.risk.enums.ProcessStatus;
+import com.folypay.risk.mapper.RiskDecisionPayloadMapper;
 import com.folypay.risk.support.DecisionTestFixture;
 import com.folypay.risk.support.InMemoryRiskDecisionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -291,13 +298,23 @@ class DecisionApplicationServiceTest {
             org.mockito.Mockito.mock(com.folypay.risk.mapper.RiskOutboxEventMapper.class);
         com.folypay.risk.core.decision.RiskDecisionOutboxFactory outboxFactory =
             new com.folypay.risk.core.decision.RiskDecisionOutboxFactory(fixture.jsonMapper, fixture.responseMapper);
+        RiskOutboxDispatchService outboxDispatchService = Mockito.mock(RiskOutboxDispatchService.class);
+        Mockito.when(outboxMapper.insert(org.mockito.ArgumentMatchers.any(com.folypay.risk.domain.RiskOutboxEvent.class)))
+            .thenAnswer(invocation -> {
+                com.folypay.risk.domain.RiskOutboxEvent event = invocation.getArgument(0);
+                event.setOutboxId(9555L);
+                return 1;
+            });
         org.springframework.test.util.ReflectionTestUtils.setField(application, "outboxEventMapper", outboxMapper);
         org.springframework.test.util.ReflectionTestUtils.setField(application, "outboxFactory", outboxFactory);
+        org.springframework.test.util.ReflectionTestUtils.setField(application, "outboxDispatchService",
+            outboxDispatchService);
         org.mockito.ArgumentCaptor<com.folypay.risk.domain.RiskOutboxEvent> captor =
             org.mockito.ArgumentCaptor.forClass(com.folypay.risk.domain.RiskOutboxEvent.class);
 
         application.accept(DecisionTestFixture.request("REQ-ASYNC-FAIL"));
         org.mockito.Mockito.verify(outboxMapper, org.mockito.Mockito.timeout(5000)).insert(captor.capture());
+        Mockito.verify(outboxDispatchService, Mockito.timeout(5000)).dispatchAfterCommit(9555L);
         com.folypay.risk.domain.RiskOutboxEvent failureEvent = captor.getValue();
         assertAll(
             () -> assertEquals("DECISION_FAILED", failureEvent.getEventType()),
@@ -408,5 +425,132 @@ class DecisionApplicationServiceTest {
             () -> assertEquals(1, store.decisionCount()),
             () -> assertNotNull(application.getDecision("CREDIT", "REQ-PROCESSING"))
         );
+    }
+
+    @Test
+    @DisplayName("新请求异步受理直接写入决策与请求快照且不执行冗余预查")
+    void shouldPersistNewAcceptedRequestWithoutPreselect() throws Exception {
+        InMemoryRiskDecisionService store = Mockito.spy(new InMemoryRiskDecisionService());
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        DecisionApplicationService application = fixture.applicationService(context -> {
+            entered.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+            fixture.realChain.execute(context);
+        });
+        RiskDecisionPayloadMapper payloadMapper = Mockito.mock(RiskDecisionPayloadMapper.class);
+        EvidencePayloadStorage payloadStorage = Mockito.mock(EvidencePayloadStorage.class);
+        Mockito.when(payloadStorage.store(Mockito.anyLong(), Mockito.eq(0), Mockito.eq("REQUEST_INPUT"),
+                Mockito.anyString()))
+            .thenReturn(new StoredEvidencePayload("DB", "", "hash", "N", "{}"));
+        Mockito.when(payloadMapper.insert(Mockito.any(RiskDecisionPayload.class))).thenReturn(1);
+        ReflectionTestUtils.setField(application, "decisionPayloadMapper", payloadMapper);
+        ReflectionTestUtils.setField(application, "evidencePayloadStorage", payloadStorage);
+        ReflectionTestUtils.setField(application, "configuredJsonMapper", fixture.jsonMapper);
+        RemoteRiskDecisionBo request = DecisionTestFixture.request("REQ-ACCEPT-NEW");
+        try {
+            RemoteRiskDecisionVo accepted = application.accept(request);
+            ArgumentCaptor<RiskDecisionPayload> captor = ArgumentCaptor.forClass(RiskDecisionPayload.class);
+            Mockito.verify(payloadMapper).insert(captor.capture());
+            RiskDecisionPayload saved = captor.getValue();
+            assertAll(
+                () -> assertNotNull(accepted.getDecisionId()),
+                () -> assertEquals(ProcessStatus.PENDING.getCode(), accepted.getProcessStatus()),
+                () -> assertEquals(1, store.decisionCount()),
+                () -> assertEquals(accepted.getDecisionId(), saved.getDecisionId()),
+                () -> assertEquals("REQUEST_INPUT", saved.getPayloadType()),
+                () -> assertEquals(0, saved.getAttemptNo()),
+                () -> assertEquals("DB", saved.getStorageType()),
+                () -> assertEquals("hash", saved.getPayloadHash())
+            );
+            Mockito.verify(store, Mockito.never()).queryByRequest("CREDIT", "REQ-ACCEPT-NEW");
+            Mockito.verify(payloadMapper, Mockito.never()).selectOne(Mockito.any());
+            Mockito.verify(payloadStorage).store(Mockito.eq(accepted.getDecisionId()), Mockito.eq(0),
+                Mockito.eq("REQUEST_INPUT"), Mockito.anyString());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    @DisplayName("重复受理复用已有决策并仅在请求快照缺失时补写")
+    void shouldReuseExistingDecisionAndBackfillMissingSnapshot() {
+        InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        RemoteRiskDecisionBo request = DecisionTestFixture.request("REQ-ACCEPT-DUPLICATE");
+        RiskDecision pending = new RiskDecision();
+        pending.setSceneCode(request.getSceneCode());
+        pending.setRequestId(request.getRequestId());
+        pending.setRequestHash(fixture.fingerprint.calculate(request));
+        pending.setProcessStatus(ProcessStatus.PENDING.getCode());
+        pending.setRiskResult("");
+        pending.setFinalFlag("N");
+        pending.setAttemptNo(0);
+        store.insertDecision(pending);
+        DecisionApplicationService application = fixture.applicationService(fixture.realChain);
+        RiskDecisionPayloadMapper payloadMapper = Mockito.mock(RiskDecisionPayloadMapper.class);
+        EvidencePayloadStorage payloadStorage = Mockito.mock(EvidencePayloadStorage.class);
+        Mockito.when(payloadMapper.selectOne(Mockito.any())).thenReturn(null);
+        Mockito.when(payloadStorage.store(Mockito.anyLong(), Mockito.eq(0), Mockito.eq("REQUEST_INPUT"),
+                Mockito.anyString()))
+            .thenReturn(new StoredEvidencePayload("DB", "", "hash", "N", "{}"));
+        Mockito.when(payloadMapper.insert(Mockito.any(RiskDecisionPayload.class))).thenReturn(1);
+        ReflectionTestUtils.setField(application, "decisionPayloadMapper", payloadMapper);
+        ReflectionTestUtils.setField(application, "evidencePayloadStorage", payloadStorage);
+        ReflectionTestUtils.setField(application, "configuredJsonMapper", fixture.jsonMapper);
+
+        RemoteRiskDecisionVo accepted = application.accept(request);
+
+        ArgumentCaptor<RiskDecisionPayload> captor = ArgumentCaptor.forClass(RiskDecisionPayload.class);
+        Mockito.verify(payloadMapper).insert(captor.capture());
+        assertAll(
+            () -> assertEquals(pending.getDecisionId(), accepted.getDecisionId()),
+            () -> assertEquals(1, store.decisionCount()),
+            () -> assertEquals(2, store.insertAttempts()),
+            () -> assertEquals(pending.getDecisionId(), captor.getValue().getDecisionId())
+        );
+        Mockito.verify(payloadMapper).selectOne(Mockito.any());
+        Mockito.verify(payloadStorage).store(Mockito.eq(pending.getDecisionId()), Mockito.eq(0),
+            Mockito.eq("REQUEST_INPUT"), Mockito.anyString());
+    }
+
+    @Test
+    @DisplayName("已有请求快照时不重复写入受理证据")
+    void shouldNotRewriteExistingAcceptedRequestSnapshot() {
+        InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        RemoteRiskDecisionBo request = DecisionTestFixture.request("REQ-ACCEPT-SNAPSHOT-EXISTS");
+        RiskDecision pending = new RiskDecision();
+        pending.setSceneCode(request.getSceneCode());
+        pending.setRequestId(request.getRequestId());
+        pending.setRequestHash(fixture.fingerprint.calculate(request));
+        pending.setProcessStatus(ProcessStatus.PENDING.getCode());
+        pending.setRiskResult("");
+        pending.setFinalFlag("N");
+        pending.setAttemptNo(0);
+        store.insertDecision(pending);
+        DecisionApplicationService application = fixture.applicationService(fixture.realChain);
+        RiskDecisionPayloadMapper payloadMapper = Mockito.mock(RiskDecisionPayloadMapper.class);
+        EvidencePayloadStorage payloadStorage = Mockito.mock(EvidencePayloadStorage.class);
+        Mockito.when(payloadMapper.selectOne(Mockito.any())).thenReturn(new RiskDecisionPayload());
+        ReflectionTestUtils.setField(application, "decisionPayloadMapper", payloadMapper);
+        ReflectionTestUtils.setField(application, "evidencePayloadStorage", payloadStorage);
+        ReflectionTestUtils.setField(application, "configuredJsonMapper", fixture.jsonMapper);
+
+        RemoteRiskDecisionVo accepted = application.accept(request);
+
+        assertAll(
+            () -> assertEquals(pending.getDecisionId(), accepted.getDecisionId()),
+            () -> assertEquals(1, store.decisionCount())
+        );
+        Mockito.verify(payloadMapper).selectOne(Mockito.any());
+        Mockito.verify(payloadMapper, Mockito.never()).insert(Mockito.any(RiskDecisionPayload.class));
+        Mockito.verify(payloadStorage, Mockito.never()).store(Mockito.anyLong(), Mockito.anyInt(),
+            Mockito.anyString(), Mockito.anyString());
     }
 }

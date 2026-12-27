@@ -19,6 +19,7 @@ import com.folypay.risk.mapper.RiskReviewActionMapper;
 import com.folypay.risk.mapper.RiskReviewTaskMapper;
 import com.folypay.risk.service.IRiskDecisionService;
 import com.folypay.risk.service.IRiskReviewTaskService;
+import com.folypay.risk.service.RiskOutboxDispatchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,9 @@ public class RiskReviewTransactionService {
 
     @Autowired(required = false)
     private DecisionLineageResolver lineageResolver;
+
+    @Autowired(required = false)
+    private RiskOutboxDispatchService outboxDispatchService;
 
     /** 首次提交仅形成待复核意见，第二人复核后形成唯一最终结论。 */
     @Transactional(rollbackFor = Exception.class)
@@ -142,6 +146,7 @@ public class RiskReviewTransactionService {
         if (outboxEventMapper.insert(instruction) <= 0) {
             throw new ServiceException("补件指令 Outbox 保存失败");
         }
+        dispatchOutboxAfterCommit(instruction.getOutboxId());
         return reviewTaskMapper.selectById(reviewTaskId);
     }
 
@@ -392,6 +397,7 @@ public class RiskReviewTransactionService {
             if (outboxEventMapper.insert(required) <= 0) {
                 throw new ServiceException("人工复审 Outbox 保存失败");
             }
+            dispatchOutboxAfterCommit(required.getOutboxId());
             return;
         }
         if (!required.getPayloadHash().equals(existing.getPayloadHash())) {
@@ -400,7 +406,7 @@ public class RiskReviewTransactionService {
         if (OutboxStatus.FAIL.getCode().equals(existing.getPublishStatus())
             || OutboxStatus.DEAD.getCode().equals(existing.getPublishStatus())) {
             boolean updated = outboxEventMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers
-                .lambdaUpdate(RiskOutboxEvent.class)
+                .<RiskOutboxEvent>lambdaUpdate()
                 .eq(RiskOutboxEvent::getOutboxId, existing.getOutboxId())
                 .eq(RiskOutboxEvent::getVersion, existing.getVersion())
                 .set(RiskOutboxEvent::getPublishStatus, OutboxStatus.PENDING.getCode())
@@ -409,6 +415,16 @@ public class RiskReviewTransactionService {
             if (!updated) {
                 throw new ServiceException("人工复审 Outbox 恢复冲突");
             }
+        }
+        if (!OutboxStatus.SUCCESS.getCode().equals(existing.getPublishStatus())
+            && !OutboxStatus.SENDING.getCode().equals(existing.getPublishStatus())) {
+            dispatchOutboxAfterCommit(existing.getOutboxId());
+        }
+    }
+
+    private void dispatchOutboxAfterCommit(Long outboxId) {
+        if (outboxDispatchService != null && outboxId != null) {
+            outboxDispatchService.dispatchAfterCommit(outboxId);
         }
     }
 

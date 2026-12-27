@@ -15,8 +15,10 @@ import com.folypay.risk.mapper.RiskDecisionPayloadMapper;
 import com.folypay.risk.mapper.RiskDecisionRuleHitMapper;
 import com.folypay.risk.mapper.RiskOutboxEventMapper;
 import com.folypay.risk.service.IRiskReviewTaskService;
+import com.folypay.risk.service.RiskOutboxDispatchService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -59,7 +61,11 @@ class RiskDecisionEvidencePersistenceTest {
         when(featureMapper.insertBatch(anyList())).thenReturn(true);
         when(payloadMapper.insert(any(RiskDecisionPayload.class))).thenReturn(1);
         when(outboxMapper.insert(any(RiskOutboxEvent.class))).thenReturn(1);
-        when(outboxFactory.create(any(), any())).thenReturn(new RiskOutboxEvent());
+        when(outboxFactory.create(any(), any())).thenAnswer(invocation -> {
+            RiskOutboxEvent event = new RiskOutboxEvent();
+            event.setOutboxId(9001L);
+            return event;
+        });
         when(payloadStorage.store(any(), any(), any(), any())).thenAnswer(invocation -> {
             String content = invocation.getArgument(3);
             return new StoredEvidencePayload("DB", "", EncryptUtils.encryptBySha256(content), "N", content);
@@ -67,11 +73,14 @@ class RiskDecisionEvidencePersistenceTest {
         RiskDecisionEvidencePersistence persistence = new RiskDecisionEvidencePersistence(nodeMapper, payloadMapper,
             featureMapper, ruleHitMapper, modelMapper, outboxMapper, outboxFactory,
             mock(IRiskReviewTaskService.class), JsonMapper.builder().build(), payloadStorage);
+        RiskOutboxDispatchService dispatchService = mock(RiskOutboxDispatchService.class);
+        ReflectionTestUtils.setField(persistence, "outboxDispatchService", dispatchService);
         DecisionContext context = context();
 
         persistence.persist(context);
 
         assertTrue(context.isEvidencePersisted());
+        verify(dispatchService).dispatchAfterCommit(9001L);
         verifyNoInteractions(ruleHitMapper);
         verifyNoInteractions(modelMapper);
     }

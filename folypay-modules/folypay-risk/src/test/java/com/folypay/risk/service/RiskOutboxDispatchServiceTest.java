@@ -7,6 +7,8 @@ import com.folypay.risk.domain.RiskOutboxEvent;
 import com.folypay.risk.mapper.RiskOutboxEventMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -121,6 +124,63 @@ class RiskOutboxDispatchServiceTest {
 
         assertEquals(1, result.dead());
         assertEquals(1.0, registry.get("risk_outbox_dispatch_total").tag("result", "dead").counter().count());
+    }
+
+    @Test
+    @DisplayName("无事务时新写入事件立即抢占并发布，成功后记录发布状态")
+    void shouldDispatchImmediatelyWhenNoTransaction() {
+        when(mapper.selectById(7L)).thenReturn(event(7L, "DECISION_FINAL-907-1", "PENDING", 0, 10));
+        when(mapper.claim(eq(7L), eq(0), any(LocalDateTime.class))).thenReturn(1);
+        when(mapper.markSuccess(eq(7L), any(LocalDateTime.class))).thenReturn(1);
+        AtomicReference<String> publishedEventId = new AtomicReference<>();
+        RiskOutboxDispatchService service = new RiskOutboxDispatchService(mapper,
+            event -> publishedEventId.set(event.getEventId()));
+
+        service.dispatchAfterCommit(7L);
+
+        assertEquals("DECISION_FINAL-907-1", publishedEventId.get());
+        verify(mapper).claim(eq(7L), eq(0), any(LocalDateTime.class));
+        verify(mapper).markSuccess(eq(7L), any(LocalDateTime.class));
+        verify(mapper, never()).markFailure(any(), anyInt(), anyString(), any(), any(), anyString());
+    }
+
+    @Test
+    @DisplayName("存在本地事务时事件仅在提交后发布，提交前不读取或发布")
+    void shouldDispatchOnlyAfterTransactionCommit() {
+        when(mapper.selectById(8L)).thenReturn(event(8L, "DECISION_FINAL-908-1", "PENDING", 0, 10));
+        when(mapper.claim(eq(8L), eq(0), any(LocalDateTime.class))).thenReturn(1);
+        when(mapper.markSuccess(eq(8L), any(LocalDateTime.class))).thenReturn(1);
+        AtomicReference<String> publishedEventId = new AtomicReference<>();
+        RiskOutboxDispatchService service = new RiskOutboxDispatchService(mapper,
+            event -> publishedEventId.set(event.getEventId()));
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            service.dispatchAfterCommit(8L);
+            verify(mapper, never()).selectById(8L);
+            assertNull(publishedEventId.get());
+
+            List<TransactionSynchronization> synchronizations =
+                TransactionSynchronizationManager.getSynchronizations();
+            synchronizations.forEach(TransactionSynchronization::afterCommit);
+
+            assertEquals("DECISION_FINAL-908-1", publishedEventId.get());
+            verify(mapper).claim(eq(8L), eq(0), any(LocalDateTime.class));
+            verify(mapper).markSuccess(eq(8L), any(LocalDateTime.class));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
+    }
+
+    @Test
+    @DisplayName("即时投递查询异常被隔离，不影响已提交决策流程")
+    void shouldSwallowImmediateDispatchFailure() {
+        when(mapper.selectById(9L)).thenThrow(new IllegalStateException("db unavailable"));
+        RiskOutboxDispatchService service = new RiskOutboxDispatchService(mapper, event -> {
+        });
+
+        assertDoesNotThrow(() -> service.dispatchAfterCommit(9L));
     }
 
     private RiskOutboxEvent event(Long id, String eventId, String status, int retryCount, int maxRetry) {

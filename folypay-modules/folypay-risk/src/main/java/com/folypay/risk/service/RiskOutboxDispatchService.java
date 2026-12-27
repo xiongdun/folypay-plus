@@ -8,8 +8,11 @@ import com.folypay.risk.enums.OutboxStatus;
 import com.folypay.risk.mapper.RiskOutboxEventMapper;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -17,6 +20,7 @@ import java.util.List;
 /**
  * 风险 Outbox 可靠投递：退避重试、死信、人工重投、重启续投与重复投递幂等保护。
  */
+@Slf4j
 @Service
 public class RiskOutboxDispatchService {
 
@@ -33,6 +37,60 @@ public class RiskOutboxDispatchService {
     public RiskOutboxDispatchService(RiskOutboxEventMapper outboxEventMapper, RiskOutboxPublisher publisher) {
         this.outboxEventMapper = outboxEventMapper;
         this.publisher = publisher;
+    }
+
+    /**
+     * 在本地事务提交后立即投递新写入的 Outbox 事件；无事务时直接投递。
+     * 投递失败仅在 Outbox 上记录退避状态，不影响已提交的业务结果。
+     */
+    public void dispatchAfterCommit(Long outboxId) {
+        if (outboxId == null) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+            && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    dispatchSafely(outboxId);
+                }
+            });
+            return;
+        }
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            dispatchSafely(outboxId);
+        }
+    }
+
+    /** 立即抢占并投递单个待发布或可重试事件，复用统一成功/退避/死信状态机。 */
+    public boolean dispatchEventNow(Long outboxId, LocalDateTime now) {
+        if (outboxId == null) {
+            return false;
+        }
+        LocalDateTime effectiveNow = now == null ? LocalDateTime.now() : now;
+        RiskOutboxEvent event = outboxEventMapper.selectById(outboxId);
+        if (event == null || !isDispatchable(event) || !isDue(event, effectiveNow)) {
+            return false;
+        }
+        return deliver(event, effectiveNow) == DeliveryOutcome.DELIVERED;
+    }
+
+    private boolean isDispatchable(RiskOutboxEvent event) {
+        return OutboxStatus.PENDING.getCode().equals(event.getPublishStatus())
+            || OutboxStatus.FAIL.getCode().equals(event.getPublishStatus());
+    }
+
+    private boolean isDue(RiskOutboxEvent event, LocalDateTime now) {
+        return (event.getAvailableTime() == null || !event.getAvailableTime().isAfter(now))
+            && (event.getNextRetryTime() == null || !event.getNextRetryTime().isAfter(now));
+    }
+
+    private void dispatchSafely(Long outboxId) {
+        try {
+            dispatchEventNow(outboxId, LocalDateTime.now());
+        } catch (RuntimeException exception) {
+            log.warn("风险Outbox即时投递失败,将由补偿任务或人工重投恢复,outboxId={}", outboxId, exception);
+        }
     }
 
     /** 抢占并投递一批到期事件；失败按指数退避或转死信，不中断同批其他事件。 */
