@@ -241,6 +241,45 @@ class StoreAssistedLifecycleH2Test {
     }
 
     @Test
+    void pendingAndClaimAcceptCanonicalLocalAndPlusBoundPhonesAndRejectUnboundOrMismatch() {
+        try (var login = mockStatic(com.folypay.common.satoken.utils.LoginHelper.class)) {
+            login.when(com.folypay.common.satoken.utils.LoginHelper::getUserId).thenReturn(CUSTOMER_ID);
+            List<String[]> matchingCases = List.of(
+                new String[]{"5512345678", "525512345678"},
+                new String[]{"5512345679", "5512345679"},
+                new String[]{"5512345680", "+52 5512345680"});
+            for (int i = 0; i < matchingCases.size(); i++) {
+                when(remoteUserService.selectPhonenumberById(CUSTOMER_ID)).thenReturn(matchingCases.get(i)[1]);
+                StoreWorkbenchModels.OrderCreateRequest request = createRequest("REQ-PHONE-" + i, "FULL");
+                request.setCustomerPhone(matchingCases.get(i)[0]);
+                request.setCustomerPhoneConfirm(matchingCases.get(i)[0]);
+                StoreWorkbenchModels.OrderSummary summary = orderService.createOrder(request);
+                assertTrue(claimService.pendingForCurrentUser().stream()
+                    .anyMatch(item -> summary.getOrderNo().equals(item.getOrderNo())), matchingCases.get(i)[1]);
+                assertEquals(summary.getOrderNo(), claimService.claim(summary.getOrderNo(), "CLAIM-PHONE-" + i).getOrderNo());
+                assertEquals(CUSTOMER_ID, loadOrder(summary.getOrderNo()).getUserId());
+            }
+
+            when(remoteUserService.selectPhonenumberById(CUSTOMER_ID)).thenReturn(null);
+            StoreWorkbenchModels.OrderCreateRequest unboundRequest = createRequest("REQ-PHONE-UNBOUND", "FULL");
+            unboundRequest.setCustomerPhone("5512345681");
+            unboundRequest.setCustomerPhoneConfirm("5512345681");
+            StoreWorkbenchModels.OrderSummary unboundOrder = orderService.createOrder(unboundRequest);
+            assertTrue(claimService.pendingForCurrentUser().isEmpty());
+            ServiceException unbound = assertThrows(ServiceException.class,
+                () -> claimService.claim(unboundOrder.getOrderNo(), "CLAIM-PHONE-UNBOUND"));
+            assertEquals("订单不存在或无权访问", unbound.getMessage());
+
+            when(remoteUserService.selectPhonenumberById(CUSTOMER_ID)).thenReturn("5599999999");
+            assertTrue(claimService.pendingForCurrentUser().isEmpty());
+            ServiceException mismatch = assertThrows(ServiceException.class,
+                () -> claimService.claim(unboundOrder.getOrderNo(), "CLAIM-PHONE-MISMATCH"));
+            assertEquals("订单不存在或无权访问", mismatch.getMessage());
+            assertNull(loadOrder(unboundOrder.getOrderNo()).getUserId());
+        }
+    }
+
+    @Test
     void installmentLifecycleRecoversDraftAndFoalTimeoutsAndCompletesLoanOnce() {
         properties.setEmployeeChannel("FOAL");
         adapter.validVin = VIN;

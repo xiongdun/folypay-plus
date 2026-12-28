@@ -668,3 +668,205 @@ test('客户 H5 认领门店代客订单后选择首付期数并确认授信方�
   expect(claimBodies[0].requestId).toBeTruthy();
   expect(claimBodies[1].requestId).not.toBe(claimBodies[0].requestId);
 });
+
+test('客户“我的订单”展示待认领代客订单并显式幂等认领且防重复点击', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  const pendingOrderNo = 'MS-ORDERS-CLAIM-1';
+  const claimBodies: Array<Record<string, unknown>> = [];
+  let releaseClaim!: () => void;
+  const claimGate = new Promise<void>(resolve => {
+    releaseClaim = resolve;
+  });
+
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    const method = request.method();
+    const body = request.postData() ? JSON.parse(request.postData() as string) : {};
+    const reply = async (data: unknown) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+    };
+    if (path === '/mall/app/order/list' && method === 'GET') {
+      return reply({ rows: [], total: 0 });
+    }
+    if (path === '/mall/app/assisted-orders/pending' && method === 'GET') {
+      return reply([
+        {
+          orderNo: pendingOrderNo,
+          storeName: '中心店',
+          goodsNameZh: 'FolyPay X1',
+          totalAmount: 12000,
+          currency: 'MXN',
+          payType: 'FULL',
+          createTime: '2026-12-24 09:00:00'
+        }
+      ]);
+    }
+    if (path === `/mall/app/assisted-orders/${pendingOrderNo}/claim` && method === 'POST') {
+      claimBodies.push(body);
+      await claimGate;
+      return reply({
+        orderNo: pendingOrderNo,
+        payType: 'FULL',
+        status: 'UNPAID',
+        nextPath: '/shop/orders/OD1',
+        idempotent: claimBodies.length > 1
+      });
+    }
+    if (path === `/mall/app/purchase-collections/orders/${pendingOrderNo}/collections` && method === 'GET') {
+      return reply([]);
+    }
+    if (path === `/mall/app/purchase-deliveries/orders/${pendingOrderNo}` && method === 'GET') {
+      return reply([]);
+    }
+    if (path === '/mall/app/order/OD1' && method === 'GET') {
+      return reply({
+        orderId: 'OD1',
+        orderNo: pendingOrderNo,
+        pickupCode: '',
+        storeId: 1,
+        storeNameEs: 'Centro',
+        storeNameZh: '中心店',
+        storeNameEn: 'Centro',
+        contactName: 'Ana',
+        contactPhone: '',
+        totalAmount: 12000,
+        ivaRate: 16,
+        ivaAmount: 0,
+        subtotalAmount: 12000,
+        currency: 'MXN',
+        invoiceRequired: '0',
+        invoiceRfc: '',
+        invoiceName: '',
+        invoiceTaxRegime: '',
+        invoicePostalCode: '',
+        payType: 'FULL',
+        status: 'UNPAID',
+        finishTime: '',
+        cancelTime: '',
+        cancelBy: '',
+        cancelReason: '',
+        userRemark: '',
+        items: [],
+        createTime: '2026-12-24 09:00:00'
+      });
+    }
+    return reply({});
+  });
+
+  await page.goto('/shop/orders');
+  await expect(page.getByRole('heading', { name: '我的订单' })).toBeVisible();
+  await expect(page.getByText('门店代客订单待认领')).toBeVisible();
+  await expect(page.getByText('中心店')).toBeVisible();
+  expect(claimBodies).toHaveLength(0);
+
+  const claimButton = page.getByRole('button', { name: '认领订单' });
+  await claimButton.evaluate(el => {
+    const button = el as HTMLElement;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await expect.poll(() => claimBodies.length).toBe(1);
+  await expect(claimButton).toBeDisabled();
+  expect(claimBodies[0].requestId).toBeTruthy();
+  const storedRequestId = await page.evaluate(orderNo => localStorage.getItem(`assisted-claim:${orderNo}`), pendingOrderNo);
+  expect(storedRequestId).toBe(claimBodies[0].requestId);
+
+  releaseClaim();
+  await expect(page).toHaveURL(/\/shop\/orders\/OD1$/);
+  expect(claimBodies).toHaveLength(1);
+  const remainingRequestId = await page.evaluate(orderNo => localStorage.getItem(`assisted-claim:${orderNo}`), pendingOrderNo);
+  expect(remainingRequestId).toBeNull();
+});
+
+test('“我的订单”待认领查询失败时保留普通订单并支持重试', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  let pendingCalls = 0;
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    const method = request.method();
+    const reply = async (data: unknown) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+    };
+    if (path === '/mall/app/order/list' && method === 'GET') {
+      return reply({
+        rows: [
+          {
+            orderId: 'OD-ORDINARY',
+            orderNo: 'MS-ORDINARY-1',
+            pickupCode: '',
+            storeId: 1,
+            storeNameEs: 'Centro',
+            storeNameZh: '中心店',
+            storeNameEn: 'Centro',
+            contactName: 'Ana',
+            contactPhone: '',
+            totalAmount: 5000,
+            ivaRate: 16,
+            ivaAmount: 0,
+            subtotalAmount: 5000,
+            currency: 'MXN',
+            invoiceRequired: '0',
+            invoiceRfc: '',
+            invoiceName: '',
+            invoiceTaxRegime: '',
+            invoicePostalCode: '',
+            payType: 'FULL',
+            status: 'COMPLETED',
+            finishTime: '',
+            cancelTime: '',
+            cancelBy: '',
+            cancelReason: '',
+            userRemark: '',
+            items: [],
+            createTime: '2026-12-20 09:00:00'
+          }
+        ],
+        total: 1
+      });
+    }
+    if (path === '/mall/app/assisted-orders/pending' && method === 'GET') {
+      pendingCalls += 1;
+      if (pendingCalls === 1) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 500, msg: '服务异常', data: null })
+        });
+      }
+      return reply([
+        {
+          orderNo: 'MS-RETRY-CLAIM-1',
+          storeName: '中心店',
+          goodsNameZh: 'FolyPay X1',
+          totalAmount: 12000,
+          currency: 'MXN',
+          payType: 'INSTALLMENT',
+          createTime: '2026-12-24 09:00:00'
+        }
+      ]);
+    }
+    return reply({});
+  });
+
+  await page.goto('/shop/orders');
+  await expect(page.getByText('MS-ORDINARY-1')).toBeVisible();
+  await expect(page.getByText('待认领订单加载失败，请稍后重试。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '认领订单' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '重试' }).click();
+  await expect.poll(() => pendingCalls).toBe(2);
+  await expect(page.getByText('MS-RETRY-CLAIM-1')).toBeVisible();
+  await expect(page.getByRole('button', { name: '认领订单' })).toBeVisible();
+  await expect(page.getByText('待认领订单加载失败，请稍后重试。')).toHaveCount(0);
+  await expect(page.getByText('MS-ORDINARY-1')).toBeVisible();
+});

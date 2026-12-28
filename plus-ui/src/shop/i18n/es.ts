@@ -53,6 +53,9 @@ export default {
     loginTitle: 'Iniciar sesión',
     registerTitle: 'Crear cuenta',
     account: 'Teléfono o usuario',
+    accountPlaceholder: 'Teléfono o usuario',
+    phoneNumber: 'Teléfono',
+    phoneInvalid: 'Ingresa un teléfono válido',
     password: 'Contraseña',
     smsCode: 'Código SMS',
     captcha: 'Código de imagen',
@@ -92,6 +95,7 @@ export default {
   order: {
     listTitle: 'Mis pedidos',
     detailTitle: 'Detalle del pedido',
+    orderNo: 'Pedido',
     unpaid: 'Por pagar',
     paid_wait_delivery: 'Pagado / Pendiente de entrega',
     completed: 'Completado',
@@ -110,7 +114,14 @@ export default {
     empty: 'Aún no tienes pedidos',
     orderTime: 'Fecha del pedido',
     invoiceNone: 'Sin factura',
-    payAtStore: 'Paga en efectivo al recoger'
+    payAtStore: 'Paga en efectivo al recoger',
+    pendingClaimTitle: 'Pedido de tienda por reclamar',
+    pendingClaimHint: 'Un asesor de la tienda creó un pedido con tu celular. Reclámalo para continuar en Foly Pay.',
+    pendingClaimLoadFailed: 'No se pudieron cargar los pedidos por reclamar. Inténtalo de nuevo.',
+    retry: 'Reintentar',
+    claimPending: 'Reclamar pedido',
+    claimNotFound: 'El pedido no existe o no está disponible para tu cuenta',
+    claimFailed: 'No se pudo reclamar el pedido. Inténtalo de nuevo.'
   },
   account: {
     title: 'Mi cuenta',
@@ -119,6 +130,12 @@ export default {
     defaultStore: 'Sucursal frecuente',
     guest: 'No has iniciado sesión',
     loginNow: 'Iniciar sesión',
-    notSet: 'No configurada'
+    notSet: 'No configurada',
+    phone: 'Teléfono',
+    phoneUnbound: 'Sin teléfono vinculado',
+    bindPhone: 'Vincular teléfono',
+    changePhone: 'Cambiar teléfono',
+    savePhone: 'Guardar teléfono',
+    phoneBoundSuccess: 'Teléfono vinculado'
   }
 };

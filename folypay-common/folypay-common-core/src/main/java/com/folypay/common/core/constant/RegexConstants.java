@@ -56,4 +56,9 @@ public interface RegexConstants extends RegexPool {
      */
     String STATUS = "^[01]$";
 
+    /**
+     * 墨西哥及国际手机号（允许国家码、空格、括号和连字符；服务层仍需规范化后校验）
+     */
+    String PHONE_NUMBER = "^\\s*\\+?[0-9][0-9\\s()\\-]{8,18}[0-9]\\s*$";
+
 }

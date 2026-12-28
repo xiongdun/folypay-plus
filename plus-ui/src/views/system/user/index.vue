@@ -304,7 +304,7 @@
         <el-row>
           <el-col :span="12">
             <el-form-item label="手机号码" prop="phoneNumber">
-              <el-input v-model="form.phoneNumber" placeholder="请输入手机号码" maxlength="11" />
+              <el-input v-model="form.phoneNumber" placeholder="请输入手机号码（支持墨西哥及国际号码）" maxlength="20" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -582,7 +582,7 @@ const initData: PageData<UserForm, UserQuery> = {
     ],
     phoneNumber: [
       {
-        pattern: /^1[3456789][0-9]\d{8}$/,
+        pattern: /^\s*\+?[0-9][0-9\s()\-]{8,18}[0-9]\s*$/,
         message: '请输入正确的手机号码',
         trigger: 'blur'
       }

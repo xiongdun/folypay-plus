@@ -9,15 +9,9 @@ import com.folypay.auth.domain.vo.LoginVo;
 import com.folypay.auth.form.SmsLoginBody;
 import com.folypay.auth.service.IAuthStrategy;
 import com.folypay.auth.service.SysLoginService;
-import com.folypay.common.core.constant.Constants;
-import com.folypay.common.core.constant.GlobalConstants;
 import com.folypay.common.core.enums.LoginType;
-import com.folypay.common.core.exception.user.CaptchaExpireException;
-import com.folypay.common.core.utils.MessageUtils;
-import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.core.utils.ValidatorUtils;
 import com.folypay.common.json.utils.JsonUtils;
-import com.folypay.common.redis.utils.RedisUtils;
 import com.folypay.common.satoken.utils.LoginHelper;
 import com.folypay.system.api.RemoteUserService;
 import com.folypay.system.api.domain.vo.RemoteClientVo;
@@ -53,7 +47,10 @@ public class SmsAuthStrategy implements IAuthStrategy {
         String phoneNumber = loginBody.getPhoneNumber();
         String smsCode = loginBody.getSmsCode();
         LoginUser loginUser = remoteUserService.getUserInfoByPhoneNumber(phoneNumber);
-        loginService.checkLogin(LoginType.SMS, loginUser.getUsername(), () -> !validateSmsCode(phoneNumber, smsCode));
+        loginService.checkLogin(LoginType.SMS, loginUser.getUsername(), () -> {
+            loginService.validateSmsCode(phoneNumber, smsCode);
+            return false;
+        });
         loginUser.setClientKey(client.getClientKey());
         loginUser.setDeviceType(client.getDeviceType());
         SaLoginParameter model = IAuthStrategy.buildLoginParameter(client);
@@ -65,18 +62,6 @@ public class SmsAuthStrategy implements IAuthStrategy {
         loginVo.setExpireIn(StpUtil.getTokenTimeout());
         loginVo.setClientId(client.getClientId());
         return loginVo;
-    }
-
-    /**
-     * 校验短信验证码
-     */
-    private boolean validateSmsCode(String phoneNumber, String smsCode) {
-        String code = RedisUtils.getCacheObject(GlobalConstants.CAPTCHA_CODE_KEY + phoneNumber);
-        if (StringUtils.isBlank(code)) {
-            loginService.recordLoginInfo(phoneNumber, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire"));
-            throw new CaptchaExpireException();
-        }
-        return StringUtils.equals(code, smsCode);
     }
 
 }

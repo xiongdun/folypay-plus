@@ -9,8 +9,16 @@
       <h1 class="shop-auth__title">{{ t('shop.auth.registerTitle') }}</h1>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent>
-        <el-form-item :label="t('shop.auth.account')" prop="username">
-          <el-input v-model="form.username" size="large" placeholder="+52" />
+        <el-form-item :label="t('shop.auth.phoneNumber')" prop="phoneNumber">
+          <el-input v-model="form.phoneNumber" size="large" placeholder="+52" autocomplete="tel" />
+        </el-form-item>
+        <el-form-item :label="t('shop.auth.smsCode')" prop="smsCode">
+          <div class="shop-auth__captcha">
+            <el-input v-model="form.smsCode" size="large" autocomplete="one-time-code" @keyup.enter="handleRegister" />
+            <el-button class="shop-tap" plain :loading="smsSending" :disabled="countdown > 0" @click="handleSendCode">
+              {{ countdown > 0 ? `${countdown}s` : t('shop.auth.sendCode') }}
+            </el-button>
+          </div>
         </el-form-item>
         <el-form-item :label="t('shop.auth.password')" prop="password">
           <el-input v-model="form.password" type="password" size="large" show-password autocomplete="new-password" />
@@ -42,14 +50,15 @@
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus/es';
 import ShopLanguageSwitch from '@/shop/components/ShopLanguageSwitch.vue';
-import { getShopCodeImg, shopRegister } from '@/shop/api';
+import { getShopCodeImg, sendSmsCode, shopRegister } from '@/shop/api';
 import { applyShopLanguage } from '@/shop/locale';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_LOGIN_PATH } from '@/shop/router';
+import { isValidShopPhone, SHOP_PHONE_PATTERN } from '@/shop/utils/phone';
 import '@/shop/styles/theme.scss';
 
 /**
- * 商城客户注册:账号(手机号)、密码、确认密码;注册为客户用户类型
+ * 商城客户注册:验证手机号短信验证码后创建客户用户类型账号
  */
 const { t } = useI18n();
 const router = useRouter();
@@ -62,10 +71,24 @@ const loading = ref(false);
 const captchaEnabled = ref(true);
 const captchaLoading = ref(true);
 const codeUrl = ref('');
-const form = reactive({ username: '', password: '', confirmPassword: '', code: '', uuid: '' });
+const smsSending = ref(false);
+const countdown = ref(0);
+let countdownTimer: ReturnType<typeof setInterval> | undefined;
+const form = reactive({
+  phoneNumber: '',
+  smsCode: '',
+  password: '',
+  confirmPassword: '',
+  code: '',
+  uuid: ''
+});
 
 const rules = computed(() => ({
-  username: [{ required: true, message: t('shop.auth.account'), trigger: 'blur' }],
+  phoneNumber: [
+    { required: true, message: t('shop.auth.phoneNumber'), trigger: 'blur' },
+    { pattern: SHOP_PHONE_PATTERN, message: t('shop.auth.phoneInvalid'), trigger: 'blur' }
+  ],
+  smsCode: [{ required: true, message: t('shop.auth.smsCode'), trigger: 'blur' }],
   password: [
     { required: true, message: t('shop.auth.password'), trigger: 'blur' },
     { min: 6, max: 20, message: '6-20', trigger: 'blur' }
@@ -104,6 +127,33 @@ const loadCaptcha = async () => {
   }
 };
 
+const handleSendCode = async () => {
+  if (smsSending.value || countdown.value > 0) {
+    return;
+  }
+  if (!isValidShopPhone(form.phoneNumber)) {
+    ElMessage.warning(t('shop.auth.phoneInvalid'));
+    return;
+  }
+  smsSending.value = true;
+  try {
+    await sendSmsCode(form.phoneNumber.trim());
+    ElMessage.success(t('shop.auth.codeSent'));
+    countdown.value = 60;
+    countdownTimer = setInterval(() => {
+      countdown.value -= 1;
+      if (countdown.value <= 0 && countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = undefined;
+      }
+    }, 1000);
+  } catch {
+    // 错误提示由请求封装统一处理
+  } finally {
+    smsSending.value = false;
+  }
+};
+
 const handleRegister = () => {
   if (loading.value || captchaLoading.value) {
     return;
@@ -114,15 +164,17 @@ const handleRegister = () => {
     }
     loading.value = true;
     try {
+      const phoneNumber = form.phoneNumber.trim();
       await shopRegister({
-        username: form.username.trim(),
+        phoneNumber,
+        smsCode: form.smsCode.trim(),
         password: form.password,
         userType: CUSTOMER_USER_TYPE,
         code: form.code,
         uuid: form.uuid
       });
       ElMessage.success(t('shop.auth.registerSuccess'));
-      router.replace({ path: SHOP_LOGIN_PATH, query: { username: form.username.trim() } });
+      router.replace({ path: SHOP_LOGIN_PATH, query: { username: phoneNumber } });
     } catch {
       if (captchaEnabled.value) {
         loadCaptcha();
@@ -137,6 +189,12 @@ onMounted(() => {
   applyShopLanguage();
   loadCaptcha();
 });
+
+onUnmounted(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+  }
+});
 </script>
 
 <style lang="scss" scoped>
@@ -144,71 +202,69 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+}
 
-  &__card {
-    width: 100%;
-    max-width: 440px;
-    padding: 24px 20px;
-    border-radius: 16px;
+.shop-auth__card {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px 20px;
+}
+
+.shop-auth__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shop-auth__brand {
+  display: inline-flex;
+  align-items: center;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--shop-color-brand);
+  text-decoration: none;
+}
+
+.shop-auth__captcha-img {
+  height: var(--shop-touch-min-height);
+  min-width: var(--shop-touch-min-height);
+}
+
+.shop-auth__title {
+  margin: 12px 0 4px;
+  font-size: 24px;
+}
+
+.shop-auth__captcha {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+
+  &-img {
+    min-height: var(--shop-touch-min-height);
+    cursor: pointer;
+    border-radius: 6px;
   }
+}
 
-  &__top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
+.shop-auth__submit {
+  width: 100%;
+  font-size: 17px;
+}
 
-  &__brand {
+.shop-auth__links {
+  margin-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  a {
+    min-height: var(--shop-touch-min-height);
     display: inline-flex;
     align-items: center;
-    font-size: 24px;
-    font-weight: 800;
     color: var(--shop-color-brand);
     text-decoration: none;
-  }
-
-  &__captcha-img {
-    height: var(--shop-touch-min-height);
-    min-width: var(--shop-touch-min-height);
-  }
-
-  &__title {
-    margin: 12px 0 4px;
-    font-size: 24px;
-  }
-
-  &__captcha {
-    display: flex;
-    gap: 10px;
-    width: 100%;
-
-    &-img {
-      min-height: var(--shop-touch-min-height);
-      cursor: pointer;
-      border-radius: 6px;
-    }
-  }
-
-  &__submit {
-    width: 100%;
-    font-size: 17px;
-  }
-
-  &__links {
-    margin-top: 16px;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-
-    a {
-      min-height: var(--shop-touch-min-height);
-      display: inline-flex;
-      align-items: center;
-      color: var(--shop-color-brand);
-      text-decoration: none;
-    }
   }
 }
 </style>

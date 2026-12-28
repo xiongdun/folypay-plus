@@ -53,6 +53,9 @@ export default {
     loginTitle: '登录',
     registerTitle: '注册',
     account: '手机号或账号',
+    accountPlaceholder: '手机号或账号名',
+    phoneNumber: '手机号',
+    phoneInvalid: '请输入有效的手机号',
     password: '密码',
     smsCode: '短信验证码',
     captcha: '图形验证码',
@@ -92,6 +95,7 @@ export default {
   order: {
     listTitle: '我的订单',
     detailTitle: '订单详情',
+    orderNo: '订单号',
     unpaid: '待付款',
     paid_wait_delivery: '已付款 / 待交付',
     completed: '已完成',
@@ -110,7 +114,14 @@ export default {
     empty: '您还没有订单',
     orderTime: '下单时间',
     invoiceNone: '不需要发票',
-    payAtStore: '到店付款取货'
+    payAtStore: '到店付款取货',
+    pendingClaimTitle: '门店代客订单待认领',
+    pendingClaimHint: '门店顾问使用您的手机号创建了订单，认领后即可继续办理。',
+    pendingClaimLoadFailed: '待认领订单加载失败，请稍后重试。',
+    retry: '重试',
+    claimPending: '认领订单',
+    claimNotFound: '订单不存在或无权访问',
+    claimFailed: '认领失败，请稍后重试。'
   },
   account: {
     title: '我的',
@@ -119,6 +130,12 @@ export default {
     defaultStore: '常用门店',
     guest: '您还未登录',
     loginNow: '立即登录',
-    notSet: '未设置'
+    notSet: '未设置',
+    phone: '手机号',
+    phoneUnbound: '未绑定手机号',
+    bindPhone: '绑定手机号',
+    changePhone: '更换手机号',
+    savePhone: '保存手机号',
+    phoneBoundSuccess: '手机号已绑定'
   }
 };

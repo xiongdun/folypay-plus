@@ -4,6 +4,8 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.lock.LockInfo;
+import com.baomidou.lock.LockTemplate;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -28,12 +30,17 @@ import com.folypay.system.domain.vo.SysUserExportVo;
 import com.folypay.system.domain.vo.SysUserVo;
 import com.folypay.system.mapper.*;
 import com.folypay.system.service.ISysUserService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
+import java.util.function.Supplier;
 
 /**
  * 用户 业务层处理
@@ -52,6 +59,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     private final SysPostMapper postMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysUserPostMapper userPostMapper;
+
+    @Autowired(required = false)
+    private LockTemplate lockTemplate;
+
+    @Autowired(required = false)
+    private PlatformTransactionManager transactionManager;
 
     /**
      * select page user list
@@ -153,7 +166,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      */
     @Override
     public SysUserVo selectUserByPhoneNumber(String phoneNumber) {
-        return userMapper.lambda().eq(SysUser::getPhoneNumber, phoneNumber).voOne();
+        if (StringUtils.isBlank(phoneNumber)) {
+            return null;
+        }
+        List<SysUserVo> users = userMapper.lambda()
+            .in(SysUser::getPhoneNumber, PhoneNumberUtils.lookupCandidates(phoneNumber))
+            .voList();
+        return users.size() == 1 ? users.get(0) : null;
     }
 
     /**
@@ -253,8 +272,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      */
     @Override
     public boolean checkPhoneUnique(SysUserBo user) {
+        if (StringUtils.isBlank(user.getPhoneNumber())) {
+            return true;
+        }
         boolean exist = userMapper.lambda()
-            .eq(SysUser::getPhoneNumber, user.getPhoneNumber())
+            .in(SysUser::getPhoneNumber, PhoneNumberUtils.lookupCandidates(user.getPhoneNumber()))
             .neIfPresent(SysUser::getUserId, user.getUserId())
             .exists();
         return !exist;
@@ -319,17 +341,20 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * @since 2026/12/12
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public int insertUser(SysUserBo user) {
-        SysUser sysUser = MapstructUtils.convert(user, SysUser.class);
-        // 新增用户信息
-        int rows = userMapper.insert(sysUser);
-        user.setUserId(sysUser.getUserId());
-        // 新增用户岗位关联
-        insertUserPost(user, false);
-        // 新增用户与角色管理
-        insertUserRole(user, false);
-        return rows;
+        normalizePhoneOrThrow(user);
+        return withPhoneLock(user.getPhoneNumber(), () -> inTransaction(() -> {
+            ensurePhoneAvailable(user);
+            SysUser sysUser = MapstructUtils.convert(user, SysUser.class);
+            // 新增用户信息
+            int rows = userMapper.insert(sysUser);
+            user.setUserId(sysUser.getUserId());
+            // 新增用户岗位关联
+            insertUserPost(user, false);
+            // 新增用户与角色管理
+            insertUserRole(user, false);
+            return rows;
+        }));
     }
 
     /**
@@ -342,10 +367,14 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      */
     @Override
     public boolean registerUser(SysUserBo user) {
-        user.setCreateBy(0L);
-        user.setUpdateBy(0L);
-        SysUser sysUser = MapstructUtils.convert(user, SysUser.class);
-        return userMapper.insert(sysUser) > 0;
+        normalizePhoneOrThrow(user);
+        return withPhoneLock(user.getPhoneNumber(), () -> {
+            ensurePhoneAvailable(user);
+            user.setCreateBy(0L);
+            user.setUpdateBy(0L);
+            SysUser sysUser = MapstructUtils.convert(user, SysUser.class);
+            return userMapper.insert(sysUser) > 0;
+        });
     }
 
     /**
@@ -358,19 +387,22 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      */
     @Override
     @CacheEvict(cacheNames = CacheNames.SYS_NICKNAME, key = "#user.userId")
-    @Transactional(rollbackFor = Exception.class)
     public int updateUser(SysUserBo user) {
-        // 新增用户与角色管理
-        insertUserRole(user, true);
-        // 新增用户与岗位管理
-        insertUserPost(user, true);
-        SysUser sysUser = MapstructUtils.convert(user, SysUser.class);
-        // 防止错误更新后导致的数据误删除
-        int flag = userMapper.updateById(sysUser);
-        if (flag < 1) {
-            throw new ServiceException("修改用户{}信息失败", user.getUserName());
-        }
-        return flag;
+        normalizePhoneOrThrow(user);
+        return withPhoneLock(user.getPhoneNumber(), () -> inTransaction(() -> {
+            ensurePhoneAvailable(user);
+            // 新增用户与角色管理
+            insertUserRole(user, true);
+            // 新增用户与岗位管理
+            insertUserPost(user, true);
+            SysUser sysUser = MapstructUtils.convert(user, SysUser.class);
+            // 防止错误更新后导致的数据误删除
+            int flag = userMapper.updateById(sysUser);
+            if (flag < 1) {
+                throw new ServiceException("修改用户{}信息失败", user.getUserName());
+            }
+            return flag;
+        }));
     }
 
     /**
@@ -415,14 +447,77 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @CacheEvict(cacheNames = CacheNames.SYS_NICKNAME, key = "#user.userId")
     @Override
     public int updateUserProfile(SysUserBo user) {
-        return userMapper.lambda()
-            .setIfPresent(SysUser::getNickName, user.getNickName())
-            .setIfPresent(SysUser::getAvatar, user.getAvatar())
-            .setIfPresent(SysUser::getPhoneNumber, user.getPhoneNumber())
-            .setIfPresent(SysUser::getEmail, user.getEmail())
-            .setIfPresent(SysUser::getGender, user.getGender())
-            .eq(SysUser::getUserId, user.getUserId())
-            .updateCount();
+        normalizePhoneOrThrow(user);
+        return withPhoneLock(user.getPhoneNumber(), () -> {
+            ensurePhoneAvailable(user);
+            return userMapper.lambda()
+                .setIfPresent(SysUser::getNickName, user.getNickName())
+                .setIfPresent(SysUser::getAvatar, user.getAvatar())
+                .setIfPresent(SysUser::getPhoneNumber, user.getPhoneNumber())
+                .setIfPresent(SysUser::getEmail, user.getEmail())
+                .setIfPresent(SysUser::getGender, user.getGender())
+                .eq(SysUser::getUserId, user.getUserId())
+                .updateCount();
+        });
+    }
+
+    @Override
+    public int updateUserPhone(Long userId, String phoneNumber) {
+        if (StringUtils.isBlank(phoneNumber)) {
+            throw new ServiceException("手机号不能为空");
+        }
+        String normalized = PhoneNumberUtils.normalize(phoneNumber).normalized();
+        return withPhoneLock(normalized, () -> {
+            SysUserBo check = new SysUserBo();
+            check.setUserId(userId);
+            check.setPhoneNumber(normalized);
+            ensurePhoneAvailable(check);
+            int rows = userMapper.lambda()
+                .set(SysUser::getPhoneNumber, normalized)
+                .eq(SysUser::getUserId, userId)
+                .updateCount();
+            if (rows < 1) {
+                throw new ServiceException("用户不存在");
+            }
+            return rows;
+        });
+    }
+
+    private void normalizePhoneOrThrow(SysUserBo user) {
+        if (user == null || StringUtils.isBlank(user.getPhoneNumber())) {
+            return;
+        }
+        user.setPhoneNumber(PhoneNumberUtils.normalize(user.getPhoneNumber()).normalized());
+    }
+
+    private void ensurePhoneAvailable(SysUserBo user) {
+        if (StringUtils.isNotBlank(user.getPhoneNumber()) && !checkPhoneUnique(user)) {
+            throw new ServiceException("手机号码已存在");
+        }
+    }
+
+    private <T> T inTransaction(Supplier<T> action) {
+        if (transactionManager == null) {
+            return action.get();
+        }
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
+        return template.execute(status -> action.get());
+    }
+
+    private <T> T withPhoneLock(String normalizedPhone, Supplier<T> action) {
+        if (StringUtils.isBlank(normalizedPhone) || lockTemplate == null) {
+            return action.get();
+        }
+        LockInfo lockInfo = lockTemplate.lock("sys:user:phone:" + normalizedPhone, -1L, -1L);
+        if (lockInfo == null) {
+            throw new ServiceException("业务处理中，请稍后再试...");
+        }
+        try {
+            return action.get();
+        } finally {
+            lockTemplate.releaseLock(lockInfo);
+        }
     }
 
     /**

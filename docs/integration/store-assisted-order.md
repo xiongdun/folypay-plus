@@ -18,7 +18,7 @@
 | `mall.store.assisted-order.enabled` | `MALL_STORE_ASSISTED_ORDER_ENABLED` | 模板默认 `true`；灰度或回滚可设为 `false` 切回旧代客表单 |
 | `mall.store.business-zone-id` | `MALL_STORE_BUSINESS_ZONE_ID` | 默认 `America/Mexico_City`；用于概览“今日/本月”KPI 时间边界 |
 | `mall.store.vin-image-required` | `MALL_STORE_VIN_IMAGE_REQUIRED` | 默认 `false`；VIN 图片可选，必传 `STAMP/FRONT/REAR/LEFT/RIGHT` |
-| `mall.store.claim-base-url` | `MALL_STORE_CLAIM_BASE_URL` | 客户办理链接前缀，只拼接订单号；生产替换为真实 H5 地址 |
+| `mall.store.claim-base-url` | `MALL_STORE_CLAIM_BASE_URL` | 客户办理链接前缀（需保留尾部 `/`），只拼接订单号；生产替换为真实 H5 地址，本地联调可设为 `http://localhost:9300/shop/purchase/credit/` |
 | `mall.store.app-download-url` | `MALL_STORE_APP_DOWNLOAD_URL` | 结果页 App/H5 下载入口；生产替换为真实地址 |
 | `mall.store.assisted-default-term` | `MALL_STORE_ASSISTED_DEFAULT_TERM` | 默认 `12`；客户选方案前的暂行期数，不视为已确认方案 |
 | `mall.store.employee-channel` | `MALL_STORE_EMPLOYEE_CHANNEL` | 默认 `INTERNAL`；启用 FOAL 门店员工映射时设为 `FOAL` |
@@ -77,9 +77,19 @@ FOAL 相关 `mall.integration.foal.*` 与全部 `FOAL_*` 配置沿用既有矩�
 - 既有 `GET /overview`、`GET /orders`、`GET /orders/{orderNo}`、`GET /orders/{orderNo}/timeline`、证据/上传 ticket/交付与审计端点扩展代客订单投影：概览返回四项 KPI（今日代客下单、待客户办理、待到店提车、本月已交付）与进行中订单；详情返回八节点只读时间线、方案金额、CURP 后四位、完整姓名/手机号（按授权门店会话展示并写查看审计）、`deliverTime`、`updatedAt`。列表、概览进行中订单与详情中的敏感信息查看逐单写 `ORDER_VIEW_SENSITIVE` 审计。
 - 敏感字段约束：门店摘要/详情不返回 `pickupCode`、不返回完整 CURP；读取敏感信息、认领、VIN 校验失败、提车确认、紧急联系人保存均写审计。
 
+### 客户账号与短信验证码（`/auth`、`/resource/sms`）
+
+客户账号手机号是代客订单认领的账号依据：只有通过短信验证码验证并写入 `sys_user.phone_number` 的规范化手机号才参与匹配；手机号格式支持墨西哥及国际号码，写入时统一规范化为国家码数字串（例如 `+52 512 123 3333`、`5121233333` 均保存为 `525121233333`），账号唯一性按规范化结果判断。
+
+- `POST /auth/register`：请求 `{ clientId, grantType, phoneNumber, smsCode, password, userType: 'app_user', code?, uuid?, username? }`；手机号与短信验证码必填，`username` 可省略（省略或传入手机号时使用规范化手机号作为账号名），服务端先校验图形验证码（开启时）与短信验证码，再创建客户账号并写入规范化 `phone_number`；验证码错误/过期、号码或账号重复时拒绝且不创建账号。注册开关由系统参数 `sys.account.registerUser=true` 控制，关闭时返回“当前系统没有开启注册功能”。H5 注册页调用同一接口并在成功后把手机号回显到登录页账号栏；账号名与规范化手机号为同一值，后续可按手机号格式或账号名登录。
+- `POST /auth/phone/bind`（需登录，请求体加密）：请求 `{ phoneNumber, smsCode }`，校验手机号格式、短信验证码与规范化唯一性后仅更新当前登录用户 `sys_user.phone_number`；不接收 `userId`，不修改订单归属或历史认领记录。`GET /auth/phone`（需登录）返回 `{ bound, maskedPhone }` 供个人中心展示绑定状态。
+- 密码登录 `grantType=password` 的 `username` 字段接受账号名或已绑定手机号（带/不带国家码、含/不含分隔符）；先按账号名精确匹配，未命中时按规范化手机号候选查询，无法匹配或匹配到多个账号时拒绝。短信登录 `grantType=sms` 提交 `{ phoneNumber, smsCode }`，按规范化手机号查询账号并校验验证码。
+- `GET /resource/sms/code?phoneNumber=...`：校验并规范化手机号，以 `global:captcha_codes:{规范化手机号}` 作为验证码缓存键，调用 SMS4J `config1` 配置发送；发送失败不写入验证码。登录、注册、绑定校验成功后消费验证码，验证码不可重复使用。本地未配置真实短信供应商时可注入开发环境测试凭证，或仅在本地/测试 Redis 中按该键写入验证码完成联调；真实供应商发送成功率属于环境验收项。
+- 后台用户管理和个人资料手机号输入放宽为最多 20 字符，允许 `+`、空格、括号和连字符；保存时由 system 服务规范化并按规范化结果查重，不同格式的同一号码视为重复。
+
 ### 客户 H5（`/mall/app`，商城客户会话）
 
-- `GET /assisted-orders/pending`：返回当前登录手机号匹配的待认领代客订单列表。
+- `GET /assisted-orders/pending`：返回当前登录手机号匹配的待认领代客订单列表；“我的订单”页与“我的分期”页在普通订单/分期列表之外展示待认领区块，客户需显式点击认领，加载失败只提示重试、不影响普通列表。
 - `POST /assisted-orders/{orderNo}/claim`：请求 `{ requestId }`；按登录手机号规范化哈希匹配并条件更新 `user_id IS NULL`，重复/并发认领幂等；不匹配或非本人一律返回统一“订单不存在或无权访问”语义，不泄露订单存在性；返回 `{ orderNo, payType, status, nextPath, idempotent }`。员工/未登录会话不可代客认领。
 - 授信旅程复用 `/purchase-credit/{orderNo}/state|draft|submit|device|behavior/events|offer/confirm|offer/select|offer/renew|offer/sign`，对 `source=STORE_ASSISTED` 且 `user_id=当前客户`、无 `purchaseProcessId` 的订单开放：
   - 无草稿时 `state` 返回待填写（`nextStep=FILL_DRAFT` / `profileSaved=false`）；
@@ -88,6 +98,14 @@ FOAL 相关 `mall.integration.foal.*` 与全部 `FOAL_*` 配置沿用既有矩�
   - 未选择方案时确认接口拒绝；选择后方可确认、签署并继续首付/交付/放款状态；`state` 返回订单当前状态供放款中/异常/还款中/已结清展示与跳转。
 - 客户 H5 路由 `/shop/purchase/credit/:orderNo` 支持无流程号代客订单；办理链接要求登录并安全回跳，仅允许 `/shop/` 站内路径；手机号不匹配展示统一不存在页。
 - `GET /purchase-credit/{orderNo}/state` 增加选方案资格/约束字段（`canSelectPlan`、`planSelectionRequired`、`minDownPayment`、`minApplyAmount`、`maxApplyAmount`、`minTerm`、`maxTerm`、`orderStatus` 等）供 H5 选择步骤与放款/还款展示使用。
+
+## 本地联调与既有账号补齐
+
+1. 配置 `MALL_STORE_CLAIM_BASE_URL=http://localhost:9300/shop/purchase/credit/`（保留尾部 `/`），使门店结果页生成的认领链接指向本地 H5；H5 地址与网关端口按实际环境调整。
+2. 确认系统参数 `sys.account.registerUser=true`，并配置 `sms.blends.config1` 的真实或测试短信凭证；本地验证也可在 Redis 写入 `global:captcha_codes:{规范化手机号}`（例如 `global:captcha_codes:525121233333`）作为测试验证码，接口校验成功后该键会被删除。
+3. 新客户在 `/shop/register` 填写手机号、短信验证码、密码和图形验证码完成注册；已登录但未绑定手机号的老账号在 `/shop/account` 点击“绑定手机号”输入手机号与短信验证码。绑定成功后无需重新登录即可刷新 `/shop/orders` 或 `/shop/installments` 查看待认领订单。
+4. 既有后台账号（例如 `user_name=5121233333` 但 `phone_number` 为空）由管理员在“系统管理 → 用户管理”编辑该用户，填写手机号（`5121233333` 或 `+52 512 123 3333`）并保存，后端会保存为 `525121233333`；客户即可用密码加该手机号任一常见格式登录。客户本人登录后也可在个人中心完成验证码绑定。若手机号已被其他账号占用，保存/绑定会被拒绝，需先核对并处理原账号，不能通过换绑改变已认领订单归属。
+5. 使用门店结果页的办理链接进入 `/shop/purchase/credit/{orderNo}`，或直接访问 `/shop/orders` 点击“认领订单”。未绑定手机号或手机号不匹配时不会展示待认领订单，办理链接统一返回“订单不存在或无权访问”。
 
 ## 验证记录与环境依赖项
 

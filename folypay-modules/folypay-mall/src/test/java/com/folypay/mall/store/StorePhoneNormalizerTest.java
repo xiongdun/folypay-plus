@@ -30,6 +30,7 @@ class StorePhoneNormalizerTest {
 
         assertThrows(ServiceException.class, () -> StorePhoneNormalizer.normalize(" "));
         assertThrows(ServiceException.class, () -> StorePhoneNormalizer.normalize("abc"));
+        assertThrows(ServiceException.class, () -> StorePhoneNormalizer.normalize("abc5121233333"));
         assertThrows(ServiceException.class, () -> StorePhoneNormalizer.normalize("12345"));
         assertFalse(StorePhoneNormalizer.matches("", "5512345678"));
         assertFalse(StorePhoneNormalizer.matches("bad", "5512345678"));

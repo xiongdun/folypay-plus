@@ -8,6 +8,17 @@
       </section>
 
       <template v-else>
+        <!-- 手机号绑定：门店代客订单认领的手机号依据 -->
+        <section class="account__block account__block--row shop-card">
+          <span class="account__phone">
+            <span>{{ t('shop.account.phone') }}</span>
+            <small>{{ phoneBinding.bound ? phoneBinding.maskedPhone : t('shop.account.phoneUnbound') }}</small>
+          </span>
+          <el-button class="shop-tap" size="small" plain @click="openPhoneDialog">
+            {{ phoneBinding.bound ? t('shop.account.changePhone') : t('shop.account.bindPhone') }}
+          </el-button>
+        </section>
+
         <!-- 常用门店 -->
         <section class="account__block shop-card">
           <h2 class="account__heading">{{ t('shop.account.defaultStore') }}</h2>
@@ -48,6 +59,34 @@
         <el-button class="account__logout shop-tap" plain type="danger" @click="handleLogout">{{ t('shop.auth.logout') }}</el-button>
       </template>
     </div>
+
+    <el-dialog
+      v-model="phoneDialogVisible"
+      :title="phoneBinding.bound ? t('shop.account.changePhone') : t('shop.account.bindPhone')"
+      width="min(420px, 92vw)"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form ref="phoneFormRef" :model="phoneForm" :rules="phoneRules" label-position="top" @submit.prevent>
+        <el-form-item :label="t('shop.auth.phoneNumber')" prop="phoneNumber">
+          <el-input v-model="phoneForm.phoneNumber" size="large" placeholder="+52" autocomplete="tel" />
+        </el-form-item>
+        <el-form-item :label="t('shop.auth.smsCode')" prop="smsCode">
+          <div class="account__sms">
+            <el-input v-model="phoneForm.smsCode" size="large" autocomplete="one-time-code" />
+            <el-button class="shop-tap" plain :loading="smsSending" :disabled="countdown > 0" @click="handleSendPhoneCode">
+              {{ countdown > 0 ? `${countdown}s` : t('shop.auth.sendCode') }}
+            </el-button>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button class="shop-tap" @click="phoneDialogVisible = false">{{ t('shop.common.cancel') }}</el-button>
+        <el-button class="shop-tap" type="primary" :loading="phoneSaving" @click="submitPhone">
+          {{ t('shop.account.savePhone') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -56,15 +95,16 @@ import { useI18n } from 'vue-i18n';
 import { ArrowRight, CreditCard, Tickets } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus/es';
 import ShopLanguageSwitch from '@/shop/components/ShopLanguageSwitch.vue';
-import { getStores, saveMyPreference, shopLogout } from '@/shop/api';
+import { bindMyPhone, getMyPhoneBinding, getStores, saveMyPreference, sendSmsCode, shopLogout } from '@/shop/api';
 import type { AppStore } from '@/shop/api/types';
 import { useShopStore } from '@/shop/store/shop';
 import { getShopToken, removeShopToken } from '@/shop/utils/auth';
+import { isValidShopPhone, SHOP_PHONE_PATTERN } from '@/shop/utils/phone';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_LOGIN_PATH } from '@/shop/router';
 
 /**
- * 个人中心:常用门店、我的订单、界面语言、退出登录。
+ * 个人中心:手机号绑定、常用门店、我的订单、界面语言、退出登录。
  * 常用门店与语言在登录后保存到账号,换设备登录仍生效。
  */
 const { t } = useI18n();
@@ -73,6 +113,21 @@ const shop = useShopStore();
 
 const stores = ref<AppStore[]>([]);
 const saving = ref(false);
+const phoneBinding = ref({ bound: false, maskedPhone: '' });
+const phoneDialogVisible = ref(false);
+const phoneFormRef = ref<ElFormInstance>();
+const phoneSaving = ref(false);
+const smsSending = ref(false);
+const countdown = ref(0);
+let countdownTimer: ReturnType<typeof setInterval> | undefined;
+const phoneForm = reactive({ phoneNumber: '', smsCode: '' });
+const phoneRules = computed(() => ({
+  phoneNumber: [
+    { required: true, message: t('shop.auth.phoneNumber'), trigger: 'blur' },
+    { pattern: SHOP_PHONE_PATTERN, message: t('shop.auth.phoneInvalid'), trigger: 'blur' }
+  ],
+  smsCode: [{ required: true, message: t('shop.auth.smsCode'), trigger: 'blur' }]
+}));
 const defaultStoreId = computed({
   get: () => shop.defaultStoreId ?? undefined,
   set: (value: string | number | undefined) => {
@@ -87,6 +142,79 @@ const isLoggedIn = computed(() => !!getShopToken());
 const goLogin = () => router.push(SHOP_LOGIN_PATH);
 const goOrders = () => router.push({ path: `${SHOP_BASE_PATH}/orders` });
 const goInstallments = () => router.push({ name: 'ShopInstallments' });
+
+const loadPhoneBinding = async () => {
+  if (!isLoggedIn.value) {
+    return;
+  }
+  try {
+    const res = await getMyPhoneBinding();
+    phoneBinding.value = {
+      bound: !!res.data?.bound,
+      maskedPhone: res.data?.maskedPhone || ''
+    };
+  } catch {
+    // 绑定状态读取失败不阻塞个人中心其他功能
+  }
+};
+
+const openPhoneDialog = () => {
+  phoneForm.phoneNumber = '';
+  phoneForm.smsCode = '';
+  phoneDialogVisible.value = true;
+};
+
+const handleSendPhoneCode = async () => {
+  if (smsSending.value || countdown.value > 0) {
+    return;
+  }
+  if (!isValidShopPhone(phoneForm.phoneNumber)) {
+    ElMessage.warning(t('shop.auth.phoneInvalid'));
+    return;
+  }
+  smsSending.value = true;
+  try {
+    await sendSmsCode(phoneForm.phoneNumber.trim());
+    ElMessage.success(t('shop.auth.codeSent'));
+    countdown.value = 60;
+    countdownTimer = setInterval(() => {
+      countdown.value -= 1;
+      if (countdown.value <= 0 && countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = undefined;
+      }
+    }, 1000);
+  } catch {
+    // 错误提示由请求封装统一处理
+  } finally {
+    smsSending.value = false;
+  }
+};
+
+const submitPhone = () => {
+  if (phoneSaving.value) {
+    return;
+  }
+  phoneFormRef.value?.validate(async (valid: boolean) => {
+    if (!valid) {
+      return;
+    }
+    phoneSaving.value = true;
+    try {
+      await bindMyPhone({
+        phoneNumber: phoneForm.phoneNumber.trim(),
+        smsCode: phoneForm.smsCode.trim()
+      });
+      ElMessage.success(t('shop.account.phoneBoundSuccess'));
+      phoneDialogVisible.value = false;
+      await loadPhoneBinding();
+    } catch {
+      // 重复号码、验证码错误等由请求封装统一提示，保留弹窗便于修改
+    } finally {
+      phoneSaving.value = false;
+    }
+  });
+};
 
 const handleSaveStore = async (value: string | number | undefined) => {
   saving.value = true;
@@ -112,8 +240,15 @@ const handleLogout = async () => {
 };
 
 onMounted(async () => {
+  void loadPhoneBinding();
   const res = await getStores({ lang: shop.apiLang() });
   stores.value = res.data || [];
+});
+
+onUnmounted(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+  }
 });
 </script>
 
@@ -136,6 +271,21 @@ onMounted(async () => {
   &__heading {
     margin: 0 0 10px;
     font-size: 17px;
+  }
+
+  &__phone {
+    display: grid;
+    gap: 2px;
+
+    small {
+      color: var(--shop-color-text-sub);
+    }
+  }
+
+  &__sms {
+    display: flex;
+    gap: 10px;
+    width: 100%;
   }
 
   &__guest {
