@@ -37,6 +37,7 @@ import com.folypay.system.api.domain.bo.RemoteUserBo;
 import com.folypay.system.api.domain.vo.RemoteSocialVo;
 import com.folypay.system.api.model.LoginUser;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -63,6 +64,10 @@ public class SysLoginService {
     private UserPasswordProperties userPasswordProperties;
     @Autowired
     private final CaptchaProperties captchaProperties;
+
+    /** 开发联调固定验证码；生产必须配置 OFF，恢复发送后一次性校验。 */
+    @Value("${sms.dev-fixed-code:1234}")
+    private String devFixedCode = "1234";
 
     /**
      * 绑定第三方用户
@@ -175,6 +180,13 @@ public class SysLoginService {
     public void validateSmsCode(String phoneNumber, String smsCode) {
         String normalized = PhoneNumberUtils.normalize(phoneNumber).normalized();
         String verifyKey = GlobalConstants.CAPTCHA_CODE_KEY + normalized;
+        boolean useDevCode = devFixedCode != null && !devFixedCode.isBlank()
+            && !"OFF".equalsIgnoreCase(devFixedCode.trim());
+        if (useDevCode && StringUtils.equals(devFixedCode.trim(), smsCode)) {
+            // 开发环境允许不先发送短信直接使用固定码；若已发送则顺带消费。
+            RedisUtils.deleteObject(verifyKey);
+            return;
+        }
         String code = RedisUtils.getCacheObject(verifyKey);
         if (code == null) {
             throw new CaptchaExpireException();

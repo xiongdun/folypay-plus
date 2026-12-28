@@ -52,6 +52,7 @@ class SysLoginServiceTest {
         CaptchaProperties captchaProperties = new CaptchaProperties();
         captchaProperties.setEnabled(false);
         service = spy(new SysLoginService(captchaProperties));
+        ReflectionTestUtils.setField(service, "devFixedCode", "");
         ReflectionTestUtils.setField(service, "remoteUserService", remoteUserService);
         ReflectionTestUtils.setField(service, "remoteSocialService", remoteSocialService);
         UserPasswordProperties passwordProperties = new UserPasswordProperties();
@@ -77,6 +78,20 @@ class SysLoginServiceTest {
             assertEquals("525121233333", saved.getPhoneNumber());
             assertEquals("app_user", saved.getUserType());
             assertTrue(BCrypt.checkpw("secret123", saved.getPassword()));
+            redis.verify(() -> RedisUtils.deleteObject(key));
+        }
+    }
+
+    @Test
+    void developmentFixedCodeRegistersWithoutPriorSmsSendOrRedisEntry() {
+        String key = GlobalConstants.CAPTCHA_CODE_KEY + "525121233333";
+        ReflectionTestUtils.setField(service, "devFixedCode", "1234");
+        when(remoteUserService.registerUserInfo(any())).thenReturn(true);
+        try (MockedStatic<RedisUtils> redis = mockStatic(RedisUtils.class)) {
+            service.register(registerBody("5121233333", "1234", null));
+
+            verify(remoteUserService).registerUserInfo(any());
+            redis.verify(() -> RedisUtils.getCacheObject(key), never());
             redis.verify(() -> RedisUtils.deleteObject(key));
         }
     }

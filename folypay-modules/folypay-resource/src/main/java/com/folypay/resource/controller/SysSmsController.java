@@ -42,8 +42,8 @@ public class SysSmsController extends BaseController {
     private String templateId = "";
 
     /** 仅开发联调使用；配置 OFF 或留空即恢复真实短信发送。 */
-    @Value("${sms.dev-fixed-code:}")
-    private String devFixedCode = "";
+    @Value("${sms.dev-fixed-code:1234}")
+    private String devFixedCode = "1234";
 
     /**
      * 短信验证码

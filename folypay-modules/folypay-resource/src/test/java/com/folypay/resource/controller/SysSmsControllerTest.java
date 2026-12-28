@@ -101,6 +101,7 @@ class SysSmsControllerTest {
     void missingTemplateFailsBeforeCallingProviderAndDoesNotCacheCode() {
         SysSmsController unconfigured = new SysSmsController();
         ReflectionTestUtils.setField(unconfigured, "templateId", "");
+        ReflectionTestUtils.setField(unconfigured, "devFixedCode", "OFF");
         try (MockedStatic<SmsFactory> factory = mockStatic(SmsFactory.class);
              MockedStatic<RedisUtils> redis = mockStatic(RedisUtils.class)) {
             R<Void> result = unconfigured.smsCaptcha("525121233333");
