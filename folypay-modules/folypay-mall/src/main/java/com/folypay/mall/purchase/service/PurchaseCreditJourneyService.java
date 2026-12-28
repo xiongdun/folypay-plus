@@ -40,6 +40,7 @@ import com.folypay.mall.purchase.domain.bo.PurchaseCreditConfirmBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditRenewBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditSignBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditSelectBo;
+import com.folypay.mall.service.IMallOrderService;
 import com.folypay.mall.store.service.StoreWorkbenchProperties;
 import com.folypay.mall.service.impl.InstallmentProfileValidator;
 import lombok.RequiredArgsConstructor;
@@ -61,6 +62,7 @@ public class PurchaseCreditJourneyService {
     private final MallOrderItemMapper itemMapper;
     private final MallGoodsMapper goodsMapper;
     private final MallCreditService mallCreditService;
+    private final IMallOrderService mallOrderService;
     private final InstallmentProfileValidator profileValidator;
     private final PurchaseOutboxDispatcher outboxDispatcher;
 
@@ -88,6 +90,10 @@ public class PurchaseCreditJourneyService {
         if (state != null && StringUtils.isBlank(order.getCreditApplyNo())
             && StringUtils.isNotBlank(state.getApplyNo())) {
             backfillCreditApplyNo(order, state.getApplyNo());
+        }
+        if (state != null && mallOrderService != null) {
+            // 旧订单可能已在信贷侧签署生效但商城状态仍停在待授信，读取时按服务端事实补齐。
+            mallOrderService.syncVersionedCreditApproval(order, state);
         }
         if (state != null) {
             state.setOrderStatus(order.getStatus());
@@ -354,12 +360,8 @@ public class PurchaseCreditJourneyService {
         request.setEvidenceSha256(bo.getEvidenceSha256());
         RemoteCreditActionVo result = mallCreditService.signCreditOfferContract(request);
         RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
-        if (state != null && Boolean.TRUE.equals(state.getContractEffective())
-            && StringUtils.isNotBlank(state.getContractNo())) {
-            orderMapper.update(null, Wrappers.<MallOrder>lambdaUpdate()
-                .set(MallOrder::getCreditContractNo, state.getContractNo())
-                .set(com.folypay.mall.domain.MallOrder::getCreditApplyNo, state.getApplyNo())
-                .eq(MallOrder::getOrderId, order.getOrderId()));
+        if (state != null && mallOrderService != null) {
+            mallOrderService.syncVersionedCreditApproval(order, state);
         }
         return result;
     }

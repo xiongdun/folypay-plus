@@ -361,17 +361,15 @@ class StoreAssistedLifecycleH2Test {
             PurchaseCreditSignBo sign = signBo();
             creditJourney.signOffer(orderNo, sign);
             assertEquals(1, signOfferCalls.get());
-            assertEquals("CT-1", loadOrder(orderNo).getCreditContractNo());
+            MallOrder signedOrder = loadOrder(orderNo);
+            assertEquals("CT-1", signedOrder.getCreditContractNo());
+            assertEquals("CREDIT_APPROVED", signedOrder.getStatus());
 
-            // 5) 授信结果回写待提车状态，手机证据上传不要求 VIN 照片/紧急联系人/授权。
-            com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo creditResult =
-                new com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo();
-            creditResult.setOrderNo(orderNo);
-            creditResult.setApplyNo("CA-1");
-            creditResult.setCreditContractNo("CT-1");
-            creditResult.setResult("APPROVED");
-            remoteMallService.notifyCreditResult(creditResult);
-            assertEquals("CREDIT_APPROVED", loadOrder(orderNo).getStatus());
+            // 5) 旧版本遗留的待授信订单在门店详情读取时按信贷已签署事实自愈；手机证据上传不要求 VIN 照片/紧急联系人/授权。
+            jdbc.update("UPDATE mall_order SET status='PENDING_CREDIT', credit_contract_no=NULL WHERE order_no=?", orderNo);
+            StoreWorkbenchModels.OrderSummary repaired = orderService.getOrder(orderNo);
+            assertEquals("CREDIT_APPROVED", repaired.getStatus());
+            assertEquals("CT-1", loadOrder(orderNo).getCreditContractNo());
             uploadRequiredEvidence(orderNo, 0);
 
             // 6) FOAL VIN 不一致时留在核销前并审计失败；改正后进入交付。交付确认超时按原请求查单恢复。
@@ -851,11 +849,12 @@ class StoreAssistedLifecycleH2Test {
         }
         @Bean PurchaseCreditJourneyService creditJourney(MallPurchaseProperties purchaseProps, MallOrderMapper orders,
                                                          MallOrderItemMapper items, MallGoodsMapper goods,
-                                                         MallCreditService credit, InstallmentProfileValidator validator,
+                                                         MallCreditService credit, MallOrderServiceImpl orderService,
+                                                         InstallmentProfileValidator validator,
                                                          PurchaseOutboxDispatcher dispatcher,
                                                          StoreWorkbenchProperties props) {
             PurchaseCreditJourneyService service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProps,
-                orders, items, goods, credit, validator, dispatcher));
+                orders, items, goods, credit, orderService, validator, dispatcher));
             ReflectionTestUtils.setField(service, "storeProperties", props);
             return service;
         }

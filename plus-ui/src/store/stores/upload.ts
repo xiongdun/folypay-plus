@@ -4,12 +4,14 @@ import { exchangeUploadTicket, getUploadEvidence, getUploadEvidenceFileUrl, save
 import type { EvidenceDraft, EvidenceImageCode, StoreEvidenceFile } from '@/store/api/types';
 import { STORE_UPLOAD_SESSION_KEY } from '@/store/constants';
 import { emptyEvidenceDraft, hasEvidenceContent, normalizeEvidenceDraft, restoreEvidenceDraft, toEvidenceSaveCommand } from '@/store/utils/evidence';
+import { expiryEpoch } from '@/store/utils/ticket';
 import { isUploadSessionInvalid } from '@/store/utils/errors';
 
 interface StoredUploadSession {
   uploadSession: string;
   orderNo: string;
   expiresAt: string;
+  expiresAtEpochMs?: number;
   /** 已兑换 ticket 仅用于识别刷新与重新扫码，不能再次兑换。 */
   sourceTicket?: string;
 }
@@ -18,7 +20,8 @@ function readUploadSession(): StoredUploadSession | null {
   if (typeof sessionStorage === 'undefined') return null;
   try {
     const value = JSON.parse(sessionStorage.getItem(STORE_UPLOAD_SESSION_KEY) || 'null') as StoredUploadSession | null;
-    if (!value?.uploadSession || !value.orderNo || Date.parse(value.expiresAt) <= Date.now()) return null;
+    const expires = expiryEpoch(value?.expiresAt, value?.expiresAtEpochMs);
+    if (!value?.uploadSession || !value.orderNo || !Number.isFinite(expires) || expires <= Date.now()) return null;
     return value;
   } catch {
     return null;
@@ -35,17 +38,19 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
   const uploadSession = ref(stored?.uploadSession || '');
   const orderNo = ref(stored?.orderNo || '');
   const expiresAt = ref(stored?.expiresAt || '');
+  const expiresAtEpochMs = ref(stored ? expiryEpoch(stored.expiresAt, stored.expiresAtEpochMs) : Number.NaN);
   const sourceTicket = ref(stored?.sourceTicket || '');
   const draft = ref<EvidenceDraft>(emptyEvidenceDraft(stored?.orderNo || ''));
   const imageUrls = ref<Partial<Record<EvidenceImageCode, string>>>({});
   const busy = ref(false);
   const errorCode = ref('');
-  const ready = computed(() => Boolean(uploadSession.value && orderNo.value && Date.parse(expiresAt.value) > Date.now()));
+  const ready = computed(() => Boolean(uploadSession.value && orderNo.value && Number.isFinite(expiresAtEpochMs.value) && expiresAtEpochMs.value > Date.now()));
 
   function clear(): void {
     uploadSession.value = '';
     orderNo.value = '';
     expiresAt.value = '';
+    expiresAtEpochMs.value = Number.NaN;
     sourceTicket.value = '';
     draft.value = emptyEvidenceDraft();
     imageUrls.value = {};
@@ -83,16 +88,25 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
     try {
       const response = await exchangeUploadTicket(ticket.trim());
       const session = response.data;
-      if (!session.uploadSession || !session.orderNo || session.evidence?.orderNo !== session.orderNo || Date.parse(session.expiresAt) <= Date.now()) return fail('INVALID_SESSION');
+      const expires = expiryEpoch(session.expiresAt, session.expiresAtEpochMs);
+      if (!session.uploadSession || !session.orderNo || session.evidence?.orderNo !== session.orderNo
+        || !Number.isFinite(expires) || expires <= Date.now()) return fail('INVALID_SESSION');
       uploadSession.value = session.uploadSession;
       orderNo.value = session.orderNo;
       expiresAt.value = session.expiresAt;
+      expiresAtEpochMs.value = expires;
       sourceTicket.value = ticket.trim();
       const serverDraft = normalizeEvidenceDraft(session.evidence);
       // 重新扫码兑换新短会时以服务端草稿为准，不把上一短会的本地状态带过去。
       draft.value = restoreEvidenceDraft(serverDraft, draft.value, { preferServer: true }) || serverDraft;
       if (typeof sessionStorage !== 'undefined') {
-        const value: StoredUploadSession = { uploadSession: uploadSession.value, orderNo: orderNo.value, expiresAt: expiresAt.value, sourceTicket: sourceTicket.value };
+        const value: StoredUploadSession = {
+          uploadSession: uploadSession.value,
+          orderNo: orderNo.value,
+          expiresAt: expiresAt.value,
+          expiresAtEpochMs: expiresAtEpochMs.value,
+          sourceTicket: sourceTicket.value
+        };
         sessionStorage.setItem(STORE_UPLOAD_SESSION_KEY, JSON.stringify(value));
       }
       await refreshImageUrls();
@@ -180,5 +194,5 @@ export const useStoreUpload = defineStore('store-public-upload', () => {
     }
   }
 
-  return { uploadSession, orderNo, expiresAt, sourceTicket, draft, imageUrls, busy, ready, errorCode, exchange, restore, save, uploadImage, clear, expire };
+  return { uploadSession, orderNo, expiresAt, expiresAtEpochMs, sourceTicket, draft, imageUrls, busy, ready, errorCode, exchange, restore, save, uploadImage, clear, expire };
 });

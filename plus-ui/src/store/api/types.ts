@@ -118,6 +118,7 @@ export interface StoreTimelineItem {
   step: StoreProgressStep;
   status: string;
   occurredAt: string;
+  occurredAtEpochMs?: number;
   version: number;
   reached: boolean;
   description?: string;
@@ -129,6 +130,7 @@ export interface StoreTimelineEntry {
   rank: number;
   reached: boolean;
   occurredAt?: string;
+  occurredAtEpochMs?: number;
 }
 
 export interface StoreTimelineResponse {
@@ -225,6 +227,7 @@ export interface UploadTicket {
   status: UploadTicketStatus;
   generation: number;
   expiresAt: string;
+  expiresAtEpochMs?: number;
   usedAt?: string;
   revokedAt?: string;
 }
@@ -233,6 +236,7 @@ export interface UploadSession {
   uploadSession: string;
   orderNo: string;
   expiresAt: string;
+  expiresAtEpochMs?: number;
   evidence: EvidenceDraft;
 }
 

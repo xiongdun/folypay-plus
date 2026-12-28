@@ -92,11 +92,11 @@ export function getStoreTimeline(orderNo: string): AxiosPromise<StoreTimelineRes
   return storeRequest<StoreTimelineResponse>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/timeline`, method: 'get' });
 }
 
-export function getCurrentUploadTicket(orderNo: string): AxiosPromise<{ status: 'NONE' | 'NEW' | 'USED' | 'EXPIRED' | 'REVOKED'; expiresAt?: string; generation?: number }> {
+export function getCurrentUploadTicket(orderNo: string): AxiosPromise<{ status: 'NONE' | 'NEW' | 'USED' | 'EXPIRED' | 'REVOKED'; expiresAt?: string; expiresAtEpochMs?: number; generation?: number }> {
   return storeRequest({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/upload-tickets/current`, method: 'get' });
 }
 
-export function createUploadTicket(orderNo: string): AxiosPromise<{ ticket: string; expiresAt: string; generation: number }> {
+export function createUploadTicket(orderNo: string): AxiosPromise<{ ticket: string; expiresAt: string; expiresAtEpochMs?: number; generation: number }> {
   return storeRequest({
     url: `${workbench}/orders/${encodeURIComponent(orderNo)}/upload-tickets`,
     method: 'post',

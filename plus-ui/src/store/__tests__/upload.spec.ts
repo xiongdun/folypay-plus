@@ -36,6 +36,24 @@ describe('公开手机上传会话与恢复', () => {
     expect(saveEvidence).not.toHaveBeenCalled();
   });
 
+  it('兑换使用服务端绝对过期时间，跨时区保留有效短会', async () => {
+    const epoch = Date.now() + 300000;
+    exchange.mockResolvedValue({
+      data: {
+        uploadSession: 'short-session',
+        expiresAt: '2026-12-28 04:50:00',
+        expiresAtEpochMs: epoch,
+        orderNo: 'ORDER-1',
+        evidence: evidence('ORDER-1')
+      }
+    } as any);
+    const store = useStoreUpload();
+    expect(await store.exchange('ticket')).toBe(true);
+    expect(store.ready).toBe(true);
+    expect(store.expiresAtEpochMs).toBe(epoch);
+    expect(JSON.parse(sessionStorage.getItem(STORE_UPLOAD_SESSION_KEY) || '{}').expiresAtEpochMs).toBe(epoch);
+  });
+
   it('刷新后直接使用已有短会向服务端恢复，不重复兑换一次性 ticket', async () => {
     exchange.mockResolvedValue(exchangeResult());
     let store = useStoreUpload();

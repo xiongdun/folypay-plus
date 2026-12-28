@@ -1062,6 +1062,33 @@ class VersionedCreditGrantServiceImplDraftTest {
         assertEquals(0, new BigDecimal("10000").compareTo(state.getGoodsPrice()));
     }
 
+    @Test
+    void getGrantStateReturnsAbsoluteEventTimesForCrossServiceTimeline() {
+        CreditApply apply = ownedApply();
+        apply.setRiskFinalFlag("Y");
+        apply.setRiskResult("PASS");
+        LocalDateTime riskPassed = LocalDateTime.of(2026, 12, 28, 10, 7, 11);
+        apply.setApproveTime(riskPassed);
+        CreditApplyVersion version = activeOfferVersion();
+        LocalDateTime submitted = LocalDateTime.of(2026, 12, 28, 10, 6, 37);
+        version.setFrozenAt(submitted);
+        CreditApprovedOffer offer = activeOffer("SIGNED");
+        LocalDateTime offerTime = LocalDateTime.of(2026, 12, 28, 4, 9, 38);
+        offer.setCreateTime(offerTime);
+        LocalDateTime signed = LocalDateTime.of(2026, 12, 28, 10, 10, 58);
+        offer.setSignedAt(signed);
+        stubGrantStateLookups(apply, version, offer);
+
+        RemoteCreditGrantStateVo state = service.getGrantState("MP1", 7L);
+
+        java.time.ZoneId systemZone = java.time.ZoneId.systemDefault();
+        assertEquals(submitted.atZone(systemZone).toOffsetDateTime(), state.getSubmittedAt());
+        assertEquals(riskPassed.atZone(systemZone).toOffsetDateTime(), state.getRiskPassedAt());
+        assertEquals(offerTime.atZone(java.time.ZoneId.of("America/Mexico_City")).toOffsetDateTime(),
+            state.getOfferAt());
+        assertEquals(signed.atZone(systemZone).toOffsetDateTime(), state.getSignedAt());
+    }
+
     private CreditApplyVersion activeOfferVersion() {
         CreditApplyVersion version = new CreditApplyVersion();
         version.setVersionId(71L);

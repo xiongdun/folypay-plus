@@ -37,7 +37,9 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
@@ -246,6 +248,55 @@ class StoreAssistedOrderServiceTest {
         StoreWorkbenchModels.TimelineResponse cancelled = service.timeline("MS-T1");
         assertEquals("CANCELLED", cancelled.getCurrentStep());
         assertEquals("CANCELLED", cancelled.getEntries().getLast().getCode());
+    }
+
+    @Test
+    void assistedTimelineUsesAbsoluteEpochForMixedMallAndCreditEventTimes() {
+        MallOrder order = assistedOrder(1L, "MS-TZ");
+        order.setUserId(7L);
+        order.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        order.setStatus(OrderStatusEnum.CREDIT_APPROVED.getCode());
+        order.setCreateTime(LocalDateTime.of(2026, 12, 28, 2, 30, 19));
+        order.setInstallmentTerm(12);
+        order.setInstallmentAmount(new BigDecimal("8000"));
+        when(orderMapper.selectOne(any())).thenReturn(order);
+        when(mallOrderService.reconcileSettlement(order)).thenReturn(false);
+
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setLatestVersion(2);
+        state.setSubmittedTime(LocalDateTime.of(2026, 12, 28, 10, 6, 37));
+        state.setSubmittedAt(OffsetDateTime.parse("2026-12-28T10:06:37Z"));
+        state.setRiskFinal(true);
+        state.setRiskResult("PASS");
+        state.setRiskProcessStatus("SUCCESS");
+        state.setRiskPassedTime(LocalDateTime.of(2026, 12, 28, 10, 7, 11));
+        state.setRiskPassedAt(OffsetDateTime.parse("2026-12-28T10:07:11Z"));
+        state.setOfferTime(LocalDateTime.of(2026, 12, 28, 4, 9, 38));
+        state.setOfferAt(OffsetDateTime.parse("2026-12-28T04:09:38-06:00"));
+        state.setSigned(true);
+        state.setSignedTime(LocalDateTime.of(2026, 12, 28, 10, 10, 58));
+        state.setSignedAt(OffsetDateTime.parse("2026-12-28T10:10:58Z"));
+        when(mallCreditService.getCreditGrantState("MS-TZ", 7L)).thenReturn(state);
+
+        StoreWorkbenchModels.TimelineResponse timeline = service.timeline("MS-TZ");
+
+        assertEquals(Instant.parse("2026-12-28T08:30:19Z").toEpochMilli(), entry(timeline, "PUSHED").getOccurredAtEpochMs());
+        assertEquals(Instant.parse("2026-12-28T10:06:37Z").toEpochMilli(),
+            entry(timeline, "PROFILE_SUBMITTED").getOccurredAtEpochMs());
+        assertEquals(Instant.parse("2026-12-28T10:07:11Z").toEpochMilli(),
+            entry(timeline, "RISK_PASSED").getOccurredAtEpochMs());
+        assertEquals(Instant.parse("2026-12-28T10:09:38Z").toEpochMilli(),
+            entry(timeline, "PLAN_SELECTED").getOccurredAtEpochMs());
+        assertEquals(Instant.parse("2026-12-28T10:10:58Z").toEpochMilli(),
+            entry(timeline, "CONTRACT_SIGNED").getOccurredAtEpochMs());
+        assertEquals(LocalDateTime.of(2026, 12, 28, 4, 6, 37),
+            entry(timeline, "PROFILE_SUBMITTED").getOccurredAt());
+        assertEquals(LocalDateTime.of(2026, 12, 28, 4, 9, 38),
+            entry(timeline, "PLAN_SELECTED").getOccurredAt());
+    }
+
+    private StoreWorkbenchModels.TimelineEntry entry(StoreWorkbenchModels.TimelineResponse timeline, String code) {
+        return timeline.getEntries().stream().filter(item -> code.equals(item.getCode())).findFirst().orElseThrow();
     }
 
     @Test

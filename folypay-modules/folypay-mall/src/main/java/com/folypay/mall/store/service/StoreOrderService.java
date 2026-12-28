@@ -36,7 +36,10 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -267,19 +270,22 @@ public class StoreOrderService {
         StoreSession session = accessService.require("store:order:list");
         MallOrder order = requireOrder(orderNo, session.storeId());
         mallOrderService.reconcileSettlement(order);
-        StoreWorkbenchModels.OrderSummary result = summarize(List.of(order)).getFirst();
+        com.folypay.credit.api.domain.RemoteCreditGrantStateVo creditState = null;
         if ("STORE_ASSISTED".equals(order.getSource()) && mallCreditService != null
             && order.getUserId() != null) {
             try {
-                com.folypay.credit.api.domain.RemoteCreditGrantStateVo state =
-                    mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
-                if (state != null) {
-                    result.setCurpLast4(state.getCurpLast4());
+                creditState = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+                if (creditState != null) {
+                    mallOrderService.syncVersionedCreditApproval(order, creditState);
                 }
             } catch (RuntimeException exception) {
                 log.warn("读取代客订单授信摘要失败,orderNo={},error={}", orderNo,
                     exception.getClass().getSimpleName());
             }
+        }
+        StoreWorkbenchModels.OrderSummary result = summarize(List.of(order)).getFirst();
+        if (creditState != null) {
+            result.setCurpLast4(creditState.getCurpLast4());
         }
         auditService.record(session, order.getOrderId(), null, "ORDER_VIEW_SENSITIVE", null,
             null, order.getStatus(), null, "view full customer contact");
@@ -387,19 +393,26 @@ public class StoreOrderService {
             || OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())
             || OrderStatusEnum.LOAN_REJECTED.getCode().equals(order.getStatus());
         List<StoreWorkbenchModels.TimelineEntry> entries = new ArrayList<>();
+        ZoneId creditZone = ZoneId.systemDefault();
         addTimelineEntry(entries, "PUSHED", "已推送 Foly Pay", 10, order.getCreateTime(), true);
         addTimelineEntry(entries, "PROFILE_SUBMITTED", "客户提交资料", 20,
-            state == null ? null : state.getSubmittedTime(), profileSubmitted);
+            state == null ? null : state.getSubmittedAt(),
+            state == null ? null : state.getSubmittedTime(), creditZone, profileSubmitted);
         addTimelineEntry(entries, "IDENTITY_VERIFIED", "人脸核身", 30,
-            profileSubmitted ? state.getSubmittedTime() : null, identityDone);
+            profileSubmitted ? state.getSubmittedAt() : null,
+            profileSubmitted ? state.getSubmittedTime() : null, creditZone, identityDone);
         addTimelineEntry(entries, "RISK_PASSED", "风控审核通过", 40,
-            state == null ? null : state.getRiskPassedTime(), riskPassed);
+            state == null ? null : state.getRiskPassedAt(),
+            state == null ? null : state.getRiskPassedTime(), creditZone, riskPassed);
         addTimelineEntry(entries, "PLAN_SELECTED", "客户选定方案", 50,
-            planSelected && state != null ? state.getOfferTime() : null, planSelected);
+            planSelected && state != null ? state.getOfferAt() : null,
+            planSelected && state != null ? state.getOfferTime() : null, MallTime.BUSINESS_ZONE, planSelected);
         addTimelineEntry(entries, "CONTRACT_SIGNED", "电子合同签署", 60,
-            state == null ? null : state.getSignedTime(), signed);
+            state == null ? null : state.getSignedAt(),
+            state == null ? null : state.getSignedTime(), creditZone, signed);
         addTimelineEntry(entries, "READY_PICKUP", "待到店提车", 70,
-            state == null ? null : state.getSignedTime(), signed || delivered);
+            state == null ? null : state.getSignedAt(),
+            state == null ? null : state.getSignedTime(), creditZone, signed || delivered);
         LocalDateTime pickupAt = order.getDeliverTime() != null ? order.getDeliverTime() : order.getFinishTime();
         addTimelineEntry(entries, "PICKUP_COMPLETED", "提车完成", 80, pickupAt, delivered);
         StoreWorkbenchModels.TimelineEntry current = entries.stream().filter(StoreWorkbenchModels.TimelineEntry::isReached)
@@ -420,6 +433,15 @@ public class StoreOrderService {
     private void addTimelineEntry(List<StoreWorkbenchModels.TimelineEntry> entries, String code, String label,
                                   int rank, LocalDateTime occurredAt, boolean reached) {
         StoreWorkbenchModels.TimelineEntry entry = timelineEntry(code, label, rank, occurredAt);
+        entry.setReached(reached);
+        entries.add(entry);
+    }
+
+    private void addTimelineEntry(List<StoreWorkbenchModels.TimelineEntry> entries, String code, String label,
+                                  int rank, OffsetDateTime occurredAt, LocalDateTime fallback,
+                                  ZoneId fallbackZone, boolean reached) {
+        StoreWorkbenchModels.TimelineEntry entry = timelineEntry(code, label, rank, occurredAt, fallback,
+            fallbackZone);
         entry.setReached(reached);
         entries.add(entry);
     }
@@ -791,12 +813,24 @@ public class StoreOrderService {
 
     private StoreWorkbenchModels.TimelineEntry timelineEntry(String code, String label, int rank,
                                                               LocalDateTime occurredAt) {
+        return timelineEntry(code, label, rank, null, occurredAt, MallTime.BUSINESS_ZONE);
+    }
+
+    private StoreWorkbenchModels.TimelineEntry timelineEntry(String code, String label, int rank,
+                                                              OffsetDateTime occurredAt, LocalDateTime fallback,
+                                                              ZoneId fallbackZone) {
         StoreWorkbenchModels.TimelineEntry entry = new StoreWorkbenchModels.TimelineEntry();
         entry.setCode(code);
         entry.setLabel(label);
         entry.setRank(rank);
         entry.setReached(true);
-        entry.setOccurredAt(occurredAt);
+        Instant instant = occurredAt != null ? occurredAt.toInstant()
+            : fallback == null ? null
+            : fallback.atZone(fallbackZone == null ? ZoneId.systemDefault() : fallbackZone).toInstant();
+        if (instant != null) {
+            entry.setOccurredAt(LocalDateTime.ofInstant(instant, MallTime.BUSINESS_ZONE));
+            entry.setOccurredAtEpochMs(instant.toEpochMilli());
+        }
         return entry;
     }
 

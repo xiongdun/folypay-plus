@@ -50,7 +50,7 @@ import { STORE_BASE_PATH } from '@/store/constants';
 import { useStoreErrors } from '@/store/composables/useStoreErrors';
 import { useStoreLabels } from '@/store/composables/useStoreLabels';
 import { useStoreWorkbench } from '@/store/stores/workbench';
-import { formatStorePrice } from '@/store/utils/format';
+import { formatStorePrice, formatStoreTime } from '@/store/utils/format';
 import { localizedGoodsName } from '@/store/utils/order';
 
 const props = defineProps<{ orderNo: string }>();
@@ -68,14 +68,14 @@ const entries = computed(() => {
     return current.timelineEntries.map(entry => ({
       code: entry.code,
       label: entry.label,
-      occurredAt: entry.occurredAt,
+      occurredAt: formatStoreTime(entry.occurredAt, entry.occurredAtEpochMs),
       reached: entry.reached
     }));
   }
   return current.timeline.map(entry => ({
     code: entry.eventId,
     label: entry.description || '',
-    occurredAt: entry.occurredAt,
+    occurredAt: formatStoreTime(entry.occurredAt, entry.occurredAtEpochMs),
     reached: entry.reached
   }));
 });

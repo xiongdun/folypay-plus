@@ -93,6 +93,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -480,6 +482,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         CreditApplyVersion latest = latestVersion(apply.getApplyId());
         CreditApprovedOffer offer = currentOffer(apply.getApplyId());
         Instant now = offerLifecycle.now();
+        ZoneId systemZone = ZoneId.systemDefault();
         RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
         state.setApplyId(apply.getApplyId());
         state.setApplyNo(apply.getApplyNo());
@@ -503,6 +506,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             state.setAcceptedTime(offer.getAcceptedAt());
             state.setSigned(offer.getSignedAt() != null);
             state.setSignedTime(offer.getSignedAt());
+            state.setSignedAt(toOffsetTime(offer.getSignedAt(), systemZone));
             state.setPlan(toPlan(offer, now));
             if (offer.getVersionNo() != null) {
                 state.setActiveVersion(offer.getVersionNo());
@@ -541,12 +545,15 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
                 submitted = latest.getUpdateTime() != null ? latest.getUpdateTime() : latest.getCreateTime();
             }
             state.setSubmittedTime(submitted);
+            state.setSubmittedAt(toOffsetTime(submitted, systemZone));
         }
         if (apply != null && "Y".equals(apply.getRiskFinalFlag()) && "PASS".equals(apply.getRiskResult())) {
             state.setRiskPassedTime(apply.getApproveTime());
+            state.setRiskPassedAt(toOffsetTime(apply.getApproveTime(), systemZone));
         }
         if (offer != null) {
             state.setOfferTime(offer.getCreateTime());
+            state.setOfferAt(toOffsetTime(offer.getCreateTime(), offerLifecycle.zoneOf(offer)));
         }
         if (apply != null) {
             BigDecimal down = apply.getDownPayment() == null ? BigDecimal.ZERO : apply.getDownPayment();
@@ -584,6 +591,10 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             && offer.getAcceptedAt() == null && offer.getSignedAt() == null;
         state.setCanSelectPlan(riskPassed && selectableStatus);
         return state;
+    }
+
+    private OffsetDateTime toOffsetTime(LocalDateTime value, ZoneId zone) {
+        return value == null ? null : value.atZone(zone).toOffsetDateTime();
     }
 
     /** 仅对人工复审/补件状态补充只读复审信息，查询失败不阻塞授信状态返回。 */

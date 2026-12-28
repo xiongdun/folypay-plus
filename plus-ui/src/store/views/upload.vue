@@ -252,7 +252,7 @@ onMounted(() => {
   applyStoreLanguage();
   void initialize();
   expiryTimer = setInterval(() => {
-    if (store.uploadSession && Date.parse(store.expiresAt) <= Date.now()) store.expire();
+    if (store.uploadSession && store.expiresAtEpochMs <= Date.now()) store.expire();
   }, 1000);
   window.addEventListener('pageshow', onPageShow);
   document.addEventListener('visibilitychange', onVisibilityChange);

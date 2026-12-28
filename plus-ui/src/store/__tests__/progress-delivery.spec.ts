@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { canPrepareDelivery, canRequestDelivery, canOrdinaryCancel, mergeDelivery, shouldPollDelivery, shouldRecoverDelivery } from '@/store/utils/delivery';
-import { canShowRepayment, isDeliveryProcessing, mergeServerProgress, progressStep, projectStoreOrder } from '@/store/utils/progress';
+import { canShowRepayment, isDeliveryProcessing, mergeServerProgress, mergeTimeline, progressStep, projectStoreOrder } from '@/store/utils/progress';
+import { formatStoreTime } from '@/store/utils/format';
 import type { StoreProgressStep } from '@/store/api/types';
 import storeEn from '@/store/i18n/en';
 import storeEs from '@/store/i18n/es';
@@ -9,6 +10,22 @@ import { createStoreRequestId, StableRequest, stableCommandKey } from '@/store/u
 import { order } from './testUtils';
 
 describe('进度和交付状态机', () => {
+  it('时间线按绝对时间戳排序并按浏览器本地时区统一展示', () => {
+    const early = Date.UTC(2026, 11, 28, 10, 6, 37);
+    const late = Date.UTC(2026, 11, 28, 10, 10, 58);
+    const sorted = mergeTimeline(
+      [{ eventId: 'signed', step: 'READY', status: 'CONTRACT_SIGNED', occurredAt: '2026-12-28 04:10:58', occurredAtEpochMs: late, version: 60 }],
+      [{ eventId: 'submitted', step: 'CREATED', status: 'PROFILE_SUBMITTED', occurredAt: '2026-12-28 10:06:37', occurredAtEpochMs: early, version: 20 }]
+    );
+    expect(sorted.map(item => item.eventId)).toEqual(['submitted', 'signed']);
+    const date = new Date(early);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    expect(formatStoreTime('2026-12-28 10:06:37', early)).toBe(
+      `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    );
+    expect(formatStoreTime('2026-12-28 10:06:37')).toBe('2026-12-28 10:06:37');
+  });
+
   it('低版本和乱序较旧进度不能覆盖服务端较新状态，但保留原始事件', () => {
     const current = order({ currentStep: 'DELIVERY', version: 4, timeline: [{ eventId: 'new', step: 'DELIVERY', status: 'CONFIRMED', occurredAt: '2026-12-19T12:00:00Z', version: 4 }] });
     const old = order({ currentStep: 'RISK', version: 3, timeline: [{ eventId: 'old', step: 'RISK', status: 'PASS', occurredAt: '2026-12-19T11:00:00Z', version: 3 }] });

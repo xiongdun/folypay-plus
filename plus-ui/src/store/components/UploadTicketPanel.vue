@@ -84,7 +84,7 @@ const stateLabel = computed(() => {
   if (availability.value === 'AVAILABLE' && !hasQr.value) return t('storeWorkbench.ticket.regenerateRequired');
   return t(`storeWorkbench.ticket.${availability.value === 'AVAILABLE' ? 'active' : availability.value.toLowerCase()}`);
 });
-const countdown = computed(() => ticket.value ? ticketCountdown(ticket.value.expiresAt, now.value) : 0);
+const countdown = computed(() => ticket.value ? ticketCountdown(ticket.value.expiresAt, now.value, ticket.value.expiresAtEpochMs) : 0);
 const formattedCountdown = computed(() => `${Math.floor(countdown.value / 60)}:${String(countdown.value % 60).padStart(2, '0')}`);
 
 async function renderCode(): Promise<void> {
@@ -112,7 +112,8 @@ async function refreshTicket(): Promise<void> {
       ticket: rawTicket,
       status: current.status,
       generation: current.generation,
-      expiresAt: current.expiresAt
+      expiresAt: current.expiresAt,
+      expiresAtEpochMs: current.expiresAtEpochMs
     };
     now.value = Date.now();
     await nextTick();

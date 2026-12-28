@@ -71,10 +71,18 @@ public class RemoteCreditGrantStateVo implements Serializable {
     private Boolean profileSaved;
     /** 首次冻结/提交时间。 */
     private LocalDateTime submittedTime;
+    /** 首次冻结/提交时间的绝对时刻，消除跨服务时区差。 */
+    private OffsetDateTime submittedAt;
     /** 当前方案生成时间。 */
     private LocalDateTime offerTime;
+    /** 当前方案生成/选择时间的绝对时刻，按方案记录时区解释。 */
+    private OffsetDateTime offerAt;
     /** 风控最终通过时间。 */
     private LocalDateTime riskPassedTime;
+    /** 风控最终通过时间的绝对时刻。 */
+    private OffsetDateTime riskPassedAt;
+    /** 电子合同签署时间的绝对时刻。 */
+    private OffsetDateTime signedAt;
     /** 客户身份资料 CURP 后四位，仅用于门店核销核对。 */
     private String curpLast4;
     /** 车价（含税）。 */

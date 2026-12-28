@@ -88,6 +88,7 @@ public final class StoreWorkbenchModels {
         private int rank;
         private boolean reached;
         private LocalDateTime occurredAt;
+        private Long occurredAtEpochMs;
     }
 
     @Data
@@ -103,6 +104,7 @@ public final class StoreWorkbenchModels {
     public static class TicketResponse {
         private String ticket;
         private LocalDateTime expiresAt;
+        private Long expiresAtEpochMs;
         private Integer generation;
     }
 
@@ -110,6 +112,7 @@ public final class StoreWorkbenchModels {
     public static class TicketStatusResponse {
         private String status;
         private LocalDateTime expiresAt;
+        private Long expiresAtEpochMs;
         private Integer generation;
     }
 
@@ -150,6 +153,7 @@ public final class StoreWorkbenchModels {
     public static class ExchangeResponse {
         private String uploadSession;
         private LocalDateTime expiresAt;
+        private Long expiresAtEpochMs;
         private String orderNo;
         private EvidenceResponse evidence;
     }

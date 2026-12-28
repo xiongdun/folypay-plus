@@ -56,6 +56,7 @@ export function projectStoreOrder(summary: StoreOrderSummary, timeline: StoreTim
       step: progressStep(entry.code),
       status: entry.code,
       occurredAt: entry.occurredAt || '',
+      occurredAtEpochMs: entry.occurredAtEpochMs,
       version: entry.rank,
       reached: entry.reached,
       description: entry.label
@@ -80,7 +81,13 @@ export function mergeTimeline(current: StoreTimelineItem[], incoming: StoreTimel
     const previous = events.get(event.eventId);
     if (!previous || event.version >= previous.version) events.set(event.eventId, event);
   });
-  return [...events.values()].toSorted((left, right) => left.occurredAt.localeCompare(right.occurredAt) || left.version - right.version);
+  return [...events.values()].toSorted((left, right) => {
+    if (Number.isFinite(left.occurredAtEpochMs) && Number.isFinite(right.occurredAtEpochMs)
+      && left.occurredAtEpochMs !== right.occurredAtEpochMs) {
+      return (left.occurredAtEpochMs as number) - (right.occurredAtEpochMs as number);
+    }
+    return left.occurredAt.localeCompare(right.occurredAt) || left.version - right.version;
+  });
 }
 
 export function isDeliveryProcessing(status?: string): boolean {

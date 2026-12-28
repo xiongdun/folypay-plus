@@ -99,6 +99,7 @@ export const constantRoutes: RouteRecordRaw[] = [
 export const dynamicRoutes: RouteRecordRaw[] = [
     {
         path: '/risk',
+        name: 'RiskDetailRoot',
         component: Layout,
         hidden: true,
         permissions: ['risk:decision:query', 'risk:fraud:query', 'risk:operations:query', 'risk:blacklist:query'],
@@ -113,6 +114,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     },
     {
         path: '/credit/payment',
+        name: 'CreditPaymentRoot',
         component: Layout,
         hidden: true,
         permissions: ['credit:payment:order:list', 'credit:payment:recon:list'],
@@ -127,6 +129,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     },
     {
         path: '/credit/customer/:snapshotId',
+        name: 'CreditCustomerDetailRoot',
         component: Layout,
         hidden: true,
         permissions: ['credit:customer:query'],
@@ -141,6 +144,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     },
     {
         path: '/credit/intake/:applyId',
+        name: 'CreditIntakeDetailRoot',
         component: Layout,
         hidden: true,
         permissions: ['credit:intake:query'],
@@ -155,6 +159,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     },
     {
         path: '/credit/grant/:applyId',
+        name: 'CreditGrantDetailRoot',
         component: Layout,
         hidden: true,
         permissions: ['credit:grant:apply:query'],
@@ -169,6 +174,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     },
     {
         path: '/credit/line/:lineId',
+        name: 'CreditLineDetailRoot',
         component: Layout,
         hidden: true,
         permissions: ['credit:grant:line:query', 'credit:product-risk:query'],
@@ -183,6 +189,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     },
     {
         path: '/credit/loan/:loanApplyId',
+        name: 'CreditLoanDetailRoot',
         component: Layout,
         hidden: true,
         permissions: ['credit:loan:apply:query'],
@@ -197,6 +204,7 @@ export const dynamicRoutes: RouteRecordRaw[] = [
     },
     {
         path: '/credit/collection/:loanContractId',
+        name: 'CreditCollectionDetailRoot',
         component: Layout,
         hidden: true,
         permissions: ['credit:collection:query', 'credit:collection:reassign', 'credit:collection:promise'],

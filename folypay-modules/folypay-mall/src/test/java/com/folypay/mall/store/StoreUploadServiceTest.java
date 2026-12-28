@@ -48,8 +48,20 @@ class StoreUploadServiceTest {
         StoreWorkbenchModels.TicketStatusResponse result = service.currentTicket("MO1");
         assertEquals("USED", result.getStatus());
         assertEquals(3, result.getGeneration());
+        assertEquals(MallTime.toEpochMilli(ticket.getExpireAt()), result.getExpiresAtEpochMs());
         assertTrue(java.util.Arrays.stream(result.getClass().getDeclaredFields())
             .noneMatch(field -> field.getName().equals("ticket")));
+    }
+
+    @Test
+    void newTicketAndExchangeReturnAbsoluteExpiryForCrossTimezoneClients() {
+        StoreUploadService service = service();
+        when(accessService.require(any())).thenReturn(new StoreSession(10L, 2L, Set.of("store:*")));
+        when(orderService.requireOrder("MO1", 2L)).thenReturn(order());
+        when(ticketMapper.selectOne(any())).thenReturn(null);
+        StoreWorkbenchModels.TicketResponse created = service.createTicket("MO1");
+        assertTrue(created.getExpiresAtEpochMs() > System.currentTimeMillis());
+        assertEquals(MallTime.toEpochMilli(created.getExpiresAt()), created.getExpiresAtEpochMs());
     }
 
     @Test

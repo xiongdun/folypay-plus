@@ -33,6 +33,7 @@ import com.folypay.mall.enums.OrderStatusEnum;
 import com.folypay.mall.mapper.MallGoodsMapper;
 import com.folypay.mall.mapper.MallOrderItemMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
+import com.folypay.mall.service.IMallOrderService;
 import com.folypay.mall.service.impl.InstallmentProfileValidator;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +64,8 @@ class PurchaseCreditJourneyServiceTest {
     @Mock
     private MallCreditService mallCreditService;
     @Mock
+    private IMallOrderService mallOrderService;
+    @Mock
     private InstallmentProfileValidator profileValidator;
     @Mock
     private PurchaseOutboxDispatcher outboxDispatcher;
@@ -77,7 +80,7 @@ class PurchaseCreditJourneyServiceTest {
     void setUp() {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MallOrder.class);
         service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProperties,
-            orderMapper, itemMapper, goodsMapper, mallCreditService, profileValidator, outboxDispatcher));
+            orderMapper, itemMapper, goodsMapper, mallCreditService, mallOrderService, profileValidator, outboxDispatcher));
         lenient().doReturn(7L).when(service).currentUserId();
         lenient().when(orderMapper.lambda()).thenReturn(orderQuery);
         lenient().when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
