@@ -55,6 +55,20 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain("shop.purchase.credit.draftPending");
   });
 
+  it('shows the server projected installment stages below the title without blocking credit recovery', () => {
+    const title = source.indexOf("<h1>{{ t('shop.purchase.credit.title') }}</h1>");
+    const progress = source.indexOf('<section v-if="journey" class="shop-card purchase-credit__progress"');
+    const alert = source.indexOf('<el-alert v-if="message"');
+
+    expect(title).toBeGreaterThan(-1);
+    expect(progress).toBeGreaterThan(title);
+    expect(progress).toBeLessThan(alert);
+    expect(source).toContain('getInstallmentJourney(orderNo).catch(() => null)');
+    expect(source).toContain("journeyResponse?.data || null");
+    expect(source).toContain('journey.progressStage ?? journey.currentStep');
+    expect(source).toContain('InstallmentProgress');
+  });
+
   it('restores the latest saved credit draft when returning to the page', () => {
     expect(source).toContain('purchaseApi.getCreditDraft(orderNo)');
     expect(source).toContain('restoreInstallmentApplication(application');

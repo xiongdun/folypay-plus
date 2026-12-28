@@ -2,6 +2,9 @@
   <div class="shop-page purchase-credit" @change="onFieldChange" @copy="onClipboard" @paste="onClipboard">
     <div class="shop-container purchase-credit__body">
       <h1>{{ t('shop.purchase.credit.title') }}</h1>
+      <section v-if="journey" class="shop-card purchase-credit__progress" :aria-label="t('shop.installment.title')">
+        <InstallmentProgress :current-stage="journey.progressStage ?? journey.currentStep" />
+      </section>
       <el-alert v-if="message" :title="message" :type="messageType" :closable="false" />
       <template v-if="notFound">
         <section class="shop-card">
@@ -233,10 +236,12 @@ import { useI18n } from 'vue-i18n';
 import UploadTile from '../components/UploadTile.vue';
 import CreditOfferPanel from '../components/CreditOfferPanel.vue';
 import CreditResultPanel from '../components/CreditResultPanel.vue';
+import InstallmentProgress from '@/shop/installment/components/InstallmentProgress.vue';
 import { createEmptyApplication, buildSubmitPayload, restoreInstallmentApplication } from '@/shop/installment/model';
 import { validateInstallmentApplication } from '@/shop/installment/validation';
-import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment } from '@/shop/installment/api';
+import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment, getInstallmentJourney } from '@/shop/installment/api';
 import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media';
+import type { InstallmentJourney } from '@/shop/installment/types';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
 import { canConfirmCreditOffer, normalizeCreditPlan } from '../credit-presentation';
@@ -259,6 +264,7 @@ const consent = ref(false);
 const behaviorConsent = ref(false);
 const behaviorConsentSaved = ref(false);
 const state = ref<CreditGrantState | null>(null);
+const journey = ref<InstallmentJourney | null>(null);
 const progress = ref<{ nextAction?: string } | null>(null);
 const loading = ref(false);
 const saving = ref(false);
@@ -444,7 +450,12 @@ async function load(options: { restoreDraft?: boolean } = {}) {
       const claimed = await ensureClaimed();
       if (!claimed) return;
     }
-    const credit = (await purchaseApi.getCreditGrantState(orderNo)).data;
+    const [creditResponse, journeyResponse] = await Promise.all([
+      purchaseApi.getCreditGrantState(orderNo),
+      getInstallmentJourney(orderNo).catch(() => null)
+    ]);
+    const credit = creditResponse.data;
+    journey.value = journeyResponse?.data || null;
     if (assistedRoute.value && ['REPAYING', 'COMPLETED'].includes(credit?.orderStatus || '')) {
       await router.replace({ name: 'ShopInstallmentEntry', params: { orderNo } });
       return;

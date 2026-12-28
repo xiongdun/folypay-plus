@@ -13,6 +13,7 @@ import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
 import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
 import com.folypay.credit.api.domain.RemoteIdentityOcrFieldVo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
@@ -167,6 +168,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             } else {
                 vo.setAllowedActions(List.of());
             }
+            vo.setProgressStage(purchaseProgressStage(order));
             return vo;
         }
         RemoteCreditJourneyVo credit;
@@ -204,7 +206,59 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         vo.setSignedTime(credit.getSignedTime());
         vo.setVersion(Math.max(vo.getVersion(), credit.getVersion() != null ? credit.getVersion().longValue() : 0L));
         applyCurrentStep(vo, order, submission, credit);
+        vo.setProgressStage(legacyProgressStage(vo.getCurrentStep()));
         return vo;
+    }
+
+    /** 购买流程的展示阶段只读取当前订单和版本化授信导航，不改变订单办理动作。 */
+    private String purchaseProgressStage(MallOrder order) {
+        String orderStatus = order.getStatus();
+        if (OrderStatusEnum.DISBURSING.getCode().equals(orderStatus)
+            || OrderStatusEnum.LOAN_REJECTED.getCode().equals(orderStatus)) {
+            return InstallmentJourneyStepEnum.DELIVERY.name();
+        }
+        if (OrderStatusEnum.REPAYING.getCode().equals(orderStatus)
+            || OrderStatusEnum.COMPLETED.getCode().equals(orderStatus)) {
+            return null;
+        }
+        RemoteCreditGrantStateVo state;
+        try {
+            state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        } catch (RuntimeException exception) {
+            log.warn("版本化授信状态暂不可用,orderNo={},reason={}", order.getOrderNo(),
+                exception.getClass().getSimpleName());
+            return null;
+        }
+        if (state == null) {
+            return null;
+        }
+        return switch (StringUtils.blankToDefault(state.getNextStep(), UNKNOWN)) {
+            case "FILL_DRAFT", "SUBMIT" -> InstallmentJourneyStepEnum.DRAFT.name();
+            case "IDENTITY" -> InstallmentJourneyStepEnum.IDENTITY.name();
+            case "RISK", "REJECTED" -> InstallmentJourneyStepEnum.RISK.name();
+            case "CONFIRM", "OFFER_UNAVAILABLE" -> InstallmentJourneyStepEnum.PLAN.name();
+            case "SIGN", "DOWNLOAD_CONTRACT" -> InstallmentJourneyStepEnum.CONTRACT.name();
+            case "DOWN_PAYMENT" -> InstallmentJourneyStepEnum.DOWN_PAYMENT.name();
+            case "DELIVERY" -> InstallmentJourneyStepEnum.DELIVERY.name();
+            default -> null;
+        };
+    }
+
+    /** 普通分期旅程按办理进度投影到主流程七阶段，放款与还款仍保留原办理步骤。 */
+    private String legacyProgressStage(String currentStep) {
+        if (currentStep == null) {
+            return null;
+        }
+        return switch (currentStep) {
+            case "DRAFT", "SUBMITTING" -> InstallmentJourneyStepEnum.DRAFT.name();
+            case "IDENTITY" -> InstallmentJourneyStepEnum.IDENTITY.name();
+            case "RISK", "SUPPLEMENT" -> InstallmentJourneyStepEnum.RISK.name();
+            case "PLAN" -> InstallmentJourneyStepEnum.PLAN.name();
+            case "CONTRACT" -> InstallmentJourneyStepEnum.CONTRACT.name();
+            case "DOWN_PAYMENT" -> InstallmentJourneyStepEnum.DOWN_PAYMENT.name();
+            case "DELIVERY", "DISBURSEMENT" -> InstallmentJourneyStepEnum.DELIVERY.name();
+            default -> null;
+        };
     }
 
     @Override

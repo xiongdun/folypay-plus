@@ -95,6 +95,22 @@ describe('分期 Vue SFC 编译与业务安全契约', () => {
     expect(journey).toContain('<ProgressPanel />');
   });
 
+  it('旧旅程和购买流程授信页共用同一七阶段展示组件', () => {
+    const progress = read(join(root, 'components/InstallmentProgress.vue'));
+    const header = read(join(root, 'components/JourneyHeader.vue'));
+    const credit = read(fileURLToPath(new URL('../../purchase/views/credit.vue', import.meta.url)));
+
+    expect(progress).toContain('INSTALLMENT_STEPS');
+    expect(progress).toContain("aria-current=\"item === currentStage ? 'step' : undefined\"");
+    expect(progress).toContain('is-before');
+    expect(progress).toContain('is-current');
+    expect(header).toContain("import InstallmentProgress from './InstallmentProgress.vue'");
+    expect(header).toContain('journey.progressStage ?? journey.currentStep');
+    expect(header).not.toContain('journey-header__steps');
+    expect(credit).toContain("import InstallmentProgress from '@/shop/installment/components/InstallmentProgress.vue'");
+    expect(credit).toContain('journey.progressStage ?? journey.currentStep');
+  });
+
   it('移动端与桌面使用可收缩网格、44px 目标和仅鼠标 hover', () => {
     const theme = read(fileURLToPath(new URL('../../styles/theme.scss', import.meta.url)));
     expect(theme).toContain('--shop-touch-min-height: 44px');

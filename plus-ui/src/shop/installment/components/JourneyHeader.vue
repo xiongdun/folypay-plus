@@ -8,24 +8,18 @@
       </div>
       <el-button class="shop-tap" plain :loading="loading" @click="$emit('refresh')">{{ t('shop.installment.refresh') }}</el-button>
     </div>
-    <ol class="journey-header__steps" :aria-label="t('shop.installment.title')">
-      <li v-for="(item, index) in steps" :key="item" :class="{ 'is-current': item === journey.currentStep, 'is-before': index < currentIndex }">
-        <span>{{ index + 1 }}</span>{{ t(`shop.installment.step.${item.toLowerCase()}`) }}
-      </li>
-    </ol>
+    <InstallmentProgress class="journey-header__progress" :current-stage="journey.progressStage ?? journey.currentStep" />
   </header>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { INSTALLMENT_STEPS } from '@/shop/installment/model';
 import type { InstallmentJourney } from '@/shop/installment/types';
+import InstallmentProgress from './InstallmentProgress.vue';
 
-const props = defineProps<{ journey: InstallmentJourney; loading?: boolean }>();
+defineProps<{ journey: InstallmentJourney; loading?: boolean }>();
 defineEmits<{ refresh: [] }>();
 const { t } = useI18n();
-const steps = INSTALLMENT_STEPS;
-const currentIndex = computed(() => steps.indexOf(props.journey.currentStep));
 </script>
 
 <style lang="scss" scoped>
@@ -53,42 +47,8 @@ const currentIndex = computed(() => steps.indexOf(props.journey.currentStep));
     font-size: 13px;
   }
 
-  &__steps {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 4px;
-    padding: 0;
+  &__progress {
     margin: 18px 0 0;
-    list-style: none;
-
-    li {
-      min-width: 0;
-      color: var(--shop-color-text-sub);
-      text-align: center;
-      font-size: 12px;
-
-      span {
-        display: grid;
-        place-items: center;
-        width: 28px;
-        height: 28px;
-        margin: 0 auto 4px;
-        border-radius: 50%;
-        background: var(--shop-color-border);
-        color: var(--shop-color-text);
-      }
-
-      &.is-before span,
-      &.is-current span {
-        background: var(--shop-color-brand);
-        color: white;
-      }
-
-      &.is-current {
-        color: var(--shop-color-brand);
-        font-weight: 700;
-      }
-    }
   }
 
   @media (max-width: 480px) {
@@ -98,11 +58,6 @@ const currentIndex = computed(() => steps.indexOf(props.journey.currentStep));
       .el-button {
         width: 100%;
       }
-    }
-
-    &__steps li {
-      font-size: 10px;
-      overflow-wrap: anywhere;
     }
   }
 }

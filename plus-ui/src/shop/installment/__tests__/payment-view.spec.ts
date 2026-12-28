@@ -212,7 +212,7 @@ describe('PaymentPanel 与旅程接入静态契约', () => {
     expect(INSTALLMENT_STEPS).toContain('DOWN_PAYMENT');
     expect(routeStepOf('DOWN_PAYMENT')).toBe('progress');
     expect(canonicalInstallmentPath('O1', 'DOWN_PAYMENT')).toBe('/shop/installment/O1/progress');
-    const styles = read('components/JourneyHeader.vue');
+    const styles = read('components/InstallmentProgress.vue');
     expect(styles).toContain('repeat(7, minmax(0, 1fr))');
   });
 
