@@ -136,7 +136,8 @@ export interface InstallmentFileReceipt {
   evidenceSha256: string;
   documentHash: string;
   evidenceType: 'DOCUMENT_FRONT' | 'DOCUMENT_BACK' | 'LIVENESS' | 'FACE' | 'SIGNATURE'
-    | 'INCOME_DOCUMENT' | 'IDENTITY_DOCUMENT' | 'ADDRESS_DOCUMENT' | 'EMPLOYMENT_DOCUMENT' | 'OTHER_SUPPLEMENT';
+    | 'INCOME_DOCUMENT' | 'IDENTITY_DOCUMENT' | 'ADDRESS_DOCUMENT' | 'EMPLOYMENT_DOCUMENT' | 'OTHER_SUPPLEMENT'
+    | 'STAMP' | 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
   size: number;
 }
 

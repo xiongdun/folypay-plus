@@ -129,6 +129,37 @@ class AppInstallmentFileServiceTest {
     }
 
     @Test
+    void storeVehicleEvidenceUsesStoreNamespaceAndStoreEncryptionKey() {
+        ReflectionTestUtils.setField(service, "storeEncryptionKey", "fedcba9876543210");
+        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        byte[] png = png();
+
+        RemoteInstallmentFile result = service.upload(
+            new MockMultipartFile("file", "stamp.png", "image/png", png), "MO1", 100L, "STAMP", null);
+
+        assertTrue(result.getEvidenceResourceRef().matches("oss://store/evidence/MO1/STAMP/[0-9a-f]{32}\\.enc"));
+        assertEquals("STAMP", result.getEvidenceType());
+        assertEquals(DigestUtil.sha256Hex(png), result.getEvidenceSha256());
+        assertTrue(service.storedKey.startsWith("store/evidence/MO1/STAMP/"));
+        assertNotEquals(DigestUtil.sha256Hex(png), DigestUtil.sha256Hex(service.stored));
+        Mockito.verify(remoteCreditService, Mockito.never()).getInstallmentJourney(Mockito.anyString(), Mockito.anyLong());
+    }
+
+    @Test
+    void storeVehicleEvidenceRejectsOtherCustomerAndMissingStoreKey() {
+        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 200L));
+        assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", "stamp.png", "image/png", png()), "MO1", 100L, "STAMP", null));
+
+        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        ReflectionTestUtils.setField(service, "storeEncryptionKey", "");
+        ServiceException missingKey = assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", "front.png", "image/png", png()), "MO1", 100L, "FRONT", null));
+        assertEquals("未配置门店影像加密密钥", missingKey.getMessage());
+        assertEquals(0, service.storeCalls);
+    }
+
+    @Test
     void crossCustomerOwnershipAndFakeImageAreRejectedBeforeStorage() {
         assertThrows(ServiceException.class,
             () -> service.upload(new MockMultipartFile("file", png()), "MO1", 200L, "DOCUMENT_FRONT", null));

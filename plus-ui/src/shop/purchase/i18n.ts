@@ -92,6 +92,16 @@ export const purchaseEs = {
     paymentStartFailed: 'No se pudo iniciar el enganche: {message}',
     recoverFailed: 'No se pudo consultar; inténtalo de nuevo más tarde',
     back: 'Volver al proceso',
+    vehicleEvidence: {
+      title: 'Fotos del vehículo',
+      hint: 'Sube la foto del grabado y las cuatro vistas (frente, parte trasera, lado izquierdo y lado derecho) para que la sucursal pueda entregar el vehículo.',
+      types: { STAMP: 'Foto del grabado', FRONT: 'Foto del frente', REAR: 'Foto de la parte trasera', LEFT: 'Foto del lado izquierdo', RIGHT: 'Foto del lado derecho' },
+      missing: 'Faltan fotos obligatorias: {items}',
+      complete: 'Las fotos obligatorias del vehículo están completas.',
+      uploaded: 'Foto guardada, la sucursal ya puede verla.',
+      uploadFailed: 'No se pudo subir o guardar la foto: {message}',
+      loadFailed: 'No se pudieron cargar las fotos: {message}'
+    },
     offer: {
       approvalResult: 'Resultado de evaluación',
       title: 'Crédito aprobado',
@@ -278,6 +288,16 @@ export const purchaseEn = {
     paymentStartFailed: 'Could not start the down payment: {message}',
     recoverFailed: 'Could not check the payment; please try again later',
     back: 'Back to process',
+    vehicleEvidence: {
+      title: 'Vehicle photos',
+      hint: 'Upload the stamp photo and the four exterior views (front, rear, left and right) so the store can hand over the vehicle.',
+      types: { STAMP: 'Stamp photo', FRONT: 'Front photo', REAR: 'Rear photo', LEFT: 'Left side photo', RIGHT: 'Right side photo' },
+      missing: 'Required photos missing: {items}',
+      complete: 'Required vehicle photos are complete.',
+      uploaded: 'Photo saved and visible to the store.',
+      uploadFailed: 'Could not upload or save the photo: {message}',
+      loadFailed: 'Could not load vehicle photos: {message}'
+    },
     offer: {
       approvalResult: 'Assessment result',
       title: 'Credit approved',
@@ -464,6 +484,16 @@ export const purchaseZh = {
     paymentStartFailed: '发起首付失败：{message}',
     recoverFailed: '查询失败，请稍后重试',
     back: '返回流程',
+    vehicleEvidence: {
+      title: '车辆照片上传',
+      hint: '请上传车辆钢印照片以及车头、车尾、左侧、右侧四个角度的照片，门店提车时需核验这些必传照片。',
+      types: { STAMP: '钢印照片', FRONT: '车头照片', REAR: '车尾照片', LEFT: '左侧照片', RIGHT: '右侧照片' },
+      missing: '还缺少必传照片：{items}',
+      complete: '必传车辆照片已全部上传。',
+      uploaded: '照片已保存，门店端可以查看。',
+      uploadFailed: '照片上传或保存失败：{message}',
+      loadFailed: '加载车辆照片失败：{message}'
+    },
     offer: {
       approvalResult: '审批结果',
       title: '授信审批通过',

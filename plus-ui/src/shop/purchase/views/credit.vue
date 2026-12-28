@@ -181,6 +181,27 @@
           <el-button class="shop-tap" :loading="loading" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
           <el-button class="shop-tap" type="primary" @click="backToProcess">{{ t('shop.purchase.credit.back') }}</el-button>
         </section>
+        <section class="shop-card">
+          <h2>{{ t('shop.purchase.credit.vehicleEvidence.title') }}</h2>
+          <p class="shop-muted">{{ t('shop.purchase.credit.vehicleEvidence.hint') }}</p>
+          <div class="credit-uploads">
+            <UploadTile
+              v-for="code in vehicleEvidenceCodes"
+              :key="code"
+              :label="vehicleEvidenceLabel(code)"
+              :hint="t('shop.purchase.credit.uploadHint')"
+              :icon="Camera"
+              :uploaded="!!vehicleEvidence.images[code]"
+              :busy="!!uploading[code]"
+              :preview="previews[code]"
+              :file-name="fileNames[code]"
+              @select="uploadVehicleEvidence($event, code)"
+            />
+          </div>
+          <p v-if="vehicleEvidenceError" class="store-error" role="alert">{{ vehicleEvidenceError }}</p>
+          <p v-if="vehicleEvidenceMissingText" class="vehicle-evidence__missing" role="status">{{ vehicleEvidenceMissingText }}</p>
+          <p v-else class="store-success">{{ t('shop.purchase.credit.vehicleEvidence.complete') }}</p>
+        </section>
       </template>
 
       <template v-else-if="step === 'RESULT'">
@@ -207,7 +228,7 @@
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus';
-import { EditPen, Postcard } from '@element-plus/icons-vue';
+import { EditPen, Postcard, Camera } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
 import UploadTile from '../components/UploadTile.vue';
 import CreditOfferPanel from '../components/CreditOfferPanel.vue';
@@ -218,7 +239,7 @@ import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIde
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
 import { canConfirmCreditOffer, normalizeCreditPlan } from '../credit-presentation';
-import type { CreditGrantState } from '../types';
+import type { CreditGrantState, VehicleEvidence } from '../types';
 import { collectShopDeviceInfo } from '@/shop/utils/deviceSignals';
 import { createBehaviorTracker, fieldCodeFromTarget } from '@/shop/utils/behaviorTracker';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
@@ -259,6 +280,11 @@ const mode = ref<'FORM' | 'IDENTITY'>('FORM');
 const evidence = reactive<Record<string, { ref: string; sha: string }>>({
   LIVENESS: { ref: '', sha: '' }, FACE_MATCH: { ref: '', sha: '' }
 });
+const vehicleEvidenceCodes = ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT'] as const;
+type VehicleEvidenceCode = (typeof vehicleEvidenceCodes)[number];
+const vehicleEvidence = reactive<VehicleEvidence>({ version: 0, images: {}, missingItems: [] });
+const vehicleEvidenceError = ref('');
+const vehicleSaving = ref(false);
 const identityStatus = reactive<Record<string, string>>({});
 const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
 function numeric(value: unknown, fallback = 0): number {
@@ -282,6 +308,16 @@ const deliveryProgressText = computed(() => {
   if (action === 'EXCEPTION_REVIEW') return codeLabel('purchaseLoanStatus', 'LOAN_REJECTED');
   if (action === 'COMPLETED') return codeLabel('purchaseLoanStatus', 'REPAYING');
   return codeLabel('purchaseCreditNextStep', 'DELIVERY');
+});
+function vehicleEvidenceLabel(code: string): string {
+  const key = `shop.purchase.credit.vehicleEvidence.types.${code}`;
+  return te(key) ? t(key) : code;
+}
+const vehicleEvidenceMissingText = computed(() => {
+  if (!vehicleEvidence.missingItems.length) return '';
+  return t('shop.purchase.credit.vehicleEvidence.missing', {
+    items: vehicleEvidence.missingItems.map(code => vehicleEvidenceLabel(code)).join('、')
+  });
 });
 const step = computed(() => {
   if (!state.value) return 'WAIT';
@@ -428,6 +464,7 @@ async function load(options: { restoreDraft?: boolean } = {}) {
     if (state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT') clearSubmitRequestId();
     if (state.value?.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
     if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
+    if (step.value === 'DELIVERY') await loadVehicleEvidence();
     message.value = '';
   } catch (e: any) {
     if (assistedRoute.value && /不存在|无权访问|not found/i.test(String(e?.message || ''))) {
@@ -570,6 +607,46 @@ async function uploadSignature(file: File) {
     showAndToast(t('shop.purchase.credit.signatureUploaded'), 'success');
   } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailedShort'), 'error'); }
   finally { uploading.SIGNATURE = false; }
+}
+async function loadVehicleEvidence() {
+  vehicleEvidenceError.value = '';
+  try {
+    const current = (await purchaseApi.getVehicleEvidence(orderNo)).data;
+    vehicleEvidence.version = current?.version || 0;
+    vehicleEvidence.images = { ...current?.images };
+    vehicleEvidence.missingItems = [...(current?.missingItems || [])];
+  } catch (e: any) {
+    vehicleEvidence.missingItems = [...vehicleEvidenceCodes];
+    vehicleEvidenceError.value = t('shop.purchase.credit.vehicleEvidence.loadFailed', {
+      message: e?.message || t('shop.purchase.credit.tryLater')
+    });
+  }
+}
+async function uploadVehicleEvidence(file: File, code: VehicleEvidenceCode) {
+  if (vehicleSaving.value) return;
+  vehicleSaving.value = true;
+  uploading[code] = true;
+  vehicleEvidenceError.value = '';
+  try {
+    const receipt = (await uploadInstallmentFile(file, orderNo, code)).data;
+    setUploadPreview(code, file);
+    const latest = (await purchaseApi.saveVehicleEvidence(orderNo, {
+      expectedVersion: vehicleEvidence.version,
+      images: { [code]: receipt.evidenceResourceRef }
+    })).data;
+    vehicleEvidence.version = latest?.version || vehicleEvidence.version;
+    vehicleEvidence.images = { ...latest?.images, [code]: receipt.evidenceResourceRef };
+    vehicleEvidence.missingItems = [...(latest?.missingItems || [])];
+    showAndToast(t('shop.purchase.credit.vehicleEvidence.uploaded'), 'success');
+  } catch (e: any) {
+    vehicleEvidenceError.value = t('shop.purchase.credit.vehicleEvidence.uploadFailed', {
+      message: e?.message || t('shop.purchase.credit.tryLater')
+    });
+    showAndToast(vehicleEvidenceError.value, 'error');
+  } finally {
+    uploading[code] = false;
+    vehicleSaving.value = false;
+  }
 }
 function prepare() {
   ensureDevice();
@@ -841,5 +918,6 @@ onBeforeUnmount(() => {
 .plan-select__summary dt { color: var(--shop-color-text-sub); font-size: 12px; }
 .plan-select__summary dd { margin: 4px 0 0; font-weight: 700; color: var(--shop-color-brand); overflow-wrap: anywhere; }
 .plan-select__error { margin: 0 0 8px; color: var(--shop-color-promo); }
+.vehicle-evidence__missing { margin: 8px 0 0; color: var(--shop-color-promo); font-size: 13px; }
 @media (max-width: 480px) { .plan-select__summary { grid-template-columns: minmax(0, 1fr); } }
 </style>

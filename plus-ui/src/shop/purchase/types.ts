@@ -194,3 +194,10 @@ export interface CreditOfferSelectCommand {
   downPayment: number;
   term: number;
 }
+
+export interface VehicleEvidence {
+  orderNo?: string;
+  version: number;
+  images: Record<string, string>;
+  missingItems: string[];
+}

@@ -115,6 +115,10 @@ describe('purchase credit presentation', () => {
 
   it.each([purchaseEs, purchaseEn, purchaseZh])('provides offer and result copy in every locale', messages => {
     expect(messages.credit.back.length).toBeGreaterThan(0);
+    expect(messages.credit.vehicleEvidence.title.length).toBeGreaterThan(0);
+    for (const code of ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT'] as const) {
+      expect(messages.credit.vehicleEvidence.types[code].length).toBeGreaterThan(0);
+    }
     expect(messages.credit.offer.title.length).toBeGreaterThan(0);
     for (const key of ['processing', 'manual', 'supplement', 'rejected', 'technicalFailure', 'blocked', 'unknown'] as const) {
       expect(messages.credit.result[key].title.length).toBeGreaterThan(0);

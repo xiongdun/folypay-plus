@@ -23,6 +23,18 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).not.toContain('signInstallmentContract');
   });
 
+  it('lets customers upload the five required vehicle photos on the delivery step', () => {
+    expect(source).toContain('vehicleEvidenceCodes');
+    for (const code of ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT']) {
+      expect(source).toContain(`'${code}'`);
+    }
+    expect(source).toContain('purchaseApi.getVehicleEvidence(orderNo)');
+    expect(source).toContain('purchaseApi.saveVehicleEvidence(orderNo');
+    expect(source).toContain('uploadInstallmentFile(file, orderNo, code)');
+    expect(source).toContain('vehicleEvidenceLabel');
+    expect(source).toContain("shop.purchase.credit.vehicleEvidence.title");
+  });
+
   it('recovers original identity request ids and uses controlled liveness capture for face match', () => {
     expect(source).toContain('getInstallmentIdentity(orderNo, requestId)');
     expect(source).toContain('captureResourceRef');

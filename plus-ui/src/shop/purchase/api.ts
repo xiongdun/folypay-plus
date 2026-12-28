@@ -1,7 +1,7 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import { shopRequest } from '@/shop/utils/shopRequest';
 import { createRequestId } from '@/utils/crypto';
-import type { AssistedClaimResult, Collection, CreditDraft, CreditGrantState, Delivery, PendingAssistedOrder, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
+import type { AssistedClaimResult, Collection, CreditDraft, CreditGrantState, Delivery, PendingAssistedOrder, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VehicleEvidence, VisitPass } from './types';
 import type { InstallmentBehaviorReport, InstallmentDeviceInfo } from '@/shop/installment/types';
 
 const base = '/mall/app';
@@ -99,6 +99,14 @@ export function renewCreditOffer(orderNo: string, data: { requestId: string; off
 
 export function selectCreditOffer(orderNo: string, data: { requestId: string; downPayment: number; term: number }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/select`, method: 'post', data });
+}
+
+export function getVehicleEvidence(orderNo: string): AxiosPromise<VehicleEvidence> {
+  return shopRequest<VehicleEvidence>({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/vehicle-evidence`, method: 'get' });
+}
+
+export function saveVehicleEvidence(orderNo: string, data: { expectedVersion: number; images: Record<string, string> }): AxiosPromise<VehicleEvidence> {
+  return shopRequest<VehicleEvidence>({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/vehicle-evidence`, method: 'put', data });
 }
 
 export function getPendingAssistedOrders(): AxiosPromise<PendingAssistedOrder[]> {

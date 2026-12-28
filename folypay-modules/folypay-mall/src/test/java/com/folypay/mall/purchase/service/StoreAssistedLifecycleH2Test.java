@@ -852,9 +852,10 @@ class StoreAssistedLifecycleH2Test {
                                                          MallCreditService credit, MallOrderServiceImpl orderService,
                                                          InstallmentProfileValidator validator,
                                                          PurchaseOutboxDispatcher dispatcher,
+                                                         StoreEvidenceService evidence,
                                                          StoreWorkbenchProperties props) {
             PurchaseCreditJourneyService service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProps,
-                orders, items, goods, credit, orderService, validator, dispatcher));
+                orders, items, goods, credit, orderService, validator, dispatcher, evidence));
             ReflectionTestUtils.setField(service, "storeProperties", props);
             return service;
         }

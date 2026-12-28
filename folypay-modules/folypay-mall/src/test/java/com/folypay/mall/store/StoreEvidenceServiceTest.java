@@ -56,8 +56,8 @@ class StoreEvidenceServiceTest {
         order.setStatus(OrderStatusEnum.CREDIT_APPROVED.getCode());
         order.setCreditContractNo("CC1");
         order.setDownPayment(BigDecimal.ONE);
-        when(accessService.require(any())).thenReturn(new StoreSession(10L, 2L, Set.of("store:*")));
-        when(orderService.requireOrder("MO1", 2L)).thenReturn(order);
+        lenient().when(accessService.require(any())).thenReturn(new StoreSession(10L, 2L, Set.of("store:*")));
+        lenient().when(orderService.requireOrder("MO1", 2L)).thenReturn(order);
     }
 
     @Test
@@ -104,6 +104,41 @@ class StoreEvidenceServiceTest {
         assertEquals("CORRECTION", result.getStatus());
         assertEquals("LOCKED", locked.getStatus());
         verify(evidenceMapper, never()).updateById(locked);
+    }
+
+    @Test
+    void customerVehicleEvidenceAppendsDraftPreservingExistingFieldsAndReportsMissingPhotos() {
+        StoreEvidence existing = new StoreEvidence();
+        existing.setOrderId(1L);
+        existing.setVersion(1);
+        existing.setStatus("DRAFT");
+        existing.setVin(VIN);
+        existing.setImagesJson("{\"STAMP\":\"oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc\"}");
+        when(evidenceMapper.findLatest(1L)).thenReturn(existing);
+        StoreWorkbenchModels.VehicleEvidenceRequest request = new StoreWorkbenchModels.VehicleEvidenceRequest();
+        request.setExpectedVersion(1);
+        request.setImages(Map.of("FRONT", "oss://store/evidence/MO1/FRONT/0123456789abcdef0123456789abcdef.enc"));
+
+        StoreWorkbenchModels.VehicleEvidenceResponse saved =
+            service.saveCustomerVehicleEvidence(order, request);
+
+        assertEquals(2, saved.getVersion());
+        assertTrue(saved.getImages().containsKey("STAMP"));
+        assertTrue(saved.getImages().containsKey("FRONT"));
+        assertFalse(saved.getMissingItems().contains("FRONT"));
+        assertTrue(saved.getMissingItems().containsAll(List.of("REAR", "LEFT", "RIGHT")));
+        verify(evidenceMapper).insert(argThat((StoreEvidence evidence) -> evidence.getVersion() == 2
+            && "DRAFT".equals(evidence.getStatus()) && VIN.equals(evidence.getVin())));
+    }
+
+    @Test
+    void customerVehicleEvidenceRejectsBlankDraftToProtectSavedImages() {
+        StoreWorkbenchModels.VehicleEvidenceRequest blank = new StoreWorkbenchModels.VehicleEvidenceRequest();
+        blank.setExpectedVersion(0);
+        blank.setImages(Map.of());
+
+        assertThrows(ServiceException.class, () -> service.saveCustomerVehicleEvidence(order, blank));
+        verify(evidenceMapper, never()).insert(any(StoreEvidence.class));
     }
 
     @Test

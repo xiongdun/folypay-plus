@@ -68,6 +68,52 @@ public class StoreEvidenceService {
         return toResponse(order, evidenceMapper.findLatest(order.getOrderId()));
     }
 
+    /** 客户本人在 H5 上传车辆照片，沿用不可变证据版本与受控存储引用校验。 */
+    @Transactional(rollbackFor = Exception.class)
+    public StoreWorkbenchModels.VehicleEvidenceResponse saveCustomerVehicleEvidence(
+        MallOrder order, StoreWorkbenchModels.VehicleEvidenceRequest request) {
+        if (request == null || request.getExpectedVersion() == null || request.getImages() == null
+            || request.getImages().values().stream().allMatch(StringUtils::isBlank)) {
+            throw new ServiceException("请选择要上传的车辆照片");
+        }
+        StoreWorkbenchModels.EvidenceRequest evidenceRequest = new StoreWorkbenchModels.EvidenceRequest();
+        evidenceRequest.setExpectedVersion(request.getExpectedVersion());
+        evidenceRequest.setImages(request.getImages());
+        boolean assisted = isAssisted(order);
+        if (!assisted) {
+            if (StringUtils.isBlank(order.getVehicleVin())) {
+                throw new ServiceException("订单车辆VIN尚未确认，暂不能保存车辆照片");
+            }
+            evidenceRequest.setVin(order.getVehicleVin());
+        }
+        StoreEvidence saved = save(order, evidenceRequest, false);
+        auditService.record(new StoreSession(null, order.getStoreId(), Set.of()), order.getOrderId(), null,
+            "EVIDENCE_SAVE_CUSTOMER", saved.getVersion(),
+            saved.getPreviousVersion() == null ? null : "DRAFT", saved.getStatus(), null,
+            "customer vehicle photo upload");
+        return toVehicleEvidenceResponse(order, saved);
+    }
+
+    public StoreWorkbenchModels.VehicleEvidenceResponse getCustomerVehicleEvidence(MallOrder order) {
+        return toVehicleEvidenceResponse(order, evidenceMapper.findLatest(order.getOrderId()));
+    }
+
+    private StoreWorkbenchModels.VehicleEvidenceResponse toVehicleEvidenceResponse(MallOrder order,
+                                                                                   StoreEvidence evidence) {
+        Map<String, String> images = evidence == null ? Map.of() : images(evidence);
+        List<String> missing = new ArrayList<>(properties.getRequiredImages());
+        if (properties.isVinImageRequired()) {
+            missing.add("VIN");
+        }
+        missing.removeIf(type -> StringUtils.isNotBlank(images.get(type)));
+        StoreWorkbenchModels.VehicleEvidenceResponse response = new StoreWorkbenchModels.VehicleEvidenceResponse();
+        response.setOrderNo(order.getOrderNo());
+        response.setVersion(evidence == null ? 0 : evidence.getVersion());
+        response.setImages(images);
+        response.setMissingItems(missing);
+        return response;
+    }
+
     public StoreEvidence requireVersion(Long orderId, Integer version) {
         StoreEvidence evidence = evidenceMapper.selectOne(com.folypay.common.mybatis.core.query.QueryBuilder
             .lambda(StoreEvidence.class).eq(true, StoreEvidence::getOrderId, orderId)

@@ -145,6 +145,20 @@ public final class StoreWorkbenchModels {
     }
 
     @Data
+    public static class VehicleEvidenceRequest {
+        private Integer expectedVersion;
+        private Map<String, String> images;
+    }
+
+    @Data
+    public static class VehicleEvidenceResponse {
+        private String orderNo;
+        private Integer version;
+        private Map<String, String> images;
+        private List<String> missingItems;
+    }
+
+    @Data
     public static class ExchangeRequest {
         private String ticket;
     }

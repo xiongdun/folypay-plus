@@ -35,6 +35,8 @@ import com.folypay.mall.mapper.MallOrderItemMapper;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.service.IMallOrderService;
 import com.folypay.mall.service.impl.InstallmentProfileValidator;
+import com.folypay.mall.store.service.StoreEvidenceService;
+import com.folypay.mall.store.service.StoreWorkbenchModels;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +72,8 @@ class PurchaseCreditJourneyServiceTest {
     @Mock
     private PurchaseOutboxDispatcher outboxDispatcher;
     @Mock
+    private StoreEvidenceService storeEvidenceService;
+    @Mock
     private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderQuery;
     @Mock
     private LambdaCrudChainWrapper<MallOrderItem, MallOrderItemVo> itemQuery;
@@ -80,7 +84,8 @@ class PurchaseCreditJourneyServiceTest {
     void setUp() {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), MallOrder.class);
         service = Mockito.spy(new PurchaseCreditJourneyService(purchaseProperties,
-            orderMapper, itemMapper, goodsMapper, mallCreditService, mallOrderService, profileValidator, outboxDispatcher));
+            orderMapper, itemMapper, goodsMapper, mallCreditService, mallOrderService, profileValidator,
+            outboxDispatcher, storeEvidenceService));
         lenient().doReturn(7L).when(service).currentUserId();
         lenient().when(orderMapper.lambda()).thenReturn(orderQuery);
         lenient().when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
@@ -654,6 +659,30 @@ class PurchaseCreditJourneyServiceTest {
         when(itemQuery.orderByAsc(any(SFunction.class))).thenReturn(itemQuery);
         when(itemQuery.last(org.mockito.ArgumentMatchers.anyString())).thenReturn(itemQuery);
         when(itemQuery.one()).thenReturn(null);
+    }
+
+    @Test
+    void vehicleEvidenceRequiresOwnedOrderAndDelegatesToStoreEvidenceService() {
+        when(orderQuery.one()).thenReturn(null);
+        assertThrows(ServiceException.class, () -> service.vehicleEvidence("MP1"));
+        assertThrows(ServiceException.class, () -> service.saveVehicleEvidence("MP1",
+            new StoreWorkbenchModels.VehicleEvidenceRequest()));
+        verify(storeEvidenceService, never()).getCustomerVehicleEvidence(any());
+
+        MallOrder owned = order("CA1");
+        when(orderQuery.one()).thenReturn(owned);
+        StoreWorkbenchModels.VehicleEvidenceResponse response =
+            new StoreWorkbenchModels.VehicleEvidenceResponse();
+        response.setVersion(2);
+        when(storeEvidenceService.getCustomerVehicleEvidence(owned)).thenReturn(response);
+        assertSame(response, service.vehicleEvidence("MP1"));
+
+        StoreWorkbenchModels.VehicleEvidenceRequest request = new StoreWorkbenchModels.VehicleEvidenceRequest();
+        request.setExpectedVersion(1);
+        request.setImages(java.util.Map.of("STAMP",
+            "oss://store/evidence/MP1/STAMP/0123456789abcdef0123456789abcdef.enc"));
+        when(storeEvidenceService.saveCustomerVehicleEvidence(owned, request)).thenReturn(response);
+        assertSame(response, service.saveVehicleEvidence("MP1", request));
     }
 
     private MallOrder order(String creditApplyNo) {

@@ -41,6 +41,8 @@ import com.folypay.mall.purchase.domain.bo.PurchaseCreditRenewBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditSignBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditSelectBo;
 import com.folypay.mall.service.IMallOrderService;
+import com.folypay.mall.store.service.StoreEvidenceService;
+import com.folypay.mall.store.service.StoreWorkbenchModels;
 import com.folypay.mall.store.service.StoreWorkbenchProperties;
 import com.folypay.mall.service.impl.InstallmentProfileValidator;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +67,7 @@ public class PurchaseCreditJourneyService {
     private final IMallOrderService mallOrderService;
     private final InstallmentProfileValidator profileValidator;
     private final PurchaseOutboxDispatcher outboxDispatcher;
+    private final StoreEvidenceService storeEvidenceService;
 
     @Autowired(required = false)
     private StoreWorkbenchProperties storeProperties;
@@ -407,6 +410,17 @@ public class PurchaseCreditJourneyService {
                 : goods == null ? null : goods.getNameEs());
         }
         return message;
+    }
+
+    public StoreWorkbenchModels.VehicleEvidenceResponse vehicleEvidence(String orderNo) {
+        MallOrder order = requireOwnedOrder(orderNo);
+        return storeEvidenceService.getCustomerVehicleEvidence(order);
+    }
+
+    public StoreWorkbenchModels.VehicleEvidenceResponse saveVehicleEvidence(
+        String orderNo, StoreWorkbenchModels.VehicleEvidenceRequest request) {
+        MallOrder order = requireOwnedOrder(orderNo);
+        return storeEvidenceService.saveCustomerVehicleEvidence(order, request);
     }
 
     private MallOrder requireOwnedOrder(String orderNo) {
