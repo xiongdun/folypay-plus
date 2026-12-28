@@ -58,9 +58,20 @@ public class AppInstallmentFileService {
     /** 上传加密影像并返回受控引用，不保存或返回永久URL。 */
     public RemoteInstallmentFile upload(MultipartFile file, String mallOrderNo, Long customerId,
                                         String evidenceType, String documentHash) {
-        if (file == null || file.isEmpty() || file.getSize() > MAX_SIZE || StringUtils.isBlank(mallOrderNo)
-            || customerId == null || !(TYPES.contains(evidenceType) || STORE_EVIDENCE_TYPES.contains(evidenceType))) {
-            throw new ServiceException("影像文件、订单归属元数据或证据类型不合法");
+        if (file == null || file.isEmpty()) {
+            throw new ServiceException("影像文件不能为空");
+        }
+        if (file.getSize() > MAX_SIZE) {
+            throw new ServiceException("影像文件不能超过5MB");
+        }
+        if (StringUtils.isBlank(mallOrderNo)) {
+            throw new ServiceException("订单编号不能为空");
+        }
+        if (customerId == null) {
+            throw new ServiceException("客户登录状态无效");
+        }
+        if (!(TYPES.contains(evidenceType) || STORE_EVIDENCE_TYPES.contains(evidenceType))) {
+            throw new ServiceException("证据类型不合法");
         }
         if (STORE_EVIDENCE_TYPES.contains(evidenceType)) {
             return uploadStoreEvidence(file, mallOrderNo, customerId, evidenceType);

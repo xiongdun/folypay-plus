@@ -30,7 +30,9 @@ describe('versioned purchase credit H5 page', () => {
     }
     expect(source).toContain('purchaseApi.getVehicleEvidence(orderNo)');
     expect(source).toContain('purchaseApi.saveVehicleEvidence(orderNo');
-    expect(source).toContain('uploadInstallmentFile(file, orderNo, code)');
+    expect(source).toContain('prepareInstallmentImage(file)');
+    expect(source).toContain('uploadInstallmentFile(prepared.file, orderNo, code)');
+    expect(source).toContain('InstallmentImageError');
     expect(source).toContain('vehicleEvidenceLabel');
     expect(source).toContain("shop.purchase.credit.vehicleEvidence.title");
   });

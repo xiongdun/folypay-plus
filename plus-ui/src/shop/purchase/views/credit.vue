@@ -189,7 +189,7 @@
               v-for="code in vehicleEvidenceCodes"
               :key="code"
               :label="vehicleEvidenceLabel(code)"
-              :hint="t('shop.purchase.credit.uploadHint')"
+              :hint="t('shop.installment.upload.hint')"
               :icon="Camera"
               :uploaded="!!vehicleEvidence.images[code]"
               :busy="!!uploading[code]"
@@ -236,6 +236,7 @@ import CreditResultPanel from '../components/CreditResultPanel.vue';
 import { createEmptyApplication, buildSubmitPayload, restoreInstallmentApplication } from '@/shop/installment/model';
 import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment } from '@/shop/installment/api';
+import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
 import { canConfirmCreditOffer, normalizeCreditPlan } from '../credit-presentation';
@@ -628,8 +629,9 @@ async function uploadVehicleEvidence(file: File, code: VehicleEvidenceCode) {
   uploading[code] = true;
   vehicleEvidenceError.value = '';
   try {
-    const receipt = (await uploadInstallmentFile(file, orderNo, code)).data;
-    setUploadPreview(code, file);
+    const prepared = await prepareInstallmentImage(file);
+    const receipt = (await uploadInstallmentFile(prepared.file, orderNo, code)).data;
+    setUploadPreview(code, prepared.file);
     const latest = (await purchaseApi.saveVehicleEvidence(orderNo, {
       expectedVersion: vehicleEvidence.version,
       images: { [code]: receipt.evidenceResourceRef }
@@ -639,9 +641,11 @@ async function uploadVehicleEvidence(file: File, code: VehicleEvidenceCode) {
     vehicleEvidence.missingItems = [...(latest?.missingItems || [])];
     showAndToast(t('shop.purchase.credit.vehicleEvidence.uploaded'), 'success');
   } catch (e: any) {
-    vehicleEvidenceError.value = t('shop.purchase.credit.vehicleEvidence.uploadFailed', {
-      message: e?.message || t('shop.purchase.credit.tryLater')
-    });
+    const imageKey = e instanceof InstallmentImageError ? `shop.installment.errors.${e.code}` : '';
+    const message = imageKey && te(imageKey)
+      ? t(imageKey)
+      : e?.message || t('shop.purchase.credit.tryLater');
+    vehicleEvidenceError.value = t('shop.purchase.credit.vehicleEvidence.uploadFailed', { message });
     showAndToast(vehicleEvidenceError.value, 'error');
   } finally {
     uploading[code] = false;

@@ -129,6 +129,19 @@ class AppInstallmentFileServiceTest {
     }
 
     @Test
+    void uploadValidationDistinguishesSizeAndEvidenceType() {
+        ServiceException tooLarge = assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", "large.jpg", "image/jpeg", new byte[5 * 1024 * 1024 + 1]),
+            "MO1", 100L, "STAMP", null));
+        assertEquals("影像文件不能超过5MB", tooLarge.getMessage());
+
+        ServiceException invalidType = assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", png()), "MO1", 100L, "UNKNOWN", null));
+        assertEquals("证据类型不合法", invalidType.getMessage());
+        assertEquals(0, service.storeCalls);
+    }
+
+    @Test
     void storeVehicleEvidenceUsesStoreNamespaceAndStoreEncryptionKey() {
         ReflectionTestUtils.setField(service, "storeEncryptionKey", "fedcba9876543210");
         when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
