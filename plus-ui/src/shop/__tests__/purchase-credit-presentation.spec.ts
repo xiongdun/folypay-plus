@@ -4,10 +4,12 @@ import {
   canConfirmCreditOffer,
   creditOfferUnavailableReason,
   creditResultKind,
+  creditTermOptions,
   creditSupplementItemKey,
   isCreditOfferExpired,
   normalizeCreditDateTime,
-  normalizeCreditPlan
+  normalizeCreditPlan,
+  preferredCreditTerm
 } from '../purchase/credit-presentation';
 import { purchaseEn, purchaseEs, purchaseZh } from '../purchase/i18n';
 
@@ -111,6 +113,18 @@ describe('purchase credit presentation', () => {
     expect(normalizeCreditDateTime('2026-12-25 02:19:33')).toBe('2026-12-25T02:19:33');
     expect(normalizeCreditDateTime('2026-12-27T12:07:00-06:00')).toBe('2026-12-27T12:07:00-06:00');
     expect(normalizeCreditDateTime(undefined)).toBe('');
+  });
+
+  it('limits term dropdown options to fixed tiers inside the server approved range', () => {
+    expect(creditTermOptions(1, 36)).toEqual([3, 6, 9, 12, 24, 36]);
+    expect(creditTermOptions(1, 12)).toEqual([3, 6, 9, 12]);
+    expect(creditTermOptions(6, 24)).toEqual([6, 9, 12, 24]);
+    expect(creditTermOptions(12, 12)).toEqual([12]);
+    expect(creditTermOptions(1, 2)).toEqual([]);
+    expect(creditTermOptions(12, 6)).toEqual([]);
+    expect(preferredCreditTerm(12, [3, 6, 9, 12, 24, 36])).toBe(12);
+    expect(preferredCreditTerm(18, [3, 6, 9, 12, 24, 36])).toBe(12);
+    expect(preferredCreditTerm(5, [6, 9, 12])).toBe(6);
   });
 
   it.each([purchaseEs, purchaseEn, purchaseZh])('provides offer and result copy in every locale', messages => {

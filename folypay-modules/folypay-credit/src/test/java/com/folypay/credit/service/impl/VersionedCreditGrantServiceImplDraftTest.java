@@ -75,7 +75,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -833,6 +835,8 @@ class VersionedCreditGrantServiceImplDraftTest {
         apply.setBizStatus("APPROVED_PENDING");
         CreditApplyVersion version = activeOfferVersion();
         CreditApprovedOffer offer = activeOffer("ACTIVE");
+        offer.setContractId(1001L);
+        offer.setContractVersion(2);
         CreditProduct product = offerProduct();
         when(applyWrapper.one()).thenReturn(apply);
         when(versionWrapper.one()).thenReturn(version);
@@ -871,6 +875,8 @@ class VersionedCreditGrantServiceImplDraftTest {
 
         assertEquals("SUCCESS", first.getStatus());
         assertEquals("OFFER_SELECT", first.getActionType());
+        assertEquals(1001L, first.getContractId());
+        assertEquals(2, first.getContractVersion());
         assertEquals(0, new BigDecimal("8000").compareTo(first.getAdjustedAmount()));
         assertEquals(12, first.getAdjustedTerm());
         ArgumentCaptor<CreditApprovedOffer> offerCaptor = ArgumentCaptor.forClass(CreditApprovedOffer.class);
@@ -888,12 +894,16 @@ class VersionedCreditGrantServiceImplDraftTest {
             ArgumentCaptor.forClass(CreditInstallmentCommand.class);
         verify(commandMapper).insert(commandCaptor.capture());
         assertEquals("OFFER_SELECT_V1", commandCaptor.getValue().getCommandType());
+        assertNull(commandCaptor.getValue().getContractId());
+        assertEquals(2, commandCaptor.getValue().getContractVersion());
         assertEquals(3, commandCaptor.getValue().getPlanVersion());
         verify(offerMapper).update(isNull(), any());
 
         when(commandWrapper.one()).thenReturn(commandCaptor.getValue());
         var retry = service.selectOffer(request);
         assertEquals(first.getReceiptNo(), retry.getReceiptNo());
+        assertEquals(1001L, retry.getContractId());
+        assertEquals(2, retry.getContractVersion());
         verify(offerMapper, times(1)).insert(any(CreditApprovedOffer.class));
         verify(offerMapper, times(1)).update(isNull(), any());
         verify(commandMapper, times(1)).insert(any(CreditInstallmentCommand.class));
@@ -969,6 +979,8 @@ class VersionedCreditGrantServiceImplDraftTest {
         apply.setApproveTime(riskApprovedAt);
         CreditApplyVersion version = activeOfferVersion();
         CreditApprovedOffer initial = activeOffer("ACTIVE");
+        initial.setContractId(1001L);
+        initial.setContractVersion(2);
         CreditProduct product = offerProduct();
         when(applyWrapper.one()).thenReturn(apply);
         when(versionWrapper.one()).thenReturn(version);
@@ -1001,6 +1013,7 @@ class VersionedCreditGrantServiceImplDraftTest {
         var firstReceipt = service.selectOffer(first);
 
         assertEquals(0, new BigDecimal("6000").compareTo(firstReceipt.getAdjustedAmount()));
+        assertEquals(1001L, firstReceipt.getContractId());
         ArgumentCaptor<CreditApprovedOffer> firstOfferCaptor = ArgumentCaptor.forClass(CreditApprovedOffer.class);
         verify(offerMapper).insert(firstOfferCaptor.capture());
         CreditApprovedOffer target = firstOfferCaptor.getValue();
@@ -1020,6 +1033,7 @@ class VersionedCreditGrantServiceImplDraftTest {
         var secondReceipt = service.selectOffer(second);
 
         assertEquals(0, new BigDecimal("8000").compareTo(secondReceipt.getAdjustedAmount()));
+        assertEquals(1001L, secondReceipt.getContractId());
         assertEquals(12, secondReceipt.getAdjustedTerm());
         assertEquals(0, new BigDecimal("8000").compareTo(apply.getApplyAmount()));
         assertEquals(0, new BigDecimal("2000").compareTo(apply.getDownPayment()));
@@ -1033,6 +1047,14 @@ class VersionedCreditGrantServiceImplDraftTest {
         assertEquals(4, reselected.getOfferVersion());
         assertEquals(0, new BigDecimal("8000").compareTo(reselected.getApprovedAmount()));
         assertEquals(12, reselected.getTerm());
+        ArgumentCaptor<CreditInstallmentCommand> commands = ArgumentCaptor.forClass(CreditInstallmentCommand.class);
+        verify(commandMapper, times(2)).insert(commands.capture());
+        for (CreditInstallmentCommand command : commands.getAllValues()) {
+            assertNull(command.getContractId());
+            assertEquals(2, command.getContractVersion());
+        }
+        assertNotEquals(commands.getAllValues().getFirst().getPlanVersion(),
+            commands.getAllValues().getLast().getPlanVersion());
     }
 
     @Test

@@ -126,7 +126,14 @@
               <el-input-number v-model="selection.downPayment" :min="minDownPayment" :max="maxDownPayment" :precision="2" :step="1000" />
             </el-form-item>
             <el-form-item :label="t('shop.purchase.credit.selectPlan.term')">
-              <el-input-number v-model="selection.term" :min="termMin" :max="termMax" :step="1" step-strictly />
+              <el-select v-model="selection.term" class="plan-select__term">
+                <el-option
+                  v-for="term in termOptions"
+                  :key="term"
+                  :label="t('shop.installment.plan.months', { n: term })"
+                  :value="term"
+                />
+              </el-select>
             </el-form-item>
             <p v-if="selectionError" class="plan-select__error" role="alert">{{ selectionError }}</p>
             <el-button class="shop-tap" type="primary" :loading="selecting" :disabled="selecting" @click="selectPlan">
@@ -248,7 +255,7 @@ import { canonicalInstallmentPath } from '@/shop/installment/routing';
 import type { InstallmentJourney } from '@/shop/installment/types';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
-import { canConfirmCreditOffer, normalizeCreditPlan } from '../credit-presentation';
+import { canConfirmCreditOffer, creditTermOptions, normalizeCreditPlan, preferredCreditTerm } from '../credit-presentation';
 import type { CreditGrantState, VehicleEvidence } from '../types';
 import { collectShopDeviceInfo } from '@/shop/utils/deviceSignals';
 import { createBehaviorTracker, fieldCodeFromTarget } from '@/shop/utils/behaviorTracker';
@@ -311,6 +318,7 @@ const maxDownPayment = computed(() => Math.max(0, goodsPrice.value > 0 ? goodsPr
 const financedAmount = computed(() => Math.max(0, goodsPrice.value - numeric(selection.downPayment, 0)));
 const termMin = computed(() => Math.max(1, numeric(state.value?.minTerm, 1)));
 const termMax = computed(() => Math.max(termMin.value, numeric(state.value?.maxTerm, Math.max(termMin.value, numeric(creditPlan.value?.term, 12)))));
+const termOptions = computed(() => creditTermOptions(termMin.value, termMax.value));
 const deliveryProgressText = computed(() => {
   const orderStatus = state.value?.orderStatus;
   if (assistedRoute.value && orderStatus
@@ -396,7 +404,7 @@ function syncSelectionFromOffer(): void {
     ? goodsPrice.value - planAmount : minDownPayment.value;
   selection.downPayment = Math.max(minDownPayment.value, Math.min(maxDownPayment.value, planDown));
   const planTerm = numeric(normalizeCreditPlan(current.plan)?.term, numeric(current.minTerm, 12));
-  selection.term = Math.max(termMin.value, Math.min(termMax.value, planTerm || 12));
+  selection.term = preferredCreditTerm(planTerm || 12, termOptions.value);
 }
 
 async function selectPlan(): Promise<void> {
@@ -935,6 +943,7 @@ onBeforeUnmount(() => {
 .plan-select { display: grid; gap: 10px; }
 .plan-select h2 { margin: 0; font-size: 18px; }
 .plan-select__hint { margin: 0; color: var(--shop-color-text-sub); line-height: 1.5; }
+.plan-select__term { width: 100%; }
 .plan-select__summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .plan-select__summary > div { min-width: 0; padding: 10px; border: 1px solid var(--shop-color-border); border-radius: 10px; background: #fafbfc; }
 .plan-select__summary dt { color: var(--shop-color-text-sub); font-size: 12px; }

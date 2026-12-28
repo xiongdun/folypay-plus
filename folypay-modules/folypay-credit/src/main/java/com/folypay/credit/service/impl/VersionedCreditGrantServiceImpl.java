@@ -864,7 +864,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             .eq(CreditInstallmentCommand::getRequestId, request.getRequestId()).one();
         if (existing != null) {
             requireCommand(existing, OFFER_SELECT_COMMAND, hash, apply.getApplyId());
-            return receipt(existing, "OFFER_SELECT");
+            return offerSelectReceipt(existing, offer);
         }
         Instant nowInstant = offerLifecycle.now();
         java.time.ZoneId zone = offerLifecycle.businessZone();
@@ -945,6 +945,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         target.setCreateTime(now);
         CreditInstallmentCommand command = newCommand(request.getRequestId(), OFFER_SELECT_COMMAND, apply, offer,
             hash, now);
+        // 同一授信合同可反复选择首付和期数并生成新方案版本；方案选择不受合同级唯一键约束。
+        command.setContractId(null);
         command.setPlanId(target.getOfferNo());
         command.setPlanVersion(nextVersion);
         command.setStatus("SUCCESS");
@@ -957,7 +959,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
                 throw exception;
             }
             requireCommand(concurrent, OFFER_SELECT_COMMAND, hash, apply.getApplyId());
-            return receipt(concurrent, "OFFER_SELECT");
+            return offerSelectReceipt(concurrent, offer);
         }
         int replaced = offerMapper.update(null, Wrappers.<CreditApprovedOffer>lambdaUpdate()
             .set(CreditApprovedOffer::getStatus, OFFER_REPLACED)
@@ -976,10 +978,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         record(apply, apply.getProcessStatus(), ProcessStatusEnum.SUCCESS.getCode(),
             fromBiz, GrantBizStatusEnum.APPROVED_PENDING.getCode(),
             "OFFER_SELECT", "customer", request.getRequestId());
-        RemoteCreditActionVo result = receipt(command, "OFFER_SELECT");
+        RemoteCreditActionVo result = offerSelectReceipt(command, offer);
         result.setReason("已生成方案v" + nextVersion + "，请重新核对确认");
-        result.setContractId(target.getContractId());
-        result.setContractVersion(target.getContractVersion());
         result.setPreviousAmount(offer.getApprovedAmount());
         result.setAdjustedAmount(applyAmount);
         result.setPreviousTerm(offer.getTerm());
@@ -2230,6 +2230,14 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
         vo.setContractVersion(command.getContractVersion());
         vo.setFinishedTime(command.getCreateTime());
         return vo;
+    }
+
+    /** 方案选择命令按目标方案版本保持唯一，回执仍返回其所属授信合同信息。 */
+    private RemoteCreditActionVo offerSelectReceipt(CreditInstallmentCommand command, CreditApprovedOffer offer) {
+        RemoteCreditActionVo result = receipt(command, "OFFER_SELECT");
+        result.setContractId(offer.getContractId());
+        result.setContractVersion(offer.getContractVersion());
+        return result;
     }
 
     private RemoteCreditActionVo existingSuccessReceipt(CreditApply apply, CreditApprovedOffer offer, String type) {

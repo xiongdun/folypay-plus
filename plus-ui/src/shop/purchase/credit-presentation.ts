@@ -25,6 +25,25 @@ function optionalNumeric(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+export const CREDIT_TERM_TIERS = [3, 6, 9, 12, 24, 36] as const;
+
+/** 客户只能选择固定期数档位；服务端核准范围之外或非档位期数不展示。 */
+export function creditTermOptions(minTerm: number, maxTerm: number): number[] {
+  const start = Math.max(1, Math.ceil(minTerm));
+  const end = Math.floor(maxTerm);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+  return CREDIT_TERM_TIERS.filter(term => term >= start && term <= end);
+}
+
+/** 优先沿用当前方案期数，其次选择最接近的合法档位。 */
+export function preferredCreditTerm(term: number, options: readonly number[], fallback = 12): number {
+  const target = Number.isFinite(term) ? term : fallback;
+  if (options.includes(target)) return target;
+  if (!options.length) return target;
+  return options.reduce((best, candidate) =>
+    Math.abs(candidate - target) < Math.abs(best - target) ? candidate : best);
+}
+
 /** 兼容后端空格分隔的 LocalDateTime，避免移动端 Safari 解析失败。 */
 export function normalizeCreditDateTime(value?: string | null): string {
   if (!value) return '';

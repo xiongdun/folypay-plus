@@ -55,6 +55,15 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain("shop.purchase.credit.draftPending");
   });
 
+  it('uses a dropdown for selectable repayment terms instead of a number stepper', () => {
+    expect(source).not.toContain('<el-input-number v-model="selection.term"');
+    expect(source).toContain('<el-select v-model="selection.term" class="plan-select__term">');
+    expect(source).toContain('v-for="term in termOptions"');
+    expect(source).toContain(":label=\"t('shop.installment.plan.months', { n: term })\"");
+    expect(source).toContain('creditTermOptions(termMin.value, termMax.value)');
+    expect(source).toContain('preferredCreditTerm(planTerm || 12, termOptions.value)');
+  });
+
   it('shows the server projected installment stages below the title without blocking credit recovery', () => {
     const title = source.indexOf("<h1>{{ t('shop.purchase.credit.title') }}</h1>");
     const progress = source.indexOf('<section v-if="journey" class="shop-card purchase-credit__progress"');
