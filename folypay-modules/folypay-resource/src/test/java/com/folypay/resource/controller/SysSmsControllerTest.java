@@ -7,12 +7,14 @@ import com.folypay.common.redis.utils.RedisUtils;
 import org.dromara.sms4j.api.SmsBlend;
 import org.dromara.sms4j.api.entity.SmsResponse;
 import org.dromara.sms4j.core.factory.SmsFactory;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.redisson.api.RedissonClient;
 import org.springframework.context.support.StaticApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -33,13 +35,19 @@ class SysSmsControllerTest {
 
     private final SysSmsController controller = new SysSmsController();
 
+    @BeforeEach
+    void configureTemplate() {
+        ReflectionTestUtils.setField(controller, "templateId", "SMS_VERIFY_TEMPLATE");
+        ReflectionTestUtils.setField(controller, "devFixedCode", "");
+    }
+
     @Test
     void sendsCodeWithNormalizedMexicoPhoneAndConfiguredBlend() {
         SmsBlend blend = mock(SmsBlend.class);
         SmsResponse response = new SmsResponse();
         response.setSuccess(true);
         ArgumentCaptor<LinkedHashMap<String, String>> templateVars = ArgumentCaptor.forClass(LinkedHashMap.class);
-        when(blend.sendMessage(eq("525121233333"), eq(""), templateVars.capture())).thenReturn(response);
+        when(blend.sendMessage(eq("525121233333"), eq("SMS_VERIFY_TEMPLATE"), templateVars.capture())).thenReturn(response);
 
         try (MockedStatic<SmsFactory> factory = mockStatic(SmsFactory.class);
              MockedStatic<RedisUtils> redis = mockStatic(RedisUtils.class)) {
@@ -86,6 +94,57 @@ class SysSmsControllerTest {
             assertTrue(result.getMsg().contains("正确的手机号"));
             factory.verify(() -> SmsFactory.getSmsBlend(anyString()), never());
             redis.verify(() -> RedisUtils.setCacheObject(anyString(), any(), any(Duration.class)), never());
+        }
+    }
+
+    @Test
+    void missingTemplateFailsBeforeCallingProviderAndDoesNotCacheCode() {
+        SysSmsController unconfigured = new SysSmsController();
+        ReflectionTestUtils.setField(unconfigured, "templateId", "");
+        try (MockedStatic<SmsFactory> factory = mockStatic(SmsFactory.class);
+             MockedStatic<RedisUtils> redis = mockStatic(RedisUtils.class)) {
+            R<Void> result = unconfigured.smsCaptcha("525121233333");
+
+            assertNotEquals(200, result.getCode());
+            assertTrue(result.getMsg().contains("未配置验证码模板"));
+            factory.verify(() -> SmsFactory.getSmsBlend(anyString()), never());
+            redis.verify(() -> RedisUtils.setCacheObject(anyString(), any(), any(Duration.class)), never());
+        }
+    }
+
+    @Test
+    void developmentFixedCodeBypassesSmsProviderAndCachesConfiguredCode() {
+        ReflectionTestUtils.setField(controller, "devFixedCode", "1234");
+        try (MockedStatic<SmsFactory> factory = mockStatic(SmsFactory.class);
+             MockedStatic<RedisUtils> redis = mockStatic(RedisUtils.class)) {
+            R<Void> result = controller.smsCaptcha("+52 512 123 3333");
+
+            assertEquals(200, result.getCode());
+            redis.verify(() -> RedisUtils.setCacheObject(
+                eq(GlobalConstants.CAPTCHA_CODE_KEY + "525121233333"),
+                eq("1234"),
+                eq(Duration.ofMinutes(Constants.CAPTCHA_EXPIRATION))));
+            factory.verify(() -> SmsFactory.getSmsBlend(anyString()), never());
+        }
+    }
+
+    @Test
+    void offDisablesDevelopmentFixedCodeAndUsesSmsProvider() {
+        ReflectionTestUtils.setField(controller, "devFixedCode", "OFF");
+        SmsBlend blend = mock(SmsBlend.class);
+        SmsResponse response = new SmsResponse();
+        response.setSuccess(true);
+        when(blend.sendMessage(eq("525121233333"), eq("SMS_VERIFY_TEMPLATE"), any(LinkedHashMap.class)))
+            .thenReturn(response);
+        try (MockedStatic<SmsFactory> factory = mockStatic(SmsFactory.class);
+             MockedStatic<RedisUtils> redis = mockStatic(RedisUtils.class)) {
+            factory.when(() -> SmsFactory.getSmsBlend("config1")).thenReturn(blend);
+
+            R<Void> result = controller.smsCaptcha("525121233333");
+
+            assertEquals(200, result.getCode());
+            verify(blend).sendMessage(eq("525121233333"), eq("SMS_VERIFY_TEMPLATE"), any(LinkedHashMap.class));
+            redis.verify(() -> RedisUtils.setCacheObject(anyString(), any(), any(Duration.class)));
         }
     }
 }

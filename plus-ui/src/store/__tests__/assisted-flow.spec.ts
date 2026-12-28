@@ -59,6 +59,18 @@ describe('门店代客下单工作台新流程', () => {
     expect(source).toContain('customerPhone: form.customerPhone.trim()');
     expect(source).toContain('customerPhoneConfirm: form.customerPhoneConfirm.trim()');
     expect(source).not.toContain('customerName:');
+    expect(source).toContain('class="catalog-select store-tap"');
+    expect(source).toContain('filterable');
+    expect(source).toContain('fit-input-width');
+    expect(source).toContain('popper-class="catalog-select-popper"');
+    expect(source).toContain(':filter-method="filterCatalog"');
+    expect(source).toContain('v-for="item in filteredCatalogItems"');
+    expect(source).toContain('normalizeSearch(catalogSearchText(item)).includes(query)');
+    expect(source).not.toContain('class="catalog-card');
+    const theme = read('../styles/theme.scss');
+    expect(theme).toContain('.catalog-select-popper { max-width: calc(100vw - 24px); }');
+    expect(theme).toContain('.catalog-select-popper .el-select-dropdown__item');
+    expect(theme).toContain('white-space: normal;');
   });
 
   it('待客户办理结果页展示订单摘要、二维码、复制链接和办理三步，不预填首付或期数', () => {

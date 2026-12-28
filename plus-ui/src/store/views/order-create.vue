@@ -18,25 +18,41 @@
     <section v-if="step === 0" aria-labelledby="model-step">
       <h2 id="model-step">{{ t('storeWorkbench.create.stepModel') }}</h2>
       <p class="store-muted">{{ t('storeWorkbench.create.modelHint') }}</p>
-      <div v-if="catalogItems.length" class="store-order-grid catalog-grid">
-        <button
-          v-for="item in catalogItems"
+      <el-select
+        v-if="catalogItems.length"
+        v-model="form.goodsId"
+        class="catalog-select store-tap"
+        filterable
+        fit-input-width
+        popper-class="catalog-select-popper"
+        :loading="workbench.busy"
+        :placeholder="t('storeWorkbench.create.modelPlaceholder')"
+        :no-data-text="t('storeWorkbench.create.noModels')"
+        :filter-method="filterCatalog"
+        @change="selectModel"
+      >
+        <el-option
+          v-for="item in filteredCatalogItems"
           :key="String(item.goodsId)"
-          type="button"
-          class="catalog-card store-tap"
-          :class="{ 'is-selected': String(form.goodsId) === String(item.goodsId) }"
-          :aria-pressed="String(form.goodsId) === String(item.goodsId)"
-          @click="selectModel(item)"
+          :value="String(item.goodsId)"
+          :label="modelName(item)"
         >
-          <strong>{{ modelName(item) }}</strong>
-          <span v-if="item.model" class="store-muted">{{ item.model }}</span>
-          <span v-if="item.configuration" class="catalog-card__config">{{ item.configuration }}</span>
-          <span v-if="item.colors?.length" class="catalog-card__colors">{{ item.colors.join(' · ') }}</span>
-          <span class="catalog-card__price">{{ formatPrice(item.price) }} {{ item.currency || 'MXN' }}</span>
-          <span v-if="hasMinDownPayment(item)" class="store-muted">{{ t('storeWorkbench.create.minDownPayment') }}: {{ formatPrice(item.minDownPayment) }}</span>
-          <el-tag v-if="item.source === 'FOAL'" size="small" type="info">{{ t('storeWorkbench.create.sourceFoal') }}</el-tag>
-        </button>
-      </div>
+          <div class="catalog-option">
+            <div class="catalog-option__top">
+              <strong>{{ modelName(item) }}</strong>
+              <span class="catalog-option__price">{{ formatPrice(item.price) }} {{ item.currency || 'MXN' }}</span>
+            </div>
+            <div v-if="item.model || item.configuration" class="catalog-option__meta">
+              {{ [item.model, item.configuration].filter(Boolean).join(' · ') }}
+            </div>
+            <div v-if="item.colors?.length" class="catalog-option__meta">{{ item.colors.join(' · ') }}</div>
+            <div class="catalog-option__bottom">
+              <span v-if="hasMinDownPayment(item)">{{ t('storeWorkbench.create.minDownPayment') }}: {{ formatPrice(item.minDownPayment) }}</span>
+              <el-tag v-if="item.source === 'FOAL'" size="small" type="info">{{ t('storeWorkbench.create.sourceFoal') }}</el-tag>
+            </div>
+          </div>
+        </el-option>
+      </el-select>
       <el-empty v-else-if="!workbench.busy" :description="t('storeWorkbench.create.noModels')" />
 
       <h3 class="create-subtitle">{{ t('storeWorkbench.order.payType') }}</h3>
@@ -105,6 +121,7 @@ const step = ref(0);
 const busy = ref(false);
 const errorMessage = ref('');
 const draftRestored = ref(false);
+const catalogQuery = ref('');
 const form = reactive<{ goodsId: string; payType: 'FULL' | 'INSTALLMENT'; customerPhone: string; customerPhoneConfirm: string }>({
   goodsId: '',
   payType: 'INSTALLMENT',
@@ -114,6 +131,11 @@ const form = reactive<{ goodsId: string; payType: 'FULL' | 'INSTALLMENT'; custom
 const stepLabels = ['storeWorkbench.create.stepModel', 'storeWorkbench.create.stepPhone', 'storeWorkbench.create.stepConfirm'];
 const catalogItems = computed(() => workbench.catalog?.items || []);
 const catalogMessage = computed(() => workbench.catalog?.message || '');
+const filteredCatalogItems = computed(() => {
+  const query = normalizeSearch(catalogQuery.value);
+  if (!query) return catalogItems.value;
+  return catalogItems.value.filter(item => normalizeSearch(catalogSearchText(item)).includes(query));
+});
 const selectedItem = computed(() => catalogItems.value.find(item => String(item.goodsId) === String(form.goodsId)));
 const selectedModelName = computed(() => (selectedItem.value ? modelName(selectedItem.value) : '-'));
 const phoneRules = computed(() => ({
@@ -175,14 +197,24 @@ function modelName(item: StoreCatalogItem): string {
   if (lang.startsWith('en')) return item.modelNameEn || item.modelNameEs || item.modelNameZh || item.model || '-';
   return item.modelNameEs || item.modelNameZh || item.modelNameEn || item.model || '-';
 }
+function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim();
+}
+function catalogSearchText(item: StoreCatalogItem): string {
+  return [item.modelNameZh, item.modelNameEs, item.modelNameEn, item.model, item.configuration,
+    ...(item.colors || [])].filter(Boolean).join(' ');
+}
+function filterCatalog(query: string): void {
+  catalogQuery.value = query;
+}
 function formatPrice(value?: number | string | null): string {
   return formatStorePrice(value);
 }
 function hasMinDownPayment(item: StoreCatalogItem): boolean {
   return item.minDownPayment !== undefined && item.minDownPayment !== null && Number(item.minDownPayment) > 0;
 }
-function selectModel(item: StoreCatalogItem): void {
-  form.goodsId = String(item.goodsId);
+function selectModel(goodsId: string): void {
+  form.goodsId = goodsId;
   clearError();
   saveDraft();
 }
@@ -243,12 +275,12 @@ onMounted(() => {
 
 <style scoped>
 .create-heading { justify-content: space-between; margin-bottom: 8px; }
-.catalog-grid { margin: 16px 0; }
-.catalog-card { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 14px; border: 1px solid var(--store-border); border-radius: 12px; background: #fff; color: var(--store-text); text-align: left; cursor: pointer; }
-.catalog-card.is-selected { border-color: var(--store-brand); box-shadow: 0 0 0 2px rgb(23 92 211 / 15%); }
-.catalog-card strong { font-size: 17px; overflow-wrap: anywhere; }
-.catalog-card__config, .catalog-card__colors { color: var(--store-muted); font-size: 13px; overflow-wrap: anywhere; }
-.catalog-card__price { color: var(--store-brand); font-weight: 700; font-size: 16px; }
+.catalog-select { width: 100%; margin: 14px 0 4px; }
+.catalog-option { display: grid; gap: 3px; padding: 4px 0; white-space: normal; }
+.catalog-option__top, .catalog-option__bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.catalog-option__top strong { font-size: 14px; overflow-wrap: anywhere; }
+.catalog-option__price { color: var(--store-brand); font-weight: 700; }
+.catalog-option__meta, .catalog-option__bottom { color: var(--store-muted); font-size: 12px; }
 .create-subtitle { margin: 20px 0 8px; }
 .pay-type-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .pay-type-options :deep(.el-radio) { margin: 0; height: auto; min-height: 44px; white-space: normal; }
