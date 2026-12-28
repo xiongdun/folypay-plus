@@ -132,6 +132,22 @@ export interface CreditGrantState {
   contractEffective?: boolean;
   nextStep?: string;
   requiredConsentType?: string;
+  /** 客户资料是否已保存；代客订单尚无草稿时返回 false 并进入 FILL_DRAFT。 */
+  profileSaved?: boolean;
+  submittedTime?: string;
+  offerTime?: string;
+  riskPassedTime?: string;
+  curpLast4?: string;
+  goodsPrice?: CreditNumeric;
+  minApplyAmount?: CreditNumeric;
+  maxApplyAmount?: CreditNumeric;
+  minTerm?: number;
+  maxTerm?: number;
+  canSelectPlan?: boolean;
+  planSelectionRequired?: boolean;
+  minDownPayment?: CreditNumeric;
+  /** 商城订单当前状态，仅用于放款与还款展示导航。 */
+  orderStatus?: string;
 }
 
 export interface CreditDraft {
@@ -151,4 +167,30 @@ export interface PurchaseProgress {
   pendingCollectionId?: string | number;
   pendingDeliveryId?: string | number;
   creditNextStep?: string;
+}
+
+export interface PendingAssistedOrder {
+  orderNo: string;
+  storeName?: string;
+  goodsNameZh?: string;
+  goodsNameEs?: string;
+  goodsNameEn?: string;
+  totalAmount?: number | string;
+  currency?: string;
+  payType?: string;
+  createTime?: string;
+}
+
+export interface AssistedClaimResult {
+  orderNo: string;
+  payType: string;
+  status: string;
+  nextPath: string;
+  idempotent: boolean;
+}
+
+export interface CreditOfferSelectCommand {
+  requestId: string;
+  downPayment: number;
+  term: number;
 }

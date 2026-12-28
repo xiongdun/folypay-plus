@@ -67,4 +67,30 @@ public class RemoteCreditGrantStateVo implements Serializable {
     private String nextStep;
     /** 正式提交前必须有效的授权类型，由信贷侧配置提供。 */
     private String requiredConsentType;
+    /** 客户已保存资料草稿或正式版本。 */
+    private Boolean profileSaved;
+    /** 首次冻结/提交时间。 */
+    private LocalDateTime submittedTime;
+    /** 当前方案生成时间。 */
+    private LocalDateTime offerTime;
+    /** 风控最终通过时间。 */
+    private LocalDateTime riskPassedTime;
+    /** 客户身份资料 CURP 后四位，仅用于门店核销核对。 */
+    private String curpLast4;
+    /** 车价（含税）。 */
+    private BigDecimal goodsPrice;
+    /** 产品最低/最高分期金额。 */
+    private BigDecimal minApplyAmount;
+    private BigDecimal maxApplyAmount;
+    /** 产品允许期数范围。 */
+    private Integer minTerm;
+    private Integer maxTerm;
+    /** 当前是否允许客户选择首付与期数。 */
+    private Boolean canSelectPlan;
+    /** 门店代客分期订单在客户选定首付与期数前必须为 true，此时不能确认方案。 */
+    private Boolean planSelectionRequired;
+    /** 车型最低首付金额（由商城按商品配置补充）。 */
+    private java.math.BigDecimal minDownPayment;
+    /** 商城订单当前状态，仅用于 H5 放款与还款展示导航。 */
+    private String orderStatus;
 }

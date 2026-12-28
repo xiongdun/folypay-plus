@@ -21,6 +21,8 @@ public class AppInstallmentJourneyVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String mallOrderNo;
+    /** 订单来源，STORE_ASSISTED 表示门店代客订单 */
+    private String source;
     /** 关联销售流程编号;非空时该订单应使用版本化授信或流程详情入口 */
     private String processNo;
     private String creditApplyNo;

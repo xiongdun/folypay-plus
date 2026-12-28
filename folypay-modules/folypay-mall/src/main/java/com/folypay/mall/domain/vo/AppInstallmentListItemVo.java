@@ -22,6 +22,8 @@ public class AppInstallmentListItemVo implements Serializable {
     private String mallOrderNo;
     /** 关联销售流程编号;非空表示该订单使用流程版本化授信入口 */
     private String processNo;
+    /** 订单来源;STORE_ASSISTED 表示门店代客订单 */
+    private String source;
     private String creditApplyNo;
     private String loanRequestId;
     private String billNo;

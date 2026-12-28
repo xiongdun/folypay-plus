@@ -78,6 +78,7 @@ public class FoalStoreChannelAdapter implements StoreChannelAdapter {
                 RemoteStoreEmployeeAuthVo.StoreOption option = new RemoteStoreEmployeeAuthVo.StoreOption();
                 option.setStoreId(Long.valueOf(storeMapping.getInternalId()));
                 option.setStoreName(externalStore.storeName());
+                option.setAddress(externalStore.address());
                 stores.add(option);
             }
             if (stores.isEmpty()) {
@@ -100,8 +101,11 @@ public class FoalStoreChannelAdapter implements StoreChannelAdapter {
     @Override
     public boolean validateVehicle(String orderNo, String vin) {
         MallOrder order = order(orderNo);
-        if (order == null || StringUtils.isBlank(order.getVehicleVin())
-            || !order.getVehicleVin().equalsIgnoreCase(vin)) {
+        if (order == null || StringUtils.isBlank(vin) || !vin.matches("[A-HJ-NPR-Z0-9]{17}")) {
+            return false;
+        }
+        if (StringUtils.isNotBlank(order.getVehicleVin())
+            && !order.getVehicleVin().equalsIgnoreCase(vin)) {
             return false;
         }
         channelService.validateVehicle(orderNo, vin);
@@ -139,8 +143,10 @@ public class FoalStoreChannelAdapter implements StoreChannelAdapter {
         FoalExternalMapping product = internalMapping("PRODUCT", String.valueOf(items.getFirst().getGoodsId()));
         FoalExternalMapping store = internalMapping("STORE", String.valueOf(order.getStoreId()));
         FoalExternalMapping employee = internalMapping("EMPLOYEE", String.valueOf(order.getEmployeeId()));
+        String customerName = StringUtils.isBlank(order.getContactName())
+            ? order.getContactPhone() : order.getContactName();
         return new FoalModels.CreateOrderCommand(requestId, orderNo,
-            product.getExternalId(), store.getExternalId(), employee.getExternalId(), order.getContactName(),
+            product.getExternalId(), store.getExternalId(), employee.getExternalId(), customerName,
             order.getContactPhone(), null, 2, 1);
     }
 
@@ -196,8 +202,10 @@ public class FoalStoreChannelAdapter implements StoreChannelAdapter {
             images.add(image);
         });
         FoalModels.DeliveryItem item = new FoalModels.DeliveryItem(evidence.getVin(), images);
+        String customerName = StringUtils.isBlank(order.getContactName())
+            ? order.getContactPhone() : order.getContactName();
         return new FoalModels.DeliveryCommand(deliveryRequestId, orderNo, create.getExternalOrderNo(),
-            staffNo, order.getContactName(), null, null, List.of(item));
+            staffNo, customerName, null, null, List.of(item));
     }
 
     private FoalExternalMapping mapping(String type, String externalId) {

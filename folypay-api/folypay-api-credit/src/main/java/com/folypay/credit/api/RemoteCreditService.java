@@ -28,6 +28,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSelectBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
@@ -199,6 +200,16 @@ public interface RemoteCreditService {
      */
     default RemoteCreditActionVo renewCreditOffer(RemoteCreditOfferRenewBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit offer renewal is not implemented");
+    }
+
+    /**
+     * 客户在风控最终通过后选择首付与期数，生成递增版本的新核准方案并替换未确认旧方案。
+     *
+     * @param request 客户归属、申请、首付与期数
+     * @return 新方案版本回执
+     */
+    default RemoteCreditActionVo selectCreditOffer(RemoteCreditOfferSelectBo request) throws ServiceException {
+        throw new UnsupportedOperationException("Credit offer selection is not implemented");
     }
 
     /**

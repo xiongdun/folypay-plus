@@ -91,7 +91,8 @@ public class FoalClient {
                 boolean enabled = (!store.has("enabled") || store.get("enabled").asBoolean())
                     && !"DISABLED".equals(firstText(store, "status"));
                 stores.add(new FoalModels.Store(firstText(store, "storeNo", "id"),
-                    firstText(store, "storeName", "name"), enabled));
+                    firstText(store, "storeName", "name"), enabled,
+                    firstText(store, "address", "storeAddress")));
             }
         }
         return new FoalModels.Employee(requiredText(data, "staffNo", "employeeNo"),

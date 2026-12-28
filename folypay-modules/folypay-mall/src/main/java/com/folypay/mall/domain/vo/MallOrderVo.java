@@ -129,6 +129,11 @@ public class MallOrderVo implements Serializable {
     private String payType;
 
     /**
+     * 订单来源
+     */
+    private String source;
+
+    /**
      * 首付金额(分期)
      */
     private BigDecimal downPayment;

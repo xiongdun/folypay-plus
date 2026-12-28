@@ -9,7 +9,6 @@
         <span>{{ session.currentStore?.storeName }}</span>
         <span class="store-header__employee">{{ session.employee?.employeeName }}</span>
         <StoreLanguageSwitch />
-        <el-button class="store-tap" plain :disabled="session.busy" @click="confirmSwitch">{{ t('storeWorkbench.action.switchStore') }}</el-button>
         <el-button class="store-tap" plain :disabled="session.busy" @click="confirmLogout">{{ t('storeWorkbench.action.logout') }}</el-button>
       </div>
     </div>
@@ -18,9 +17,9 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { ElMessage, ElMessageBox } from 'element-plus/es';
+import { ElMessageBox } from 'element-plus/es';
 import StoreLanguageSwitch from './StoreLanguageSwitch.vue';
-import { STORE_BASE_PATH, STORE_LOGIN_PATH, STORE_SELECT_PATH } from '@/store/constants';
+import { STORE_BASE_PATH, STORE_LOGIN_PATH } from '@/store/constants';
 import { useStoreSession } from '@/store/stores/session';
 import { useStoreWorkbench } from '@/store/stores/workbench';
 
@@ -45,20 +44,6 @@ async function confirmLogout(): Promise<void> {
   try { await session.logout(); } catch { /* 本地退出仍必须完成 */ } finally {
     workbench.clearData();
     await router.replace(STORE_LOGIN_PATH);
-  }
-}
-
-async function confirmSwitch(): Promise<void> {
-  try {
-    await ElMessageBox.confirm(t('storeWorkbench.auth.selectTitle'), t('storeWorkbench.action.switchStore'), { type: 'warning' });
-  } catch {
-    return;
-  }
-  let destination: 'SELECT_STORE' | 'LOGIN' = 'LOGIN';
-  try { destination = await session.switchStore(); } catch { destination = 'LOGIN'; } finally {
-    workbench.clearData();
-    await router.replace(destination === 'SELECT_STORE' ? STORE_SELECT_PATH : STORE_LOGIN_PATH);
-    ElMessage.info(t('storeWorkbench.auth.switched'));
   }
 }
 </script>

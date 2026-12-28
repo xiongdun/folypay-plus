@@ -18,7 +18,10 @@ import type {
   StoreSession,
   StoreDelivery,
   StoreTimelineResponse,
-  UploadSession
+  UploadSession,
+  StoreCatalogResponse,
+  StoreAssistedResult,
+  StorePickupCommand
 } from './types';
 
 const workbench = '/mall/store/workbench';
@@ -66,6 +69,23 @@ export function createStoreOrder(data: StoreOrderCommand): AxiosPromise<StoreOrd
 
 export function getStoreOrder(orderNo: string): AxiosPromise<StoreOrderSummary> {
   return storeRequest<StoreOrderSummary>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}`, method: 'get' });
+}
+
+export function getStoreCatalog(): AxiosPromise<StoreCatalogResponse> {
+  return storeRequest<StoreCatalogResponse>({ url: `${workbench}/catalog`, method: 'get' });
+}
+
+export function getStoreAssistedResult(orderNo: string): AxiosPromise<StoreAssistedResult> {
+  return storeRequest<StoreAssistedResult>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/result`, method: 'get' });
+}
+
+export function confirmStorePickup(orderNo: string, data: StorePickupCommand): AxiosPromise<StoreDelivery> {
+  return storeRequest<StoreDelivery>({
+    url: `${workbench}/orders/${encodeURIComponent(orderNo)}/pickup`,
+    method: 'post',
+    data,
+    headers: { isEncrypt: 'true', repeatSubmit: false }
+  });
 }
 
 export function getStoreTimeline(orderNo: string): AxiosPromise<StoreTimelineResponse> {

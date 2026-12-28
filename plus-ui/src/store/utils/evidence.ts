@@ -9,6 +9,7 @@ export function emptyEvidenceDraft(orderNo = ''): EvidenceDraft {
     images: {},
     emergencyContactName: '',
     emergencyContactPhone: '',
+    emergencyContactRelationship: '',
     authorizationConfirmed: false,
     version: 0
   };
@@ -22,15 +23,23 @@ export function isValidVin(vin: string): boolean {
   return /^[A-HJ-NPR-Z0-9]{17}$/.test(normalizeVin(vin));
 }
 
-export function evidenceMissingItems(draft: EvidenceDraft): string[] {
+export interface EvidenceRequirementOptions {
+  requireVin?: boolean;
+  requireEmergency?: boolean;
+}
+
+/** 默认只强制钢印与四向图片；VIN、紧急联系人与授权按场景可选（提车时由后端校验 VIN）。 */
+export function evidenceMissingItems(draft: EvidenceDraft, options: EvidenceRequirementOptions = {}): string[] {
   const missing: string[] = [];
-  if (!isValidVin(draft.vin)) missing.push('VIN');
+  if (options.requireVin && !isValidVin(draft.vin)) missing.push('VIN');
+  if (!options.requireVin && draft.vin?.trim() && !isValidVin(draft.vin)) missing.push('VIN_INVALID');
   REQUIRED_EVIDENCE_IMAGES.forEach(code => {
     if (!draft.images[code]) missing.push(code);
   });
-  if (!draft.emergencyContactName?.trim()) missing.push('EMERGENCY_NAME');
-  if (!draft.emergencyContactPhone?.trim()) missing.push('EMERGENCY_PHONE');
-  if (!draft.authorizationConfirmed) missing.push('EMERGENCY_AUTHORIZATION');
+  if (options.requireEmergency) {
+    if (!draft.emergencyContactName?.trim()) missing.push('EMERGENCY_NAME');
+    if (!draft.emergencyContactPhone?.trim()) missing.push('EMERGENCY_PHONE');
+  }
   return missing;
 }
 
@@ -61,6 +70,7 @@ export function hasEvidenceContent(draft: EvidenceDraft): boolean {
       Object.values(draft.images).some(Boolean) ||
       draft.emergencyContactName?.trim() ||
       draft.emergencyContactPhone?.trim() ||
+      draft.emergencyContactRelationship?.trim() ||
       draft.authorizationConfirmed
   );
 }
@@ -90,6 +100,7 @@ export function normalizeEvidenceDraft(value: EvidenceDraft): EvidenceDraft {
     images: value.images || {},
     emergencyContactName: value.emergencyContactName || '',
     emergencyContactPhone: value.emergencyContactPhone || '',
+    emergencyContactRelationship: value.emergencyContactRelationship || '',
     authorizationConfirmed: value.authorizationConfirmed === true,
     version: value.version || 0
   };
@@ -102,6 +113,7 @@ export function toEvidenceSaveCommand(draft: EvidenceDraft): EvidenceSaveCommand
     vin: normalizeVin(draft.vin),
     emergencyContactName: draft.emergencyContactName.trim(),
     emergencyContactPhone: draft.emergencyContactPhone.trim(),
+    emergencyContactRelationship: draft.emergencyContactRelationship?.trim() || '',
     authorizationConfirmed: draft.authorizationConfirmed,
     images: draft.images
   };

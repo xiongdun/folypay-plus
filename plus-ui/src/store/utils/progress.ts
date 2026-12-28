@@ -50,6 +50,7 @@ export function projectStoreOrder(summary: StoreOrderSummary, timeline: StoreTim
     ...summary,
     currentStep: timeline.currentStep || progressStep(timeline.currentStatus || summary.status),
     version: timeline.currentRank,
+    timelineEntries: timeline.entries || [],
     timeline: timeline.entries.filter(entry => entry.reached).map(entry => ({
       eventId: entry.code,
       step: progressStep(entry.code),

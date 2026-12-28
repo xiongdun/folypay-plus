@@ -50,18 +50,43 @@ public class StoreDeliveryService {
     private final StoreAuditService auditService;
     private final List<StoreChannelAdapter> channelAdapters;
     private final FoalOutboxService foalOutboxService;
+    private final StoreWorkbenchProperties properties;
 
     @Autowired(required = false)
     private PlatformTransactionManager transactionManager;
 
     /** 重复请求读取首次记录；本地提交前不产生任何外部副作用。 */
-    @Lock4j(keys = {"#orderNo"})
+    @Lock4j(name = "storeDeliveryConfirm", keys = {"#orderNo"})
     @Transactional(rollbackFor = Exception.class)
     public StoreWorkbenchModels.DeliveryResponse confirm(String orderNo, StoreWorkbenchModels.DeliveryCommand command) {
+        return confirm(orderNo, command, false, false, false);
+    }
+
+    /** 提车核销确认交付：强制核对客户身份与首付款，代客订单只能走此入口。 */
+    @Lock4j(name = "storeDeliveryConfirm", keys = {"#orderNo"})
+    @Transactional(rollbackFor = Exception.class)
+    public StoreWorkbenchModels.DeliveryResponse confirmPickup(String orderNo,
+                                                                 StoreWorkbenchModels.DeliveryCommand command,
+                                                                 boolean identityConfirmed,
+                                                                 boolean downPaymentConfirmed) {
+        return confirm(orderNo, command, true, identityConfirmed, downPaymentConfirmed);
+    }
+
+    private StoreWorkbenchModels.DeliveryResponse confirm(String orderNo,
+                                                            StoreWorkbenchModels.DeliveryCommand command,
+                                                            boolean pickupFlow,
+                                                            boolean identityConfirmed,
+                                                            boolean downPaymentConfirmed) {
         StoreSession session = accessService.require("store:delivery:create");
         MallOrder order = orderService.requireOrder(orderNo, session.storeId());
         if (order.getPurchaseProcessId() != null) {
             throw new ServiceException("流程订单请使用销售流程交付并等待客户确认");
+        }
+        if ("STORE_ASSISTED".equals(order.getSource()) && !pickupFlow) {
+            throw new ServiceException("代客订单请通过提车核销确认交付");
+        }
+        if (pickupFlow && (!identityConfirmed || !downPaymentConfirmed)) {
+            throw new ServiceException("请先勾选已核对客户身份和已收到首付款");
         }
         if (command == null || StringUtils.isBlank(command.getDeliveryRequestId())
             || command.getEvidenceVersion() == null || StringUtils.isBlank(command.getConfirmationToken())) {
@@ -82,14 +107,27 @@ public class StoreDeliveryService {
         }
         evidenceService.assertDeliverable(order, evidence);
         String beforeStatus = order.getStatus();
-        int updated = orderMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+        boolean fullAssisted = isFullAssisted(order);
+        String expectedStatus = fullAssisted ? OrderStatusEnum.UNPAID.getCode()
+            : OrderStatusEnum.CREDIT_APPROVED.getCode();
+        var update = com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
             .set(MallOrder::getLoanRequestId, command.getDeliveryRequestId())
             .eq(MallOrder::getOrderId, order.getOrderId())
-            .eq(MallOrder::getStatus, OrderStatusEnum.CREDIT_APPROVED.getCode()));
+            .eq(MallOrder::getStatus, expectedStatus);
+        if (evidence.getVin() != null) {
+            update.set(MallOrder::getVehicleVin, evidence.getVin());
+        }
+        if ("STORE_ASSISTED".equals(order.getSource())) {
+            update.set(MallOrder::getDeliverTime, MallTime.now());
+        }
+        int updated = orderMapper.update(null, update);
         if (updated != 1) {
             throw new ServiceException("订单已交付或当前状态不允许交付");
         }
         order.setLoanRequestId(command.getDeliveryRequestId());
+        if (evidence.getVin() != null) {
+            order.setVehicleVin(evidence.getVin());
+        }
         StoreDeliveryRequest delivery = new StoreDeliveryRequest();
         delivery.setDeliveryId(IdWorker.getId());
         delivery.setOrderId(order.getOrderId());
@@ -104,7 +142,7 @@ public class StoreDeliveryService {
         delivery.setCreateTime(MallTime.now());
         deliveryMapper.insert(delivery);
         evidenceService.lock(evidence);
-        if ("FOAL".equals(order.getSource())) {
+        if (useFoal(order)) {
             channelAdapter("FOAL").prepareDelivery(orderNo, command.getDeliveryRequestId());
         }
         StoreOutbox outbox = new StoreOutbox();
@@ -215,7 +253,17 @@ public class StoreDeliveryService {
                 return;
             }
             order = orderMapper.selectById(orderId);
-            if (order != null && OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
+            if (order != null && isFullAssisted(order)) {
+                if (OrderStatusEnum.UNPAID.getCode().equals(order.getStatus())
+                    || OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())) {
+                    orderMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+                        .set(MallOrder::getStatus, OrderStatusEnum.COMPLETED.getCode())
+                        .set(MallOrder::getFinishTime, MallTime.now())
+                        .set(MallOrder::getDeliverTime, order.getDeliverTime() != null
+                            ? order.getDeliverTime() : MallTime.now())
+                        .eq(MallOrder::getOrderId, orderId));
+                }
+            } else if (order != null && OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
                 mallOrderService.deliver(orderId);
             } else if (order != null && OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())) {
                 mallOrderService.reconcileLoan(orderId);
@@ -234,7 +282,7 @@ public class StoreDeliveryService {
                 auditService.record(new StoreSession(delivery.getEmployeeId(), delivery.getStoreId(), null), orderId,
                     deliveryRequestId, "DELIVERY_RECOVER", delivery.getEvidenceVersion(), delivery.getBeforeStatus(),
                     next, recoveryReason, "same deliveryRequestId and loanRequestId");
-                if ("FOAL".equals(finalOrder.getSource())
+                if (useFoal(finalOrder)
                     && ("PROCESSING".equals(next) || "SUCCESS".equals(next))) {
                     Map<String, Object> payload = new LinkedHashMap<>();
                     payload.put("orderNo", finalOrder.getOrderNo());
@@ -257,7 +305,7 @@ public class StoreDeliveryService {
     }
 
     private boolean dispatchChannel(MallOrder order, StoreDeliveryRequest delivery, String recoveryReason) {
-        if (!"FOAL".equals(order.getSource())) return true;
+        if (!useFoal(order)) return true;
         StoreChannelAdapter adapter = channelAdapter("FOAL");
         StoreChannelResult result = "AFTER_COMMIT".equals(recoveryReason)
             ? adapter.confirmDelivery(order.getOrderNo(), delivery.getDeliveryRequestId())
@@ -288,6 +336,18 @@ public class StoreDeliveryService {
             : "SUCCESS".equals(status) ? "DONE" : "FAILED");
         outbox.setNextRetryAt(MallTime.now().plusMinutes(1));
         outboxMapper.updateById(outbox);
+    }
+
+    private boolean useFoal(MallOrder order) {
+        if (order == null) return false;
+        if ("FOAL".equals(order.getSource())) return true;
+        return "STORE_ASSISTED".equals(order.getSource())
+            && properties != null && "FOAL".equalsIgnoreCase(properties.getEmployeeChannel());
+    }
+
+    private boolean isFullAssisted(MallOrder order) {
+        return order != null && "STORE_ASSISTED".equals(order.getSource())
+            && com.folypay.mall.enums.PayTypeEnum.FULL.getCode().equals(order.getPayType());
     }
 
     private StoreChannelAdapter channelAdapter(String channel) {

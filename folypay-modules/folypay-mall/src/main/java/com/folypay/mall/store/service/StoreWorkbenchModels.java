@@ -19,6 +19,10 @@ public final class StoreWorkbenchModels {
         private Integer quantity;
         private String customerName;
         private String customerPhone;
+        /** 轻量代客下单第二次输入手机号，必须与 customerPhone 一致。 */
+        private String customerPhoneConfirm;
+        /** 支付方式(INSTALLMENT/FULL)，留空默认分期。 */
+        private String payType;
         private String documentType;
         private String documentNumber;
         private BigDecimal downPayment;
@@ -47,6 +51,15 @@ public final class StoreWorkbenchModels {
         private String loanRequestId;
         private String billNo;
         private LocalDateTime createTime;
+        private LocalDateTime updatedAt;
+        private String claimStatus;
+        private String collectionSource;
+        private BigDecimal totalAmount;
+        private BigDecimal downPayment;
+        private BigDecimal installmentAmount;
+        private Integer installmentTerm;
+        private LocalDateTime deliverTime;
+        private String curpLast4;
     }
 
     @Data
@@ -56,6 +69,16 @@ public final class StoreWorkbenchModels {
         private long readyToDeliver;
         private long disbursing;
         private long repaying;
+        /** 今日代客下单 */
+        private long todayAssistedOrders;
+        /** 待客户办理 */
+        private long pendingCustomerAction;
+        /** 待到店提车 */
+        private long readyForPickup;
+        /** 本月已交付 */
+        private long deliveredThisMonth;
+        /** 当前门店进行中订单，按最近更新时间倒序 */
+        private List<OrderSummary> inProgressOrders;
     }
 
     @Data
@@ -97,6 +120,7 @@ public final class StoreWorkbenchModels {
         private String vin;
         private String emergencyContactName;
         private String emergencyContactPhone;
+        private String emergencyContactRelationship;
         private Boolean authorizationConfirmed;
         private Map<String, String> images;
         private String correctionReason;
@@ -111,6 +135,7 @@ public final class StoreWorkbenchModels {
         private String vin;
         private String emergencyContactName;
         private String emergencyContactPhone;
+        private String emergencyContactRelationship;
         private Boolean authorizationConfirmed;
         private Map<String, String> images;
         private String correctionReason;
@@ -154,6 +179,51 @@ public final class StoreWorkbenchModels {
         private String billNo;
         private Integer evidenceVersion;
         private String recoveryReason;
+    }
+
+    @Data
+    public static class CatalogItem {
+        private Long goodsId;
+        private String modelNameZh;
+        private String modelNameEs;
+        private String modelNameEn;
+        private String model;
+        private String configuration;
+        private List<String> colors;
+        private BigDecimal price;
+        private String currency;
+        private BigDecimal minDownPayment;
+        private String source;
+        private boolean realtime;
+        private LocalDateTime snapshotAt;
+    }
+
+    @Data
+    public static class CatalogResponse {
+        private List<CatalogItem> items;
+        private String source;
+        private boolean realtime;
+        private LocalDateTime snapshotAt;
+        private String message;
+    }
+
+    @Data
+    public static class AssistedResultResponse {
+        private OrderSummary order;
+        private String claimUrl;
+        private String appDownloadUrl;
+    }
+
+    @Data
+    public static class PickupRequest {
+        private String deliveryRequestId;
+        private Integer expectedVersion;
+        private String vin;
+        private Boolean identityConfirmed;
+        private Boolean downPaymentConfirmed;
+        private String emergencyContactName;
+        private String emergencyContactPhone;
+        private String emergencyContactRelationship;
     }
 
     @Data

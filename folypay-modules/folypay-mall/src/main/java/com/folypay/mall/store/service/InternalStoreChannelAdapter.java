@@ -53,6 +53,7 @@ public class InternalStoreChannelAdapter implements StoreChannelAdapter {
             RemoteStoreEmployeeAuthVo.StoreOption option = new RemoteStoreEmployeeAuthVo.StoreOption();
             option.setStoreId(store.getStoreId());
             option.setStoreName(StringUtils.blankToDefault(store.getNameEs(), store.getNameZh()));
+            option.setAddress(storeAddress(store));
             return option;
         }).filter(Objects::nonNull).toList();
         if (stores.isEmpty()) {
@@ -65,12 +66,21 @@ public class InternalStoreChannelAdapter implements StoreChannelAdapter {
         return result;
     }
 
+    private String storeAddress(MallStore store) {
+        return java.util.stream.Stream.of(store.getStreet(), store.getNumExterior(), store.getColonia(),
+                store.getMunicipality(), store.getState(), store.getPostalCode())
+            .filter(StringUtils::isNotBlank).reduce((left, right) -> left + " " + right).orElse("");
+    }
+
     @Override
     public boolean validateVehicle(String orderNo, String vin) {
         MallOrder order = orderMapper.selectOne(QueryBuilder.lambda(MallOrder.class)
             .eq(true, MallOrder::getOrderNo, orderNo).build());
-        return order != null && StringUtils.isNotBlank(order.getVehicleVin())
-            && order.getVehicleVin().equalsIgnoreCase(vin);
+        if (order == null || StringUtils.isBlank(vin)) return false;
+        if (StringUtils.isNotBlank(order.getVehicleVin())) {
+            return order.getVehicleVin().equalsIgnoreCase(vin);
+        }
+        return "STORE_ASSISTED".equals(order.getSource()) && vin.matches("[A-HJ-NPR-Z0-9]{17}");
     }
 
     @Override

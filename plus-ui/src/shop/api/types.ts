@@ -115,6 +115,7 @@ export interface AppOrder {
   invoiceTaxRegime: string;
   invoicePostalCode: string;
   payType: string;
+  source?: string;
   /** 订单状态:UNPAID 待付款、COMPLETED 已完成、CANCELLED 已取消 */
   status: string;
   finishTime: string;

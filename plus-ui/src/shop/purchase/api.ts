@@ -1,7 +1,7 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import { shopRequest } from '@/shop/utils/shopRequest';
 import { createRequestId } from '@/utils/crypto';
-import type { Collection, CreditDraft, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
+import type { AssistedClaimResult, Collection, CreditDraft, CreditGrantState, Delivery, PendingAssistedOrder, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
 import type { InstallmentBehaviorReport, InstallmentDeviceInfo } from '@/shop/installment/types';
 
 const base = '/mall/app';
@@ -95,6 +95,23 @@ export function confirmCreditOffer(orderNo: string, data: { requestId: string; o
 
 export function renewCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/renew`, method: 'post', data });
+}
+
+export function selectCreditOffer(orderNo: string, data: { requestId: string; downPayment: number; term: number }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/select`, method: 'post', data });
+}
+
+export function getPendingAssistedOrders(): AxiosPromise<PendingAssistedOrder[]> {
+  return shopRequest<PendingAssistedOrder[]>({ url: `${base}/assisted-orders/pending`, method: 'get' });
+}
+
+export function claimAssistedOrder(orderNo: string, requestId: string): AxiosPromise<AssistedClaimResult> {
+  return shopRequest<AssistedClaimResult>({
+    url: `${base}/assisted-orders/${encodeURIComponent(orderNo)}/claim`,
+    method: 'post',
+    data: { requestId },
+    headers: { repeatSubmit: false }
+  });
 }
 
 export function saveCreditDraft(orderNo: string, data: { requestId: string; application: unknown }) {

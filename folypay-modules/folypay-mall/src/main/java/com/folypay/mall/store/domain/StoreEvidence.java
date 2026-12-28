@@ -20,6 +20,7 @@ public class StoreEvidence extends BaseEntity {
     private String vin;
     private String emergencyContactName;
     private String emergencyContactPhone;
+    private String emergencyContactRelationship;
     private Boolean authorizationConfirmed;
     private String imagesJson;
     private String confirmationTokenHash;

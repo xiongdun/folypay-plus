@@ -35,7 +35,14 @@ public class StoreWorkbenchController {
     private final StoreEvidenceService evidenceService;
     private final StoreDeliveryService deliveryService;
     private final com.folypay.mall.store.service.StoreAccessService accessService;
+    private final com.folypay.mall.store.service.StoreCatalogService catalogService;
+    private final com.folypay.mall.store.service.StorePickupService pickupService;
     private final com.folypay.mall.store.service.StoreAuditService auditService;
+
+    @GetMapping("/catalog")
+    public R<StoreWorkbenchModels.CatalogResponse> catalog() {
+        return R.ok(catalogService.catalog());
+    }
 
     @GetMapping("/overview")
     public R<StoreWorkbenchModels.Overview> overview() {
@@ -62,6 +69,17 @@ public class StoreWorkbenchController {
     @GetMapping("/orders/{orderNo}")
     public R<StoreWorkbenchModels.OrderSummary> order(@PathVariable String orderNo) {
         return R.ok(orderService.getOrder(orderNo));
+    }
+
+    @GetMapping("/orders/{orderNo}/result")
+    public R<StoreWorkbenchModels.AssistedResultResponse> result(@PathVariable String orderNo) {
+        return R.ok(orderService.assistedResult(orderNo));
+    }
+
+    @PostMapping("/orders/{orderNo}/pickup")
+    public R<StoreWorkbenchModels.DeliveryResponse> pickup(@PathVariable String orderNo,
+                                                           @RequestBody StoreWorkbenchModels.PickupRequest request) {
+        return R.ok(pickupService.confirmPickup(orderNo, request));
     }
 
     @GetMapping("/orders/{orderNo}/timeline")

@@ -1,74 +1,259 @@
 <template>
   <section class="store-card">
-    <h1>{{ t('storeWorkbench.order.createTitle') }}</h1>
-    <p class="store-muted">{{ session.currentStore?.storeName }} · {{ session.employee?.employeeName }}</p>
-    <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
-      <div class="store-form-grid">
-        <el-form-item :label="t('storeWorkbench.order.goodsId')" prop="goodsId"><el-input v-model="form.goodsId" /></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.quantity')" prop="quantity"><el-input-number v-model="form.quantity" :min="1" :max="1" /></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.customerName')" prop="customerName"><el-input v-model="form.customerName" autocomplete="off" /></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.phone')" prop="customerPhone"><el-input v-model="form.customerPhone" autocomplete="off" /></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.documentType')" prop="documentType"><el-select v-model="form.documentType"><el-option label="INE" value="INE" /><el-option label="PASSPORT" value="PASSPORT" /></el-select></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.documentNumber')" prop="documentNumber"><el-input v-model="form.documentNumber" autocomplete="off" /></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.downPayment')" prop="downPayment"><el-input-number v-model="form.downPayment" :min="0" :precision="2" /></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.installmentTerm')" prop="installmentTerm"><el-select v-model="form.installmentTerm"><el-option v-for="term in [6, 12, 18, 24, 36, 48]" :key="term" :label="String(term)" :value="term" /></el-select></el-form-item>
-        <el-form-item :label="t('storeWorkbench.order.vin')" prop="vin"><el-input v-model="form.vin" maxlength="17" show-word-limit @input="form.vin = normalizeVin(form.vin)" /></el-form-item>
+    <div class="store-actions create-heading">
+      <div>
+        <h1>{{ t('storeWorkbench.order.createTitle') }}</h1>
+        <p class="store-muted">{{ session.currentStore?.storeName }} · {{ session.employee?.employeeName }}</p>
       </div>
-      <p v-if="errorMessage" class="store-error" role="alert">{{ errorMessage }}</p>
-      <div class="store-actions">
-        <el-button type="primary" native-type="submit" class="store-tap" :loading="busy" :disabled="busy">{{ t('storeWorkbench.action.submitOrder') }}</el-button>
-        <el-button class="store-tap" :disabled="busy" @click="router.back()">{{ t('storeWorkbench.action.cancel') }}</el-button>
+      <el-button class="store-tap" :loading="workbench.busy" @click="loadCatalog">{{ t('storeWorkbench.action.refresh') }}</el-button>
+    </div>
+
+    <div class="store-stepper" :aria-label="t('storeWorkbench.create.steps')">
+      <span v-for="(label, index) in stepLabels" :key="label" :aria-current="step === index ? 'step' : undefined">{{ index + 1 }}. {{ t(label) }}</span>
+    </div>
+    <p v-if="draftRestored" class="store-success" role="status">{{ t('storeWorkbench.create.draftRestored') }}</p>
+    <p v-if="errorMessage" class="store-error" role="alert">{{ errorMessage }}</p>
+    <el-alert v-if="catalogMessage" type="warning" :title="catalogMessage" :closable="false" />
+
+    <section v-if="step === 0" aria-labelledby="model-step">
+      <h2 id="model-step">{{ t('storeWorkbench.create.stepModel') }}</h2>
+      <p class="store-muted">{{ t('storeWorkbench.create.modelHint') }}</p>
+      <div v-if="catalogItems.length" class="store-order-grid catalog-grid">
+        <button
+          v-for="item in catalogItems"
+          :key="String(item.goodsId)"
+          type="button"
+          class="catalog-card store-tap"
+          :class="{ 'is-selected': String(form.goodsId) === String(item.goodsId) }"
+          :aria-pressed="String(form.goodsId) === String(item.goodsId)"
+          @click="selectModel(item)"
+        >
+          <strong>{{ modelName(item) }}</strong>
+          <span v-if="item.model" class="store-muted">{{ item.model }}</span>
+          <span v-if="item.configuration" class="catalog-card__config">{{ item.configuration }}</span>
+          <span v-if="item.colors?.length" class="catalog-card__colors">{{ item.colors.join(' · ') }}</span>
+          <span class="catalog-card__price">{{ formatPrice(item.price) }} {{ item.currency || 'MXN' }}</span>
+          <span v-if="hasMinDownPayment(item)" class="store-muted">{{ t('storeWorkbench.create.minDownPayment') }}: {{ formatPrice(item.minDownPayment) }}</span>
+          <el-tag v-if="item.source === 'FOAL'" size="small" type="info">{{ t('storeWorkbench.create.sourceFoal') }}</el-tag>
+        </button>
+      </div>
+      <el-empty v-else-if="!workbench.busy" :description="t('storeWorkbench.create.noModels')" />
+
+      <h3 class="create-subtitle">{{ t('storeWorkbench.order.payType') }}</h3>
+      <el-radio-group v-model="form.payType" class="pay-type-options">
+        <el-radio value="INSTALLMENT" border>{{ t('storeWorkbench.create.installmentHint') }}</el-radio>
+        <el-radio value="FULL" border>{{ t('storeWorkbench.create.fullHint') }}</el-radio>
+      </el-radio-group>
+      <div class="store-actions create-actions">
+        <el-button type="primary" class="store-tap" :disabled="!form.goodsId" @click="goNext">{{ t('storeWorkbench.action.next') }}</el-button>
+      </div>
+    </section>
+
+    <el-form v-else-if="step === 1" ref="phoneFormRef" :model="form" :rules="phoneRules" label-position="top" @submit.prevent="goNextPhone">
+      <h2>{{ t('storeWorkbench.create.stepPhone') }}</h2>
+      <p class="store-muted">{{ t('storeWorkbench.create.phoneHint') }}</p>
+      <div class="store-form-grid">
+        <el-form-item :label="t('storeWorkbench.create.phone')" prop="customerPhone">
+          <el-input v-model="form.customerPhone" inputmode="tel" autocomplete="off" @input="clearError" />
+        </el-form-item>
+        <el-form-item :label="t('storeWorkbench.create.phoneConfirm')" prop="customerPhoneConfirm">
+          <el-input v-model="form.customerPhoneConfirm" inputmode="tel" autocomplete="off" @input="clearError" />
+        </el-form-item>
+      </div>
+      <div class="store-actions create-actions">
+        <el-button class="store-tap" @click="step = 0">{{ t('storeWorkbench.action.previous') }}</el-button>
+        <el-button type="primary" class="store-tap" native-type="submit">{{ t('storeWorkbench.action.next') }}</el-button>
       </div>
     </el-form>
+
+    <section v-else aria-labelledby="confirm-step">
+      <h2 id="confirm-step">{{ t('storeWorkbench.create.stepConfirm') }}</h2>
+      <dl class="create-summary">
+        <dt>{{ t('storeWorkbench.order.goods') }}</dt><dd>{{ selectedModelName }}</dd>
+        <dt>{{ t('storeWorkbench.order.payType') }}</dt><dd>{{ codeLabel('payType', form.payType) }}</dd>
+        <dt>{{ t('storeWorkbench.create.phone') }}</dt><dd>{{ form.customerPhone.trim() }}</dd>
+        <dt>{{ t('storeWorkbench.create.price') }}</dt><dd>{{ formatPrice(selectedItem?.price) }} {{ selectedItem?.currency || 'MXN' }}</dd>
+      </dl>
+      <p class="store-muted">{{ t('storeWorkbench.create.confirmHint') }}</p>
+      <div class="store-actions create-actions">
+        <el-button class="store-tap" :disabled="busy" @click="step = 1">{{ t('storeWorkbench.action.previous') }}</el-button>
+        <el-button type="primary" class="store-tap" :loading="busy" :disabled="busy" @click="submit">{{ t('storeWorkbench.action.submitOrder') }}</el-button>
+      </div>
+    </section>
   </section>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus/es';
-import { STORE_BASE_PATH } from '@/store/constants';
+import type { StoreCatalogItem } from '@/store/api/types';
+import { STORE_BASE_PATH, STORE_CACHE_PREFIX } from '@/store/constants';
 import { useStoreErrors } from '@/store/composables/useStoreErrors';
+import { useStoreLabels } from '@/store/composables/useStoreLabels';
 import { useStoreSession } from '@/store/stores/session';
 import { useStoreWorkbench } from '@/store/stores/workbench';
-import { isValidVin, normalizeVin } from '@/store/utils/evidence';
+import { formatStorePrice } from '@/store/utils/format';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { codeLabel } = useStoreLabels();
 const router = useRouter();
 const session = useStoreSession();
 const workbench = useStoreWorkbench();
 const { handleStoreError } = useStoreErrors();
-const formRef = ref<ElFormInstance>();
+const phoneFormRef = ref<ElFormInstance>();
+const step = ref(0);
 const busy = ref(false);
 const errorMessage = ref('');
-const form = reactive({ goodsId: '', quantity: 1, customerName: '', customerPhone: '', documentType: 'INE', documentNumber: '', downPayment: 0, installmentTerm: 12, vin: '' });
-const rules = computed(() => ({
-  goodsId: [{ required: true, message: t('storeWorkbench.order.goodsId'), trigger: 'blur' }],
-  customerName: [{ required: true, message: t('storeWorkbench.order.customerName'), trigger: 'blur' }],
-  customerPhone: [{ required: true, message: t('storeWorkbench.order.phone'), trigger: 'blur' }],
-  documentType: [{ required: true, message: t('storeWorkbench.order.documentType'), trigger: 'change' }],
-  documentNumber: [{ required: true, message: t('storeWorkbench.order.documentNumber'), trigger: 'blur' }],
-  vin: [{ required: true, validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => callback(isValidVin(value) ? undefined : new Error(t('storeWorkbench.evidence.invalidVin'))), trigger: 'blur' }]
+const draftRestored = ref(false);
+const form = reactive<{ goodsId: string; payType: 'FULL' | 'INSTALLMENT'; customerPhone: string; customerPhoneConfirm: string }>({
+  goodsId: '',
+  payType: 'INSTALLMENT',
+  customerPhone: '',
+  customerPhoneConfirm: ''
+});
+const stepLabels = ['storeWorkbench.create.stepModel', 'storeWorkbench.create.stepPhone', 'storeWorkbench.create.stepConfirm'];
+const catalogItems = computed(() => workbench.catalog?.items || []);
+const catalogMessage = computed(() => workbench.catalog?.message || '');
+const selectedItem = computed(() => catalogItems.value.find(item => String(item.goodsId) === String(form.goodsId)));
+const selectedModelName = computed(() => (selectedItem.value ? modelName(selectedItem.value) : '-'));
+const phoneRules = computed(() => ({
+  customerPhone: [{
+    required: true,
+    validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+      const phone = (value || '').trim();
+      if (!phone) return callback(new Error(t('storeWorkbench.create.phoneRequired')));
+      if (!/^\+?[0-9][0-9\s-]{6,19}$/.test(phone)) return callback(new Error(t('storeWorkbench.create.phoneInvalid')));
+      callback();
+    },
+    trigger: 'blur'
+  }],
+  customerPhoneConfirm: [{
+    required: true,
+    validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+      const confirm = (value || '').trim();
+      if (!confirm) return callback(new Error(t('storeWorkbench.create.phoneConfirmRequired')));
+      if (confirm !== form.customerPhone.trim()) return callback(new Error(t('storeWorkbench.create.phoneMismatch')));
+      callback();
+    },
+    trigger: 'blur'
+  }]
 }));
 
+function draftKey(): string {
+  return `${STORE_CACHE_PREFIX}draft:${session.currentStore?.storeId || ''}:${session.employee?.employeeId || ''}`;
+}
+function saveDraft(): void {
+  if (typeof localStorage === 'undefined') return;
+  if (!form.goodsId && !form.customerPhone && !form.customerPhoneConfirm) {
+    localStorage.removeItem(draftKey());
+    return;
+  }
+  localStorage.setItem(draftKey(), JSON.stringify({ ...form, savedAt: Date.now() }));
+}
+function restoreDraft(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(draftKey());
+    if (!raw) return;
+    const draft = JSON.parse(raw) as Partial<typeof form>;
+    if (draft.goodsId) form.goodsId = String(draft.goodsId);
+    if (draft.payType === 'FULL' || draft.payType === 'INSTALLMENT') form.payType = draft.payType;
+    if (draft.customerPhone) form.customerPhone = draft.customerPhone;
+    if (draft.customerPhoneConfirm) form.customerPhoneConfirm = draft.customerPhoneConfirm;
+    draftRestored.value = Boolean(form.goodsId || form.customerPhone);
+  } catch {
+    localStorage.removeItem(draftKey());
+  }
+}
+function clearDraft(): void {
+  if (typeof localStorage !== 'undefined') localStorage.removeItem(draftKey());
+}
+
+function modelName(item: StoreCatalogItem): string {
+  const lang = (locale.value || '').toLowerCase();
+  if (lang.startsWith('zh')) return item.modelNameZh || item.modelNameEs || item.modelNameEn || item.model || '-';
+  if (lang.startsWith('en')) return item.modelNameEn || item.modelNameEs || item.modelNameZh || item.model || '-';
+  return item.modelNameEs || item.modelNameZh || item.modelNameEn || item.model || '-';
+}
+function formatPrice(value?: number | string | null): string {
+  return formatStorePrice(value);
+}
+function hasMinDownPayment(item: StoreCatalogItem): boolean {
+  return item.minDownPayment !== undefined && item.minDownPayment !== null && Number(item.minDownPayment) > 0;
+}
+function selectModel(item: StoreCatalogItem): void {
+  form.goodsId = String(item.goodsId);
+  clearError();
+  saveDraft();
+}
+function clearError(): void {
+  errorMessage.value = '';
+}
+function goNext(): void {
+  clearError();
+  if (!form.goodsId) return;
+  step.value = 1;
+}
+async function goNextPhone(): Promise<void> {
+  clearError();
+  if (!phoneFormRef.value) return;
+  const valid = await phoneFormRef.value.validate().catch(() => false);
+  if (!valid) return;
+  step.value = 2;
+}
+async function loadCatalog(): Promise<void> {
+  errorMessage.value = '';
+  try { await workbench.loadCatalog(); } catch (error) {
+    if (!(await handleStoreError(error))) errorMessage.value = error instanceof Error ? error.message : String(error);
+  }
+}
 async function submit(): Promise<void> {
-  if (busy.value || !formRef.value) return;
-  if (!(await formRef.value.validate().catch(() => false))) return;
+  if (busy.value) return;
+  if (form.customerPhone.trim() !== form.customerPhoneConfirm.trim()) {
+    step.value = 1;
+    errorMessage.value = t('storeWorkbench.create.phoneMismatch');
+    return;
+  }
   busy.value = true;
   errorMessage.value = '';
   try {
     const receipt = await workbench.createAssistedOrder({
-      ...form,
-      goodsId: form.goodsId.trim(),
-      customerName: form.customerName.trim(),
+      goodsId: form.goodsId,
+      quantity: 1,
+      payType: form.payType,
       customerPhone: form.customerPhone.trim(),
-      documentNumber: form.documentNumber.trim(),
-      vin: normalizeVin(form.vin)
+      customerPhoneConfirm: form.customerPhoneConfirm.trim()
     });
+    clearDraft();
     ElMessage.success(t('storeWorkbench.order.created'));
-    await router.push(`${STORE_BASE_PATH}/orders/${encodeURIComponent(receipt.orderNo)}`);
+    workbench.resetOrderDraft();
+    await router.push(`${STORE_BASE_PATH}/orders/${encodeURIComponent(receipt.orderNo)}/created`);
   } catch (error) {
     if (!(await handleStoreError(error))) errorMessage.value = error instanceof Error ? error.message : String(error);
   } finally { busy.value = false; }
 }
-onMounted(() => workbench.resetOrderDraft());
+
+watch(form, saveDraft, { deep: true });
+onMounted(() => {
+  workbench.resetOrderDraft();
+  restoreDraft();
+  void loadCatalog();
+});
 </script>
+
+<style scoped>
+.create-heading { justify-content: space-between; margin-bottom: 8px; }
+.catalog-grid { margin: 16px 0; }
+.catalog-card { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 14px; border: 1px solid var(--store-border); border-radius: 12px; background: #fff; color: var(--store-text); text-align: left; cursor: pointer; }
+.catalog-card.is-selected { border-color: var(--store-brand); box-shadow: 0 0 0 2px rgb(23 92 211 / 15%); }
+.catalog-card strong { font-size: 17px; overflow-wrap: anywhere; }
+.catalog-card__config, .catalog-card__colors { color: var(--store-muted); font-size: 13px; overflow-wrap: anywhere; }
+.catalog-card__price { color: var(--store-brand); font-weight: 700; font-size: 16px; }
+.create-subtitle { margin: 20px 0 8px; }
+.pay-type-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.pay-type-options :deep(.el-radio) { margin: 0; height: auto; min-height: 44px; white-space: normal; }
+.create-actions { margin-top: 20px; }
+.create-summary { display: grid; grid-template-columns: minmax(100px, auto) minmax(0, 1fr); gap: 8px 16px; margin: 16px 0; }
+.create-summary dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .create-summary { grid-template-columns: minmax(0, 1fr); } }
+</style>

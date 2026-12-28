@@ -82,6 +82,7 @@ class StoreOrderServiceTest {
         stubSession();
         MallOrder flow = order(1L, "MP1", PayTypeEnum.FULL.getCode(), OrderStatusEnum.UNPAID.getCode());
         flow.setPurchaseProcessId(9L);
+        flow.setDeliverTime(LATER);
         flow.setPickupCode("PICK-1");
         MallOrder legacy = order(2L, "MO2", PayTypeEnum.CASH_ON_PICKUP.getCode(), OrderStatusEnum.UNPAID.getCode());
         legacy.setPickupCode("PICK-2");
@@ -104,8 +105,9 @@ class StoreOrderServiceTest {
         assertEquals("Teléfono", flowSummary.getGoodsNameEs());
         assertEquals("Phone", flowSummary.getGoodsNameEn());
         assertEquals(2, flowSummary.getGoodsQuantity());
-        assertEquals("A*", flowSummary.getCustomerName());
-        assertEquals("555****67", flowSummary.getCustomerPhone());
+        assertEquals("Ana", flowSummary.getCustomerName());
+        assertEquals("5551234567", flowSummary.getCustomerPhone());
+        assertEquals(LATER, flowSummary.getDeliverTime());
         StoreWorkbenchModels.OrderSummary legacySummary = summaries.getLast();
         assertNull(legacySummary.getPurchaseProcessId());
         assertNull(legacySummary.getProcessNo());
@@ -114,10 +116,41 @@ class StoreOrderServiceTest {
         assertEquals(1, legacySummary.getGoodsQuantity());
         verify(purchaseProcessMapper, times(1)).selectList(any());
         verify(orderItemMapper, times(1)).selectList(any());
+        verify(auditService, times(2)).record(any(), any(), org.mockito.ArgumentMatchers.isNull(),
+            eq("ORDER_VIEW_SENSITIVE"), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
+            any(), org.mockito.ArgumentMatchers.isNull(), contains("full customer contact"));
         String json = JsonMapper.builder().build().writeValueAsString(summaries);
         assertFalse(json.contains("pickupCode"));
         assertFalse(json.contains("PICK-1"));
         assertFalse(json.contains("PICK-2"));
+    }
+
+    @Test
+    void pickupListIncludesInstallmentPickupOrdersAndFullAssistedUnpaidOrders() {
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+            new org.apache.ibatis.builder.MapperBuilderAssistant(
+                new com.baomidou.mybatisplus.core.MybatisConfiguration(), ""), MallOrder.class);
+        stubSession();
+        when(orderMapper.selectList(any())).thenReturn(List.of());
+
+        service().listOrders(null, null, true, null, null, null);
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MallOrder>> captor =
+            org.mockito.ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper.class);
+        verify(orderMapper).selectList(captor.capture());
+        String sql = captor.getValue().getSqlSegment();
+        assertTrue(sql.contains("pay_type"));
+        assertTrue(sql.contains("source"));
+        assertTrue(sql.contains("OR") || sql.toUpperCase().contains("OR"));
+        List<String> params = captor.getValue().getParamNameValuePairs().values().stream()
+            .map(String::valueOf).toList();
+        assertTrue(params.contains("STORE_ASSISTED"));
+        assertTrue(params.contains("INSTALLMENT"));
+        assertTrue(params.contains("FULL"));
+        assertTrue(params.contains("CREDIT_APPROVED"));
+        assertTrue(params.contains("DISBURSING"));
+        assertTrue(params.contains("UNPAID"));
     }
 
     @Test

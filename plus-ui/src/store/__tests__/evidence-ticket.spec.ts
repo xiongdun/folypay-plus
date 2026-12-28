@@ -15,7 +15,9 @@ describe('证据完整性与草稿恢复', () => {
     const incomplete = evidence();
     delete incomplete.images.LEFT;
     incomplete.authorizationConfirmed = false;
-    expect(evidenceMissingItems(incomplete)).toEqual(['LEFT', 'EMERGENCY_AUTHORIZATION']);
+    incomplete.emergencyContactName = '';
+    expect(evidenceMissingItems(incomplete)).toEqual(['LEFT']);
+    expect(evidenceMissingItems(incomplete, { requireVin: true, requireEmergency: true })).toEqual(['LEFT', 'EMERGENCY_NAME']);
     expect(toEvidenceSaveCommand(complete)).toMatchObject({ orderNo: 'ORDER-1', expectedVersion: 1, authorizationConfirmed: true });
   });
 

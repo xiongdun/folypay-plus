@@ -34,7 +34,7 @@ public class StoreAuthService {
     public StoreAuthModels.LoginResponse login(StoreAuthModels.LoginRequest request) {
         if (request == null || StringUtils.isBlank(request.getUsername()) || StringUtils.isBlank(request.getPassword())
             || StringUtils.isBlank(request.getClientId())) {
-            throw new ServiceException("员工账号、密码和客户端不能为空");
+            throw new ServiceException("账号或密码不正确");
         }
         RemoteStoreEmployeeLoginBo login = new RemoteStoreEmployeeLoginBo();
         login.setUsername(request.getUsername());
@@ -43,11 +43,11 @@ public class StoreAuthService {
         try {
             authentication = remoteStoreEmployeeService.authenticate(login);
         } catch (RuntimeException exception) {
-            throw new ServiceException("门店员工凭证无效或没有可用门店");
+            throw new ServiceException("账号或密码不正确");
         }
         if (authentication == null || authentication.getEmployeeId() == null
             || authentication.getStores() == null || authentication.getStores().isEmpty()) {
-            throw new ServiceException("门店员工凭证无效或没有可用门店");
+            throw new ServiceException("账号或密码不正确");
         }
         String rawContext = IdUtil.fastSimpleUUID() + IdUtil.fastSimpleUUID();
         StoreLoginContext context = new StoreLoginContext();

@@ -43,6 +43,21 @@ mall:
     ticket-ttl: ${MALL_STORE_TICKET_TTL:10m}
     upload-session-ttl: ${MALL_STORE_UPLOAD_SESSION_TTL:30m}
     reconcile-batch-size: ${MALL_STORE_RECONCILE_BATCH_SIZE:100}
+    # VIN 图片默认可选，提车时按钢印手动录入；必传图片为钢印和四向外观
+    vin-image-required: ${MALL_STORE_VIN_IMAGE_REQUIRED:false}
+    required-images:
+      - STAMP
+      - FRONT
+      - REAR
+      - LEFT
+      - RIGHT
+    # 轻量代客下单开关；关闭时保持旧代客表单行为
+    assisted-order:
+      enabled: ${MALL_STORE_ASSISTED_ORDER_ENABLED:true}
+    business-zone-id: ${MALL_STORE_BUSINESS_ZONE_ID:America/Mexico_City}
+    claim-base-url: ${MALL_STORE_CLAIM_BASE_URL:https://folypay.example/shop/purchase/credit/}
+    app-download-url: ${MALL_STORE_APP_DOWNLOAD_URL:https://folypay.example/app}
+    assisted-default-term: ${MALL_STORE_ASSISTED_DEFAULT_TERM:12}
   # FOAL 配置必须按 config-version 成组发布/回滚；关闭新单后仍在途查单、Outbox 与对账。
   integration:
     foal:

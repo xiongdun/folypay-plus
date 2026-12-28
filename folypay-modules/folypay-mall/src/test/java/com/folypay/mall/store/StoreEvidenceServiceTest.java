@@ -156,6 +156,74 @@ class StoreEvidenceServiceTest {
         assertThrows(ServiceException.class, () -> service.assertDeliverable(order, evidence));
     }
 
+    @Test
+    void assistedEvidenceAllowsMissingVinAndEmergencyContactAndFullPaymentPrecheckPasses() {
+        order.setSource("STORE_ASSISTED");
+        order.setPayType("FULL");
+        order.setStatus(OrderStatusEnum.UNPAID.getCode());
+        order.setVehicleVin(null);
+        order.setCreditContractNo(null);
+        order.setDownPayment(BigDecimal.ZERO);
+        StoreWorkbenchModels.EvidenceRequest draft = new StoreWorkbenchModels.EvidenceRequest();
+        draft.setExpectedVersion(0);
+        draft.setEmergencyContactRelationship("Hermano");
+        draft.setImages(Map.of("STAMP", "oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc"));
+
+        StoreWorkbenchModels.EvidenceResponse saved = service.saveEvidence("MO1", draft, false);
+
+        assertEquals(1, saved.getVersion());
+        assertNull(saved.getVin());
+        assertEquals("Hermano", saved.getEmergencyContactRelationship());
+        StoreEvidence evidence = new StoreEvidence();
+        evidence.setEvidenceId(9L);
+        evidence.setOrderId(1L);
+        evidence.setVersion(1);
+        evidence.setStatus("DRAFT");
+        evidence.setVin(VIN);
+        evidence.setAuthorizationConfirmed(false);
+        evidence.setImagesJson("{\"STAMP\":\"oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc\","
+            + "\"FRONT\":\"oss://store/evidence/MO1/FRONT/0123456789abcdef0123456789abcdef.enc\","
+            + "\"REAR\":\"oss://store/evidence/MO1/REAR/0123456789abcdef0123456789abcdef.enc\","
+            + "\"LEFT\":\"oss://store/evidence/MO1/LEFT/0123456789abcdef0123456789abcdef.enc\","
+            + "\"RIGHT\":\"oss://store/evidence/MO1/RIGHT/0123456789abcdef0123456789abcdef.enc\"}");
+        when(evidenceMapper.findLatest(1L)).thenReturn(evidence);
+
+        StoreWorkbenchModels.PrecheckResponse precheck = service.precheck("MO1");
+
+        assertTrue(precheck.isCanDeliver());
+        assertTrue(precheck.getMissingItems().isEmpty());
+        assertTrue(precheck.getBlockers().isEmpty());
+        assertNotNull(precheck.getConfirmationToken());
+        assertDoesNotThrow(() -> service.assertDeliverable(order, evidence));
+    }
+
+    @Test
+    void assistedPrecheckReportsVINPlaceholderBeforePickupAndRequiredImagesOnly() {
+        order.setSource("STORE_ASSISTED");
+        order.setPayType("FULL");
+        order.setStatus(OrderStatusEnum.UNPAID.getCode());
+        order.setVehicleVin(null);
+        order.setCreditContractNo(null);
+        order.setDownPayment(BigDecimal.ZERO);
+        StoreEvidence evidence = new StoreEvidence();
+        evidence.setEvidenceId(9L);
+        evidence.setOrderId(1L);
+        evidence.setVersion(1);
+        evidence.setStatus("DRAFT");
+        evidence.setImagesJson("{\"STAMP\":\"oss://store/evidence/MO1/STAMP/0123456789abcdef0123456789abcdef.enc\"}");
+        when(evidenceMapper.findLatest(1L)).thenReturn(evidence);
+
+        StoreWorkbenchModels.PrecheckResponse precheck = service.precheck("MO1");
+
+        assertFalse(precheck.isCanDeliver());
+        assertTrue(precheck.getMissingItems().contains("VIN"));
+        assertFalse(precheck.getMissingItems().contains("VIN_MISMATCH"));
+        assertTrue(precheck.getMissingItems().containsAll(List.of("FRONT", "REAR", "LEFT", "RIGHT")));
+        assertFalse(precheck.getMissingItems().contains("STAMP"));
+        assertFalse(precheck.getMissingItems().contains("VIN_IMAGE"));
+        assertTrue(precheck.getBlockers().isEmpty());
+    }
+
     private StoreWorkbenchModels.EvidenceRequest request(int version) {
         StoreWorkbenchModels.EvidenceRequest request = new StoreWorkbenchModels.EvidenceRequest();
         request.setExpectedVersion(version);

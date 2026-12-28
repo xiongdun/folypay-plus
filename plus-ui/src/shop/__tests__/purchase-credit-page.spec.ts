@@ -143,6 +143,26 @@ describe('versioned purchase credit H5 page', () => {
     expect(result).toContain('v-if="canRenew"');
   });
 
+  it('shows assisted loan status after pickup and redirects repayment to the loan view', () => {
+    expect(source).toContain('credit?.orderStatus');
+    expect(source).toContain("['REPAYING', 'COMPLETED'].includes(credit?.orderStatus || '')");
+    expect(source).toContain("name: 'ShopInstallmentEntry'");
+    expect(source).toContain("['DISBURSING', 'LOAN_REJECTED', 'REPAYING', 'COMPLETED'].includes(orderStatus)");
+    expect(source).toContain('downPaymentRequired');
+    expect(source).toContain('downPayment <= 0');
+  });
+
+  it('routes order detail installment entry through the shared source-aware helper', () => {
+    const orderDetail = readFileSync(new URL('../views/order-detail.vue', import.meta.url), 'utf8');
+    const parsed = parse(orderDetail, { filename: 'order-detail.vue' });
+    expect(parsed.errors).toEqual([]);
+    expect(() => compileScript(parsed.descriptor, { id: 'shop-order-detail' })).not.toThrow();
+    expect(orderDetail).toContain("import { installmentEntryTarget } from '@/shop/installment/routing'");
+    expect(orderDetail).toContain('router.push(installmentEntryTarget({');
+    expect(orderDetail).toContain('source: order.value.source');
+    expect(orderDetail).toContain('orderStatus: order.value.status');
+  });
+
   it('shows disbursement and repayment progress instead of stale delivery prompt after delivery confirmation', () => {
     const process = readFileSync(new URL('../purchase/views/process.vue', import.meta.url), 'utf8');
     const parsed = parse(process, { filename: 'process.vue' });

@@ -15,6 +15,7 @@ import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditConfirmBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditRenewBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditSignBo;
+import com.folypay.mall.purchase.domain.bo.PurchaseCreditSelectBo;
 import com.folypay.mall.purchase.service.PurchaseCreditJourneyService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -77,6 +78,12 @@ public class AppPurchaseCreditController extends BaseController {
     public R<RemoteCreditActionVo> confirm(@PathVariable String orderNo,
                                            @Validated @RequestBody PurchaseCreditConfirmBo bo) {
         return R.ok(creditJourneyService.confirmOffer(orderNo, bo));
+    }
+
+    @PostMapping("/{orderNo}/offer/select")
+    public R<RemoteCreditActionVo> selectOffer(@PathVariable String orderNo,
+                                               @Validated @RequestBody PurchaseCreditSelectBo bo) {
+        return R.ok(creditJourneyService.selectOffer(orderNo, bo));
     }
 
     @PostMapping("/{orderNo}/offer/renew")

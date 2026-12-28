@@ -203,6 +203,11 @@ public class MallCreditService {
         return remoteCreditService.signCreditOfferContract(request);
     }
 
+    /** 客户在风控通过后选择首付与期数，信贷侧生成递增版本方案。 */
+    public RemoteCreditActionVo selectCreditOffer(com.folypay.credit.api.domain.RemoteCreditOfferSelectBo request) {
+        return remoteCreditService.selectCreditOffer(request);
+    }
+
     /**
      * 查询credit旅程摘要,customerId由商城登录上下文提供。
      */

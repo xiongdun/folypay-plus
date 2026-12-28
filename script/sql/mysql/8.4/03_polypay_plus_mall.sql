@@ -31,6 +31,7 @@ DROP TABLE IF EXISTS `store_delivery_request`;
 DROP TABLE IF EXISTS `mall_store`;
 DROP TABLE IF EXISTS `mall_promotion_goods`;
 DROP TABLE IF EXISTS `mall_promotion`;
+DROP TABLE IF EXISTS `mall_order_claim`;
 DROP TABLE IF EXISTS `mall_order_item`;
 DROP TABLE IF EXISTS `mall_order`;
 DROP TABLE IF EXISTS `mall_member`;
@@ -244,6 +245,7 @@ CREATE TABLE `mall_goods` (
   `goods_code` VARCHAR(64) DEFAULT '' COMMENT '商品编码(唯一)',
   `brand` VARCHAR(64) DEFAULT '' COMMENT '品牌',
   `model` VARCHAR(128) DEFAULT '' COMMENT '型号',
+  `min_down_payment` DECIMAL(18,2) DEFAULT NULL COMMENT '最低首付金额(含税)',
   `name_es` VARCHAR(128) DEFAULT '' COMMENT '西班牙语商品名(必填)',
   `name_zh` VARCHAR(128) DEFAULT '' COMMENT '中文商品名',
   `name_en` VARCHAR(128) DEFAULT '' COMMENT '英文商品名',
@@ -336,7 +338,7 @@ CREATE TABLE `mall_order` (
   `order_id` BIGINT NOT NULL COMMENT '订单ID',
   `order_no` VARCHAR(32) DEFAULT '' COMMENT '订单编号(唯一)',
   `pickup_code` VARCHAR(16) DEFAULT '' COMMENT '取货码(到店出示,唯一)',
-  `user_id` BIGINT NOT NULL COMMENT '下单客户账号ID',
+  `user_id` BIGINT NULL COMMENT '下单客户账号ID(代客订单认领前为空)',
   `store_id` BIGINT NOT NULL COMMENT '自提门店ID',
   `store_name_es` VARCHAR(128) DEFAULT '' COMMENT '下单时西班牙语门店名(冗余)',
   `store_name_zh` VARCHAR(128) DEFAULT '' COMMENT '下单时中文门店名(冗余)',
@@ -388,6 +390,10 @@ CREATE TABLE `mall_order` (
   `employee_id` BIGINT DEFAULT NULL COMMENT '代客下单员工',
   `store_request_id` VARCHAR(64) DEFAULT NULL COMMENT '门店稳定请求号',
   `vehicle_vin` VARCHAR(17) DEFAULT NULL COMMENT '订单约定车辆VIN',
+  `claim_status` VARCHAR(16) DEFAULT 'UNCLAIMED' COMMENT '代客订单认领状态(UNCLAIMED/CLAIMED)',
+  `contact_phone_hash` CHAR(64) DEFAULT NULL COMMENT '规范化手机号SHA-256',
+  `contact_phone_region` VARCHAR(8) DEFAULT NULL COMMENT '手机号区号',
+  `collection_source` VARCHAR(16) DEFAULT NULL COMMENT '全款收款来源(OFFLINE/ONLINE)',
   PRIMARY KEY (`order_id`),
   KEY `idx_mall_order_bill_no` (`bill_no`),
   KEY `idx_mall_order_credit_apply` (`credit_apply_no`),
@@ -400,8 +406,28 @@ CREATE TABLE `mall_order` (
   KEY `idx_mall_order_store` (`store_id`, `status`),
   UNIQUE KEY `uk_mall_order_store_request` (`store_id`, `store_request_id`),
   KEY `idx_mall_order_user` (`user_id`, `status`),
+  KEY `idx_mall_order_claim_phone` (`contact_phone_hash`, `source`, `status`),
+  KEY `idx_mall_order_source_status` (`source`, `store_id`, `status`),
   KEY `idx_mall_order_store_employee` (`store_id`, `employee_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='订单表';
+CREATE TABLE `mall_order_claim` (
+  `claim_id` BIGINT NOT NULL,
+  `order_id` BIGINT NOT NULL,
+  `store_id` BIGINT NOT NULL,
+  `phone_hash` CHAR(64) NOT NULL,
+  `claimed_user_id` BIGINT NOT NULL,
+  `claim_request_id` VARCHAR(64) NOT NULL,
+  `status` VARCHAR(16) NOT NULL DEFAULT 'CLAIMED',
+  `create_dept` BIGINT DEFAULT NULL,
+  `create_by` BIGINT DEFAULT NULL,
+  `create_time` DATETIME DEFAULT NULL,
+  `update_by` BIGINT DEFAULT NULL,
+  `update_time` DATETIME DEFAULT NULL,
+  PRIMARY KEY (`claim_id`),
+  UNIQUE KEY `uk_mall_order_claim_order` (`order_id`),
+  UNIQUE KEY `uk_mall_order_claim_request` (`claim_request_id`),
+  KEY `idx_mall_order_claim_user` (`claimed_user_id`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='门店代客订单认领记录';
 CREATE TABLE `mall_order_item` (
   `order_item_id` BIGINT NOT NULL COMMENT '订单明细ID',
   `order_id` BIGINT NOT NULL COMMENT '订单ID',
@@ -552,6 +578,7 @@ CREATE TABLE `store_evidence` (
   `vin` VARCHAR(17) DEFAULT NULL,
   `emergency_contact_name` VARCHAR(100) DEFAULT NULL,
   `emergency_contact_phone` VARCHAR(32) DEFAULT NULL,
+  `emergency_contact_relationship` VARCHAR(32) DEFAULT NULL,
   `authorization_confirmed` TINYINT(1) NOT NULL DEFAULT 0,
   `images_json` TEXT,
   `confirmation_token_hash` CHAR(64) DEFAULT NULL,

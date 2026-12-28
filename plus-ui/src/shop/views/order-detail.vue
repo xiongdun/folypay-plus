@@ -119,6 +119,7 @@ import { decideDelivery, getCollections, getDeliveries, purchaseRequestId } from
 import type { AppOrder } from '@/shop/api/types';
 import type { Collection, Delivery } from '@/shop/purchase/types';
 import { customerOrderStatus } from '@/shop/purchase/next-step';
+import { installmentEntryTarget } from '@/shop/installment/routing';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
 import { orderName } from '@/shop/utils/names';
 import { SHOP_BASE_PATH } from '@/shop/constants';
@@ -188,7 +189,11 @@ const goBack = () => {
   router.push({ path: `${SHOP_BASE_PATH}/orders` });
 };
 const goInstallment = () => {
-  if (order.value) router.push({ name: 'ShopInstallmentEntry', params: { orderNo: order.value.orderNo } });
+  if (order.value) router.push(installmentEntryTarget({
+    mallOrderNo: order.value.orderNo,
+    source: order.value.source,
+    orderStatus: order.value.status
+  }));
 };
 
 const handleCancel = async () => {

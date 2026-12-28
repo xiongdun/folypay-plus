@@ -10,6 +10,7 @@ export const installmentEs = {
     actionStatus: { SUCCESS: 'Completado', REJECTED: 'Rechazado', PROCESSING: 'En proceso', FAILED: 'Fallido', REVISION_PENDING: 'Revisión pendiente', UNKNOWN: 'Resultado desconocido' }
   },
   title: 'Solicitud a plazos', listTitle: 'Mis plazos', viewJourney: 'Ver solicitud a plazos', orderNo: 'Pedido', applicationNo: 'Solicitud',
+  pendingClaim: { title: 'Pedido de tienda por reclamar', hint: 'Un asesor de la tienda creó un pedido con tu celular. Reclámalo para continuar en Foly Pay.', claimAction: 'Reclamar pedido', notFound: 'El pedido no existe o no está disponible para tu cuenta', failed: 'No se pudo reclamar el pedido. Inténtalo de nuevo.' },
   backAccount: 'Volver a mi cuenta', refresh: 'Actualizar', retry: 'Reintentar', loading: 'Consultando el estado...', saved: 'Borrador guardado',
   saveDraft: 'Guardar borrador', submit: 'Enviar solicitud', next: 'Continuar', previous: 'Anterior', empty: 'Aún no tienes solicitudes a plazos',
   listHint: { credit: 'Continuar con la solicitud a plazos', process: 'Ver progreso del desembolso', repayment: 'Ver pagaré y pagos', journey: 'Ver detalle de la solicitud' },
@@ -99,6 +100,7 @@ export const installmentEn = {
     actionStatus: { SUCCESS: 'Completed', REJECTED: 'Rejected', PROCESSING: 'Processing', FAILED: 'Failed', REVISION_PENDING: 'Revision pending', UNKNOWN: 'Result unknown' }
   },
   title: 'Installment application', listTitle: 'My installments', viewJourney: 'View installment application', orderNo: 'Order', applicationNo: 'Application',
+  pendingClaim: { title: 'Store order waiting to be claimed', hint: 'A store advisor created an order with your mobile. Claim it to continue in Foly Pay.', claimAction: 'Claim order', notFound: 'The order was not found or is not available for your account', failed: 'Could not claim the order. Try again.' },
   backAccount: 'Back to my account', refresh: 'Refresh', retry: 'Retry', loading: 'Checking status...', saved: 'Draft saved', saveDraft: 'Save draft', submit: 'Submit application',
   next: 'Continue', previous: 'Previous', empty: 'You have no installment applications yet',
   listHint: { credit: 'Continue installment application', process: 'View disbursement progress', repayment: 'View loan and repayment', journey: 'View installment details' },
@@ -180,7 +182,8 @@ export const installmentZh = {
     supplementStatus: { PENDING: '待领取', CLAIMED: '已领取', IN_REVIEW: '复审中', WAITING_SUPPLEMENT: '等待补件', PENDING_SECOND_REVIEW: '待双人复核', APPROVED: '已通过', REJECTED: '已拒绝', CLOSED: '已关闭', TIMEOUT: '已超时' },
     actionStatus: { SUCCESS: '成功', REJECTED: '已拒绝', PROCESSING: '处理中', FAILED: '失败', REVISION_PENDING: '待修订', UNKNOWN: '结果未知' }
   },
-  title: '分期申请', listTitle: '我的分期', viewJourney: '查看分期申请', orderNo: '订单号', applicationNo: '申请编号', backAccount: '返回我的账户', refresh: '刷新', retry: '重试', loading: '正在查询状态...',
+  title: '分期申请', listTitle: '我的分期',
+  pendingClaim: { title: '门店代客订单待认领', hint: '门店顾问使用您的手机号创建了订单，认领后即可继续办理。', claimAction: '认领订单', notFound: '订单不存在或无权访问', failed: '认领失败，请稍后重试。' }, viewJourney: '查看分期申请', orderNo: '订单号', applicationNo: '申请编号', backAccount: '返回我的账户', refresh: '刷新', retry: '重试', loading: '正在查询状态...',
   saved: '草稿已保存', saveDraft: '保存草稿', submit: '正式提交申请', next: '下一步', previous: '上一步', empty: '暂无分期申请',
   listHint: { credit: '继续办理授信', process: '查看放款进度', repayment: '查看借据与还款', journey: '查看分期详情' },
   step: { draft: '资料', identity: '核身', risk: '风险评估', plan: '分期方案', contract: '合同', down_payment: '首付', delivery: '交付', submitting: '提交中', supplement: '补件', disbursement: '放款', repayment: '还款', completed: '已完成', rejected: '已拒绝', cancelled: '已取消', unknown: '暂不可用' },

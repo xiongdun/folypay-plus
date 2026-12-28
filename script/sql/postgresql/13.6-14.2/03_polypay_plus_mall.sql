@@ -32,6 +32,7 @@ DROP TABLE IF EXISTS "store_delivery_request" CASCADE;
 DROP TABLE IF EXISTS "mall_store" CASCADE;
 DROP TABLE IF EXISTS "mall_promotion_goods" CASCADE;
 DROP TABLE IF EXISTS "mall_promotion" CASCADE;
+DROP TABLE IF EXISTS "mall_order_claim" CASCADE;
 DROP TABLE IF EXISTS "mall_order_item" CASCADE;
 DROP TABLE IF EXISTS "mall_order" CASCADE;
 DROP TABLE IF EXISTS "mall_member" CASCADE;
@@ -287,6 +288,7 @@ CREATE TABLE "mall_goods" (
   "goods_code" varchar(64) DEFAULT '',
   "brand" varchar(64) DEFAULT '',
   "model" varchar(128) DEFAULT '',
+  "min_down_payment" numeric(18,2) DEFAULT NULL,
   "name_es" varchar(128) DEFAULT '',
   "name_zh" varchar(128) DEFAULT '',
   "name_en" varchar(128) DEFAULT '',
@@ -454,7 +456,7 @@ CREATE TABLE "mall_order" (
   "order_id" bigint NOT NULL,
   "order_no" varchar(32) DEFAULT '',
   "pickup_code" varchar(16) DEFAULT '',
-  "user_id" bigint NOT NULL,
+  "user_id" bigint DEFAULT NULL,
   "store_id" bigint NOT NULL,
   "store_name_es" varchar(128) DEFAULT '',
   "store_name_zh" varchar(128) DEFAULT '',
@@ -506,6 +508,10 @@ CREATE TABLE "mall_order" (
   "employee_id" bigint DEFAULT NULL,
   "store_request_id" varchar(64) DEFAULT NULL,
   "vehicle_vin" varchar(17) DEFAULT NULL,
+  "claim_status" varchar(16) DEFAULT 'UNCLAIMED',
+  "contact_phone_hash" char(64) DEFAULT NULL,
+  "contact_phone_region" varchar(8) DEFAULT NULL,
+  "collection_source" varchar(16) DEFAULT NULL,
   PRIMARY KEY ("order_id")
 );
 COMMENT ON TABLE "mall_order" IS '订单表';
@@ -576,6 +582,27 @@ CREATE INDEX "idx_mall_order_store" ON "mall_order" ("store_id", "status");
 CREATE UNIQUE INDEX "uk_mall_order_store_request" ON "mall_order" ("store_id", "store_request_id");
 CREATE INDEX "idx_mall_order_user" ON "mall_order" ("user_id", "status");
 CREATE INDEX "idx_mall_order_store_employee" ON "mall_order" ("store_id", "employee_id", "status");
+CREATE INDEX "idx_mall_order_claim_phone" ON "mall_order" ("contact_phone_hash", "source", "status");
+CREATE INDEX "idx_mall_order_source_status" ON "mall_order" ("source", "store_id", "status");
+CREATE TABLE "mall_order_claim" (
+  "claim_id" bigint NOT NULL,
+  "order_id" bigint NOT NULL,
+  "store_id" bigint NOT NULL,
+  "phone_hash" char(64) NOT NULL,
+  "claimed_user_id" bigint NOT NULL,
+  "claim_request_id" varchar(64) NOT NULL,
+  "status" varchar(16) NOT NULL DEFAULT 'CLAIMED',
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp DEFAULT NULL,
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp DEFAULT NULL,
+  PRIMARY KEY ("claim_id")
+);
+COMMENT ON TABLE "mall_order_claim" IS '门店代客订单认领记录';
+CREATE UNIQUE INDEX "uk_mall_order_claim_order" ON "mall_order_claim" ("order_id");
+CREATE UNIQUE INDEX "uk_mall_order_claim_request" ON "mall_order_claim" ("claim_request_id");
+CREATE INDEX "idx_mall_order_claim_user" ON "mall_order_claim" ("claimed_user_id", "create_time");
 CREATE TABLE "mall_order_item" (
   "order_item_id" bigint NOT NULL,
   "order_id" bigint NOT NULL,
@@ -804,6 +831,7 @@ CREATE TABLE "store_evidence" (
   "vin" varchar(17) DEFAULT NULL,
   "emergency_contact_name" varchar(100) DEFAULT NULL,
   "emergency_contact_phone" varchar(32) DEFAULT NULL,
+  "emergency_contact_relationship" varchar(32) DEFAULT NULL,
   "authorization_confirmed" smallint NOT NULL DEFAULT 0,
   "images_json" text,
   "confirmation_token_hash" char(64) DEFAULT NULL,

@@ -58,6 +58,7 @@ export function canonicalInstallmentPath(orderNo: string, step: InstallmentStep)
 export interface InstallmentEntryContext {
   mallOrderNo: string;
   processNo?: string | null;
+  source?: string | null;
   orderStatus?: string | null;
   downPaymentStatus?: string | null;
 }
@@ -74,6 +75,9 @@ export type InstallmentEntryDestination = 'credit' | 'process' | 'repayment' | '
  * 避免展示提示和实际去向不一致。
  */
 export function installmentEntryDestination(item: InstallmentEntryContext): InstallmentEntryDestination {
+  if (item.source === 'STORE_ASSISTED' && !item.processNo) {
+    return PURCHASE_REPAYMENT_STATUSES.has(item.orderStatus || '') ? 'repayment' : 'credit';
+  }
   if (!item.processNo) return 'journey';
   if (PURCHASE_REPAYMENT_STATUSES.has(item.orderStatus || '')) return 'repayment';
   if (item.downPaymentStatus === 'SUCCESS' || PURCHASE_FLOW_STATUSES.has(item.orderStatus || '')) return 'process';
@@ -97,6 +101,9 @@ export function installmentEntryTarget(item: InstallmentEntryContext): RouteLoca
   if (destination === 'process') {
     return { name: 'ShopPurchaseProcess', params: { processNo: item.processNo } };
   }
+  if (item.source === 'STORE_ASSISTED' && !item.processNo) {
+    return { name: 'ShopPurchaseCreditAssisted', params: { orderNo: item.mallOrderNo } };
+  }
   return { name: 'ShopPurchaseCredit', params: { processNo: item.processNo, orderNo: item.mallOrderNo } };
 }
 
@@ -107,7 +114,14 @@ const PURCHASE_REPAYMENT_STEPS = new Set<InstallmentStep>(['REPAYMENT', 'COMPLET
  * 放款前继续回到流程/授信页;已进入还款或结清时留在当前借据与还款页,防止自动回跳形成循环。
  */
 export function purchaseFlowTargetOf(journey?: InstallmentJourney): RouteLocationRaw | null {
-  if (!journey?.processNo || PURCHASE_REPAYMENT_STEPS.has(journey.currentStep)) return null;
+  if (!journey) return null;
+  const assisted = journey.source === 'STORE_ASSISTED' && !journey.processNo;
+  if (!journey.processNo && !assisted) return null;
+  if (PURCHASE_REPAYMENT_STEPS.has(journey.currentStep)) return null;
+  if (assisted) {
+    if (PURCHASE_REPAYMENT_STATUSES.has(journey.orderStatus || '')) return null;
+    return { name: 'ShopPurchaseCreditAssisted', params: { orderNo: journey.mallOrderNo } };
+  }
   if (installmentEntryDestination(journey) === 'repayment') {
     return { name: 'ShopPurchaseProcess', params: { processNo: journey.processNo } };
   }

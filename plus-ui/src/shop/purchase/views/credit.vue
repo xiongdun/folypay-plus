@@ -3,8 +3,17 @@
     <div class="shop-container purchase-credit__body">
       <h1>{{ t('shop.purchase.credit.title') }}</h1>
       <el-alert v-if="message" :title="message" :type="messageType" :closable="false" />
+      <template v-if="notFound">
+        <section class="shop-card">
+          <el-result icon="warning" :title="t('shop.purchase.credit.notFound')" :sub-title="t('shop.purchase.credit.notFoundHint')">
+            <template #extra>
+              <el-button class="shop-tap" type="primary" @click="router.push({ name: 'ShopInstallments' })">{{ t('shop.installment.listTitle') }}</el-button>
+            </template>
+          </el-result>
+        </section>
+      </template>
 
-      <template v-if="step === 'FORM'">
+      <template v-else-if="step === 'FORM'">
         <section class="shop-card">
           <h2>1. {{ t('shop.installment.section.personal') }}</h2>
           <el-form label-position="top">
@@ -98,6 +107,28 @@
       </template>
 
       <template v-else-if="step === 'CONFIRM'">
+        <section v-if="state?.canSelectPlan" class="shop-card plan-select">
+          <h2>{{ t('shop.purchase.credit.selectPlan.title') }}</h2>
+          <p class="plan-select__hint">{{ t('shop.purchase.credit.selectPlan.hint') }}</p>
+          <dl class="plan-select__summary">
+            <div><dt>{{ t('shop.purchase.credit.selectPlan.goodsPrice') }}</dt><dd>{{ formatPrice(goodsPrice) }}</dd></div>
+            <div><dt>{{ t('shop.purchase.credit.selectPlan.minDownPayment') }}</dt><dd>{{ formatPrice(minDownPayment) }}</dd></div>
+            <div><dt>{{ t('shop.purchase.credit.selectPlan.financedAmount') }}</dt><dd>{{ formatPrice(financedAmount) }}</dd></div>
+          </dl>
+          <el-form label-position="top" @submit.prevent="selectPlan">
+            <el-form-item :label="t('shop.purchase.credit.selectPlan.downPayment')">
+              <el-input-number v-model="selection.downPayment" :min="minDownPayment" :max="maxDownPayment" :precision="2" :step="1000" />
+            </el-form-item>
+            <el-form-item :label="t('shop.purchase.credit.selectPlan.term')">
+              <el-input-number v-model="selection.term" :min="termMin" :max="termMax" :step="1" step-strictly />
+            </el-form-item>
+            <p v-if="selectionError" class="plan-select__error" role="alert">{{ selectionError }}</p>
+            <el-button class="shop-tap" type="primary" :loading="selecting" :disabled="selecting" @click="selectPlan">
+              {{ t('shop.purchase.credit.selectPlan.submit') }}
+            </el-button>
+          </el-form>
+        </section>
+        <el-alert v-if="state?.planSelectionRequired" type="warning" :title="t('shop.purchase.credit.selectPlan.required')" :closable="false" show-icon />
         <CreditOfferPanel
           :state="state"
           :plan="creditPlan"
@@ -186,18 +217,19 @@ import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment } from '@/shop/installment/api';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
-import { normalizeCreditPlan } from '../credit-presentation';
+import { canConfirmCreditOffer, normalizeCreditPlan } from '../credit-presentation';
 import type { CreditGrantState } from '../types';
 import { collectShopDeviceInfo } from '@/shop/utils/deviceSignals';
 import { createBehaviorTracker, fieldCodeFromTarget } from '@/shop/utils/behaviorTracker';
-import { formatDateTime } from '@/shop/utils/format';
+import { formatDateTime, formatPrice } from '@/shop/utils/format';
 
 const { t, te } = useI18n();
 const { codeLabel } = useShopLabels();
 const route = useRoute();
 const router = useRouter();
-const processNo = route.params.processNo as string;
+const processNo = typeof route.params.processNo === 'string' ? route.params.processNo : '';
 const orderNo = route.params.orderNo as string;
+const assistedRoute = computed(() => !processNo);
 const initialDevice = collectShopDeviceInfo();
 const app = reactive<any>({ ...createEmptyApplication('es'), device: initialDevice });
 const behaviorTracker = createBehaviorTracker({ pageCode: 'purchase_credit_form', deviceId: initialDevice.deviceId });
@@ -211,6 +243,10 @@ const saving = ref(false);
 const submitting = ref(false);
 const confirming = ref(false);
 const renewing = ref(false);
+const selecting = ref(false);
+const notFound = ref(false);
+const selectionError = ref('');
+const selection = reactive({ downPayment: 0, term: 12 });
 const message = ref('');
 const messageType = ref<'success' | 'warning' | 'error' | 'info'>('info');
 const uploaded = reactive<Record<string, any>>({});
@@ -225,7 +261,22 @@ const evidence = reactive<Record<string, { ref: string; sha: string }>>({
 });
 const identityStatus = reactive<Record<string, string>>({});
 const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
+function numeric(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+const goodsPrice = computed(() => numeric(state.value?.goodsPrice, 0));
+const minDownPayment = computed(() => Math.max(0, numeric(state.value?.minDownPayment, 0)));
+const maxDownPayment = computed(() => Math.max(0, goodsPrice.value > 0 ? goodsPrice.value - 0.01 : 0));
+const financedAmount = computed(() => Math.max(0, goodsPrice.value - numeric(selection.downPayment, 0)));
+const termMin = computed(() => Math.max(1, numeric(state.value?.minTerm, 1)));
+const termMax = computed(() => Math.max(termMin.value, numeric(state.value?.maxTerm, Math.max(termMin.value, numeric(creditPlan.value?.term, 12)))));
 const deliveryProgressText = computed(() => {
+  const orderStatus = state.value?.orderStatus;
+  if (assistedRoute.value && orderStatus
+    && ['DISBURSING', 'LOAN_REJECTED', 'REPAYING', 'COMPLETED'].includes(orderStatus)) {
+    return codeLabel('purchaseLoanStatus', orderStatus);
+  }
   const action = progress.value?.nextAction;
   if (action === 'WAIT_LOAN_RESULT') return codeLabel('purchaseLoanStatus', 'DISBURSING');
   if (action === 'EXCEPTION_REVIEW') return codeLabel('purchaseLoanStatus', 'LOAN_REJECTED');
@@ -234,6 +285,7 @@ const deliveryProgressText = computed(() => {
 });
 const step = computed(() => {
   if (!state.value) return 'WAIT';
+  if (state.value.nextStep === 'FILL_DRAFT' || state.value.profileSaved === false) return 'FORM';
   if (!state.value.latestVersion) return 'WAIT';
   if (state.value.latestVersionStatus === 'DRAFT' || state.value.nextStep === 'SUBMIT') return mode.value;
   if (state.value.nextStep === 'CONFIRM') return 'CONFIRM';
@@ -244,17 +296,131 @@ const step = computed(() => {
   return 'RESULT';
 });
 function backToProcess() {
-  router.push({ name: 'ShopPurchaseProcess', params: { processNo } });
+  if (processNo) {
+    router.push({ name: 'ShopPurchaseProcess', params: { processNo } });
+  } else {
+    router.push({ name: 'ShopInstallments' });
+  }
+}
+
+function claimRequestId(): string {
+  const key = `assisted-claim:${orderNo}`;
+  const existing = localStorage.getItem(key);
+  if (existing) return existing;
+  const requestId = purchaseApi.purchaseRequestId('claim');
+  localStorage.setItem(key, requestId);
+  return requestId;
+}
+
+function safeShopPath(path?: string): string | null {
+  return path && path.startsWith('/shop/') && !path.startsWith('//') && !path.includes('\\') ? path : null;
+}
+
+/** 代客订单办理链接进入时先按登录手机号认领；不匹配的统一展示订单不存在。 */
+async function ensureClaimed(): Promise<boolean> {
+  notFound.value = false;
+  try {
+    const result = (await purchaseApi.claimAssistedOrder(orderNo, claimRequestId())).data;
+    localStorage.removeItem(`assisted-claim:${orderNo}`);
+    if (result.payType !== 'INSTALLMENT') {
+      const target = safeShopPath(result.nextPath) || `/shop/orders/${encodeURIComponent(orderNo)}`;
+      await router.replace(target);
+      return false;
+    }
+    return true;
+  } catch (error: any) {
+    const text = String(error?.message || '');
+    if (error?.status === 404 || /不存在|无权访问|not found/i.test(text)) {
+      notFound.value = true;
+      return false;
+    }
+    throw error;
+  }
+}
+
+function syncSelectionFromOffer(): void {
+  const current = state.value;
+  if (!current?.canSelectPlan) return;
+  const planAmount = numeric(normalizeCreditPlan(current.plan)?.amount, 0);
+  const planDown = goodsPrice.value > 0 && planAmount > 0 && planAmount < goodsPrice.value
+    ? goodsPrice.value - planAmount : minDownPayment.value;
+  selection.downPayment = Math.max(minDownPayment.value, Math.min(maxDownPayment.value, planDown));
+  const planTerm = numeric(normalizeCreditPlan(current.plan)?.term, numeric(current.minTerm, 12));
+  selection.term = Math.max(termMin.value, Math.min(termMax.value, planTerm || 12));
+}
+
+async function selectPlan(): Promise<void> {
+  if (selecting.value || !state.value) return;
+  selectionError.value = '';
+  const downPayment = Number(selection.downPayment);
+  const term = Number(selection.term);
+  const price = goodsPrice.value;
+  const applyAmount = price - downPayment;
+  if (!Number.isFinite(downPayment) || downPayment <= 0) {
+    selectionError.value = t('shop.purchase.credit.selectPlan.downPaymentRequired');
+    return;
+  }
+  if (downPayment < minDownPayment.value) {
+    selectionError.value = t('shop.purchase.credit.selectPlan.downPaymentInvalid', { min: formatPrice(minDownPayment.value) });
+    return;
+  }
+  if (price > 0 && downPayment >= price) {
+    selectionError.value = t('shop.purchase.credit.selectPlan.downPaymentTooHigh');
+    return;
+  }
+  const minApply = state.value.minApplyAmount === undefined || state.value.minApplyAmount === null
+    ? null : numeric(state.value.minApplyAmount);
+  const maxApply = state.value.maxApplyAmount === undefined || state.value.maxApplyAmount === null
+    ? null : numeric(state.value.maxApplyAmount);
+  if ((minApply !== null && applyAmount < minApply) || (maxApply !== null && applyAmount > maxApply)) {
+    selectionError.value = t('shop.purchase.credit.selectPlan.applyAmountInvalid', {
+      min: minApply === null ? '-' : formatPrice(minApply),
+      max: maxApply === null ? '-' : formatPrice(maxApply)
+    });
+    return;
+  }
+  if (!Number.isInteger(term) || term < termMin.value || term > termMax.value) {
+    selectionError.value = t('shop.purchase.credit.selectPlan.termInvalid', { min: termMin.value, max: termMax.value });
+    return;
+  }
+  selecting.value = true;
+  const key = `purchase-credit:select:${orderNo}:${downPayment.toFixed(2)}:${term}`;
+  try {
+    const requestId = localStorage.getItem(key) || purchaseApi.purchaseRequestId('select');
+    localStorage.setItem(key, requestId);
+    const result = (await purchaseApi.selectCreditOffer(orderNo, { requestId, downPayment, term })).data;
+    localStorage.removeItem(key);
+    await load();
+    showAndToast(result?.reason || t('shop.purchase.credit.selectPlan.selected'), 'success');
+  } catch (e: any) {
+    showAndToast(t('shop.purchase.credit.selectPlan.failed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
+    scrollToTop();
+  } finally {
+    selecting.value = false;
+  }
 }
 
 async function load(options: { restoreDraft?: boolean } = {}) {
   loading.value = true;
   try {
+    if (assistedRoute.value) {
+      const claimed = await ensureClaimed();
+      if (!claimed) return;
+    }
     const credit = (await purchaseApi.getCreditGrantState(orderNo)).data;
+    if (assistedRoute.value && ['REPAYING', 'COMPLETED'].includes(credit?.orderStatus || '')) {
+      await router.replace({ name: 'ShopInstallmentEntry', params: { orderNo } });
+      return;
+    }
     state.value = credit || null;
-    const p = (await purchaseApi.getPurchaseProgress(processNo)).data;
-    progress.value = p || null;
-    if (state.value && p?.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
+    if (state.value?.canSelectPlan) syncSelectionFromOffer();
+    if (processNo) {
+      const p = (await purchaseApi.getPurchaseProgress(processNo)).data;
+      progress.value = p || null;
+      if (state.value && p?.creditNextStep) state.value = { ...state.value, nextStep: p.creditNextStep } as CreditGrantState;
+    } else {
+      progress.value = null;
+    }
     if (options.restoreDraft && state.value?.latestVersionStatus === 'DRAFT' && state.value.latestVersion) {
       const draft = (await purchaseApi.getCreditDraft(orderNo)).data;
       if (draft?.application) restoreDraftApplication(draft.application);
@@ -264,6 +430,10 @@ async function load(options: { restoreDraft?: boolean } = {}) {
     if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
     message.value = '';
   } catch (e: any) {
+    if (assistedRoute.value && /不存在|无权访问|not found/i.test(String(e?.message || ''))) {
+      notFound.value = true;
+      return;
+    }
     show(t('shop.purchase.credit.loadFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
   } finally { loading.value = false; }
 }
@@ -486,12 +656,25 @@ async function saveDraft() {
   saving.value = true;
   try {
     syncSubmittedConsent();
+    const errors = validateInstallmentApplication(app);
+    const firstDraft = state.value?.nextStep === 'FILL_DRAFT' || state.value?.profileSaved === false;
+    if (firstDraft && Object.keys(errors).length) {
+      showAndToast(validationErrorMessage(errors), 'error');
+      scrollToTop();
+      return;
+    }
     const payload = cleanDraftValue(buildSubmitPayload(app, 'draft'));
     await purchaseApi.saveCreditDraft(orderNo, { requestId: purchaseApi.purchaseRequestId('draft'), application: payload });
     behaviorConsentSaved.value = behaviorConsent.value;
     await uploadBehaviorEvents();
     clearSubmitRequestId();
-    const errors = validateInstallmentApplication(app);
+    if (firstDraft) {
+      await load();
+      showAndToast(t('shop.purchase.credit.draftSavedHint'), 'success');
+      mode.value = 'IDENTITY';
+      await refreshIdentities();
+      return;
+    }
     if (Object.keys(errors).length) {
       showAndToast(t('shop.purchase.credit.draftSavedPartial'), 'success');
       return;
@@ -570,7 +753,7 @@ async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
   } catch (e: any) { show(t('shop.purchase.credit.identityFailed', { message: e?.message || '' }), 'error'); }
 }
 async function confirmOffer() {
-  if (confirming.value || !state.value?.offerId || !state.value?.offerVersion || state.value.canConfirm !== true) return;
+  if (confirming.value || !state.value?.offerId || !state.value?.offerVersion || !canConfirmCreditOffer(state.value, creditPlan.value)) return;
   confirming.value = true;
   try {
     await purchaseApi.confirmCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('offer'), offerId: state.value.offerId, offerVersion: state.value.offerVersion });
@@ -650,4 +833,13 @@ onBeforeUnmount(() => {
 .credit-consent :deep(.el-checkbox__input) { margin-top: 2px; }
 .credit-consent :deep(.el-checkbox__label) { line-height: 1.5; white-space: normal; }
 .shop-tap { min-height: 44px; }
+.plan-select { display: grid; gap: 10px; }
+.plan-select h2 { margin: 0; font-size: 18px; }
+.plan-select__hint { margin: 0; color: var(--shop-color-text-sub); line-height: 1.5; }
+.plan-select__summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.plan-select__summary > div { min-width: 0; padding: 10px; border: 1px solid var(--shop-color-border); border-radius: 10px; background: #fafbfc; }
+.plan-select__summary dt { color: var(--shop-color-text-sub); font-size: 12px; }
+.plan-select__summary dd { margin: 4px 0 0; font-weight: 700; color: var(--shop-color-brand); overflow-wrap: anywhere; }
+.plan-select__error { margin: 0 0 8px; color: var(--shop-color-promo); }
+@media (max-width: 480px) { .plan-select__summary { grid-template-columns: minmax(0, 1fr); } }
 </style>

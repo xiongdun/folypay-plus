@@ -7,13 +7,14 @@
         <dt>{{ t('storeWorkbench.evidence.vin') }}</dt><dd>{{ evidence.vin || '-' }}</dd>
         <dt>{{ t('storeWorkbench.evidence.contactName') }}</dt><dd>{{ evidence.emergencyContactName || '-' }}</dd>
         <dt>{{ t('storeWorkbench.evidence.contactPhone') }}</dt><dd>{{ evidence.emergencyContactPhone || '-' }}</dd>
+        <dt>{{ t('storeWorkbench.evidence.contactRelationship') }}</dt><dd>{{ evidence.emergencyContactRelationship || '-' }}</dd>
         <dt>{{ t('storeWorkbench.evidence.version') }}</dt><dd>{{ evidence.version }}</dd>
       </dl>
       <div class="store-photo-grid">
         <figure v-for="code in imageCodes" :key="code" class="evidence-image">
           <figcaption>{{ t(`storeWorkbench.evidence.${code}`) }}</figcaption>
           <img v-if="imageUrls[code]" :src="imageUrls[code]" :alt="t(`storeWorkbench.evidence.${code}`)" loading="lazy" />
-          <span v-else :class="evidence.images[code] ? 'store-success' : 'store-danger'">{{ evidence.images[code] ? t('storeWorkbench.evidence.uploaded') : '-' }}</span>
+          <span v-else :class="evidence.images[code] ? 'store-success' : 'store-danger'">{{ evidence.images[code] ? t('storeWorkbench.evidence.uploaded') : (code === 'VIN' ? t('storeWorkbench.evidence.notCaptured') : '-') }}</span>
         </figure>
       </div>
     </template>

@@ -307,7 +307,8 @@ class PurchaseOrderAndCollectionH2Test {
         var storeOrders = new com.folypay.mall.store.service.StoreOrderService(accessService, null, orderMapper,
             processMapper, context.getBean(MallOrderItemMapper.class), context.getBean(MallCollectionOrderMapper.class),
             context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class),
-            context.getBean(MallOrderServiceImpl.class), null, null,
+            context.getBean(MallOrderServiceImpl.class), null,
+            Mockito.mock(com.folypay.mall.store.service.StoreAuditService.class),
             new com.folypay.mall.store.service.StoreWorkbenchProperties(), List.of());
         var summary = storeOrders.getOrder(order.getOrderNo());
         assertEquals(process.getProcessNo(), summary.getProcessNo());
@@ -846,7 +847,8 @@ class PurchaseOrderAndCollectionH2Test {
             Mockito.mock(com.folypay.mall.store.mapper.StoreOutboxMapper.class),
             orderMapper, Mockito.mock(MallOrderServiceImpl.class),
             Mockito.mock(com.folypay.mall.store.service.StoreAuditService.class), List.of(),
-            Mockito.mock(com.folypay.mall.integration.foal.service.FoalOutboxService.class));
+            Mockito.mock(com.folypay.mall.integration.foal.service.FoalOutboxService.class),
+            new com.folypay.mall.store.service.StoreWorkbenchProperties());
         assertThrows(ServiceException.class, () -> legacyService.confirm(order.getOrderNo(), null));
         assertEquals("UNPAID", orderMapper.selectById(order.getOrderId()).getStatus());
         assertEquals(0, count("mall_order_delivery"));

@@ -86,6 +86,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -825,6 +826,304 @@ class VersionedCreditGrantServiceImplDraftTest {
         verify(offerMapper).insert(any(CreditApprovedOffer.class));
     }
 
+    @Test
+    void selectOfferReplacesActiveVersionWritesNewPlanAndReplaysIdempotently() {
+        CreditApply apply = ownedApply();
+        apply.setProcessStatus("SUCCESS");
+        apply.setBizStatus("APPROVED_PENDING");
+        CreditApplyVersion version = activeOfferVersion();
+        CreditApprovedOffer offer = activeOffer("ACTIVE");
+        CreditProduct product = offerProduct();
+        when(applyWrapper.one()).thenReturn(apply);
+        when(versionWrapper.one()).thenReturn(version);
+        when(offerMapper.lambda()).thenReturn(offerWrapper);
+        when(offerWrapper.eq(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.ne(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class),
+            any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(offerWrapper);
+        when(offerWrapper.last(anyString())).thenReturn(offerWrapper);
+        when(offerWrapper.one()).thenReturn(null, offer, offer, null, offer);
+        when(commandMapper.lambda()).thenReturn(commandWrapper);
+        when(commandWrapper.eq(any(), any())).thenReturn(commandWrapper);
+        when(commandWrapper.one()).thenReturn(null);
+        when(productMapper.selectById(500L)).thenReturn(product);
+        RepayPlanResult plan = new RepayPlanResult();
+        plan.setSchedules(List.of());
+        plan.setTotalFee(BigDecimal.ZERO);
+        plan.setTotalTax(BigDecimal.ZERO);
+        plan.setTotalAmount(new BigDecimal("8000"));
+        plan.setCatRate(new BigDecimal("0.30"));
+        when(repayPlanEngine.generate(any(), any(), any())).thenReturn(plan);
+        when(commandMapper.insert(any(CreditInstallmentCommand.class))).thenReturn(1);
+        when(offerMapper.update(isNull(), any())).thenReturn(1);
+        when(offerMapper.insert(any(CreditApprovedOffer.class))).thenReturn(1);
+        when(applyMapper.updateById(any(CreditApply.class))).thenReturn(1);
+        var request = new com.folypay.credit.api.domain.RemoteCreditOfferSelectBo();
+        request.setRequestId("SELECT-1");
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(7L);
+        request.setMallOrderNo("MP1");
+        request.setCreditApplyNo("CA900");
+        request.setDownPayment(new BigDecimal("2000"));
+        request.setTerm(12);
+
+        var first = service.selectOffer(request);
+
+        assertEquals("SUCCESS", first.getStatus());
+        assertEquals("OFFER_SELECT", first.getActionType());
+        assertEquals(0, new BigDecimal("8000").compareTo(first.getAdjustedAmount()));
+        assertEquals(12, first.getAdjustedTerm());
+        ArgumentCaptor<CreditApprovedOffer> offerCaptor = ArgumentCaptor.forClass(CreditApprovedOffer.class);
+        verify(offerMapper).insert(offerCaptor.capture());
+        CreditApprovedOffer created = offerCaptor.getValue();
+        assertEquals(3, created.getOfferVersion());
+        assertEquals("ACTIVE", created.getStatus());
+        assertEquals(0, new BigDecimal("8000").compareTo(created.getApprovedAmount()));
+        assertEquals(0, new BigDecimal("2000").compareTo(created.getDownPaymentAmount()));
+        assertEquals(12, created.getTerm());
+        assertEquals(0, new BigDecimal("2000").compareTo(apply.getDownPayment()));
+        assertEquals(0, new BigDecimal("8000").compareTo(apply.getApplyAmount()));
+        assertEquals(12, apply.getApplyTerm());
+        ArgumentCaptor<CreditInstallmentCommand> commandCaptor =
+            ArgumentCaptor.forClass(CreditInstallmentCommand.class);
+        verify(commandMapper).insert(commandCaptor.capture());
+        assertEquals("OFFER_SELECT_V1", commandCaptor.getValue().getCommandType());
+        assertEquals(3, commandCaptor.getValue().getPlanVersion());
+        verify(offerMapper).update(isNull(), any());
+
+        when(commandWrapper.one()).thenReturn(commandCaptor.getValue());
+        var retry = service.selectOffer(request);
+        assertEquals(first.getReceiptNo(), retry.getReceiptNo());
+        verify(offerMapper, times(1)).insert(any(CreditApprovedOffer.class));
+        verify(offerMapper, times(1)).update(isNull(), any());
+        verify(commandMapper, times(1)).insert(any(CreditInstallmentCommand.class));
+        verify(applyMapper, times(1)).updateById(any(CreditApply.class));
+    }
+
+    @Test
+    void selectOfferRejectsConfirmedOfferAndRiskNotFinalBeforeReplacement() {
+        CreditApply apply = ownedApply();
+        when(applyWrapper.one()).thenReturn(apply);
+        when(offerMapper.lambda()).thenReturn(offerWrapper);
+        when(offerWrapper.eq(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.ne(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class),
+            any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(offerWrapper);
+        when(offerWrapper.last(anyString())).thenReturn(offerWrapper);
+        CreditApprovedOffer confirmed = activeOffer("CONFIRMED");
+        when(offerWrapper.one()).thenReturn(null, confirmed);
+        var request = selectRequest();
+
+        ServiceException confirmedError = assertThrows(ServiceException.class, () -> service.selectOffer(request));
+        assertEquals("方案已确认或签署，不能修改首付或期数", confirmedError.getMessage());
+        verify(offerMapper, never()).insert(any(CreditApprovedOffer.class));
+
+        CreditApplyVersion notFinal = activeOfferVersion();
+        notFinal.setRiskFinalFlag("N");
+        CreditApprovedOffer active = activeOffer("ACTIVE");
+        when(versionWrapper.one()).thenReturn(notFinal);
+        when(offerWrapper.one()).thenReturn(null, active);
+        ServiceException riskError = assertThrows(ServiceException.class, () -> service.selectOffer(request));
+        assertEquals("风控尚未最终通过或当前版本不允许选择首付与期数", riskError.getMessage());
+        verify(offerMapper, never()).insert(any(CreditApprovedOffer.class));
+    }
+
+    @Test
+    void selectOfferEnforcesDownPaymentApplyAmountAndTermConstraints() {
+        CreditApply apply = ownedApply();
+        when(applyWrapper.one()).thenReturn(apply);
+        when(versionWrapper.one()).thenReturn(activeOfferVersion());
+        when(offerMapper.lambda()).thenReturn(offerWrapper);
+        when(offerWrapper.eq(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.ne(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class),
+            any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(offerWrapper);
+        when(offerWrapper.last(anyString())).thenReturn(offerWrapper);
+        CreditApprovedOffer active = activeOffer("ACTIVE");
+        when(offerWrapper.one()).thenReturn(null, active, null, active, null, active);
+        when(productMapper.selectById(500L)).thenReturn(offerProduct());
+
+        var tooHigh = selectRequest();
+        tooHigh.setDownPayment(new BigDecimal("10000"));
+        ServiceException highError = assertThrows(ServiceException.class, () -> service.selectOffer(tooHigh));
+        assertEquals("首付金额不能大于或等于车价", highError.getMessage());
+
+        var exceedsApproved = selectRequest();
+        exceedsApproved.setDownPayment(BigDecimal.ZERO);
+        ServiceException zeroError = assertThrows(ServiceException.class, () -> service.selectOffer(exceedsApproved));
+        assertEquals("首付金额必须大于0", zeroError.getMessage());
+
+        var badTerm = selectRequest();
+        badTerm.setTerm(24);
+        ServiceException termError = assertThrows(ServiceException.class, () -> service.selectOffer(badTerm));
+        assertEquals("期数超出产品与核准允许范围(3-12)", termError.getMessage());
+        verify(offerMapper, never()).insert(any(CreditApprovedOffer.class));
+    }
+
+    @Test
+    void selectOfferReselectsWithinOriginalApprovedCapsAndPreservesRiskApprovalTime() {
+        CreditApply apply = ownedApply();
+        apply.setProcessStatus("SUCCESS");
+        apply.setBizStatus("APPROVED_PENDING");
+        LocalDateTime riskApprovedAt = LocalDateTime.of(2026, 12, 20, 9, 30);
+        apply.setApproveTime(riskApprovedAt);
+        CreditApplyVersion version = activeOfferVersion();
+        CreditApprovedOffer initial = activeOffer("ACTIVE");
+        CreditProduct product = offerProduct();
+        when(applyWrapper.one()).thenReturn(apply);
+        when(versionWrapper.one()).thenReturn(version);
+        when(offerMapper.lambda()).thenReturn(offerWrapper);
+        when(offerWrapper.eq(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.ne(any(), any())).thenReturn(offerWrapper);
+        when(offerWrapper.orderByDesc(any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class),
+            any(com.baomidou.mybatisplus.core.toolkit.support.SFunction.class))).thenReturn(offerWrapper);
+        when(offerWrapper.last(anyString())).thenReturn(offerWrapper);
+        when(offerWrapper.one()).thenReturn(null, initial, initial);
+        when(commandMapper.lambda()).thenReturn(commandWrapper);
+        when(commandWrapper.eq(any(), any())).thenReturn(commandWrapper);
+        when(commandWrapper.one()).thenReturn(null);
+        when(productMapper.selectById(500L)).thenReturn(product);
+        RepayPlanResult plan = new RepayPlanResult();
+        plan.setSchedules(List.of());
+        plan.setTotalFee(BigDecimal.ZERO);
+        plan.setTotalTax(BigDecimal.ZERO);
+        plan.setTotalAmount(new BigDecimal("6000"));
+        when(repayPlanEngine.generate(any(), any(), any())).thenReturn(plan);
+        when(commandMapper.insert(any(CreditInstallmentCommand.class))).thenReturn(1);
+        when(offerMapper.update(isNull(), any())).thenReturn(1);
+        when(offerMapper.insert(any(CreditApprovedOffer.class))).thenReturn(1);
+        when(applyMapper.updateById(any(CreditApply.class))).thenReturn(1);
+        var first = selectRequest();
+        first.setRequestId("SELECT-A");
+        first.setDownPayment(new BigDecimal("4000"));
+        first.setTerm(6);
+
+        var firstReceipt = service.selectOffer(first);
+
+        assertEquals(0, new BigDecimal("6000").compareTo(firstReceipt.getAdjustedAmount()));
+        ArgumentCaptor<CreditApprovedOffer> firstOfferCaptor = ArgumentCaptor.forClass(CreditApprovedOffer.class);
+        verify(offerMapper).insert(firstOfferCaptor.capture());
+        CreditApprovedOffer target = firstOfferCaptor.getValue();
+        assertEquals(3, target.getOfferVersion());
+        assertEquals(0, new BigDecimal("6000").compareTo(target.getApprovedAmount()));
+        assertEquals(6, target.getTerm());
+        assertEquals(0, new BigDecimal("8000").compareTo(apply.getApproveAmount()));
+        assertEquals(12, apply.getApproveTerm());
+        assertEquals(riskApprovedAt, apply.getApproveTime());
+
+        when(offerWrapper.one()).thenReturn(null, target, target);
+        var second = selectRequest();
+        second.setRequestId("SELECT-B");
+        second.setDownPayment(new BigDecimal("2000"));
+        second.setTerm(12);
+
+        var secondReceipt = service.selectOffer(second);
+
+        assertEquals(0, new BigDecimal("8000").compareTo(secondReceipt.getAdjustedAmount()));
+        assertEquals(12, secondReceipt.getAdjustedTerm());
+        assertEquals(0, new BigDecimal("8000").compareTo(apply.getApplyAmount()));
+        assertEquals(0, new BigDecimal("2000").compareTo(apply.getDownPayment()));
+        assertEquals(12, apply.getApplyTerm());
+        assertEquals(0, new BigDecimal("8000").compareTo(apply.getApproveAmount()));
+        assertEquals(12, apply.getApproveTerm());
+        assertEquals(riskApprovedAt, apply.getApproveTime());
+        ArgumentCaptor<CreditApprovedOffer> offers = ArgumentCaptor.forClass(CreditApprovedOffer.class);
+        verify(offerMapper, times(2)).insert(offers.capture());
+        CreditApprovedOffer reselected = offers.getAllValues().getLast();
+        assertEquals(4, reselected.getOfferVersion());
+        assertEquals(0, new BigDecimal("8000").compareTo(reselected.getApprovedAmount()));
+        assertEquals(12, reselected.getTerm());
+    }
+
+    @Test
+    void getGrantStateUsesOriginalApprovedCapsAndRiskPassedTimeAfterPlanReselection() {
+        CreditApply apply = ownedApply();
+        apply.setApplyAmount(new BigDecimal("6000"));
+        apply.setDownPayment(new BigDecimal("4000"));
+        apply.setApplyTerm(6);
+        apply.setRiskFinalFlag("Y");
+        apply.setRiskResult("PASS");
+        LocalDateTime riskPassedAt = LocalDateTime.of(2026, 12, 20, 9, 45);
+        apply.setApproveTime(riskPassedAt);
+        CreditApplyVersion version = activeOfferVersion();
+        CreditApprovedOffer offer = activeOffer("ACTIVE");
+        offer.setApprovedAmount(new BigDecimal("6000"));
+        offer.setTerm(6);
+        offer.setRiskSuggestAmount(new BigDecimal("8000"));
+        offer.setRiskSuggestTerm(12);
+        stubGrantStateLookups(apply, version, offer);
+        when(productMapper.selectById(500L)).thenReturn(offerProduct());
+
+        RemoteCreditGrantStateVo state = service.getGrantState("MP1", 7L);
+
+        assertEquals(0, new BigDecimal("8000").compareTo(state.getMaxApplyAmount()));
+        assertEquals(12, state.getMaxTerm());
+        assertEquals(riskPassedAt, state.getRiskPassedTime());
+        assertEquals(0, new BigDecimal("10000").compareTo(state.getGoodsPrice()));
+    }
+
+    private CreditApplyVersion activeOfferVersion() {
+        CreditApplyVersion version = new CreditApplyVersion();
+        version.setVersionId(71L);
+        version.setVersionNo(2);
+        version.setStatus("OFFERED");
+        version.setRiskFinalFlag("Y");
+        version.setRiskResult("PASS");
+        return version;
+    }
+
+    private CreditApprovedOffer activeOffer(String status) {
+        CreditApprovedOffer offer = new CreditApprovedOffer();
+        offer.setOfferId(21L);
+        offer.setOfferNo("OF-1");
+        offer.setApplyId(900L);
+        offer.setCustomerId(100L);
+        offer.setVersionId(71L);
+        offer.setVersionNo(2);
+        offer.setOfferVersion(2);
+        offer.setProductId(500L);
+        offer.setStatus(status);
+        offer.setApprovedAmount(new BigDecimal("8000"));
+        offer.setTerm(12);
+        offer.setInterestRate(new BigDecimal("0.12"));
+        offer.setCurrency("MXN");
+        offer.setValidUntil(LocalDateTime.now(offerLifecycleZone()).plusMinutes(20));
+        offer.setValidUntilZone("America/Mexico_City");
+        return offer;
+    }
+
+    private CreditProduct offerProduct() {
+        CreditProduct product = new CreditProduct();
+        product.setProductId(500L);
+        product.setProductType("INSTALLMENT");
+        product.setBizStatus("ON_SHELF");
+        product.setCurrency("MXN");
+        product.setMinAmount(new BigDecimal("500"));
+        product.setMaxAmount(new BigDecimal("20000"));
+        product.setMinTerm(3);
+        product.setMaxTerm(24);
+        product.setInterestRate(new BigDecimal("0.12"));
+        product.setCatRate(new BigDecimal("0.30"));
+        product.setTaxRate(new BigDecimal("0.16"));
+        product.setFeeRate(BigDecimal.ZERO);
+        product.setRepayMethod("EQUAL_INSTALLMENT");
+        product.setExpireDate(LocalDateTime.now().plusDays(30));
+        return product;
+    }
+
+    private com.folypay.credit.api.domain.RemoteCreditOfferSelectBo selectRequest() {
+        var request = new com.folypay.credit.api.domain.RemoteCreditOfferSelectBo();
+        request.setRequestId("SELECT-1");
+        request.setActorType("CUSTOMER");
+        request.setCustomerUserId(7L);
+        request.setMallOrderNo("MP1");
+        request.setCreditApplyNo("CA900");
+        request.setDownPayment(new BigDecimal("2000"));
+        request.setTerm(12);
+        return request;
+    }
+
+
     private CreditApply ownedApply() {
         CreditApply apply = new CreditApply();
         apply.setApplyId(900L);
@@ -836,6 +1135,10 @@ class VersionedCreditGrantServiceImplDraftTest {
         apply.setApplyAmount(new BigDecimal("8000"));
         apply.setDownPayment(new BigDecimal("2000"));
         apply.setApplyTerm(12);
+        apply.setApproveAmount(new BigDecimal("8000"));
+        apply.setApproveTerm(12);
+        apply.setApproveRate(new BigDecimal("0.12"));
+        apply.setApproveTime(LocalDateTime.of(2026, 12, 20, 9, 0));
         apply.setCurrency("MXN");
         return apply;
     }

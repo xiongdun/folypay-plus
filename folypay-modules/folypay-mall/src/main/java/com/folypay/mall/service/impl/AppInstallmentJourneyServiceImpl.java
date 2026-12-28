@@ -121,6 +121,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             AppInstallmentListItemVo vo = new AppInstallmentListItemVo();
             vo.setMallOrderNo(order.getOrderNo());
             vo.setProcessNo(order.getPurchaseProcessId() == null ? null : processNos.get(order.getPurchaseProcessId()));
+            vo.setSource(order.getSource());
             vo.setCreditApplyNo(order.getCreditApplyNo());
             vo.setLoanRequestId(order.getLoanRequestId());
             vo.setBillNo(order.getBillNo());
@@ -147,7 +148,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         }
         MallInstallmentSubmission submission = latestSubmission(order);
         AppInstallmentJourneyVo vo = baseProjection(order, submission);
-        if (order.getPurchaseProcessId() != null) {
+        if (order.getPurchaseProcessId() != null || isStoreAssisted(order)) {
             vo.setCreditAvailability(PURCHASE_FLOW);
             if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
                 vo.setCurrentStep(InstallmentJourneyStepEnum.REPAYMENT.name());
@@ -621,9 +622,14 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         return value == null ? null : value.trim().toUpperCase(Locale.ROOT);
     }
 
+    private boolean isStoreAssisted(MallOrder order) {
+        return order != null && "STORE_ASSISTED".equals(order.getSource());
+    }
+
     private AppInstallmentJourneyVo baseProjection(MallOrder order, MallInstallmentSubmission submission) {
         AppInstallmentJourneyVo vo = new AppInstallmentJourneyVo();
         vo.setMallOrderNo(order.getOrderNo());
+        vo.setSource(order.getSource());
         if (order.getPurchaseProcessId() != null) {
             MallPurchaseProcess process = processMapper.selectById(order.getPurchaseProcessId());
             if (process != null) {

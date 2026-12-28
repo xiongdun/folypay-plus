@@ -82,6 +82,7 @@ export function canConfirmCreditOffer(
 ): boolean {
   const serverAllowed = state?.canConfirm
     ?? (state?.nextStep === 'CONFIRM' && state?.offerStatus === 'ACTIVE');
+  if (state?.planSelectionRequired === true) return false;
   return !!state?.offerId && !!plan && plan.status === 'AVAILABLE'
     && serverAllowed && isPlanAmountConsistent(plan);
 }

@@ -268,6 +268,26 @@ public class MallOrder extends BaseEntity {
     private String vehicleVin;
 
     /**
+     * 代客订单认领状态(UNCLAIMED/CLAIMED)
+     */
+    private String claimStatus;
+
+    /**
+     * 规范化手机号SHA-256
+     */
+    private String contactPhoneHash;
+
+    /**
+     * 手机号区号
+     */
+    private String contactPhoneRegion;
+
+    /**
+     * 全款收款来源(OFFLINE/ONLINE)
+     */
+    private String collectionSource;
+
+    /**
      * 删除标志(0存在 1删除)
      */
     @TableLogic

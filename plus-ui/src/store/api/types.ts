@@ -8,6 +8,7 @@ export interface StoreEmployee {
 export interface StoreOption {
   storeId: StoreId;
   storeName: string;
+  address?: string;
   status?: 'ENABLED' | 'DISABLED';
 }
 
@@ -47,17 +48,20 @@ export interface StoreSelectCommand {
   clientId: string;
 }
 
+/** 轻量代客下单命令；customerName/document/vin 等字段仅旧版表单兼容保留。 */
 export interface StoreOrderCommand {
   requestId: string;
   goodsId: StoreId;
   quantity: number;
-  customerName: string;
   customerPhone: string;
-  documentType: string;
-  documentNumber: string;
-  downPayment: number;
-  installmentTerm: number;
-  vin: string;
+  customerPhoneConfirm?: string;
+  payType?: 'FULL' | 'INSTALLMENT';
+  customerName?: string;
+  documentType?: string;
+  documentNumber?: string;
+  downPayment?: number;
+  installmentTerm?: number;
+  vin?: string;
 }
 
 /** 与 StoreWorkbenchModels.OrderSummary 一致；列表和建单均返回该摘要。 */
@@ -81,6 +85,15 @@ export interface StoreOrderSummary {
   loanRequestId?: string;
   billNo?: string;
   createTime: string;
+  updatedAt?: string;
+  claimStatus?: string;
+  collectionSource?: string;
+  totalAmount?: number | string;
+  downPayment?: number | string;
+  installmentAmount?: number | string;
+  installmentTerm?: number;
+  deliverTime?: string;
+  curpLast4?: string;
 }
 
 export type StoreProgressStep =
@@ -142,6 +155,7 @@ export interface EvidenceDraft {
   images: Partial<Record<EvidenceImageCode, string>>;
   emergencyContactName: string;
   emergencyContactPhone: string;
+  emergencyContactRelationship?: string;
   authorizationConfirmed: boolean;
   version: number;
   previousVersion?: number;
@@ -174,6 +188,8 @@ export interface StoreOrder extends StoreOrderSummary {
   currentStep: StoreProgressStep;
   version: number;
   timeline: StoreTimelineItem[];
+  /** 服务端返回的完整节点（含未到达节点），用于代客订单八节点只读时间线。 */
+  timelineEntries?: StoreTimelineEntry[];
   evidence?: EvidenceDraft;
   deliveryCheck?: DeliveryCheck;
   delivery?: StoreDelivery;
@@ -194,6 +210,11 @@ export interface StoreOverview {
   readyToDeliver: number;
   disbursing: number;
   repaying: number;
+  todayAssistedOrders?: number;
+  pendingCustomerAction?: number;
+  readyForPickup?: number;
+  deliveredThisMonth?: number;
+  inProgressOrders?: StoreOrderSummary[];
 }
 
 export type UploadTicketStatus = 'NONE' | 'NEW' | 'ACTIVE' | 'USED' | 'EXPIRED' | 'REVOKED';
@@ -221,6 +242,7 @@ export interface EvidenceSaveCommand {
   vin: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
+  emergencyContactRelationship?: string;
   authorizationConfirmed: boolean;
   images: Partial<Record<EvidenceImageCode, string>>;
   correctionReason?: string;
@@ -230,4 +252,65 @@ export interface DeliveryCommand {
   deliveryRequestId: string;
   evidenceVersion: number;
   confirmationToken: string;
+}
+
+export interface StoreCatalogItem {
+  goodsId: StoreId;
+  modelNameZh?: string;
+  modelNameEs?: string;
+  modelNameEn?: string;
+  model?: string;
+  configuration?: string;
+  colors?: string[];
+  price?: number | string;
+  currency?: string;
+  minDownPayment?: number | string;
+  source?: string;
+  realtime?: boolean;
+  snapshotAt?: string;
+}
+
+export interface StoreCatalogResponse {
+  items: StoreCatalogItem[];
+  source: 'FOAL' | 'LOCAL' | string;
+  realtime: boolean;
+  snapshotAt?: string;
+  message?: string;
+}
+
+export interface StoreAssistedResult {
+  order: StoreOrderSummary;
+  claimUrl: string;
+  appDownloadUrl: string;
+}
+
+export interface StorePickupCommand {
+  deliveryRequestId: string;
+  expectedVersion?: number;
+  vin: string;
+  identityConfirmed: boolean;
+  downPaymentConfirmed: boolean;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  emergencyContactRelationship?: string;
+}
+
+export interface PendingAssistedOrder {
+  orderNo: string;
+  storeName?: string;
+  goodsNameZh?: string;
+  goodsNameEs?: string;
+  goodsNameEn?: string;
+  totalAmount?: number | string;
+  currency?: string;
+  payType?: string;
+  createTime?: string;
+}
+
+export interface AssistedClaimResult {
+  orderNo: string;
+  payType: string;
+  status: string;
+  nextPath: string;
+  idempotent: boolean;
 }

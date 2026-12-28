@@ -816,6 +816,60 @@ class AppInstallmentJourneyServiceImplTest {
     }
 
     @Test
+    void storeAssistedRepayingJourneyUsesPurchaseFlowWithoutLegacyCredit() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("STORE_ASSISTED", result.getSource());
+        assertNull(result.getProcessNo());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("REPAYMENT", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().containsAll(List.of(
+            "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
+        verify(orderService).reconcileSettlement(order);
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void storeAssistedCompletedJourneyExposesRepaymentViewOnly() {
+        MallOrder order = order(OrderStatusEnum.COMPLETED.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("STORE_ASSISTED", result.getSource());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("COMPLETED", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
+        assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void storeAssistedPreRepaymentJourneyDoesNotFallBackToLegacyCredit() {
+        MallOrder order = order(OrderStatusEnum.DISBURSING.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("STORE_ASSISTED", result.getSource());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("UNKNOWN", result.getCurrentStep());
+        assertTrue(result.getAllowedActions().isEmpty());
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
     void purchaseFlowRepayingJourneyExposesRepaymentViewAndActions() {
         MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
         order.setPurchaseProcessId(99L);

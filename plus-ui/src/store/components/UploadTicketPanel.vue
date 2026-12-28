@@ -2,6 +2,27 @@
   <section class="store-card">
     <h2>{{ t('storeWorkbench.ticket.title') }}</h2>
     <p class="store-muted">{{ t('storeWorkbench.ticket.hint') }}</p>
+    <ol class="ticket-guide store-muted">
+      <li>{{ t('storeWorkbench.upload.stepVin') }} — {{ t('storeWorkbench.upload.vinHint') }}</li>
+      <li>{{ t('storeWorkbench.upload.stepPhotos') }} — {{ t('storeWorkbench.upload.photosHint') }}</li>
+      <li>{{ t('storeWorkbench.upload.stepReview') }} — {{ t('storeWorkbench.upload.reviewHint') }}</li>
+    </ol>
+    <div v-if="evidence && hasEvidencePhotos" class="ticket-evidence">
+      <dl class="ticket-evidence__fields">
+        <dt>{{ t('storeWorkbench.evidence.vin') }}</dt>
+        <dd>{{ evidence.vin || t('storeWorkbench.evidence.notCaptured') }}</dd>
+      </dl>
+      <div class="store-photo-grid">
+        <figure v-for="code in evidenceImageCodes" :key="code" class="ticket-evidence__image">
+          <figcaption>{{ t(`storeWorkbench.evidence.${code}`) }}</figcaption>
+          <img v-if="evidenceImageUrls[code]" :src="evidenceImageUrls[code]" :alt="t(`storeWorkbench.evidence.${code}`)" loading="lazy" />
+          <span v-else :class="evidence.images[code] ? 'store-success' : 'store-danger'">
+            {{ evidence.images[code] ? t('storeWorkbench.evidence.uploaded') : t('storeWorkbench.evidence.notCaptured') }}
+          </span>
+        </figure>
+      </div>
+    </div>
+    <template v-else>
     <div v-if="ticket" class="ticket-body">
       <canvas v-if="hasQr" ref="canvasRef" class="ticket-canvas" :aria-label="t('storeWorkbench.ticket.title')" />
       <strong :class="hasQr ? 'store-success' : 'store-danger'">{{ stateLabel }}</strong>
@@ -12,6 +33,7 @@
       <el-button type="primary" class="store-tap" :loading="busy" :disabled="disabled || busy" @click="generate">{{ ticket ? t('storeWorkbench.action.regenerate') : t('storeWorkbench.ticket.generate') }}</el-button>
       <el-button v-if="availability === 'AVAILABLE'" type="danger" plain class="store-tap" :disabled="busy" @click="revoke">{{ t('storeWorkbench.action.revoke') }}</el-button>
     </div>
+    </template>
   </section>
 </template>
 
@@ -19,18 +41,37 @@
 import QRCode from 'qrcode';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus/es';
-import { createUploadTicket, getCurrentUploadTicket, revokeUploadTicket } from '@/store/api';
-import type { UploadTicket } from '@/store/api/types';
+import { createUploadTicket, getCurrentUploadTicket, getStoreEvidenceFileUrl, revokeUploadTicket } from '@/store/api';
+import type { EvidenceDraft, EvidenceImageCode, UploadTicket } from '@/store/api/types';
 import { STORE_UPLOAD_PATH } from '@/store/constants';
 import { shouldPollUploadTicket, ticketAvailability, ticketCountdown, ticketShowsQr } from '@/store/utils/ticket';
 import { useStoreErrors } from '@/store/composables/useStoreErrors';
 
-const props = defineProps<{ orderNo: string; disabled?: boolean }>();
+const props = defineProps<{ orderNo: string; disabled?: boolean; evidence?: EvidenceDraft }>();
 const emit = defineEmits<{ refresh: [] }>();
 const { t } = useI18n();
 const router = useRouter();
 const { handleStoreError } = useStoreErrors();
 const ticket = ref<UploadTicket | null>(null);
+const evidenceImageCodes: EvidenceImageCode[] = ['VIN', 'STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT'];
+const evidenceImageUrls = ref<Partial<Record<EvidenceImageCode, string>>>({});
+const hasEvidencePhotos = computed(() => evidenceImageCodes.some(code => Boolean(props.evidence?.images?.[code])));
+watch(() => `${props.evidence?.orderNo}:${props.evidence?.version}:${JSON.stringify(props.evidence?.images || {})}`, async () => {
+  const current = props.evidence;
+  evidenceImageUrls.value = {};
+  if (!current || !hasEvidencePhotos.value) return;
+  const entries = Object.entries(current.images).filter((entry): entry is [EvidenceImageCode, string] => Boolean(entry[1]));
+  const urls = await Promise.all(entries.map(async ([code, resourceRef]) => {
+    try {
+      return [code, (await getStoreEvidenceFileUrl(current.orderNo, resourceRef)).data] as const;
+    } catch {
+      return [code, ''] as const;
+    }
+  }));
+  if (props.evidence?.orderNo === current.orderNo && props.evidence.version === current.version) {
+    evidenceImageUrls.value = Object.fromEntries(urls.filter(([, url]) => Boolean(url)));
+  }
+}, { immediate: true });
 const canvasRef = ref<HTMLCanvasElement>();
 const busy = ref(false);
 const polling = ref(false);
@@ -121,5 +162,11 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer); });
 
 <style scoped>
 .ticket-body { display: grid; justify-items: start; gap: 8px; margin: 16px 0; }
+.ticket-guide { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 .ticket-canvas { display: block; width: min(260px, 100%); height: auto; }
+.ticket-evidence { margin-top: 12px; }
+.ticket-evidence__fields { display: grid; grid-template-columns: minmax(100px, auto) minmax(0, 1fr); gap: 6px 14px; margin: 0 0 10px; }
+.ticket-evidence__fields dd { margin: 0; overflow-wrap: anywhere; }
+.ticket-evidence__image { min-width: 0; margin: 0; }
+.ticket-evidence__image img { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; }
 </style>

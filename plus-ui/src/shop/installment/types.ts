@@ -364,6 +364,8 @@ export interface InstallmentListItem {
   mallOrderNo: string;
   /** 关联销售流程编号;非空表示版本化授信流程订单 */
   processNo?: string | null;
+  /** 订单来源;STORE_ASSISTED 表示门店代客订单 */
+  source?: string | null;
   creditApplyNo?: string;
   loanRequestId?: string;
   billNo?: string;
@@ -398,6 +400,7 @@ export interface InstallmentSubmissionReceipt {
 /** 与 AppInstallmentJourneyVo 一一对应，不包含影像正文、供应商原始报文或客户身份字段。 */
 export interface InstallmentJourney {
   mallOrderNo: string;
+  source?: string | null;
   /** 关联销售流程编号;非空时旧旅程应跳转到版本化授信或流程详情入口 */
   processNo?: string | null;
   creditApplyNo?: string;
