@@ -49,8 +49,7 @@ const selected = computed(() => plans.value.find(plan => plan.planId === selecte
 const amountConsistent = computed(() => !!selected.value && isPlanAmountConsistent(selected.value));
 const expiredSelected = computed(() => {
   if (!selected.value) return false;
-  const time = new Date(selected.value.expireTime).getTime();
-  return selected.value.status === 'EXPIRED' || !Number.isFinite(time) || time <= Date.now();
+  return selected.value.status === 'EXPIRED';
 });
 const canConfirm = computed(() => !!selected.value && amountConsistent.value && !expiredSelected.value && !store.planExpired
   && !!store.journey?.allowedActions.includes('CONFIRM_PLAN'));

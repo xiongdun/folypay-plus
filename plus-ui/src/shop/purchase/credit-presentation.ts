@@ -66,26 +66,24 @@ export function normalizeCreditPlan(raw?: CreditPlan | null): InstallmentPlan | 
     taxAmount: numeric(raw.taxAmount),
     totalAmount: numeric(raw.totalAmount),
     currency: raw.currency || 'MXN',
-    expireTime: normalizeCreditDateTime(raw.expireTime),
+    expireTime: normalizeCreditDateTime(raw.expireAt || raw.expireTime),
     repaymentPreview: Array.isArray(raw.repaymentPreview) ? raw.repaymentPreview.map(mapScheduleItem) : []
   };
 }
 
-export function isCreditOfferExpired(plan?: InstallmentPlan | null, now = Date.now()): boolean {
+export function isCreditOfferExpired(plan?: InstallmentPlan | null): boolean {
   if (!plan) return true;
-  if (plan.status.toUpperCase() === 'EXPIRED') return true;
-  if (!plan.expireTime) return true;
-  const expireTime = new Date(plan.expireTime).getTime();
-  return !Number.isFinite(expireTime) || expireTime <= now;
+  return plan.status.toUpperCase() === 'EXPIRED';
 }
 
 export function canConfirmCreditOffer(
   state?: CreditGrantState | null,
-  plan?: InstallmentPlan | null,
-  now = Date.now()
+  plan?: InstallmentPlan | null
 ): boolean {
+  const serverAllowed = state?.canConfirm
+    ?? (state?.nextStep === 'CONFIRM' && state?.offerStatus === 'ACTIVE');
   return !!state?.offerId && !!plan && plan.status === 'AVAILABLE'
-    && !isCreditOfferExpired(plan, now) && isPlanAmountConsistent(plan);
+    && serverAllowed && isPlanAmountConsistent(plan);
 }
 
 export function creditResultKind(state?: CreditGrantState | null): CreditResultKind {
@@ -112,14 +110,13 @@ export function creditResultKind(state?: CreditGrantState | null): CreditResultK
 
 export function creditOfferUnavailableReason(
   state?: CreditGrantState | null,
-  plan?: InstallmentPlan | null,
-  now = Date.now()
+  plan?: InstallmentPlan | null
 ): CreditOfferUnavailableReason {
   const status = (state?.offerStatus || state?.plan?.status || '').toUpperCase();
   if (status === 'EXPIRED') return 'EXPIRED';
   if (status === 'REPLACED') return 'REPLACED';
   if (status === 'CANCELLED') return 'CANCELLED';
-  if (isCreditOfferExpired(plan, now)) return 'EXPIRED';
+  if (isCreditOfferExpired(plan)) return 'EXPIRED';
   return 'UNAVAILABLE';
 }
 

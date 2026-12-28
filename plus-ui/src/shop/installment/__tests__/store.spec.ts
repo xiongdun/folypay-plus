@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   saveDraft: vi.fn(),
   submitApplication: vi.fn(),
   uploadFile: vi.fn(),
+  reportDevice: vi.fn(),
+  reportBehaviorEvents: vi.fn(),
   revokeConsent: vi.fn(),
   getRepaymentPlan: vi.fn(),
   getContractContent: vi.fn(),
@@ -28,6 +30,8 @@ vi.mock('@/shop/installment/api', () => ({
   saveInstallmentDraft: mocks.saveDraft,
   submitInstallmentApplication: mocks.submitApplication,
   uploadInstallmentFile: mocks.uploadFile,
+  reportInstallmentDevice: mocks.reportDevice,
+  reportInstallmentBehaviorEvents: mocks.reportBehaviorEvents,
   revokeInstallmentConsent: mocks.revokeConsent,
   getInstallmentRepaymentPlan: mocks.getRepaymentPlan,
   getInstallmentContractContent: mocks.getContractContent,
@@ -205,6 +209,50 @@ describe('分步草稿、校验、授权与证件', () => {
     expect(command.application.applyInfo.productId).toBeUndefined();
     expect(command.application.documents[0].evidenceSha256).toBeUndefined();
     expect(store.journey?.currentStep).toBe('SUBMITTING');
+  });
+
+  it('提交携带浏览器基础设备信号，并按已保存行为授权上报事件，上报失败不阻断提交', async () => {
+    const store = useInstallmentStore();
+    store.activate('ORDER-1');
+    await store.load();
+    store.application = validApplication();
+    store.application.consents.push({
+      consentType: 'BEHAVIOR_EVENT', noticeVersion: '1.0', consentMethod: 'EXPRESS', consentTime: '2026-12-19T10:00:00Z'
+    });
+    store.startBehaviorTracking();
+    store.trackBehaviorFieldChange('customerInfo-mobile');
+    store.trackBehaviorCopyPaste();
+    mocks.reportBehaviorEvents.mockRejectedValueOnce(new Error('behavior collection disabled'));
+    mocks.getJourney.mockResolvedValue(journeyResponse({ currentStep: 'SUBMITTING', allowedActions: ['SUBMIT_PROFILE', 'RETRY_QUERY'], submissionStatus: 'ACCEPTED' }));
+
+    expect(await store.submitApplication()).toBe(true);
+
+    const command = mocks.submitApplication.mock.calls[0][1];
+    expect(command.application.device).toMatchObject({ captureSource: 'H5', captureVersion: 'h5-1.0' });
+    expect(command.application.device).not.toHaveProperty('rooted');
+    expect(command.application.device).not.toHaveProperty('emulator');
+    expect(mocks.reportDevice).toHaveBeenCalledWith('ORDER-1', { device: expect.objectContaining({ captureSource: 'H5' }) });
+    expect(mocks.reportBehaviorEvents).toHaveBeenCalledTimes(1);
+    const batch = mocks.reportBehaviorEvents.mock.calls[0][1];
+    expect(batch).toMatchObject({ sourcePlatform: 'H5', sdkVersion: 'h5-1.0' });
+    expect(batch.deviceId).toBe(command.application.device.deviceId);
+    expect(batch.events.map((item: any) => item.eventType)).toEqual(['PAGE_ENTER', 'FIELD_CHANGE', 'COPY_PASTE']);
+    expect(batch.events[0].attributes.durationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('未勾选行为采集授权时不上报行为事件但设备仍随提交携带', async () => {
+    const store = useInstallmentStore();
+    store.activate('ORDER-1');
+    await store.load();
+    store.application = validApplication();
+    store.startBehaviorTracking();
+    store.trackBehaviorFieldChange('customerInfo-mobile');
+
+    expect(await store.submitApplication()).toBe(true);
+
+    expect(mocks.reportDevice).toHaveBeenCalledTimes(1);
+    expect(mocks.reportBehaviorEvents).not.toHaveBeenCalled();
+    expect(mocks.submitApplication.mock.calls[0][1].application.device).toBeTruthy();
   });
 
   it('提交超时后用原 requestId 恢复，UNKNOWN 不显示正式成功', async () => {

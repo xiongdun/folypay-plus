@@ -72,8 +72,14 @@ mybatis-plus:
     enabled: true
     # 输出方式，可选 console、log
     output: console
-    # 忽略高频轮询表的成功 SQL 日志；执行异常仍会输出
-    ignore-tables: [flow_event_wait]
+    # 忽略高频轮询表和大字段证据明细表的成功 SQL 日志；执行异常仍会输出
+    ignore-tables:
+      - flow_event_wait
+      - risk_decision_payload
+      - risk_decision_feature
+      - risk_decision_node
+      - risk_decision_rule_hit
+      - risk_decision_model
 
 spring:
   datasource:

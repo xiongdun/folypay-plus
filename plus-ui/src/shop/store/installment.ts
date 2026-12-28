@@ -39,6 +39,9 @@ import type {
 import { clearInstallmentUi, readInstallmentUi, writeInstallmentUi } from '@/shop/installment/uiStorage';
 import { firstErrorField, hasSectionContent, invalidateOcrForDocumentReplacement, validateInstallmentApplication } from '@/shop/installment/validation';
 import type { InstallmentFieldErrors } from '@/shop/installment/validation';
+import { createRequestId } from '@/utils/crypto';
+import { collectShopDeviceInfo } from '@/shop/utils/deviceSignals';
+import { createBehaviorTracker, type BehaviorTracker } from '@/shop/utils/behaviorTracker';
 
 const SECTIONS: InstallmentDraftSection[] = ['PERSONAL', 'ADDRESS', 'EMPLOYMENT', 'CONTACTS', 'BANK', 'DOCUMENTS', 'CONSENTS'];
 const MAX_POLL_ATTEMPTS = 20;
@@ -49,7 +52,7 @@ const PAYMENT_CHANNELS = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
 const PAYMENT_NO_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 function requestId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return createRequestId(prefix);
 }
 
 export interface IdentityEvidence {
@@ -112,6 +115,8 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
   const verificationRequestIds: Partial<Record<VerificationType, string>> = {};
   const verificationActionUrls: Record<string, string> = {};
   const consentRevokeRequestIds: Record<string, string> = {};
+  let behaviorTracker: BehaviorTracker | undefined;
+  let behaviorTrackerOrder = '';
   let downPaymentRequest: { signature: string; requestId: string } | undefined;
   let repaymentRequest: { signature: string; requestId: string } | undefined;
 
@@ -164,6 +169,46 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     for (const key of Object.keys(verificationRequestIds) as VerificationType[]) delete verificationRequestIds[key];
     for (const key of Object.keys(verificationActionUrls)) delete verificationActionUrls[key];
     for (const key of Object.keys(consentRevokeRequestIds)) delete consentRevokeRequestIds[key];
+    behaviorTracker = undefined;
+    behaviorTrackerOrder = '';
+  }
+
+  function startBehaviorTracking() {
+    if (!orderNo.value) return;
+    if (behaviorTracker && behaviorTrackerOrder === orderNo.value) return;
+    behaviorTrackerOrder = orderNo.value;
+    behaviorTracker = createBehaviorTracker({
+      pageCode: 'installment_form',
+      deviceId: collectShopDeviceInfo().deviceId
+    });
+  }
+
+  function trackBehaviorFieldChange(fieldCode: string) {
+    if (!behaviorTracker || behaviorTrackerOrder !== orderNo.value) return;
+    behaviorTracker.recordFieldChange(fieldCode);
+  }
+
+  function trackBehaviorCopyPaste() {
+    if (!behaviorTracker || behaviorTrackerOrder !== orderNo.value) return;
+    behaviorTracker.recordCopyPaste();
+  }
+
+  async function uploadBehaviorEvents(currentOrder: string, currentGeneration: number) {
+    if (!behaviorTracker || behaviorTrackerOrder !== currentOrder) return;
+    const hasConsent = application.value.consents.some(item => item.consentType === 'BEHAVIOR_EVENT'
+      && item.noticeVersion && item.consentTime && item.consentMethod);
+    if (!hasConsent) return;
+    try {
+      const batch = behaviorTracker.takeBatch();
+      if (!batch.events.length || currentOrder !== orderNo.value || currentGeneration !== generation) return;
+      if (typeof api.reportInstallmentBehaviorEvents !== 'function') return;
+      await api.reportInstallmentBehaviorEvents(currentOrder, {
+        ...batch,
+        ...(application.value.device?.deviceId ? { deviceId: application.value.device.deviceId } : {})
+      });
+    } catch {
+      // 采集关闭、授权缺失或网络异常时静默降级，不伪造成功也不阻断正式提交。
+    }
   }
 
   function handleSessionExpired(error: unknown): boolean {
@@ -315,7 +360,15 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
       const currentOrder = orderNo.value;
       const currentGeneration = generation;
       try {
+        application.value.device = collectShopDeviceInfo();
         if (!(await saveAllSections())) return false;
+        try {
+          if (typeof api.reportInstallmentDevice === 'function') {
+            await api.reportInstallmentDevice(currentOrder, { device: application.value.device });
+          }
+        } catch {
+          // 设备服务未开启或网络异常不阻断正式进件；设备信号仍随提交载荷保存。
+        }
         const response = await api.submitInstallmentApplication(currentOrder, {
           requestId: applicationRequestId,
           application: buildSubmitPayload(application.value, applicationRequestId)
@@ -327,6 +380,7 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
           return false;
         }
         if (currentOrder !== orderNo.value || currentGeneration !== generation) return false;
+        if (receipt.status !== 'REJECTED') await uploadBehaviorEvents(currentOrder, currentGeneration);
         lastSubmission.value = receipt;
         await refresh({ drafts: false, background: true });
         if (journey.value && isJourneyPolling(journey.value)) startPolling();
@@ -402,11 +456,13 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
 
   async function grantConsent(consentType: string, noticeVersion: string): Promise<boolean> {
     if (!editable.value) return false;
+    const consentTime = new Date().toISOString();
     const consent = {
       consentType,
       noticeVersion,
       consentMethod: 'EXPRESS' as const,
-      consentTime: new Date().toISOString()
+      consentTime,
+      evidence: `web-checkbox:${noticeVersion}:${consentTime}`
     };
     application.value.consents = [...application.value.consents.filter(item => item.consentType !== consentType), consent];
     return saveSection('CONSENTS');
@@ -981,7 +1037,8 @@ export const useInstallmentStore = defineStore('shop-installment', () => {
     pollingExhausted, draftConflict, planExpired, errorCode, editable, signed, lastActionReceipt, lastSubmission, repaymentPlan, supplementRequestIds,
     payments, paymentsLoaded, paymentsStale, paymentLoading, paymentActing, paymentPolling, paymentPollingExhausted,
     activate, load, refresh, loadDrafts, recoverDraft, setActiveSection, saveSection, submitApplication, updateDocument, uploadDocument, uploadSignature,
-    grantConsent, revokeConsent, startVerification, takeVerificationActionUrl, recoverVerification, confirmPlan, signContract, reviseContract, uploadSupplement, recoverSupplement, loadRepaymentPlan, getContractContent,
+    grantConsent, revokeConsent, startBehaviorTracking, trackBehaviorFieldChange, trackBehaviorCopyPaste,
+    startVerification, takeVerificationActionUrl, recoverVerification, confirmPlan, signContract, reviseContract, uploadSupplement, recoverSupplement, loadRepaymentPlan, getContractContent,
     loadPayments, refreshPayment, recoverPayment, recoverExternalReturn, startDownPayment, startRepayment, startPaymentPolling, stopPaymentPolling,
     startPolling, stopPolling, clearSensitiveState, dispose
   };

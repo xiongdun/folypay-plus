@@ -21,6 +21,7 @@ import com.folypay.risk.api.domain.RemoteRiskDisposition;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -155,6 +156,73 @@ public class CreditLimitAdjustService {
             return null;
         }
         return parseResponse(action.getResponsePayload());
+    }
+
+    /**
+     * 按原请求号幂等回写异步风险结果或对账结果，仅首次终态更新额度并记录流水。
+     *
+     * @param requestId 额度调整请求号
+     * @param result    风险决策结果
+     * @return 最新额度调整回执，不存在对应审计记录时返回 null
+     */
+    public CreditLimitAdjustVo applyRiskResult(String requestId, RiskResult result) {
+        if (StringUtils.isBlank(requestId)) {
+            return null;
+        }
+        CreditRiskAction action = actionMapper.selectByRequestId(requestId.trim());
+        if (action == null || !ACTION_TYPE.equals(action.getActionType())) {
+            return null;
+        }
+        if (isTerminal(action.getActionStatus())) {
+            return replay(action);
+        }
+        ValidatedCommand command = commandOf(action);
+        CreditLine line = lineOf(command);
+        CreditContract contract = contractOf(line);
+        validateOwnership(command, line, contract);
+        String operator = StringUtils.isBlank(command.source) ? "system" : command.source.trim();
+        return handleResult(action, line, contract, command, result, operator, true);
+    }
+
+    private ValidatedCommand commandOf(CreditRiskAction action) {
+        if (StringUtils.isBlank(action.getRequestPayload())) {
+            throw new ServiceException("额度调整审计记录缺少请求快照");
+        }
+        try {
+            JsonNode payload = jsonMapper.readTree(action.getRequestPayload());
+            return new ValidatedCommand(
+                textOf(payload, "requestId"),
+                longOf(payload, "lineId"),
+                longOf(payload, "creditContractId"),
+                longOf(payload, "customerId"),
+                decimalOf(payload, "targetAmount"),
+                textOf(payload, "reason"),
+                textOf(payload, "source"));
+        } catch (RuntimeException exception) {
+            throw new ServiceException("额度调整请求快照解析失败");
+        }
+    }
+
+    private String textOf(JsonNode payload, String field) {
+        JsonNode node = payload.get(field);
+        return node == null || node.isNull() ? null : node.asText();
+    }
+
+    private Long longOf(JsonNode payload, String field) {
+        JsonNode node = payload.get(field);
+        return node == null || node.isNull() || !node.isNumber() ? null : node.asLong();
+    }
+
+    private BigDecimal decimalOf(JsonNode payload, String field) {
+        String text = textOf(payload, field);
+        if (StringUtils.isBlank(text)) {
+            return null;
+        }
+        try {
+            return new BigDecimal(text);
+        } catch (NumberFormatException exception) {
+            throw new ServiceException("额度调整请求快照金额非法");
+        }
     }
 
     private CreditLimitAdjustVo handleResult(CreditRiskAction action, CreditLine line, CreditContract contract,

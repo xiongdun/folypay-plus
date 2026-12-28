@@ -2,6 +2,10 @@ package com.folypay.credit.api;
 
 import com.folypay.credit.api.domain.RemoteCreditActionBo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
@@ -22,6 +26,7 @@ import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
@@ -187,6 +192,16 @@ public interface RemoteCreditService {
     }
 
     /**
+     * 客户本人对可重出的过期方案幂等创建新版本；旧版本保持审计且不原地延长。
+     *
+     * @param request 客户归属、申请、当前方案及稳定请求号
+     * @return 新版本命名的重出回执；相同请求重试返回首次结果
+     */
+    default RemoteCreditActionVo renewCreditOffer(RemoteCreditOfferRenewBo request) throws ServiceException {
+        throw new UnsupportedOperationException("Versioned credit offer renewal is not implemented");
+    }
+
+    /**
      * 客户本人签署已确认方案对应合同；签署成功后合同生效并激活额度。
      *
      * @param request 客户归属、方案版本、合同版本和受控签署证据
@@ -194,6 +209,16 @@ public interface RemoteCreditService {
      */
     default RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) throws ServiceException {
         throw new UnsupportedOperationException("Versioned credit offer signing is not implemented");
+    }
+
+    /** 由商城校验订单归属后上报客户设备基础信号，信贷侧再次校验申请归属并保存。 */
+    default RemoteCreditDeviceReportResult reportCreditDevice(RemoteCreditDeviceReportBo request) {
+        throw new UnsupportedOperationException("Credit device signal report is not implemented");
+    }
+
+    /** 由商城校验订单归属后上报客户行为事件批次，信贷侧解析有效行为授权并幂等落库。 */
+    default RemoteCreditBehaviorReceiptVo reportCreditBehaviorEvents(RemoteCreditBehaviorReportBo request) {
+        throw new UnsupportedOperationException("Credit behavior event report is not implemented");
     }
 
     /** 按既有申请幂等补全正式资料，不创建第二份客户、申请或风险请求。 */

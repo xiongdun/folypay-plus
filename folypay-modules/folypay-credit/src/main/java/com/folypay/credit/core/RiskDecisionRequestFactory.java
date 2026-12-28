@@ -598,6 +598,7 @@ public class RiskDecisionRequestFactory {
         snapshot.put("contractStatus", contract.getBizStatus());
         snapshot.put("reason", reason);
         snapshot.put("source", normalizedSource);
+        snapshot.put("offlineDataVersion", OFFLINE_DATA_VERSION);
         snapshot.put("creditContract", contractSnapshot(contract));
         snapshot.put("creditLine", lineSnapshot(line));
         request.getExtensions().put("contextVersion", LIMIT_ADJUST_CONTEXT_VERSION);

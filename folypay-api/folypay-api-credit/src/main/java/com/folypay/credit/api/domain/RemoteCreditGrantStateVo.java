@@ -6,6 +6,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,8 +39,16 @@ public class RemoteCreditGrantStateVo implements Serializable {
     /** 复审任务处理或补件截止时间。 */
     private LocalDateTime dueTime;
     private Long offerId;
+    /** 当前核准方案自身版本；重出方案递增，不等同于来源申请版本。 */
+    private Integer offerVersion;
     private String offerStatus;
     private RemoteInstallmentPlanVo plan;
+    /** 本次服务端判断使用的绝对时间。 */
+    private OffsetDateTime serverTime;
+    /** 当前方案在服务端是否仍允许客户确认。 */
+    private Boolean canConfirm;
+    /** 当前过期方案是否允许客户本人幂等重出新版本。 */
+    private Boolean canRenew;
     private Boolean accepted;
     private LocalDateTime acceptedTime;
     private Boolean signed;

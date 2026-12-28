@@ -1,6 +1,8 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import { shopRequest } from '@/shop/utils/shopRequest';
+import { createRequestId } from '@/utils/crypto';
 import type { Collection, CreditDraft, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
+import type { InstallmentBehaviorReport, InstallmentDeviceInfo } from '@/shop/installment/types';
 
 const base = '/mall/app';
 
@@ -54,6 +56,11 @@ export function recoverOnlineCollection(orderNo: string, collectionId: string | 
   return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/${collectionId}/recover`, method: 'post', data: {} });
 }
 
+/** 本地Mock渠道模拟渠道最终成功，仅后端显式开启Mock时可用 */
+export function mockOnlineCollectionSuccess(orderNo: string, collectionId: string | number): AxiosPromise<Collection> {
+  return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/${collectionId}/mock-success`, method: 'post', data: {} });
+}
+
 export function recoverOnlineRefund(orderNo: string, refundId: string | number): AxiosPromise<Refund> {
   return shopRequest({ url: `${base}/purchase-online-collections/orders/${encodeURIComponent(orderNo)}/refunds/${refundId}/recover`, method: 'post', data: {} });
 }
@@ -86,6 +93,10 @@ export function confirmCreditOffer(orderNo: string, data: { requestId: string; o
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/confirm`, method: 'post', data });
 }
 
+export function renewCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/renew`, method: 'post', data });
+}
+
 export function saveCreditDraft(orderNo: string, data: { requestId: string; application: unknown }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/draft`, method: 'post', data });
 }
@@ -94,10 +105,18 @@ export function submitCreditApplication(orderNo: string, data: { requestId: stri
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/submit`, method: 'post', data });
 }
 
+export function reportCreditDevice(orderNo: string, data: { device: InstallmentDeviceInfo }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/device`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
+}
+
+export function reportCreditBehaviorEvents(orderNo: string, data: InstallmentBehaviorReport) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/behavior/events`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
+}
+
 export function signCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number; contractId: number; contractVersion: number; evidenceResourceRef: string; evidenceSha256: string }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/sign`, method: 'post', data });
 }
 
 export function purchaseRequestId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  return createRequestId(prefix);
 }

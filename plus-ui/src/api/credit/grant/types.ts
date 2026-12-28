@@ -25,6 +25,11 @@ export interface CreditGrantQuery extends PageQuery {
 export interface CreditGrantDetailVO {
   apply: CreditApplyVO;
   applyVersion?: string;
+  currentOfferStatus?: string;
+  currentOfferVersion?: number;
+  currentOfferDeadline?: string;
+  currentOfferCanRenew?: boolean;
+  serverTime?: string;
   contract?: CreditContractVO;
   line?: CreditLineVO;
   approvals: ApproveLogVO[];

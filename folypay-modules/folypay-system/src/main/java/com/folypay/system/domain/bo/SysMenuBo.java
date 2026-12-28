@@ -103,7 +103,8 @@ public class SysMenuBo implements Serializable {
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Size(min = 0, max = 100, message = "权限标识长度不能超过{max}个字符")
-    @Pattern(regexp = RegexConstants.PERMISSION_STRING, message = "权限标识必须符合 tool:build:list 格式")
+    @Pattern(regexp = RegexConstants.PERMISSION_STRING,
+        message = "权限标识必须符合 module:business:action 格式，支持多级业务段、连字符和通配符*")
     private String perms;
 
     /**

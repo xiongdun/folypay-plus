@@ -54,6 +54,16 @@
         {{ t('shop.installment.refresh') }}
       </el-button>
       <el-button
+        v-if="state?.canRenew"
+        class="shop-tap"
+        plain
+        :loading="renewing"
+        :disabled="renewing"
+        @click="$emit('renew')"
+      >
+        {{ t('shop.purchase.credit.offer.renew') }}
+      </el-button>
+      <el-button
         class="shop-tap"
         type="primary"
         :loading="confirming"
@@ -81,6 +91,7 @@ const props = defineProps<{
   state: CreditGrantState | null;
   plan: InstallmentPlan | null;
   confirming?: boolean;
+  renewing?: boolean;
   loading?: boolean;
 }>();
 

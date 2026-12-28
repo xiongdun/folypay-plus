@@ -86,7 +86,7 @@ public class RiskDecisionController extends BaseController {
     public R<RemoteRiskDecisionVo> reassess(@NotNull @PathVariable Long decisionId,
                                             @RequestParam(defaultValue = "SUPPLEMENT") String triggerType,
                                             @RequestBody RemoteRiskDecisionBo request) {
-        return R.ok(reassessmentService.reassess(decisionId, request, triggerType));
+        return R.ok(reassessmentService.reassessAsync(decisionId, request, triggerType));
     }
 
     /** 使用原快照及历史制品回放，不读取当前外部数据。 */

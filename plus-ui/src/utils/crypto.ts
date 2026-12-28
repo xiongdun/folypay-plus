@@ -12,6 +12,22 @@ const generateRandomString = (): string => {
     .slice(0, 32);
 };
 
+/** 生成 UUID v4；非安全上下文没有 randomUUID 时使用同样可用的 getRandomValues 兜底。 */
+export const generateUuid = (): string => {
+  const webCrypto = globalThis.crypto;
+  if (typeof webCrypto.randomUUID === 'function') {
+    return webCrypto.randomUUID();
+  }
+  const bytes = webCrypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};
+
+/** 生成带业务前缀的幂等请求号。 */
+export const createRequestId = (prefix: string): string => `${prefix}-${generateUuid()}`;
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 

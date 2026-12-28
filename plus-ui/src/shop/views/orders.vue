@@ -17,7 +17,7 @@
         <div v-for="order in orders" :key="order.orderId" class="orders__item shop-card" @click="goDetail(order)">
           <div class="orders__item-head">
             <span class="orders__no">{{ order.orderNo }}</span>
-            <span class="orders__status" :class="`is-${order.status.toLowerCase()}`">{{ orderStatusLabel(order.status) }}</span>
+            <span class="orders__status" :class="`is-${orderDisplayStatus(order).toLowerCase()}`">{{ orderStatusLabel(orderDisplayStatus(order)) }}</span>
           </div>
           <div class="orders__items">
             <img v-for="item in order.items.slice(0, 4)" :key="item.orderItemId" :src="item.imageUrl" :alt="item.goodsNameEs" />
@@ -26,7 +26,7 @@
           <div class="orders__item-foot">
             <span>{{ t('shop.checkout.total') }}: <b class="shop-price">{{ formatPrice(order.totalAmount) }}</b></span>
             <el-button
-              v-if="order.status === 'UNPAID'"
+              v-if="orderDisplayStatus(order) === 'UNPAID'"
               class="shop-tap"
               size="small"
               plain
@@ -50,7 +50,10 @@
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus/es';
 import { cancelOrder, getMyOrders } from '@/shop/api';
+import { getCollections } from '@/shop/purchase/api';
 import type { AppOrder } from '@/shop/api/types';
+import type { Collection } from '@/shop/purchase/types';
+import { customerOrderStatus } from '@/shop/purchase/next-step';
 import { formatPrice } from '@/shop/utils/format';
 import { orderName } from '@/shop/utils/names';
 import { SHOP_BASE_PATH } from '@/shop/constants';
@@ -71,11 +74,14 @@ const statusList = [
 ];
 
 const orders = ref<AppOrder[]>([]);
+const collectionsByOrder = reactive<Record<string, Collection[]>>({});
 const status = ref<string | undefined>();
 const pageNum = ref(1);
 const total = ref(0);
 const loading = ref(false);
 const hasMore = computed(() => orders.value.length < total.value);
+const orderDisplayStatus = (order: AppOrder) =>
+  customerOrderStatus(order, collectionsByOrder[order.orderNo] || []);
 
 const goDetail = (order: AppOrder) => {
   router.push({ name: 'ShopOrderDetail', params: { orderId: order.orderId } });
@@ -86,6 +92,15 @@ const fetchPage = async (page: number) => {
   try {
     const res = await getMyOrders(status.value, page, PAGE_SIZE);
     const rows = res.data?.rows || [];
+    await Promise.all(rows
+      .filter(order => order.payType === 'FULL' && order.status === 'UNPAID')
+      .map(async order => {
+        try {
+          collectionsByOrder[order.orderNo] = (await getCollections(order.orderNo)).data || [];
+        } catch {
+          collectionsByOrder[order.orderNo] = [];
+        }
+      }));
     orders.value = page === 1 ? rows : orders.value.concat(rows);
     total.value = res.data?.total || 0;
     pageNum.value = page;
@@ -192,6 +207,10 @@ onMounted(() => {
 
     &.is-unpaid {
       color: var(--shop-color-promo);
+    }
+
+    &.is-paid_wait_delivery {
+      color: var(--shop-color-success);
     }
 
     &.is-completed {

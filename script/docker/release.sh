@@ -477,7 +477,9 @@ deploy_service() {
                 -v /folypay/test-mq/temp:/folypay/test-mq/temp)
             ;;
         folypay-ui)
-            args+=(-p 9300:80)
+            args+=(-p 9300:80 --add-host=host.docker.internal:host-gateway
+                -e GATEWAY_UPSTREAM="${FOLYPAY_GATEWAY_UPSTREAM:-host.docker.internal:9200}"
+                -e SNAILAI_UPSTREAM="${FOLYPAY_SNAILAI_UPSTREAM:-host.docker.internal:9282}")
             ;;
         *)
             echo "注意: 未定义 $svc 的 docker run 参数，跳过部署。" >&2

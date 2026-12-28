@@ -90,6 +90,32 @@ class RiskDecisionRequestFactoryTest {
         assertEquals(2, store.get("keyFieldEditCount"));
     }
 
+    @Test
+    void limitAdjustSnapshotFixesOfflineDataVersion() {
+        CreditContract contract = new CreditContract();
+        contract.setContractId(31L);
+        contract.setContractNo("CC-31");
+        contract.setCustomerId(32L);
+        contract.setProductId(33L);
+        contract.setContractAmount(new java.math.BigDecimal("20000"));
+        CreditLine line = new CreditLine();
+        line.setLineId(34L);
+        line.setCreditContractId(31L);
+        line.setCustomerId(32L);
+        line.setTotalAmount(new java.math.BigDecimal("15000"));
+        line.setUsedAmount(new java.math.BigDecimal("2000"));
+        line.setAvailableAmount(new java.math.BigDecimal("13000"));
+
+        RemoteRiskDecisionBo request = RiskDecisionRequestFactory.limitAdjustSnapshot(contract, line,
+            new java.math.BigDecimal("18000"), "behavior upgrade", "LA-1", "SYSTEM");
+
+        assertEquals("LIMIT_ADJUST", request.getSceneCode());
+        assertEquals(RiskDecisionRequestFactory.OFFLINE_DATA_VERSION,
+            request.getContextSnapshot().get("offlineDataVersion"));
+        assertEquals(34L, request.getContextSnapshot().get("lineId"));
+        assertEquals(new java.math.BigDecimal("18000"), request.getContextSnapshot().get("targetAmount"));
+    }
+
     private LoanApply loanApply() {
         LoanApply apply = new LoanApply();
         apply.setCreditContractId(1L);

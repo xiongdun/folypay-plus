@@ -394,6 +394,7 @@ public class PurchaseCollectionService {
         vo.setStoreId(source.getStoreId());
         vo.setSourceType(source.getSourceType());
         vo.setChannel(source.getChannel());
+        vo.setProvider(source.getProvider());
         vo.setAmount(source.getAmount());
         vo.setCurrency(source.getCurrency());
         vo.setStatus(source.getStatus());

@@ -255,6 +255,7 @@ public class PurchaseOnlineCollectionService {
         vo.setStoreId(c.getStoreId());
         vo.setSourceType(c.getSourceType());
         vo.setChannel(c.getChannel());
+        vo.setProvider(c.getProvider());
         vo.setAmount(c.getAmount());
         vo.setCurrency(c.getCurrency());
         vo.setStatus(c.getStatus());

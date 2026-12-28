@@ -7,6 +7,10 @@ const STATUS_LABELS: Record<string, string> = {
   ARCHIVED: '归档',
   PENDING: '待处理',
   PROCESSING: '处理中',
+  PENDING_REVIEW: '待复核',
+  PASS: '通过',
+  REJECT: '拒绝',
+  TECHNICAL_FAILURE: '技术失败',
   SUCCESS: '成功',
   FAIL: '技术处理失败',
   CANCELED: '已撤销',
@@ -62,11 +66,11 @@ export function creditStatusLabel(value?: string | null): string {
 
 export function creditStatusTone(value?: string | null): 'success' | 'warning' | 'danger' | 'info' | 'primary' {
   if (!value) return 'info';
-  if (['SUCCESS', 'EFFECTIVE', 'SETTLED', 'VERIFIED', 'PAID', 'NORMAL', 'AVAILABLE', 'EXECUTED', 'RECOVERED', 'ARCHIVED'].includes(value)) {
+  if (['SUCCESS', 'PASS', 'EFFECTIVE', 'SETTLED', 'VERIFIED', 'PAID', 'NORMAL', 'AVAILABLE', 'EXECUTED', 'RECOVERED', 'ARCHIVED'].includes(value)) {
     return 'success';
   }
-  if (['FAIL', 'REJECTED', 'OVERDUE', 'UNAVAILABLE', 'DEAD'].includes(value)) return 'danger';
-  if (['PROCESSING', 'APPLYING', 'PENDING', 'TO_VERIFY', 'PARTIAL', 'DUE', 'FROZEN', 'OPEN', 'RECOVERING'].includes(value)) {
+  if (['FAIL', 'REJECTED', 'REJECT', 'TECHNICAL_FAILURE', 'OVERDUE', 'UNAVAILABLE', 'DEAD'].includes(value)) return 'danger';
+  if (['PROCESSING', 'APPLYING', 'PENDING', 'PENDING_REVIEW', 'TO_VERIFY', 'PARTIAL', 'DUE', 'FROZEN', 'OPEN', 'RECOVERING'].includes(value)) {
     return 'warning';
   }
   if (['ON_SHELF', 'ASSIGNED', 'DISBURSED', 'REPAYING'].includes(value)) return 'primary';

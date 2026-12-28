@@ -492,6 +492,8 @@ CREATE TABLE "credit_approved_offer" (
   "repayment_preview_json" text,
   "status" varchar(24) NOT NULL,
   "valid_until" timestamp NOT NULL,
+  "valid_until_zone" varchar(64) DEFAULT NULL,
+  "sign_valid_until" timestamp(3) DEFAULT NULL,
   "accepted_request_id" varchar(128) DEFAULT NULL,
   "accepted_at" timestamp,
   "signed_request_id" varchar(128) DEFAULT NULL,

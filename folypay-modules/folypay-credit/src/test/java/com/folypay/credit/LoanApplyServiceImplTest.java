@@ -216,6 +216,33 @@ class LoanApplyServiceImplTest {
     }
 
     @Test
+    void testApprovePendingRiskResponseKeepsProcessingAndRegistersOutbox() {
+        LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
+        when(applyMapper.selectById(1L)).thenReturn(apply);
+        stubRiskEvaluation(riskResult("PASS", false));
+        RiskResult pending = new RiskResult();
+        pending.setDecisionId(88L);
+        pending.setRequestId("LA001");
+        pending.setProcessStatus("PENDING");
+        pending.setFinalFlag(false);
+        when(riskService.evaluate(any())).thenReturn(pending);
+        com.folypay.credit.domain.CreditOutboxEvent outbox = new com.folypay.credit.domain.CreditOutboxEvent();
+        outbox.setOutboxId(55L);
+        when(outboxEventService.enqueueDecisionRequest(any(), eq("LOAN"), eq("1"))).thenReturn(outbox);
+        LoanApplyBo bo = new LoanApplyBo();
+        bo.setLoanApplyId(1L);
+
+        applyService.approve(bo);
+
+        assertEquals(LoanBizStatusEnum.APPLYING.getCode(), apply.getBizStatus());
+        assertEquals(ProcessStatusEnum.PROCESSING.getCode(), apply.getProcessStatus());
+        assertEquals(88L, apply.getRiskDecisionId());
+        verify(outboxEventService).enqueueDecisionRequest(any(), eq("LOAN"), eq("1"));
+        verify(outboxEventService).markSubmitted(55L, 88L);
+        verify(lineService, never()).occupy(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void testApproveRejectHasNoLoanOrLineSideEffects() {
         LoanApply apply = buildApply(LoanBizStatusEnum.APPLYING.getCode());
         when(applyMapper.selectById(1L)).thenReturn(apply);

@@ -26,6 +26,14 @@ describe('credit 共享状态与脱敏展示', () => {
   it('金额、比率、状态映射稳定，成功率等未知状态不臆造', () => {
     expect(creditStatusLabel('UNKNOWN_CHANNEL')).toBe('UNKNOWN_CHANNEL');
     expect(creditStatusLabel('DRAFT')).toBe('草稿');
+    expect(creditStatusLabel('PASS')).toBe('通过');
+    expect(creditStatusTone('PASS')).toBe('success');
+    expect(creditStatusLabel('PENDING_REVIEW')).toBe('待复核');
+    expect(creditStatusTone('PENDING_REVIEW')).toBe('warning');
+    expect(creditStatusLabel('REJECT')).toBe('拒绝');
+    expect(creditStatusTone('REJECT')).toBe('danger');
+    expect(creditStatusLabel('TECHNICAL_FAILURE')).toBe('技术失败');
+    expect(creditStatusTone('TECHNICAL_FAILURE')).toBe('danger');
     expect(creditStatusTone('SUCCESS')).toBe('success');
     expect(creditStatusTone('UNAVAILABLE')).toBe('danger');
     expect(creditAmount(1000, 'MXN')).toContain('1,000.00');

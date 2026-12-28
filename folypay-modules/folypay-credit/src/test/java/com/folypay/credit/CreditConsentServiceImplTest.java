@@ -139,6 +139,33 @@ class CreditConsentServiceImplTest {
     }
 
     @Test
+    void testRequireActiveValidConsentSelectsLatestValidUnrevokedRecord() {
+        CreditCustomerConsent newestInvalid = new CreditCustomerConsent();
+        newestInvalid.setId(10L);
+        newestInvalid.setApplyId(1L);
+        newestInvalid.setConsentType("BEHAVIOR_EVENT");
+        CreditCustomerConsent olderValid = new CreditCustomerConsent();
+        olderValid.setId(9L);
+        olderValid.setApplyId(1L);
+        olderValid.setConsentType("BEHAVIOR_EVENT");
+        olderValid.setConsentMethod(ConsentMethodEnum.EXPRESS.getCode());
+        olderValid.setEvidence("sig-9");
+        when(consentMapper.lambda()).thenReturn(consentWrapper);
+        when(consentWrapper.eq(any(), any())).thenReturn(consentWrapper);
+        when(consentWrapper.isNull(any())).thenReturn(consentWrapper);
+        when(consentWrapper.orderByDesc(
+            org.mockito.ArgumentMatchers.<com.baomidou.mybatisplus.core.toolkit.support.SFunction<
+                CreditCustomerConsent, ?>>any())).thenReturn(consentWrapper);
+        when(consentWrapper.list()).thenReturn(List.of(newestInvalid, olderValid));
+        when(consentMapper.selectById(10L)).thenReturn(newestInvalid);
+        when(consentMapper.selectById(9L)).thenReturn(olderValid);
+
+        CreditCustomerConsent selected = consentService.requireActiveValidConsent(1L, "BEHAVIOR_EVENT");
+
+        assertEquals(9L, selected.getId());
+    }
+
+    @Test
     void testRequireValidConsent_Revoked() {
         CreditCustomerConsent consent = stored(ConsentMethodEnum.EXPRESS.getCode(), "sig-1");
         consent.setRevokedTime(LocalDateTime.now());

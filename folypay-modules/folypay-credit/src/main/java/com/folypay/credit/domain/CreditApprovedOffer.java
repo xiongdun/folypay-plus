@@ -37,6 +37,10 @@ public class CreditApprovedOffer extends BaseEntity {
     /** ACTIVE/CONFIRMED/SIGNED/EXPIRED/REPLACED。 */
     private String status;
     private LocalDateTime validUntil;
+    /** 新方案有效期所用的业务时区；历史空值按部署系统时区解释。 */
+    private String validUntilZone;
+    /** 客户确认后独立计算的签署截止时间；历史已确认方案可为空。 */
+    private LocalDateTime signValidUntil;
     private String acceptedRequestId;
     private LocalDateTime acceptedAt;
     private String signedRequestId;

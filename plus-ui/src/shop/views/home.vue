@@ -22,9 +22,9 @@
     </div>
 
     <!-- 轮播图 -->
-    <div v-if="home && home.banners.length" class="shop-container">
+    <div v-if="visibleBanners.length" class="shop-container">
       <el-carousel class="home__carousel" height="auto" :interval="5000" arrow="hover" indicator-position="none">
-        <el-carousel-item v-for="banner in home.banners" :key="banner.bannerId">
+        <el-carousel-item v-for="banner in visibleBanners" :key="banner.bannerId">
           <div class="home__banner shop-tap" @click="openBanner(banner)">
             <img :src="banner.imageUrl" :alt="banner.title" />
             <span v-if="banner.title" class="home__banner-title">{{ banner.title }}</span>
@@ -114,6 +114,9 @@ const locating = ref(false);
 /** 顶部门店:优先显示客户在门店页选定的目标门店 */
 const displayStore = computed(() => shop.selectedStore ?? shop.nearestStore);
 
+// 测试或未配置资源的Banner没有可展示图片，不能占用首页轮播高度
+const visibleBanners = computed(() => (home.value?.banners ?? []).filter(banner => !!banner.imageUrl));
+
 const hasContent = computed(() => !!home.value && (home.value.categories.length > 0 || home.value.hotGoods.length > 0));
 
 const goGoods = (goods: AppGoods) => {
@@ -191,7 +194,8 @@ onMounted(async () => {
 
   &__banner {
     position: relative;
-    aspect-ratio: 16 / 9;
+    width: 100%;
+    height: 100%;
     border-radius: 12px;
     overflow: hidden;
     background-color: var(--shop-color-border);
@@ -203,6 +207,11 @@ onMounted(async () => {
       object-fit: cover;
       display: block;
     }
+  }
+
+  &__carousel :deep(.el-carousel__container) {
+    height: auto !important;
+    aspect-ratio: 16 / 9;
   }
 
   &__banner-title {

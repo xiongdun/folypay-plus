@@ -5,12 +5,19 @@ import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyVersion;
+import com.folypay.credit.domain.CreditInstallmentSupplement;
 import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.domain.CreditRiskAction;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.enums.GrantBizStatusEnum;
 import com.folypay.credit.enums.LoanBizStatusEnum;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyVersionMapper;
+import com.folypay.credit.mapper.CreditInstallmentSupplementMapper;
+import com.folypay.credit.mapper.CreditRiskActionMapper;
 import com.folypay.credit.mapper.LoanApplyMapper;
+import com.folypay.credit.service.CreditLimitAdjustService;
 import com.folypay.credit.service.ICreditApplyService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ILoanApplyService;
@@ -18,6 +25,8 @@ import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -47,6 +56,31 @@ public class CreditRiskDecisionService {
     private final LoanApplyMapper loanApplyMapper;
     private final JsonMapper jsonMapper;
     private final ExecutorService riskExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @Autowired(required = false)
+    private CreditApplyVersionMapper creditApplyVersionMapper;
+
+    @Autowired(required = false)
+    private CreditRiskActionMapper creditRiskActionMapper;
+
+    @Autowired(required = false)
+    private CreditLimitAdjustService creditLimitAdjustService;
+
+    @Autowired(required = false)
+    private CreditInstallmentSupplementMapper creditInstallmentSupplementMapper;
+
+    @Autowired(required = false)
+    private InstallmentJourneyServiceImpl installmentJourneyService;
+
+    @Value("${credit.risk.reconcile-min-age-seconds:30}")
+    private long reconcileMinAgeSeconds = 30L;
+
+    @jakarta.annotation.PostConstruct
+    void validateReconcileConfig() {
+        if (reconcileMinAgeSeconds < 0) {
+            throw new IllegalStateException("credit.risk.reconcile-min-age-seconds不能小于0");
+        }
+    }
 
     /**
      * 仅在进件本地事务成功提交后即时触发；无事务的测试或内部调用直接执行。
@@ -108,6 +142,15 @@ public class CreditRiskDecisionService {
             if (result == null) {
                 result = RiskResult.technicalFailure(event.getRequestId(), "风险结果尚未生成");
             }
+            if (isPendingResult(result)) {
+                if (result.getDecisionId() != null) {
+                    outboxService.markSubmitted(outboxId, result.getDecisionId());
+                }
+                if (!"LIMIT_ADJUST".equals(event.getSceneCode())) {
+                    routeResult(event, result);
+                }
+                return;
+            }
             if (!"FAIL".equals(result.getProcessStatus())) {
                 outboxService.saveDecision(outboxId, result);
             }
@@ -137,15 +180,19 @@ public class CreditRiskDecisionService {
     public int reconcile(int batchSize) {
         int limit = Math.max(1, Math.min(batchSize, 500));
         int recovered = 0;
+        java.time.LocalDateTime before = java.time.LocalDateTime.now().minusSeconds(Math.max(0L, reconcileMinAgeSeconds));
         List<CreditApply> creditApplies = creditApplyMapper.selectList(Wrappers.<CreditApply>lambdaQuery()
             .eq(CreditApply::getBizStatus, GrantBizStatusEnum.APPLYING.getCode())
             .in(CreditApply::getProcessStatus, "PENDING", "PROCESSING", "FAIL")
+            .and(wrapper -> wrapper.isNull(CreditApply::getCreateTime)
+                .or().le(CreditApply::getCreateTime, before))
             .orderByAsc(CreditApply::getApplyId)
             .last("limit " + limit));
         for (CreditApply apply : creditApplies) {
             try {
-                RiskResult result = riskService.getDecision("CREDIT", apply.getApplyNo());
-                if (result != null) {
+                String requestId = effectiveCreditRequestId(apply);
+                RiskResult result = riskService.getDecision("CREDIT", requestId);
+                if (result != null && !isPendingResult(result)) {
                     result.setEventId("RECONCILE:" + apply.getApplyNo());
                     creditApplyService.applyRiskResult(apply.getApplyId(), result);
                     recovered++;
@@ -157,12 +204,14 @@ public class CreditRiskDecisionService {
         List<LoanApply> loanApplies = loanApplyMapper.selectList(Wrappers.<LoanApply>lambdaQuery()
             .eq(LoanApply::getBizStatus, LoanBizStatusEnum.APPLYING.getCode())
             .in(LoanApply::getProcessStatus, "PENDING", "PROCESSING", "FAIL")
+            .and(wrapper -> wrapper.isNull(LoanApply::getCreateTime)
+                .or().le(LoanApply::getCreateTime, before))
             .orderByAsc(LoanApply::getLoanApplyId)
             .last("limit " + limit));
         for (LoanApply apply : loanApplies) {
             try {
                 RiskResult result = riskService.getDecision("LOAN", apply.getApplyNo());
-                if (result != null) {
+                if (result != null && !isPendingResult(result)) {
                     result.setEventId("RECONCILE:" + apply.getApplyNo());
                     loanApplyService.applyRiskResult(apply.getLoanApplyId(), result);
                     recovered++;
@@ -171,16 +220,107 @@ public class CreditRiskDecisionService {
                 log.warn("用信风险结果对账失败,applyNo={}", apply.getApplyNo(), exception);
             }
         }
+        recovered += reconcileLimitAdjust(limit, before);
+        recovered += reconcileSupplements(limit, before);
         return recovered;
+    }
+
+    private String effectiveCreditRequestId(CreditApply apply) {
+        if (creditApplyVersionMapper != null) {
+            try {
+                CreditApplyVersion version = creditApplyVersionMapper.selectLatestByApplyId(apply.getApplyId());
+                if (version != null && version.getRiskRequestId() != null
+                    && !version.getRiskRequestId().isBlank()) {
+                    return version.getRiskRequestId();
+                }
+            } catch (RuntimeException exception) {
+                log.debug("解析版本化授信请求号失败,applyId={}", apply.getApplyId(), exception);
+            }
+        }
+        return apply.getApplyNo();
+    }
+
+    private int reconcileLimitAdjust(int limit, java.time.LocalDateTime before) {
+        if (creditRiskActionMapper == null || creditLimitAdjustService == null) {
+            return 0;
+        }
+        int recovered = 0;
+        List<CreditRiskAction> actions = creditRiskActionMapper.selectList(Wrappers.<CreditRiskAction>lambdaQuery()
+            .eq(CreditRiskAction::getActionType, CreditLimitAdjustService.ACTION_TYPE)
+            .eq(CreditRiskAction::getActionStatus, "PROCESSING")
+            .and(wrapper -> wrapper.isNull(CreditRiskAction::getCreateTime)
+                .or().le(CreditRiskAction::getCreateTime, before))
+            .orderByAsc(CreditRiskAction::getCreditActionId)
+            .last("limit " + limit));
+        for (CreditRiskAction action : actions) {
+            try {
+                RiskResult result = riskService.getDecision(CreditLimitAdjustService.SCENE_CODE,
+                    action.getActionRequestId());
+                if (result != null && !isPendingResult(result)) {
+                    result.setEventId("RECONCILE:" + action.getActionRequestId());
+                    creditLimitAdjustService.applyRiskResult(action.getActionRequestId(), result);
+                    recovered++;
+                }
+            } catch (RuntimeException exception) {
+                log.warn("额度调整风险结果对账失败,requestId={}", action.getActionRequestId(), exception);
+            }
+        }
+        return recovered;
+    }
+
+    private int reconcileSupplements(int limit, java.time.LocalDateTime before) {
+        if (creditInstallmentSupplementMapper == null || installmentJourneyService == null) {
+            return 0;
+        }
+        int recovered = 0;
+        List<CreditInstallmentSupplement> supplements = creditInstallmentSupplementMapper.selectList(
+            Wrappers.<CreditInstallmentSupplement>lambdaQuery()
+                .in(CreditInstallmentSupplement::getStatus, "PROCESSING", "UNKNOWN")
+                .and(wrapper -> wrapper.isNull(CreditInstallmentSupplement::getCreateTime)
+                    .or().le(CreditInstallmentSupplement::getCreateTime, before))
+                .orderByAsc(CreditInstallmentSupplement::getSupplementId)
+                .last("limit " + limit));
+        for (CreditInstallmentSupplement supplement : supplements) {
+            try {
+                CreditApply apply = creditApplyMapper.selectById(supplement.getApplyId());
+                if (apply == null || apply.getMallOrderNo() == null || apply.getApplyNo() == null) {
+                    continue;
+                }
+                com.folypay.credit.api.domain.RemoteCreditActionVo receipt = installmentJourneyService.getSupplement(
+                    apply.getMallOrderNo(), apply.getApplyNo(), supplement.getCustomerId(),
+                    supplement.getRequestId());
+                if (receipt != null && !"PROCESSING".equals(receipt.getStatus())
+                    && !"UNKNOWN".equals(receipt.getStatus())) {
+                    recovered++;
+                }
+            } catch (RuntimeException exception) {
+                log.warn("补件风险结果对账失败,requestId={}", supplement.getRequestId(), exception);
+            }
+        }
+        return recovered;
+    }
+
+    private boolean isPendingResult(RiskResult result) {
+        if (result == null) {
+            return false;
+        }
+        String status = result.getProcessStatus();
+        return "PENDING".equalsIgnoreCase(status) || "PROCESSING".equalsIgnoreCase(status)
+            || "WAITING_DATA".equalsIgnoreCase(status);
     }
 
     private void routeResult(CreditOutboxEvent event, RiskResult result) {
         result.setEventId(event.getEventId());
-        Long bizId = Long.valueOf(event.getAggregateId());
         if ("CREDIT".equals(event.getSceneCode())) {
+            Long bizId = Long.valueOf(event.getAggregateId());
             creditApplyService.applyRiskResult(bizId, result);
         } else if ("LOAN".equals(event.getSceneCode())) {
+            Long bizId = Long.valueOf(event.getAggregateId());
             loanApplyService.applyRiskResult(bizId, result);
+        } else if ("LIMIT_ADJUST".equals(event.getSceneCode())) {
+            if (creditLimitAdjustService != null) {
+                creditLimitAdjustService.applyRiskResult(event.getRequestId(), result);
+            }
         } else {
             throw new IllegalArgumentException("不支持的credit风险决策场景:" + event.getSceneCode());
         }

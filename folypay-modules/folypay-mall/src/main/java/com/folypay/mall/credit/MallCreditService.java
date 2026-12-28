@@ -17,12 +17,17 @@ import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditDraftCreateBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftSaveBo;
 import com.folypay.credit.api.domain.RemoteCreditDraftVo;
 import com.folypay.credit.api.domain.RemoteCreditFormalSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
@@ -168,6 +173,16 @@ public class MallCreditService {
         return remoteCreditService.getCreditVersionByRequest(requestId, customerUserId, mallOrderNo);
     }
 
+    /** 商城校验本人订单归属后转发客户设备基础信号到信贷侧。 */
+    public RemoteCreditDeviceReportResult reportCreditDevice(RemoteCreditDeviceReportBo request) {
+        return remoteCreditService.reportCreditDevice(request);
+    }
+
+    /** 商城校验本人订单归属后转发行为事件批次，授权由信贷侧解析。 */
+    public RemoteCreditBehaviorReceiptVo reportCreditBehaviorEvents(RemoteCreditBehaviorReportBo request) {
+        return remoteCreditService.reportCreditBehaviorEvents(request);
+    }
+
     /** 查询当前核准方案、客户确认、签署、合同和额度事实。 */
     public RemoteCreditGrantStateVo getCreditGrantState(String mallOrderNo, Long customerUserId) {
         return remoteCreditService.getCreditGrantState(mallOrderNo, customerUserId);
@@ -176,6 +191,11 @@ public class MallCreditService {
     /** 客户本人确认当前核准方案版本。 */
     public RemoteCreditActionVo confirmCreditOffer(RemoteCreditOfferConfirmBo request) {
         return remoteCreditService.confirmCreditOffer(request);
+    }
+
+    /** 客户本人幂等重出当前过期且满足条件的方案版本。 */
+    public RemoteCreditActionVo renewCreditOffer(RemoteCreditOfferRenewBo request) {
+        return remoteCreditService.renewCreditOffer(request);
     }
 
     /** 客户本人签署已确认的核准方案对应合同。 */

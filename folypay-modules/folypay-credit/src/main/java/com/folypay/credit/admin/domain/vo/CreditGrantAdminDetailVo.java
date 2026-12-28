@@ -8,6 +8,7 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,6 +24,17 @@ public class CreditGrantAdminDetailVo implements Serializable {
     private CreditApplyVo apply;
 
     private String applyVersion;
+
+    /** 当前方案有效状态；风控成功但方案过期时仍可为 EXPIRED。 */
+    private String currentOfferStatus;
+
+    private Integer currentOfferVersion;
+
+    private OffsetDateTime currentOfferDeadline;
+
+    private Boolean currentOfferCanRenew;
+
+    private OffsetDateTime serverTime;
 
     private CreditContractVo contract;
 

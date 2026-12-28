@@ -179,12 +179,13 @@ public class CreditDeviceSignalServiceImpl implements ICreditDeviceSignalService
         entity.setLatitude(info.getLatitude());
         entity.setSimOperator(info.getSimOperator());
         entity.setAppVersion(info.getAppVersion());
-        entity.setRooted(flag(info.getRooted()));
-        entity.setEmulator(flag(info.getEmulator()));
+        // 显式写入空串，避免数据库默认值把未知环境信号伪装成已知的否/一致
+        entity.setRooted(flagOrUnknown(info.getRooted()));
+        entity.setEmulator(flagOrUnknown(info.getEmulator()));
         entity.setNetworkType(info.getNetworkType());
         entity.setDeviceHash(deviceHash);
-        entity.setProxyFlag(flag(info.getProxy()));
-        entity.setSensorConsistent(signals.sensorConsistent ? "Y" : "N");
+        entity.setProxyFlag(flagOrUnknown(info.getProxy()));
+        entity.setSensorConsistent(sensorFlagOrUnknown(info.getSensorConsistent()));
         entity.setCaptureVersion(StringUtils.blankToDefault(info.getCaptureVersion(),
             StringUtils.blankToDefault(deviceProperties.getProvider(), "")));
         entity.setDeviceRiskSummary(riskSummary);
@@ -196,13 +197,27 @@ public class CreditDeviceSignalServiceImpl implements ICreditDeviceSignalService
                                     String deviceHash) {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("riskLevel", riskLevel(signals, missingReason));
-        summary.put("highRisk", signals.highRisk());
-        summary.put("rooted", signals.rooted);
-        summary.put("emulator", signals.emulator);
-        summary.put("tampered", signals.tampered);
-        summary.put("hook", signals.hook);
-        summary.put("proxy", signals.proxy);
-        summary.put("sensorConsistent", signals.sensorConsistent);
+        if (signals.anyKnown() || Boolean.TRUE.equals(signals.highRisk())) {
+            summary.put("highRisk", signals.highRisk());
+        }
+        if (signals.rooted != null) {
+            summary.put("rooted", signals.rooted);
+        }
+        if (signals.emulator != null) {
+            summary.put("emulator", signals.emulator);
+        }
+        if (signals.tampered != null) {
+            summary.put("tampered", signals.tampered);
+        }
+        if (signals.hook != null) {
+            summary.put("hook", signals.hook);
+        }
+        if (signals.proxy != null) {
+            summary.put("proxy", signals.proxy);
+        }
+        if (signals.sensorConsistent != null) {
+            summary.put("sensorConsistent", signals.sensorConsistent);
+        }
         summary.put("captureVersion", StringUtils.blankToDefault(info.getCaptureVersion(),
             StringUtils.blankToDefault(deviceProperties.getProvider(), "")));
         summary.put("captureSource", StringUtils.blankToDefault(info.getCaptureSource(),
@@ -218,10 +233,13 @@ public class CreditDeviceSignalServiceImpl implements ICreditDeviceSignalService
     }
 
     private String riskLevel(DeviceSignals signals, String missingReason) {
-        if (signals.highRisk()) {
+        if (Boolean.TRUE.equals(signals.highRisk())) {
             return "HIGH";
         }
-        return StringUtils.isBlank(missingReason) ? "LOW" : "MEDIUM";
+        if (StringUtils.isNotBlank(missingReason)) {
+            return "MEDIUM";
+        }
+        return signals.anyKnown() ? "LOW" : "UNKNOWN";
     }
 
     private String resolveMissingReason(String identifier, String captureVersion) {
@@ -316,7 +334,7 @@ public class CreditDeviceSignalServiceImpl implements ICreditDeviceSignalService
             && deviceProperties.isRequireRecaptureOnMissing());
         view.setDeviceRiskSummary(device.getDeviceRiskSummary());
         Map<String, Object> summary = parseSummary(device.getDeviceRiskSummary());
-        view.setRiskLevel(summary.get("riskLevel") == null ? "LOW" : String.valueOf(summary.get("riskLevel")));
+        view.setRiskLevel(summary.get("riskLevel") == null ? "UNKNOWN" : String.valueOf(summary.get("riskLevel")));
         view.setHighRisk(Boolean.TRUE.equals(summary.get("highRisk"))
             || "1".equals(device.getRooted()) || "1".equals(device.getEmulator()) || "1".equals(device.getProxyFlag())
             || "N".equals(device.getSensorConsistent()));
@@ -338,24 +356,37 @@ public class CreditDeviceSignalServiceImpl implements ICreditDeviceSignalService
         }
     }
 
-    private String flag(Boolean value) {
-        return Boolean.TRUE.equals(value) ? "1" : "0";
+    private String flagOrUnknown(Boolean value) {
+        if (value == null) {
+            return "";
+        }
+        return value ? "1" : "0";
     }
 
-    private record DeviceSignals(boolean rooted, boolean emulator, boolean tampered, boolean hook,
-                                 boolean proxy, boolean sensorConsistent) {
+    private String sensorFlagOrUnknown(Boolean value) {
+        if (value == null) {
+            return "";
+        }
+        return value ? "Y" : "N";
+    }
+
+    private record DeviceSignals(Boolean rooted, Boolean emulator, Boolean tampered, Boolean hook,
+                                 Boolean proxy, Boolean sensorConsistent) {
 
         static DeviceSignals from(DeviceInfo info) {
-            return new DeviceSignals(Boolean.TRUE.equals(info.getRooted()),
-                Boolean.TRUE.equals(info.getEmulator()),
-                Boolean.TRUE.equals(info.getTampered()),
-                Boolean.TRUE.equals(info.getHook()),
-                Boolean.TRUE.equals(info.getProxy()),
-                !Boolean.FALSE.equals(info.getSensorConsistent()));
+            return new DeviceSignals(info.getRooted(), info.getEmulator(), info.getTampered(),
+                info.getHook(), info.getProxy(), info.getSensorConsistent());
+        }
+
+        boolean anyKnown() {
+            return rooted != null || emulator != null || tampered != null || hook != null
+                || proxy != null || sensorConsistent != null;
         }
 
         boolean highRisk() {
-            return rooted || emulator || tampered || hook || proxy || !sensorConsistent;
+            return Boolean.TRUE.equals(rooted) || Boolean.TRUE.equals(emulator) || Boolean.TRUE.equals(tampered)
+                || Boolean.TRUE.equals(hook) || Boolean.TRUE.equals(proxy)
+                || Boolean.FALSE.equals(sensorConsistent);
         }
     }
 }

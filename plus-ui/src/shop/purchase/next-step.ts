@@ -8,6 +8,18 @@ export type CustomerNextStep =
   | 'COMPLETED'
   | 'CANCELLED';
 
+/** 客户侧订单状态：全款已入账但尚未交付时，不把内部持久状态 UNPAID 展示成待付款。 */
+export function customerOrderStatus(
+  order: { payType: string; status: string },
+  collections: Array<{ status: string }>
+): string {
+  if (order.payType === 'FULL' && order.status === 'UNPAID'
+    && collections.some(item => item.status === 'SUCCESS')) {
+    return 'PAID_WAIT_DELIVERY';
+  }
+  return order.status;
+}
+
 /** 仅根据服务端返回的订单、收款、交付与流程事实推导客户下一步，不维护本地完成状态。 */
 export function customerNextStep(
   order: PurchaseOrder,

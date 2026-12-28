@@ -163,6 +163,33 @@ class CreditDeviceSignalServiceTest {
     }
 
     @Test
+    @DisplayName("仅含浏览器可采集基础字段的设备上报不伪造未知环境检测结论")
+    void shouldPreserveUnknownEnvironmentFlagsForBasicH5Device() {
+        DeviceInfo info = new DeviceInfo();
+        info.setDeviceId("H5-DEVICE-001");
+        info.setOs("Android");
+        info.setOsVersion("14");
+        info.setNetworkType("wifi");
+        info.setCaptureVersion("1.5.0");
+        info.setCaptureSource("H5");
+        when(deviceMapper.selectByApplyId(1L)).thenReturn(List.of());
+        when(deviceMapper.insert(any(CreditCustomerDevice.class))).thenReturn(1);
+
+        CreditCustomerDevice saved = service.receive("CA1", info);
+
+        assertAll(
+            () -> assertEquals("", saved.getRooted()),
+            () -> assertEquals("", saved.getEmulator()),
+            () -> assertEquals("", saved.getProxyFlag()),
+            () -> assertEquals("", saved.getSensorConsistent()),
+            () -> assertFalse(saved.getDeviceRiskSummary().contains("\"rooted\":false")),
+            () -> assertFalse(saved.getDeviceRiskSummary().contains("\"sensorConsistent\":true")),
+            () -> assertTrue(saved.getDeviceRiskSummary().contains("\"riskLevel\":\"UNKNOWN\"")),
+            () -> assertTrue(saved.getDeviceRiskSummary().contains("\"captureSource\":\"H5\""))
+        );
+    }
+
+    @Test
     @DisplayName("采集组件版本低于最低要求记录版本不受支持")
     void shouldRejectUnsupportedCaptureVersion() {
         DeviceInfo info = new DeviceInfo();

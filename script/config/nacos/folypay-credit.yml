@@ -44,9 +44,33 @@ snail-job:
   host:
 
 credit:
+  offer:
+    # 客户核对并确认方案的期限；从方案生成时刻开始计算
+    confirmation-valid-minutes: ${CREDIT_OFFER_CONFIRMATION_VALID_MINUTES:30}
+    # 客户确认成功后独立计算签署期限，不沿用即将耗尽的确认期限
+    signing-valid-minutes: ${CREDIT_OFFER_SIGNING_VALID_MINUTES:30}
+    # 新方案写入和远程绝对时间展示使用的业务时区；历史无时区方案仍按部署系统时区兼容
+    zone-id: ${CREDIT_OFFER_ZONE_ID:America/Mexico_City}
   risk:
     outbox-batch-size: 100
     reconcile-batch-size: 100
+    # 定时对账最小等待窗口（秒），避免刚受理仍在执行的申请被重复查询
+    reconcile-min-age-seconds: ${CREDIT_RISK_RECONCILE_MIN_AGE_SECONDS:30}
+    event-stream:
+      # 消费 risk 决策事件流，默认启用；测试或显式关闭时不启动消费线程
+      enabled: ${CREDIT_RISK_EVENT_STREAM_ENABLED:true}
+      key: ${CREDIT_RISK_EVENT_STREAM_KEY:risk:decision:events}
+      group: ${CREDIT_RISK_EVENT_STREAM_GROUP:credit-risk-decision}
+      dlq-key: ${CREDIT_RISK_EVENT_STREAM_DLQ_KEY:risk:decision:events:dlq}
+      read-count: ${CREDIT_RISK_EVENT_STREAM_READ_COUNT:10}
+      read-timeout: ${CREDIT_RISK_EVENT_STREAM_READ_TIMEOUT:2s}
+      claim-idle-timeout: ${CREDIT_RISK_EVENT_STREAM_CLAIM_IDLE_TIMEOUT:30s}
+      claim-count: ${CREDIT_RISK_EVENT_STREAM_CLAIM_COUNT:10}
+      max-attempts: ${CREDIT_RISK_EVENT_STREAM_MAX_ATTEMPTS:5}
+      max-len: ${CREDIT_RISK_EVENT_STREAM_MAX_LEN:10000}
+  remote-summary:
+    # 管理端跨服务只读摘要单次超时（毫秒），零重试并降级为 UNAVAILABLE
+    timeout-ms: ${CREDIT_REMOTE_SUMMARY_TIMEOUT_MS:1200}
   identity:
     # 这里只选择真实供应商；非生产Mock由sys_config的credit.identity.mock.enabled动态开关覆盖
     provider: ${CREDIT_IDENTITY_PROVIDER:}

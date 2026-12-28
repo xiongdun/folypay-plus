@@ -33,6 +33,12 @@ public interface IRiskReviewService {
     RemoteRiskDecisionVo reassess(Long reviewTaskId, RemoteRiskDecisionBo request,
                                   Long operatorId, String operatorName);
 
+    /** 异步受理重新评估，立即返回决策编号与处理状态。 */
+    default RemoteRiskDecisionVo reassessAsync(Long reviewTaskId, RemoteRiskDecisionBo request,
+                                               Long operatorId, String operatorName) {
+        return reassess(reviewTaskId, request, operatorId, operatorName);
+    }
+
     /** 关闭已到期的补件任务并返回本次关闭数量。 */
     int closeExpiredSupplements(LocalDateTime now, int limit);
 

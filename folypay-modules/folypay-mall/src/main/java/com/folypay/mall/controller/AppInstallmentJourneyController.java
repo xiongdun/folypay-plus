@@ -5,6 +5,10 @@ import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.domain.R;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.web.core.BaseController;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
+import com.folypay.mall.domain.bo.AppCreditBehaviorReportBo;
+import com.folypay.mall.domain.bo.AppCreditDeviceReportBo;
 import com.folypay.mall.domain.bo.AppIdentityVerificationStartBo;
 import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
@@ -99,6 +103,22 @@ public class AppInstallmentJourneyController extends BaseController {
     public R<AppInstallmentSubmissionVo> submit(@PathVariable @NotBlank @Size(max = 32) String orderNo,
                                                 @Validated @RequestBody AppInstallmentSubmitBo bo) {
         return R.ok(submissionService.submit(orderNo, bo));
+    }
+
+    /** 校验本人订单归属后转发浏览器可真实采集的设备基础信号。 */
+    @PostMapping("/{orderNo}/device")
+    public R<RemoteCreditDeviceReportResult> reportDevice(
+        @PathVariable @NotBlank @Size(max = 32) String orderNo,
+        @Validated @RequestBody AppCreditDeviceReportBo bo) {
+        return R.ok(journeyService.reportDevice(orderNo, bo));
+    }
+
+    /** 校验本人订单归属后转发行为事件批次，授权由信贷侧解析。 */
+    @PostMapping("/{orderNo}/behavior/events")
+    public R<RemoteCreditBehaviorReceiptVo> reportBehaviorEvents(
+        @PathVariable @NotBlank @Size(max = 32) String orderNo,
+        @Validated @RequestBody AppCreditBehaviorReportBo bo) {
+        return R.ok(journeyService.reportBehaviorEvents(orderNo, bo));
     }
 
     /** 发起或按原请求号恢复身份验证。 */

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
-import { customerNextStep } from '../purchase/next-step';
+import { customerNextStep, customerOrderStatus } from '../purchase/next-step';
 import { purchaseEn, purchaseEs, purchaseZh } from '../purchase/i18n';
 import type { Collection, Delivery, PurchaseOrder } from '../purchase/types';
 
@@ -45,6 +45,12 @@ describe('客户流程订单取货码与下一步提示', () => {
     expect(customerNextStep(order(), [collection('SUCCESS')], [], { lifecycleStatus: 'ACTIVE' })).toBe('WAIT_STAFF_DELIVERY');
   });
 
+  it('全款已收款待交付时展示已付款而不是待付款', () => {
+    expect(customerOrderStatus(order(), [collection('SUCCESS')])).toBe('PAID_WAIT_DELIVERY');
+    expect(customerOrderStatus(order(), [collection('WAIT_CONFIRM')])).toBe('UNPAID');
+    expect(customerOrderStatus(order({ status: 'COMPLETED' }), [collection('SUCCESS')])).toBe('COMPLETED');
+  });
+
   it('门店登记交付待确认时提示确认收到商品', () => {
     const pending = [collection('SUCCESS')];
     expect(customerNextStep(order(), pending, [delivery('WAIT_CUSTOMER_CONFIRM')], { lifecycleStatus: 'ACTIVE' })).toBe('CONFIRM_DELIVERY');
@@ -79,10 +85,20 @@ describe('客户流程订单取货码与下一步提示', () => {
     expect(source).toContain('customerNextStep(order, state.collections[order.orderNo]');
   });
 
+  it('线上全款Mock支付复用已有尝试并调用本地成功入账', () => {
+    const filename = fileURLToPath(new URL('../purchase/views/process.vue', import.meta.url));
+    const source = readFileSync(filename, 'utf8');
+    expect(source).toContain('api.mockOnlineCollectionSuccess(orderNo, collection.collectionId)');
+    expect(source).toContain("collection.provider === 'MALL_MOCK'");
+    expect(source).toContain("item.provider === 'MALL_MOCK'");
+    expect(source).toContain('activeStatuses');
+  });
+
   it('三语均包含取货码与下一步提示文案', () => {
     for (const messages of [purchaseZh, purchaseEn, purchaseEs]) {
       expect(messages.orderPickupCode.length).toBeGreaterThan(0);
       expect(messages.orderPickupCodeHint.length).toBeGreaterThan(0);
+      expect(messages.onlinePaymentSuccess.length).toBeGreaterThan(0);
       expect(messages.customerNextStep.title.length).toBeGreaterThan(0);
       for (const step of STEPS) {
         expect(messages.customerNextStep[step].length).toBeGreaterThan(0);

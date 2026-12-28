@@ -12,6 +12,7 @@ import com.folypay.credit.domain.ApproveLog;
 import com.folypay.credit.domain.BizStatusLog;
 import com.folypay.credit.domain.CollectionRecord;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyVersion;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
 import com.folypay.credit.domain.CreditLineLog;
@@ -39,6 +40,7 @@ import com.folypay.credit.mapper.ApproveLogMapper;
 import com.folypay.credit.mapper.BizStatusLogMapper;
 import com.folypay.credit.mapper.CollectionRecordMapper;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyVersionMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineLogMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
@@ -52,6 +54,8 @@ import com.folypay.credit.mapper.RepayRecordMapper;
 import com.folypay.credit.mapper.RepayScheduleMapper;
 import com.folypay.credit.service.ICreditRiskActionService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -67,6 +71,7 @@ import java.util.Set;
 /**
  * 获客授信与贷后审计聚合。只读取真实业务/日志表记录，空来源保持为空，不合成节点或成功事实。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CreditAuditAdminService {
@@ -90,6 +95,9 @@ public class CreditAuditAdminService {
     private final CreditRemoteSummaryService remoteSummaryService;
     private final CreditAdminAccessLogService accessLogService;
     private final ICreditRiskActionService riskActionService;
+
+    @Autowired(required = false)
+    private CreditApplyVersionMapper creditApplyVersionMapper;
 
     public CreditAuditTimelineVo timeline(String businessType, Long businessId) {
         String type = businessType == null ? "" : businessType.trim().toUpperCase();
@@ -117,7 +125,7 @@ public class CreditAuditAdminService {
                 throw new ServiceException("授信申请不存在或无权访问");
             }
             businessNo = apply.getApplyNo();
-            riskRequestId = apply.getApplyNo();
+            riskRequestId = riskRequestIdOf(businessId, apply.getApplyNo());
             riskDecisionId = apply.getRiskDecisionId();
             resourceType = "CREDIT_APPLY";
         } else if ("LOAN".equals(type)) {
@@ -152,6 +160,20 @@ public class CreditAuditAdminService {
         accessLogService.record(actorId, "VIEW_RISK_ACTION", "RISK_ACTION",
             String.valueOf(actionRequestId), true, "按原请求号查询风险处置回执", actionRequestId);
         return riskActionService.query(actionRequestId);
+    }
+
+    private String riskRequestIdOf(Long applyId, String applyNo) {
+        if (creditApplyVersionMapper != null) {
+            try {
+                CreditApplyVersion version = creditApplyVersionMapper.selectLatestByApplyId(applyId);
+                if (version != null && StringUtils.isNotBlank(version.getRiskRequestId())) {
+                    return version.getRiskRequestId();
+                }
+            } catch (RuntimeException exception) {
+                log.debug("解析版本化授信风险请求号失败,applyId={}", applyId, exception);
+            }
+        }
+        return applyNo;
     }
 
     private CreditAuditTimelineVo creditTimeline(Long applyId) {

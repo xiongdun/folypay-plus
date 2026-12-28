@@ -1,4 +1,5 @@
 import type { CreditPaymentOrderVO, CreditPaymentReconDiffVO } from '@/api/credit/payment/types';
+import { createRequestId } from '@/utils/crypto';
 
 export const PAYMENT_TYPE_OPTIONS = [
   { value: 'DOWN_PAYMENT', label: '首付' },
@@ -190,7 +191,7 @@ export class IdempotentRequestIds {
   get(scope: string, prefix = 'payment'): string {
     const existing = this.ids.get(scope);
     if (existing) return existing;
-    const value = `${prefix}-${crypto.randomUUID()}`;
+    const value = createRequestId(prefix);
     this.ids.set(scope, value);
     return value;
   }

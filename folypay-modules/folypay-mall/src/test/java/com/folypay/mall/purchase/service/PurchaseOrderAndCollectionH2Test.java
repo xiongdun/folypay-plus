@@ -657,6 +657,10 @@ class PurchaseOrderAndCollectionH2Test {
         create.setChannel("CARD");
         CollectionVo attempt = onlineCollectionService.create(order.getOrderNo(), create);
         assertEquals("WAIT_PAY", attempt.getStatus());
+        assertEquals("MALL_MOCK", attempt.getProvider());
+        assertEquals("MALL_MOCK", collectionService.listMine(order.getOrderNo()).stream()
+            .filter(item -> item.getCollectionId().equals(attempt.getCollectionId()))
+            .findFirst().orElseThrow().getProvider());
         CollectionVo success = onlineCollectionService.mockSuccess(order.getOrderNo(), attempt.getCollectionId());
         assertEquals("SUCCESS", success.getStatus());
         assertEquals("SUCCESS", onlineCollectionService.mockSuccess(order.getOrderNo(), attempt.getCollectionId()).getStatus());

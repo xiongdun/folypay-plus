@@ -47,14 +47,15 @@ public class RemoteRiskServiceImpl implements RemoteRiskService {
         return "folypay-risk 风控服务 Dubbo 连通正常";
     }
 
-    @Operation(summary = "执行或恢复风险决策", description = RiskDecisionOpenApiContract.DUBBO_EVALUATE_CALL
+    @Operation(summary = "异步受理或恢复风险决策", description = RiskDecisionOpenApiContract.DUBBO_EVALUATE_CALL
+        + " 受理后立即返回决策编号与处理状态，最终结论通过事件通知或查询获得。"
         + " 请求示例：" + RiskDecisionOpenApiContract.EVALUATE_REQUEST_EXAMPLE
         + " 响应示例：" + RiskDecisionOpenApiContract.EVALUATE_RESPONSE_EXAMPLE)
     @Override
     public RemoteRiskDecisionVo evaluate(
         @Parameter(description = "完整决策时点快照，sceneCode + requestId 为幂等键", required = true)
         RemoteRiskDecisionBo request) {
-        return decisionApplicationService.evaluate(request);
+        return decisionApplicationService.accept(request);
     }
 
     @Operation(summary = "按原业务键恢复决策结果", description = "不存在时返回 null 并对应 DECISION_NOT_FOUND；"
@@ -66,10 +67,10 @@ public class RemoteRiskServiceImpl implements RemoteRiskService {
         return decisionApplicationService.getDecision(sceneCode, requestId);
     }
 
-    @Operation(summary = "客户补件提交", description = "关联原补件任务提交材料并按稳定请求号重评")
+    @Operation(summary = "客户补件异步受理", description = "关联原补件任务受理材料并异步创建关联重评，立即返回处理中状态")
     @Override
     public RemoteRiskSupplementResultVo submitSupplement(RemoteRiskSupplementSubmitBo request) {
-        return supplementCommandService.submit(request);
+        return supplementCommandService.submitAsync(request);
     }
 
     @Operation(summary = "客户补件查单", description = "按原决策和请求号读取补件/重评事实,不触发重评")

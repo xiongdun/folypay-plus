@@ -45,7 +45,23 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('purchaseApi.getCreditDraft(orderNo)');
     expect(source).toContain('restoreInstallmentApplication(application');
     expect(source).toContain("onMounted(() => load({ restoreDraft: true }))");
-    expect(source).toContain('consent.value = restored.consents.length > 0');
+    expect(source).toContain("consent.value = restored.consents.some(item => item.consentType !== 'BEHAVIOR_EVENT')");
+    expect(source).toContain("behaviorConsent.value = restored.consents.some(item => item.consentType === 'BEHAVIOR_EVENT')");
+  });
+
+  it('collects truthful H5 device basics and uploads behavior events only with explicit saved consent', () => {
+    expect(source).toContain('collectShopDeviceInfo');
+    expect(source).toContain('device: initialDevice');
+    expect(source).toContain('createBehaviorTracker');
+    expect(source).toContain('reportCreditBehaviorEvents');
+    expect(source).toContain('behaviorConsent');
+    expect(source).toContain('ensureBehaviorConsentPersisted');
+    expect(source).toContain('uploadBehaviorEvents');
+    expect(source).toContain('@change="onFieldChange"');
+    expect(source).toContain('@copy="onClipboard"');
+    expect(source).toContain('@paste="onClipboard"');
+    expect(source).toContain("shop.purchase.credit.behaviorConsent");
+    expect(source).toContain('catch');
   });
 
   it('saves and moves to identity verification before freezing a version', () => {
@@ -113,6 +129,18 @@ describe('versioned purchase credit H5 page', () => {
     expect(panel).toContain('canConfirmCreditOffer');
     expect(panel).toContain('isPlanAmountConsistent');
     expect(panel).toContain(':disabled="!canConfirm || confirming"');
+  });
+
+  it('offers idempotent renewal only from server-granted actions', () => {
+    const page = readFileSync(new URL('../purchase/views/credit.vue', import.meta.url), 'utf8');
+    const offer = readFileSync(new URL('../purchase/components/CreditOfferPanel.vue', import.meta.url), 'utf8');
+    const result = readFileSync(new URL('../purchase/components/CreditResultPanel.vue', import.meta.url), 'utf8');
+    expect(page).toContain('renewCreditOffer');
+    expect(page).toContain('state.value.canRenew !== true');
+    expect(page).toContain('purchase-credit:renew:');
+    expect(page).toContain('offerVersion: state.value.offerVersion');
+    expect(offer).toContain('v-if="state?.canRenew"');
+    expect(result).toContain('v-if="canRenew"');
   });
 
   it('shows disbursement and repayment progress instead of stale delivery prompt after delivery confirmation', () => {

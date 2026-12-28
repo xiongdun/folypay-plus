@@ -26,6 +26,8 @@ bash script/docker/release.sh --services folypay-auth --dry-run
 
 默认本地镜像名为 `folypay-auth:6.1.0` 这类不带前缀的名称，标签取自根 `pom.xml` 的 `revision`；传入 `--image-prefix` 时才会生成 `<prefix>/folypay-auth:6.1.0`。需要执行单元测试时加 `--run-tests`；已有 `target/*.jar` 想只重建镜像时加 `--skip-maven`。
 
+`folypay-ui` 镜像内的 Nginx 通过 `host.docker.internal` 访问宿主机已发布的网关和 SnailAI 端口。使用 `--up` 时脚本会自动添加 `host.docker.internal:host-gateway` 映射；如网关部署在其它地址，可通过 `FOLYPAY_GATEWAY_UPSTREAM`（默认 `host.docker.internal:9200`）和 `FOLYPAY_SNAILAI_UPSTREAM`（默认 `host.docker.internal:9282`）覆盖。
+
 全部选项和可选服务名见 `bash script/docker/release.sh --help`。
 
 ## 推送到镜像仓库

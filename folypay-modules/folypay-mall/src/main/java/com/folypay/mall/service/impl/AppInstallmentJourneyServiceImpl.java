@@ -9,6 +9,10 @@ import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.common.satoken.utils.LoginHelper;
 import com.folypay.credit.api.domain.RemoteContractContentVo;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
+import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
+import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
 import com.folypay.credit.api.domain.RemoteIdentityOcrFieldVo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
@@ -32,6 +36,8 @@ import com.folypay.mall.credit.MallCreditService;
 import com.folypay.mall.domain.MallInstallmentDraft;
 import com.folypay.mall.domain.MallInstallmentSubmission;
 import com.folypay.mall.domain.MallOrder;
+import com.folypay.mall.domain.bo.AppCreditBehaviorReportBo;
+import com.folypay.mall.domain.bo.AppCreditDeviceReportBo;
 import com.folypay.mall.domain.bo.AppIdentityVerificationStartBo;
 import com.folypay.mall.domain.bo.AppInstallmentConsentRevokeBo;
 import com.folypay.mall.domain.bo.AppInstallmentContractReviseBo;
@@ -431,6 +437,42 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         vo.setDownloadUrl(remote.getDownloadUrl());
         vo.setExpireTime(remote.getExpireTime());
         return vo;
+    }
+
+    @Override
+    public RemoteCreditDeviceReportResult reportDevice(String orderNo, AppCreditDeviceReportBo bo) {
+        if (bo == null || bo.getDevice() == null) {
+            throw new ServiceException("设备信号不能为空");
+        }
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteCreditDeviceReportBo request = new RemoteCreditDeviceReportBo();
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerUserId(customerId);
+        request.setDevice(bo.getDevice());
+        return mallCreditService.reportCreditDevice(request);
+    }
+
+    @Override
+    public RemoteCreditBehaviorReceiptVo reportBehaviorEvents(String orderNo, AppCreditBehaviorReportBo bo) {
+        if (bo == null || bo.getEvents() == null || bo.getEvents().isEmpty()) {
+            throw new ServiceException("行为事件批次不能为空");
+        }
+        Long customerId = currentUserId();
+        MallOrder order = orderAccess.requireOwnedInstallment(orderNo, customerId);
+        RemoteCreditBehaviorReportBo request = new RemoteCreditBehaviorReportBo();
+        request.setMallOrderNo(order.getOrderNo());
+        request.setCreditApplyNo(requireCreditApplyNo(order));
+        request.setCustomerUserId(customerId);
+        request.setBatchNo(bo.getBatchNo());
+        request.setSessionId(bo.getSessionId());
+        request.setSourcePlatform(bo.getSourcePlatform());
+        request.setSdkVersion(bo.getSdkVersion());
+        request.setDeviceId(bo.getDeviceId());
+        request.setIp(bo.getIp());
+        request.setEvents(bo.getEvents());
+        return mallCreditService.reportCreditBehaviorEvents(request);
     }
 
     @Override

@@ -44,4 +44,15 @@ public interface RiskDecisionMapper extends BaseMapperPlus<RiskDecision, RiskDec
             .orderByAsc(RiskDecision::getDecisionId)
             .build());
     }
+
+    /** 查询需要恢复执行的异步决策：待执行、可重试失败或滞留处理中。 */
+    @Select("select * from risk_decision where del_flag = '0' and archive_status = 'ONLINE' and final_flag = 'N' "
+        + "and ((process_status in ('PENDING', 'WAITING_DATA') and request_time <= #{dueBefore}) "
+        + "or (process_status = 'FAIL' and attempt_no < #{maxAttempts}) "
+        + "or (process_status = 'PROCESSING' and (start_time is null or start_time < #{recoverableBefore}))) "
+        + "order by decision_id limit #{limit}")
+    List<RiskDecision> selectRecoverable(@Param("dueBefore") LocalDateTime dueBefore,
+                                         @Param("recoverableBefore") LocalDateTime recoverableBefore,
+                                         @Param("maxAttempts") int maxAttempts,
+                                         @Param("limit") int limit);
 }

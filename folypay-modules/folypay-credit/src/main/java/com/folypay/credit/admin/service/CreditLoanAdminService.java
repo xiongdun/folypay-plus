@@ -11,6 +11,8 @@ import com.folypay.credit.admin.domain.bo.CreditAdminCommandBo;
 import com.folypay.credit.admin.domain.bo.CreditGrantCommandBo;
 import com.folypay.credit.admin.domain.vo.CreditCommandReceiptVo;
 import com.folypay.credit.admin.domain.vo.CreditLoanAdminDetailVo;
+import com.folypay.credit.core.RiskResult;
+import com.folypay.credit.core.RiskService;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditContract;
 import com.folypay.credit.domain.CreditLine;
@@ -58,6 +60,7 @@ public class CreditLoanAdminService {
     private final ILoanApplyService loanApplyService;
     private final CreditAdminCommandExecutor commandExecutor;
     private final CreditRemoteSummaryService remoteSummaryService;
+    private final RiskService riskService;
 
     public PageResult<LoanApplyVo> page(LoanApplyBo bo, PageQuery pageQuery) {
         Map<String, Object> params = bo.getParams();
@@ -144,6 +147,36 @@ public class CreditLoanAdminService {
             command.setApproveOpinion(StringUtils.blankToDefault(bo.getOpinion(), bo.getReason()));
             loanApplyService.approve(command);
             return state(requiredApply(loanApplyId), "LOAN_APPROVE");
+        });
+    }
+
+    /**
+     * 手工按原用信请求号查询风险结果并回写到用信申请，不创建新的风险决策。
+     */
+    public CreditCommandReceiptVo recover(Long loanApplyId, CreditAdminCommandBo bo, String actorId) {
+        if (bo.getReason() == null || bo.getReason().isBlank()) {
+            throw new ServiceException("用信恢复原因不能为空");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("expectedVersion", bo.getExpectedVersion());
+        payload.put("reason", bo.getReason());
+        return commandExecutor.execute(bo.getRequestId(), "LOAN_RECOVER", loanApplyId, actorId, payload, () -> {
+            LoanApplyVo latest = requiredVersion(loanApplyId, bo.getExpectedVersion());
+            if (!"APPLYING".equals(latest.getBizStatus())) {
+                throw new ServiceException("当前业务状态不需要恢复:" + latest.getBizStatus());
+            }
+            RiskResult result = riskService.getDecision("LOAN", latest.getApplyNo());
+            if (result == null) {
+                throw new ServiceException("风险结果尚未生成，无法恢复");
+            }
+            loanApplyService.applyRiskResult(loanApplyId, result);
+            LoanApplyVo recovered = requiredApply(loanApplyId);
+            Map<String, Object> resultMap = state(recovered, "LOAN_RECOVER");
+            resultMap.put("riskDecisionId", recovered.getRiskDecisionId());
+            resultMap.put("riskResult", recovered.getRiskResult());
+            resultMap.put("riskProcessStatus", recovered.getRiskProcessStatus());
+            resultMap.put("riskFinalFlag", recovered.getRiskFinalFlag());
+            return resultMap;
         });
     }
 
