@@ -273,6 +273,8 @@ class VersionedCreditGrantDispositionTest {
         request.setContractVersion(2);
         request.setEvidenceResourceRef("oss://evidence/sign");
         request.setEvidenceSha256("a".repeat(64));
+        request.setContractReadConfirmed(true);
+        request.setContractContentSha256("b".repeat(64));
 
         ServiceException error = assertThrows(ServiceException.class, () -> service.signOfferContract(request));
 

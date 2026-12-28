@@ -64,6 +64,18 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('preferredCreditTerm(planTerm || 12, termOptions.value)');
   });
 
+  it('requires reading the generated contract to the end before signature upload and signing', () => {
+    expect(source).toContain('getInstallmentContractContent(orderNo, contractId, contractVersion, true)');
+    expect(source).toContain(':srcdoc="contractDocument.htmlContent"');
+    expect(source).toContain('sandbox="allow-same-origin"');
+    expect(source).toContain('@load="onContractFrameLoad"');
+    expect(source).toContain('root.scrollTop + root.clientHeight >= root.scrollHeight - 8');
+    expect(source).toContain(':disabled="!contractReadComplete"');
+    expect(source).toContain('contractReadConfirmed: true');
+    expect(source).toContain('contractContentSha256: contractDocument.value.contentSha256');
+    expect(source).toContain("t('shop.purchase.credit.contractReader.uploadLocked')");
+  });
+
   it('shows the server projected installment stages below the title without blocking credit recovery', () => {
     const title = source.indexOf("<h1>{{ t('shop.purchase.credit.title') }}</h1>");
     const progress = source.indexOf('<section v-if="journey" class="shop-card purchase-credit__progress"');

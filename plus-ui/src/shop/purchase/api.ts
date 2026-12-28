@@ -138,7 +138,7 @@ export function reportCreditBehaviorEvents(orderNo: string, data: InstallmentBeh
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/behavior/events`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
 }
 
-export function signCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number; contractId: number; contractVersion: number; evidenceResourceRef: string; evidenceSha256: string }) {
+export function signCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number; contractId: number; contractVersion: number; evidenceResourceRef: string; evidenceSha256: string; contractReadConfirmed: boolean; contractContentSha256: string }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/sign`, method: 'post', data });
 }
 

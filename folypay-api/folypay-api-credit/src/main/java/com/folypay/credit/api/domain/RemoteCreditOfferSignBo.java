@@ -23,4 +23,8 @@ public class RemoteCreditOfferSignBo implements Serializable {
     private Integer contractVersion;
     private String evidenceResourceRef;
     private String evidenceSha256;
+    /** 客户已阅读当前合同正文。 */
+    private Boolean contractReadConfirmed;
+    /** 客户阅读的合同正文 SHA-256。 */
+    private String contractContentSha256;
 }

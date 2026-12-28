@@ -24,10 +24,13 @@ import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
+import com.folypay.credit.core.contract.MexicanInstallmentContractRenderer;
 import com.folypay.credit.core.identity.IdentityEvidenceStorage;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyVersion;
+import com.folypay.credit.domain.CreditApprovedOffer;
 import com.folypay.credit.domain.CreditContract;
+import com.folypay.credit.domain.CreditCustomer;
 import com.folypay.credit.domain.CreditCustomerConsent;
 import com.folypay.credit.domain.CreditIdentityVerification;
 import com.folypay.credit.domain.CreditInstallmentCommand;
@@ -38,7 +41,9 @@ import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditApplyVersionMapper;
+import com.folypay.credit.mapper.CreditApprovedOfferMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
+import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
 import com.folypay.credit.mapper.CreditIdentityVerificationMapper;
 import com.folypay.credit.mapper.CreditInstallmentCommandMapper;
@@ -90,9 +95,14 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
     private final JsonMapper jsonMapper;
     private final RiskService riskService;
     private final PlatformTransactionManager transactionManager;
+    private final MexicanInstallmentContractRenderer contractRenderer = new MexicanInstallmentContractRenderer();
 
     @Autowired(required = false)
     private CreditApplyVersionMapper creditApplyVersionMapper;
+    @Autowired(required = false)
+    private CreditApprovedOfferMapper creditApprovedOfferMapper;
+    @Autowired(required = false)
+    private CreditCustomerMapper creditCustomerMapper;
 
     @Override
     public RemoteCreditJourneyVo getJourney(String mallOrderNo, Long customerId) {
@@ -693,11 +703,41 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
     public RemoteContractContentVo getContractContent(String mallOrderNo, Long customerId, Long contractId,
                                                       Integer contractVersion, boolean temporaryUrlRequired) {
         CreditApply apply = applyMapper.lambda().eq(CreditApply::getMallOrderNo, mallOrderNo)
-            .eq(CreditApply::getCustomerId, customerId).one();
+            .eq(CreditApply::getMallUserId, customerId).one();
+        if (apply == null) {
+            apply = applyMapper.lambda().eq(CreditApply::getMallOrderNo, mallOrderNo)
+                .eq(CreditApply::getCustomerId, customerId).one();
+        }
         CreditContract contract = contractId == null ? null : contractMapper.selectById(contractId);
         if (apply == null || contract == null || !Objects.equals(contract.getApplyId(), apply.getApplyId())
-            || !Objects.equals(contract.getCustomerId(), customerId) || contractVersion == null || contractVersion <= 0) {
+            || contractVersion == null || contractVersion <= 0) {
             return null;
+        }
+        if (!Objects.equals(apply.getCustomerId(), customerId) && !Objects.equals(apply.getMallUserId(), customerId)) {
+            return null;
+        }
+        RemoteContractContentVo result = new RemoteContractContentVo();
+        result.setContractId(contractId);
+        result.setContractVersion(contractVersion);
+        String ref = controlledContractRef(contract.getFileUrl());
+        if (ref == null && creditApprovedOfferMapper != null) {
+            CreditApprovedOffer offer = creditApprovedOfferMapper.lambda()
+                .eq(CreditApprovedOffer::getApplyId, apply.getApplyId())
+                .eq(CreditApprovedOffer::getContractId, contractId)
+                .eq(CreditApprovedOffer::getContractVersion, contractVersion)
+                .in(CreditApprovedOffer::getStatus, "CONFIRMED", "SIGNED")
+                .orderByDesc(CreditApprovedOffer::getOfferVersion, CreditApprovedOffer::getOfferId)
+                .last("limit 1").one();
+            if (offer == null) {
+                return null;
+            }
+            CreditCustomer customer = creditCustomerMapper == null ? null
+                : creditCustomerMapper.selectById(apply.getCustomerId());
+            MexicanInstallmentContractRenderer.ContractDocument document = contractRenderer.render(
+                apply, offer, contract, customer, contractVersion, jsonMapper);
+            result.setHtmlContent(document.htmlContent());
+            result.setContentSha256(document.contentSha256());
+            return result;
         }
         CreditInstallmentCommand latestSign = latest(commandMapper.lambda()
             .eq(CreditInstallmentCommand::getApplyId, apply.getApplyId())
@@ -707,13 +747,9 @@ public class InstallmentJourneyServiceImpl implements IInstallmentJourneyService
             || (latestSign != null && !Objects.equals(latestSign.getContractVersion(), contractVersion))) {
             return null;
         }
-        String ref = controlledContractRef(contract.getFileUrl());
         if (ref == null) {
             return null;
         }
-        RemoteContractContentVo result = new RemoteContractContentVo();
-        result.setContractId(contractId);
-        result.setContractVersion(contractVersion);
         if (temporaryUrlRequired) {
             Duration ttl = identityProperties.getEvidenceUrlTtl();
             result.setDownloadUrl(evidenceStorage.createTemporaryUrl(ref, ttl));

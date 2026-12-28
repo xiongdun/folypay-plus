@@ -491,7 +491,12 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         if (StringUtils.isNotBlank(remote.getDownloadUrl())) {
             validateTemporaryUrl(remote.getDownloadUrl(), remote.getExpireTime());
         }
-        if (StringUtils.isBlank(remote.getContentResourceRef()) && StringUtils.isBlank(remote.getDownloadUrl())) {
+        if (StringUtils.isNotBlank(remote.getContentSha256())
+            && !remote.getContentSha256().matches("[a-fA-F0-9]{64}")) {
+            throw new ServiceException("合同正文摘要格式无效");
+        }
+        if (StringUtils.isBlank(remote.getContentResourceRef()) && StringUtils.isBlank(remote.getDownloadUrl())
+            && StringUtils.isBlank(remote.getHtmlContent())) {
             throw new ServiceException("合同内容不存在");
         }
         AppContractContentVo vo = new AppContractContentVo();
@@ -500,6 +505,8 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         vo.setContentResourceRef(remote.getContentResourceRef());
         vo.setDownloadUrl(remote.getDownloadUrl());
         vo.setExpireTime(remote.getExpireTime());
+        vo.setHtmlContent(remote.getHtmlContent());
+        vo.setContentSha256(remote.getContentSha256());
         return vo;
     }
 

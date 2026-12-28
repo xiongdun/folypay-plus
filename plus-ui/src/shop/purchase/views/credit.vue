@@ -162,19 +162,43 @@
           <p v-if="state?.plan?.signBefore || state?.plan?.expireAt">
             {{ t('shop.purchase.credit.signExpires') }}: {{ formatDateTime(state.plan.signBefore || state.plan.expireAt) }}
           </p>
+          <div class="credit-contract-reader">
+            <h3>{{ t('shop.purchase.credit.contractReader.title') }}</h3>
+            <el-skeleton v-if="contractLoading" :rows="8" animated />
+            <iframe
+              v-else-if="contractDocument"
+              ref="contractFrame"
+              class="credit-contract-reader__frame"
+              :title="t('shop.purchase.credit.contractReader.title')"
+              :srcdoc="contractDocument.htmlContent"
+              sandbox="allow-same-origin"
+              @load="onContractFrameLoad"
+            />
+            <el-alert
+              v-else
+              type="error"
+              :title="contractError || t('shop.purchase.credit.contractReader.loadFailed')"
+              :closable="false"
+              show-icon
+            />
+            <p class="credit-contract-reader__status" :class="{ 'is-complete': contractReadComplete }" role="status">
+              {{ contractReadComplete ? t('shop.purchase.credit.contractReader.completed') : t('shop.purchase.credit.contractReader.hint') }}
+            </p>
+          </div>
           <div class="credit-uploads credit-uploads--single">
             <UploadTile
               :label="t('shop.installment.contract.selectSignature')"
-              :hint="t('shop.purchase.credit.uploadHint')"
+              :hint="contractReadComplete ? t('shop.purchase.credit.uploadHint') : t('shop.purchase.credit.contractReader.uploadLocked')"
               :icon="EditPen"
               :uploaded="!!signature"
               :busy="!!uploading.SIGNATURE"
+              :disabled="!contractReadComplete"
               :preview="previews.SIGNATURE"
               :file-name="fileNames.SIGNATURE"
               @select="uploadSignature"
             />
           </div>
-          <el-button class="shop-tap" type="primary" @click="sign">{{ t('shop.purchase.credit.signWithEvidence') }}</el-button>
+          <el-button class="shop-tap" type="primary" :disabled="!canSign" @click="sign">{{ t('shop.purchase.credit.signWithEvidence') }}</el-button>
         </section>
       </template>
 
@@ -249,10 +273,10 @@ import CreditResultPanel from '../components/CreditResultPanel.vue';
 import InstallmentProgress from '@/shop/installment/components/InstallmentProgress.vue';
 import { createEmptyApplication, buildSubmitPayload, restoreInstallmentApplication } from '@/shop/installment/model';
 import { validateInstallmentApplication } from '@/shop/installment/validation';
-import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment, getInstallmentJourney } from '@/shop/installment/api';
+import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment, getInstallmentJourney, getInstallmentContractContent } from '@/shop/installment/api';
 import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media';
 import { canonicalInstallmentPath } from '@/shop/installment/routing';
-import type { InstallmentJourney } from '@/shop/installment/types';
+import type { InstallmentContractContent, InstallmentJourney } from '@/shop/installment/types';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
 import { canConfirmCreditOffer, creditTermOptions, normalizeCreditPlan, preferredCreditTerm } from '../credit-presentation';
@@ -276,6 +300,12 @@ const behaviorConsent = ref(false);
 const behaviorConsentSaved = ref(false);
 const state = ref<CreditGrantState | null>(null);
 const journey = ref<InstallmentJourney | null>(null);
+const contractDocument = ref<InstallmentContractContent | null>(null);
+const contractLoading = ref(false);
+const contractError = ref('');
+const contractReadComplete = ref(false);
+const contractFrame = ref<HTMLIFrameElement | null>(null);
+let contractFrameCleanup: (() => void) | null = null;
 const progress = ref<{ nextAction?: string } | null>(null);
 const loading = ref(false);
 const saving = ref(false);
@@ -308,6 +338,7 @@ const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
 const resultTarget = computed(() => journey.value?.progressStage === 'RESULT'
   ? canonicalInstallmentPath(orderNo, 'COMPLETED')
   : null);
+const canSign = computed(() => contractReadComplete.value && !!contractDocument.value?.contentSha256 && !!signature.value);
 function numeric(value: unknown, fallback = 0): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -491,6 +522,7 @@ async function load(options: { restoreDraft?: boolean } = {}) {
     if (state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT') clearSubmitRequestId();
     if (state.value?.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
     if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
+    if (step.value === 'SIGN') await loadContractDocument();
     if (step.value === 'DELIVERY') await loadVehicleEvidence();
     message.value = '';
   } catch (e: any) {
@@ -626,7 +658,54 @@ async function uploadDoc(file: File, docType: string, evidenceType: any) {
   } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailed', { message: e?.message || '' }), 'error'); }
   finally { uploading[docType] = false; }
 }
+function clearContractFrameListener(): void {
+  contractFrameCleanup?.();
+  contractFrameCleanup = null;
+}
+
+function onContractFrameLoad(): void {
+  clearContractFrameListener();
+  const frame = contractFrame.value;
+  const root = frame?.contentDocument?.scrollingElement;
+  const view = frame?.contentWindow;
+  if (!root || !view) return;
+  const checkReadToEnd = () => {
+    if (root.scrollTop + root.clientHeight >= root.scrollHeight - 8) contractReadComplete.value = true;
+  };
+  view.addEventListener('scroll', checkReadToEnd, { passive: true });
+  contractFrameCleanup = () => view.removeEventListener('scroll', checkReadToEnd);
+  nextTick(checkReadToEnd);
+}
+
+async function loadContractDocument(): Promise<void> {
+  clearContractFrameListener();
+  contractDocument.value = null;
+  contractReadComplete.value = false;
+  contractError.value = '';
+  const contractId = state.value?.contractId;
+  const contractVersion = state.value?.contractVersion;
+  if (!contractId || !contractVersion) return;
+  contractLoading.value = true;
+  try {
+    const content = (await getInstallmentContractContent(orderNo, contractId, contractVersion, true)).data;
+    if (!content?.htmlContent || !content.contentSha256 || content.contractId !== contractId
+      || content.contractVersion !== contractVersion || !/^[a-f0-9]{64}$/i.test(content.contentSha256)) {
+      contractError.value = t('shop.purchase.credit.contractReader.loadFailed');
+      return;
+    }
+    contractDocument.value = content;
+  } catch {
+    contractError.value = t('shop.purchase.credit.contractReader.loadFailed');
+  } finally {
+    contractLoading.value = false;
+  }
+}
+
 async function uploadSignature(file: File) {
+  if (!contractReadComplete.value || !contractDocument.value?.contentSha256) {
+    showAndToast(t('shop.purchase.credit.contractReader.uploadLocked'), 'warning');
+    return;
+  }
   uploading.SIGNATURE = true;
   try {
     signature.value = (await uploadInstallmentFile(file, orderNo, 'SIGNATURE')).data;
@@ -896,8 +975,9 @@ async function renewOffer() {
 }
 async function sign() {
   if (!signature.value || !state.value?.offerId || !state.value?.offerVersion || !state.value?.contractId || !state.value?.contractVersion) return show(t('shop.purchase.credit.uploadSignatureFirst'), 'warning');
+  if (!contractReadComplete.value || !contractDocument.value?.contentSha256) return show(t('shop.purchase.credit.contractReader.signLocked'), 'warning');
   try {
-    await purchaseApi.signCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('sign'), offerId: state.value.offerId, offerVersion: state.value.offerVersion, contractId: state.value.contractId, contractVersion: state.value.contractVersion, evidenceResourceRef: signature.value.evidenceResourceRef, evidenceSha256: signature.value.evidenceSha256 });
+    await purchaseApi.signCreditOffer(orderNo, { requestId: purchaseApi.purchaseRequestId('sign'), offerId: state.value.offerId, offerVersion: state.value.offerVersion, contractId: state.value.contractId, contractVersion: state.value.contractVersion, evidenceResourceRef: signature.value.evidenceResourceRef, evidenceSha256: signature.value.evidenceSha256, contractReadConfirmed: true, contractContentSha256: contractDocument.value.contentSha256 });
     show(t('shop.purchase.credit.signed'), 'success'); await load();
   } catch (e: any) { show(t('shop.purchase.credit.signFailed', { message: e?.message || '' }), 'error'); }
 }
@@ -925,6 +1005,7 @@ async function handleDownPaymentSuccess() {
 }
 onMounted(() => load({ restoreDraft: true }));
 onBeforeUnmount(() => {
+  clearContractFrameListener();
   Object.values(previews).forEach(url => URL.revokeObjectURL(url));
 });
 </script>
@@ -934,6 +1015,11 @@ onBeforeUnmount(() => {
 .purchase-credit__body { display: grid; gap: 14px; }
 .purchase-credit .shop-card { padding: 16px; background: var(--shop-color-card); border-radius: 12px; }
 .purchase-credit__actions { display: flex; gap: 10px; margin-top: 16px; }
+.credit-contract-reader { margin: 14px 0 18px; }
+.credit-contract-reader h3 { margin: 0 0 8px; font-size: 17px; }
+.credit-contract-reader__frame { display: block; width: 100%; height: 460px; border: 1px solid var(--shop-color-border); border-radius: 10px; background: #fff; }
+.credit-contract-reader__status { margin: 8px 0 0; color: var(--shop-color-text-sub); font-size: 13px; }
+.credit-contract-reader__status.is-complete { color: var(--shop-color-success); font-weight: 600; }
 .credit-uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .credit-uploads--single { grid-template-columns: minmax(0, 1fr); }
 .credit-consent { height: auto; align-items: flex-start; white-space: normal; }

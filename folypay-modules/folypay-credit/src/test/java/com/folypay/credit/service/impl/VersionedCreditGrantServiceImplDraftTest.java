@@ -21,6 +21,7 @@ import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RepayPlanResult;
+import com.folypay.credit.core.contract.MexicanInstallmentContractRenderer;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
 import com.folypay.credit.core.RiskSuggestionValidator;
@@ -574,7 +575,18 @@ class VersionedCreditGrantServiceImplDraftTest {
         when(lineWrapper.eq(any(), any())).thenReturn(lineWrapper);
         when(lineWrapper.one()).thenReturn(null);
 
-        service.signOfferContract(signRequest());
+        RemoteCreditOfferSignBo sign = signRequest();
+        var document = new MexicanInstallmentContractRenderer().render(
+            apply, offer, contract, null, sign.getContractVersion(), JsonMapper.builder().build());
+        sign.setContractContentSha256(document.contentSha256());
+        sign.setContractReadConfirmed(false);
+        assertThrows(ServiceException.class, () -> service.signOfferContract(sign));
+        sign.setContractReadConfirmed(true);
+        sign.setContractContentSha256("b".repeat(64));
+        ServiceException stale = assertThrows(ServiceException.class, () -> service.signOfferContract(sign));
+        assertEquals("合同内容已更新，请重新阅读当前版本后再签署", stale.getMessage());
+        sign.setContractContentSha256(document.contentSha256());
+        service.signOfferContract(sign);
 
         ArgumentCaptor<CreditLine> lineCaptor = ArgumentCaptor.forClass(CreditLine.class);
         verify(lineMapper).insert(lineCaptor.capture());

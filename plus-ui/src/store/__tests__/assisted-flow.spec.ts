@@ -139,11 +139,16 @@ describe('门店代客下单工作台新流程', () => {
     expect(upload).toContain('if (missingPhotos.length)');
     expect(upload).toMatch(/function skipVin\(\): void \{[\s\S]*store\.draft\.vin = ''/);
     const panel = compileSfc('../components/UploadTicketPanel.vue');
-    for (const token of ['hasEvidencePhotos', 'evidenceImageUrls', 'getStoreEvidenceFileUrl', 'ticket-evidence',
-      'notCaptured', 'stepVin', 'stepPhotos', 'stepReview', 'evidence?: EvidenceDraft']) {
+    for (const token of ['ticket-canvas-button', 'previewOpen', 'qrPreviewUrl', 'toDataURL',
+      'stepVin', 'stepPhotos', 'stepReview', 'el-dialog']) {
       expect(panel).toContain(token);
     }
-    expect(panel).toContain('<template v-else>');
+    for (const duplicated of ['hasEvidencePhotos', 'evidenceImageUrls', 'getStoreEvidenceFileUrl',
+      'ticket-evidence', 'evidence?: EvidenceDraft']) {
+      expect(panel).not.toContain(duplicated);
+    }
+    const detail = compileSfc('../views/order-detail.vue');
+    expect(detail).not.toContain('<UploadTicketPanel v-if="!terminalAssisted" :order-no="orderNo" :disabled="ticketDisabled" :evidence=');
   });
 
   it('证据与格式化纯函数覆盖四向必传、VIN 可跳过和价格展示', () => {

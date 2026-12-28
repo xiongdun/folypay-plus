@@ -16,4 +16,8 @@ public class RemoteContractContentVo implements Serializable {
     private String contentResourceRef;
     private String downloadUrl;
     private LocalDateTime expireTime;
+    /** 生成的合同 HTML 正文；仅由当前申请人读取，前端以隔离 iframe 展示。 */
+    private String htmlContent;
+    /** 合同正文 SHA-256；签署时用于确认客户阅读的是当前版本。 */
+    private String contentSha256;
 }

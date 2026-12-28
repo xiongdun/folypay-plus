@@ -76,7 +76,7 @@
         </ol>
       </section>
       <template v-if="isAssisted">
-        <UploadTicketPanel v-if="!terminalAssisted" :order-no="orderNo" :disabled="ticketDisabled" :evidence="workbench.order.evidence" @refresh="load(true)" />
+        <UploadTicketPanel v-if="!terminalAssisted" :order-no="orderNo" :disabled="ticketDisabled" @refresh="load(true)" />
         <EvidenceSummary :evidence="workbench.order.evidence" :locked="evidenceLocked" />
         <section v-if="workbench.precheck && canPickup && pickupBlocked" class="store-card">
           <h2>{{ t('storeWorkbench.pickup.precheckTitle') }}</h2>

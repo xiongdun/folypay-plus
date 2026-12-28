@@ -361,6 +361,8 @@ public class PurchaseCreditJourneyService {
         request.setContractVersion(bo.getContractVersion());
         request.setEvidenceResourceRef(bo.getEvidenceResourceRef());
         request.setEvidenceSha256(bo.getEvidenceSha256());
+        request.setContractReadConfirmed(bo.getContractReadConfirmed());
+        request.setContractContentSha256(bo.getContractContentSha256());
         RemoteCreditActionVo result = mallCreditService.signCreditOfferContract(request);
         RemoteCreditGrantStateVo state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
         if (state != null && mallOrderService != null) {

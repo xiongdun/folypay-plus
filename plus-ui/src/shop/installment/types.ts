@@ -388,6 +388,8 @@ export interface InstallmentContractContent {
   contentResourceRef?: string;
   downloadUrl?: string;
   expireTime?: string;
+  htmlContent?: string;
+  contentSha256?: string;
 }
 
 export interface InstallmentSubmissionReceipt {

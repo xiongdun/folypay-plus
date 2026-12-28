@@ -28,6 +28,7 @@ import com.folypay.credit.config.properties.CreditOfferProperties;
 import com.folypay.credit.core.InstallmentProductResolver;
 import com.folypay.credit.core.RepayPlanEngine;
 import com.folypay.credit.core.RepayPlanResult;
+import com.folypay.credit.core.contract.MexicanInstallmentContractRenderer;
 import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
@@ -165,6 +166,7 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
     private final ObjectProvider<CreditRiskDecisionService> riskDecisionProvider;
     private final IBizStatusLogService bizStatusLogService;
     private final JsonMapper jsonMapper;
+    private final MexicanInstallmentContractRenderer contractRenderer = new MexicanInstallmentContractRenderer();
 
     @Autowired(required = false)
     private CreditProductRiskConfigService productRiskConfigService;
@@ -1034,6 +1036,16 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             || CreditContractStatusEnum.EFFECTIVE.getCode().equals(contract.getBizStatus())
             || "SIGNED".equals(contract.getProcessStatus())) {
             throw new ServiceException("合同不存在、归属不符或已生效");
+        }
+        CreditCustomer contractCustomer = creditCustomerMapper == null ? null
+            : creditCustomerMapper.selectById(apply.getCustomerId());
+        MexicanInstallmentContractRenderer.ContractDocument document = contractRenderer.render(
+            apply, offer, contract, contractCustomer, request.getContractVersion(), jsonMapper);
+        if (!Boolean.TRUE.equals(request.getContractReadConfirmed())) {
+            throw new ServiceException("请先完整阅读合同后再上传签名并签署");
+        }
+        if (!Objects.equals(document.contentSha256(), request.getContractContentSha256())) {
+            throw new ServiceException("合同内容已更新，请重新阅读当前版本后再签署");
         }
         LocalDateTime now = LocalDateTime.now();
         CreditProduct product = productMapper.selectById(apply.getProductId());
@@ -2452,7 +2464,8 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             + request.getCustomerUserId() + "|" + request.getMallOrderNo() + "|" + request.getCreditApplyNo()
             + "|" + request.getOfferId() + "|" + request.getOfferVersion() + "|" + request.getContractId()
             + "|" + request.getContractVersion() + "|" + request.getEvidenceResourceRef() + "|"
-            + request.getEvidenceSha256());
+            + request.getEvidenceSha256() + "|" + request.getContractReadConfirmed() + "|"
+            + request.getContractContentSha256());
     }
 
     private void validateConfirm(RemoteCreditOfferConfirmBo request) {
@@ -2471,7 +2484,9 @@ public class VersionedCreditGrantServiceImpl implements IVersionedCreditGrantSer
             || request.getOfferId() == null || request.getOfferVersion() == null
             || request.getContractId() == null || request.getContractVersion() == null
             || StringUtils.isBlank(request.getEvidenceResourceRef())
-            || request.getEvidenceSha256() == null || !request.getEvidenceSha256().matches("[a-fA-F0-9]{64}")) {
+            || request.getEvidenceSha256() == null || !request.getEvidenceSha256().matches("[a-fA-F0-9]{64}")
+            || !Boolean.TRUE.equals(request.getContractReadConfirmed())
+            || request.getContractContentSha256() == null || !request.getContractContentSha256().matches("[a-fA-F0-9]{64}")) {
             throw new ServiceException("合同签署的版本、合同或证据不完整");
         }
     }

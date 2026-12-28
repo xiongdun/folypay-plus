@@ -26,4 +26,8 @@ public class PurchaseCreditSignBo implements Serializable {
     private String evidenceResourceRef;
     @NotBlank(message = "签署证据摘要不能为空")
     private String evidenceSha256;
+    @NotNull(message = "合同阅读确认不能为空")
+    private Boolean contractReadConfirmed;
+    @NotBlank(message = "已阅读合同摘要不能为空")
+    private String contractContentSha256;
 }

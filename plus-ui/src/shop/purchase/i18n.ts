@@ -59,6 +59,14 @@ export const purchaseEs = {
     confirmVersion: 'Confirmar esta versión de la oferta',
     contractMeta: 'Contrato {id}, versión {version}.',
     signExpires: 'Fecha límite para firmar',
+    contractReader: {
+      title: 'Contrato de crédito al consumo a plazos',
+      hint: 'Desliza y lee el contrato hasta el final para habilitar la carga de tu firma.',
+      completed: 'Lectura completada. Ya puedes cargar tu firma.',
+      uploadLocked: 'Primero lee el contrato completo',
+      signLocked: 'Completa la lectura del contrato antes de firmar',
+      loadFailed: 'No se pudo cargar el contrato. Actualiza e inténtalo de nuevo.'
+    },
     signWithEvidence: 'Firmar con la evidencia de firma cargada',
     recoverPayment: 'Consultar el resultado del pago original',
     waiting: 'En espera',
@@ -255,6 +263,14 @@ export const purchaseEn = {
     confirmVersion: 'Confirm this offer version',
     contractMeta: 'Contract number {id}, version {version}.',
     signExpires: 'Signing deadline',
+    contractReader: {
+      title: 'Mexican consumer installment credit agreement',
+      hint: 'Scroll through and read the entire agreement to enable signature upload.',
+      completed: 'Reading completed. You can now upload your signature.',
+      uploadLocked: 'Read the full agreement first',
+      signLocked: 'Complete the agreement reading before signing',
+      loadFailed: 'The agreement could not be loaded. Refresh and try again.'
+    },
     signWithEvidence: 'Sign with the uploaded signing evidence',
     recoverPayment: 'Check the original payment result',
     waiting: 'Waiting for processing',
@@ -451,6 +467,14 @@ export const purchaseZh = {
     confirmVersion: '确认此方案版本',
     contractMeta: '合同编号 {id}，版本 {version}。',
     signExpires: '签署截止时间',
+    contractReader: {
+      title: '墨西哥分期消费合同',
+      hint: '请向下滚动并阅读完整合同，读到底后才能上传签名。',
+      completed: '合同已阅读完成，现在可以上传签名。',
+      uploadLocked: '请先完整阅读合同',
+      signLocked: '请先完整阅读合同再签署',
+      loadFailed: '合同加载失败，请刷新后重试。'
+    },
     signWithEvidence: '使用上传的签署证据签署',
     recoverPayment: '查询原支付结果',
     waiting: '等待处理',
