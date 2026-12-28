@@ -12,6 +12,7 @@ import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
 import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
@@ -335,6 +336,38 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("MO1", captor.getValue().getMallOrderNo());
         assertEquals("VR1", result.getVerificationRequestId());
         assertEquals("PROCESSING", result.getStatus());
+    }
+
+    @Test
+    void assistedVersionedIdentityUsesCreditCustomerIdFromGrantState() {
+        MallOrder order = order(OrderStatusEnum.PENDING_CREDIT.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setCustomerUserId(7L);
+        state.setMallOrderNo("MO1");
+        state.setCreditCustomerId(900L);
+        when(mallCreditService.getCreditGrantState("MO1", 7L)).thenReturn(state);
+        AppIdentityVerificationStartBo bo = new AppIdentityVerificationStartBo();
+        bo.setVerificationRequestId("VR1");
+        bo.setVerificationType("OCR");
+        bo.setEvidenceResourceRef("oss://credit/identity/100/MO1/front.enc");
+        bo.setEvidenceSha256("a".repeat(64));
+        bo.setDocumentHash("b".repeat(64));
+        when(mallCreditService.startIdentityVerification(any())).thenAnswer(invocation -> {
+            RemoteIdentityVerificationBo request = invocation.getArgument(0);
+            RemoteIdentityVerificationVo result = identity(request.getVerificationRequestId(),
+                request.getMallOrderNo(), request.getCreditApplyNo());
+            result.setCustomerId(request.getCustomerId());
+            return result;
+        });
+
+        journeyService.startIdentity("MO1", bo);
+
+        ArgumentCaptor<RemoteIdentityVerificationBo> captor = ArgumentCaptor.forClass(RemoteIdentityVerificationBo.class);
+        verify(mallCreditService).startIdentityVerification(captor.capture());
+        assertEquals(900L, captor.getValue().getCustomerId());
     }
 
     @Test

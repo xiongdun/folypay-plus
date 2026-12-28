@@ -5,6 +5,7 @@ import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentFileOwnershipVo;
 import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.mall.domain.MallOrder;
@@ -132,6 +133,24 @@ public class RemoteMallServiceImpl implements RemoteMallService {
         }
         RemoteInstallmentOrderSummaryVo vo = new RemoteInstallmentOrderSummaryVo();
         BeanUtils.copyProperties(order, vo);
+        return vo;
+    }
+
+    /** 只允许已认领且未取消的分期订单上传客户影像，不返回联系方式等敏感字段。 */
+    @Override
+    public RemoteInstallmentFileOwnershipVo getInstallmentFileOwnership(String orderNo) {
+        if (StringUtils.isBlank(orderNo)) {
+            return null;
+        }
+        MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
+        if (order == null || order.getUserId() == null
+            || !com.folypay.mall.enums.PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
+            || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            return null;
+        }
+        RemoteInstallmentFileOwnershipVo vo = new RemoteInstallmentFileOwnershipVo();
+        vo.setMallOrderNo(order.getOrderNo());
+        vo.setCustomerUserId(order.getUserId());
         return vo;
     }
 

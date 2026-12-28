@@ -246,17 +246,24 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         return verifiedIdentityResult(order, creditCustomerId, result);
     }
 
-    /** 版本化申请的身份接口使用 credit 内部客户ID；旧旅程继续使用原商城客户ID。 */
+    /** 版本化申请（含门店代客订单）的身份接口使用 credit 内部客户ID；旧旅程继续使用原商城客户ID。 */
     private Long creditCustomerId(MallOrder order, Long customerId) {
-        if (order.getPurchaseProcessId() == null) {
+        if (order.getPurchaseProcessId() == null && StringUtils.isBlank(order.getCreditApplyNo())) {
             return customerId;
         }
         com.folypay.credit.api.domain.RemoteCreditGrantStateVo state =
             mallCreditService.getCreditGrantState(order.getOrderNo(), customerId);
-        if (state == null || state.getCreditCustomerId() == null) {
+        if (state != null) {
+            if (state.getCreditCustomerId() == null || !customerId.equals(state.getCustomerUserId())
+                || !order.getOrderNo().equals(state.getMallOrderNo())) {
+                throw new ServiceException("授信申请客户归属不匹配");
+            }
+            return state.getCreditCustomerId();
+        }
+        if (order.getPurchaseProcessId() != null) {
             throw new ServiceException("版本化授信申请尚未就绪");
         }
-        return state.getCreditCustomerId();
+        return customerId;
     }
 
     @Override

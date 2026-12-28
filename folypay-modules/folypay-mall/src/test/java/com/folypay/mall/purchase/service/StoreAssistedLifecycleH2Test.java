@@ -316,6 +316,10 @@ class StoreAssistedLifecycleH2Test {
             assertEquals(1, context.getBean(MallOrderClaimMapper.class)
                 .selectCount(com.folypay.common.mybatis.core.query.QueryBuilder.lambda(MallOrderClaim.class)
                     .eq(MallOrderClaim::getOrderId, claimed.getOrderId()).build()));
+            com.folypay.mall.api.domain.RemoteInstallmentFileOwnershipVo ownership =
+                remoteMallService.getInstallmentFileOwnership(orderNo);
+            assertEquals(orderNo, ownership.getMallOrderNo());
+            assertEquals(CUSTOMER_ID, ownership.getCustomerUserId());
 
             // 3) 首次有效资料保存建草稿响应未知，按订单号恢复原申请，不创建第二份申请。
             RemoteCreditGrantStateVo pending = creditJourney.state(orderNo);
