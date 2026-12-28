@@ -30,6 +30,16 @@ bash script/docker/release.sh --services folypay-auth --dry-run
 
 全部选项和可选服务名见 `bash script/docker/release.sh --help`。
 
+`folypay-resource` 的客户影像与门店交付影像加密密钥必须由环境变量注入，长度为 16、24 或 32 位，且已写入 OSS 的影像不能随意更换密钥：
+
+```bash
+export RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY="<稳定的32位密钥>"
+export RESOURCE_STORE_FILE_ENCRYPT_KEY="<稳定的32位密钥>"
+bash script/docker/release.sh --services folypay-resource --up
+```
+
+`release.sh` 只透传变量名，不打印密钥值；请将密钥保存在部署环境的密钥管理中，不要提交到仓库。
+
 ## 推送到镜像仓库
 
 推送前需要先登录镜像仓库，并指定自己的镜像名前缀（即 registry 地址 + 命名空间）：

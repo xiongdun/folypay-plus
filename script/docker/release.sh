@@ -415,6 +415,12 @@ deploy_service() {
             args+=(-p 9272:9272 -e SERVER_PORT=9272
                 -v /folypay/resource/logs:/folypay/resource/logs
                 -v /folypay/resource/temp:/folypay/resource/temp)
+            if [[ -n "${RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY:-}" ]]; then
+                args+=(-e RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY)
+            fi
+            if [[ -n "${RESOURCE_STORE_FILE_ENCRYPT_KEY:-}" ]]; then
+                args+=(-e RESOURCE_STORE_FILE_ENCRYPT_KEY)
+            fi
             ;;
         folypay-mall)
             args+=(-p 9230:9230 -e SERVER_PORT=9230

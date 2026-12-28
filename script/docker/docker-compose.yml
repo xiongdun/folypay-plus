@@ -284,6 +284,9 @@ services:
     environment:
       # 时区上海
       TZ: Asia/Shanghai
+      # 客户影像/门店交付影像加密密钥，须由部署环境注入，禁止提交真实值
+      RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY: ${RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY:-}
+      RESOURCE_STORE_FILE_ENCRYPT_KEY: ${RESOURCE_STORE_FILE_ENCRYPT_KEY:-}
     ports:
       - "9272:9272"
     volumes:
