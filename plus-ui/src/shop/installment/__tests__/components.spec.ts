@@ -104,11 +104,15 @@ describe('分期 Vue SFC 编译与业务安全契约', () => {
     expect(progress).toContain("aria-current=\"item === currentStage ? 'step' : undefined\"");
     expect(progress).toContain('is-before');
     expect(progress).toContain('is-current');
+    expect(progress).toContain("item === 'RESULT' && resultTarget ? RouterLink : 'div'");
+    expect(progress).toContain('resultTarget');
     expect(header).toContain("import InstallmentProgress from './InstallmentProgress.vue'");
     expect(header).toContain('journey.progressStage ?? journey.currentStep');
+    expect(header).toContain("journey.progressStage === 'RESULT'");
     expect(header).not.toContain('journey-header__steps');
     expect(credit).toContain("import InstallmentProgress from '@/shop/installment/components/InstallmentProgress.vue'");
     expect(credit).toContain('journey.progressStage ?? journey.currentStep');
+    expect(credit).toContain("journey.value?.progressStage === 'RESULT'");
   });
 
   it('移动端与桌面使用可收缩网格、44px 目标和仅鼠标 hover', () => {

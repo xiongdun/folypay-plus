@@ -17,8 +17,8 @@ export type InstallmentStep =
   | 'REJECTED'
   | 'CANCELLED'
   | 'UNKNOWN';
-/** 分期申请七阶段展示位置；不参与办理动作或路由。 */
-export type InstallmentProgressStage = 'DRAFT' | 'IDENTITY' | 'RISK' | 'PLAN' | 'CONTRACT' | 'DOWN_PAYMENT' | 'DELIVERY';
+/** 分期申请八阶段展示位置；不参与办理动作或路由。 */
+export type InstallmentProgressStage = 'DRAFT' | 'IDENTITY' | 'RISK' | 'PLAN' | 'CONTRACT' | 'DOWN_PAYMENT' | 'DELIVERY' | 'RESULT';
 export type InstallmentDraftSection = 'PERSONAL' | 'ADDRESS' | 'EMPLOYMENT' | 'CONTACTS' | 'BANK' | 'DOCUMENTS' | 'CONSENTS';
 export type RiskDecision = 'PASS' | 'REJECT' | 'MANUAL' | 'SUPPLEMENT' | 'PROCESSING' | 'TECHNICAL_FAILURE';
 export type VerificationStatus = 'PROCESSING' | 'PENDING_REVIEW' | 'PASS' | 'REJECT' | 'TECHNICAL_FAILURE' | 'EXPIRED';

@@ -4,7 +4,7 @@
 #   bash script/docker/release.sh
 #   bash script/docker/release.sh --push --tag "$(git rev-parse --short HEAD)"
 #   bash script/docker/release.sh --services folypay-risk,folypay-mall,folypay-credit --up
-# bash script/docker/release.sh --services folypay-credit,folypay-mall --up
+# bash script/docker/release.sh --services folypay-resource,folypay-mall --up
 # bash script/docker/release.sh --services folypay-credit --up
 #bash script/docker/release.sh --services folypay-risk,folypay-mall,folypay-credit,folypay-auth,folypay-gateway,folypay-system,folypay-resource --up
 set -Eeuo pipefail

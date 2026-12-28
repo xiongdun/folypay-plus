@@ -10,7 +10,7 @@
           </router-link>
         </div>
       </div>
-      <div class="store-stat-grid">
+      <div class="store-stat-grid overview-stats">
         <div v-for="item in stats" :key="item.label" class="store-stat" :data-kpi="item.kpi">
           <span>{{ t(item.label) }}</span>
           <strong>{{ item.value }}</strong>
@@ -104,6 +104,7 @@ onMounted(load);
 <style scoped>
 .overview-heading { justify-content: space-between; margin-bottom: 20px; }
 .overview-create { display: inline-flex; text-decoration: none; }
+.overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .overview-orders { margin-top: 16px; }
 .overview-table-wrap { overflow-x: auto; margin-top: 12px; }
 .overview-table { width: 100%; min-width: 760px; border-collapse: collapse; }
@@ -111,4 +112,6 @@ onMounted(load);
 .overview-table th { color: var(--store-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .overview-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .overview-table td { overflow-wrap: anywhere; }
+@media (max-width: 960px) { .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .overview-stats { grid-template-columns: minmax(0, 1fr); } }
 </style>

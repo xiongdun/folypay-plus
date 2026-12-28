@@ -3,7 +3,10 @@
     <div class="shop-container purchase-credit__body">
       <h1>{{ t('shop.purchase.credit.title') }}</h1>
       <section v-if="journey" class="shop-card purchase-credit__progress" :aria-label="t('shop.installment.title')">
-        <InstallmentProgress :current-stage="journey.progressStage ?? journey.currentStep" />
+        <InstallmentProgress
+          :current-stage="journey.progressStage ?? journey.currentStep"
+          :result-target="resultTarget"
+        />
       </section>
       <el-alert v-if="message" :title="message" :type="messageType" :closable="false" />
       <template v-if="notFound">
@@ -241,6 +244,7 @@ import { createEmptyApplication, buildSubmitPayload, restoreInstallmentApplicati
 import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment, getInstallmentJourney } from '@/shop/installment/api';
 import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media';
+import { canonicalInstallmentPath } from '@/shop/installment/routing';
 import type { InstallmentJourney } from '@/shop/installment/types';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
@@ -294,6 +298,9 @@ const vehicleEvidenceError = ref('');
 const vehicleSaving = ref(false);
 const identityStatus = reactive<Record<string, string>>({});
 const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
+const resultTarget = computed(() => journey.value?.progressStage === 'RESULT'
+  ? canonicalInstallmentPath(orderNo, 'COMPLETED')
+  : null);
 function numeric(value: unknown, fallback = 0): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;

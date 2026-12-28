@@ -36,7 +36,7 @@ public class AppInstallmentJourneyVo implements Serializable {
     /** AVAILABLE/DEGRADED/PURCHASE_FLOW;DEGRADED时currentStep为UNKNOWN */
     private String creditAvailability;
     private String currentStep;
-    /** 分期申请七阶段展示位置；不参与办理动作或路由，无法确认时为null。 */
+    /** 分期申请八阶段展示位置；不参与办理动作或路由，无法确认时为null。 */
     private String progressStage;
     private List<String> allowedActions = new ArrayList<>();
     private List<String> requiredVerificationTypes = new ArrayList<>();

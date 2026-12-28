@@ -340,6 +340,70 @@ class StoreAssistedOrderServiceTest {
     }
 
     @Test
+    void overviewRefreshesCompletedLoanBeforeCountingStatuses() {
+        MallOrder stale = assistedOrder(30L, "MS-LOAN-DONE");
+        stale.setStatus(OrderStatusEnum.DISBURSING.getCode());
+        stale.setLoanRequestId("DELIVERY-30");
+        stale.setUpdateTime(LocalDateTime.of(2026, 12, 28, 2, 30));
+        MallOrder repaying = assistedOrder(30L, "MS-LOAN-DONE");
+        repaying.setStatus(OrderStatusEnum.REPAYING.getCode());
+        repaying.setLoanRequestId("DELIVERY-30");
+        repaying.setLoanResultMessage("放款成功");
+        when(orderMapper.selectList(any())).thenReturn(List.of(stale));
+        when(orderMapper.selectById(30L)).thenReturn(repaying);
+        when(mallOrderService.reconcileLoan(30L)).thenReturn(true);
+        when(orderItemMapper.selectList(any())).thenReturn(List.of());
+
+        StoreWorkbenchModels.Overview overview = service.overview();
+
+        assertEquals(0, overview.getDisbursing());
+        assertEquals(1, overview.getRepaying());
+        assertEquals(OrderStatusEnum.REPAYING.getCode(), overview.getInProgressOrders().getFirst().getStatus());
+        verify(mallOrderService).reconcileLoan(30L);
+    }
+
+    @Test
+    void orderDetailAndTimelineRefreshCompletedLoanBeforeRendering() {
+        MallOrder stale = assistedOrder(31L, "MS-LOAN-DETAIL");
+        stale.setStatus(OrderStatusEnum.DISBURSING.getCode());
+        stale.setLoanRequestId("DELIVERY-31");
+        stale.setUserId(7L);
+        MallOrder repaying = assistedOrder(31L, "MS-LOAN-DETAIL");
+        repaying.setStatus(OrderStatusEnum.REPAYING.getCode());
+        repaying.setLoanRequestId("DELIVERY-31");
+        repaying.setLoanResultMessage("放款成功");
+        repaying.setUserId(7L);
+        when(orderMapper.selectOne(any())).thenReturn(stale);
+        when(orderMapper.selectById(31L)).thenReturn(repaying);
+        when(mallOrderService.reconcileLoan(31L)).thenReturn(true);
+        when(orderItemMapper.selectList(any())).thenReturn(List.of());
+
+        StoreWorkbenchModels.OrderSummary detail = service.getOrder("MS-LOAN-DETAIL");
+        StoreWorkbenchModels.TimelineResponse timeline = service.timeline("MS-LOAN-DETAIL");
+
+        assertEquals(OrderStatusEnum.REPAYING.getCode(), detail.getStatus());
+        assertEquals(OrderStatusEnum.REPAYING.getCode(), timeline.getCurrentStatus());
+        verify(mallOrderService, times(2)).reconcileLoan(31L);
+    }
+
+    @Test
+    void filteredOrderListReappliesStatusAfterRefreshingCompletedLoan() {
+        MallOrder stale = assistedOrder(32L, "MS-LOAN-FILTERED");
+        stale.setStatus(OrderStatusEnum.DISBURSING.getCode());
+        stale.setLoanRequestId("DELIVERY-32");
+        when(orderMapper.selectList(any())).thenReturn(List.of(stale), List.of());
+        when(orderMapper.selectById(32L)).thenReturn(new MallOrder());
+        when(mallOrderService.reconcileLoan(32L)).thenReturn(true);
+
+        List<StoreWorkbenchModels.OrderSummary> orders = service.listOrders(
+            OrderStatusEnum.DISBURSING.getCode(), null, false, null, null, null);
+
+        assertTrue(orders.isEmpty());
+        verify(mallOrderService).reconcileLoan(32L);
+        verify(orderMapper, times(2)).selectList(any());
+    }
+
+    @Test
     void assistedResultExposesClaimLinkAndDownloadWithoutPickupCode() {
         MallOrder order = assistedOrder(1L, "MS-R1");
         order.setPickupCode("789812");

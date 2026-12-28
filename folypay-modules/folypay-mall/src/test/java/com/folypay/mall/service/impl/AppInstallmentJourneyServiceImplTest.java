@@ -246,7 +246,7 @@ class AppInstallmentJourneyServiceImplTest {
         when(mallCreditService.queryInstallmentJourney(order, 7L)).thenReturn(credit("REPAYMENT"));
         AppInstallmentJourneyVo terminal = journeyService.getJourney("MO1");
         assertEquals("REPAYMENT", terminal.getCurrentStep());
-        assertNull(terminal.getProgressStage());
+        assertEquals("RESULT", terminal.getProgressStage());
     }
 
     @Test
@@ -893,6 +893,7 @@ class AppInstallmentJourneyServiceImplTest {
         assertNull(result.getProcessNo());
         assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
         assertEquals("REPAYMENT", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
         assertTrue(result.getAllowedActions().containsAll(List.of(
             "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
         verify(orderService).reconcileSettlement(order);
@@ -912,6 +913,7 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("STORE_ASSISTED", result.getSource());
         assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
         assertEquals("COMPLETED", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
         assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
         assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
         verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
@@ -1008,6 +1010,7 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("P1", result.getProcessNo());
         assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
         assertEquals("REPAYMENT", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
         assertTrue(result.getAllowedActions().containsAll(List.of(
             "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
         verify(orderService).reconcileSettlement(order);
@@ -1045,6 +1048,7 @@ class AppInstallmentJourneyServiceImplTest {
         AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
 
         assertEquals("COMPLETED", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
         assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
         assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
     }

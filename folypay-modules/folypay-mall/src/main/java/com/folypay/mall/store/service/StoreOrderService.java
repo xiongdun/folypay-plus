@@ -260,6 +260,10 @@ public class StoreOrderService {
                 .or().like(MallOrder::getContactName, customer));
         }
         List<MallOrder> orders = orderMapper.selectList(query);
+        if (orders.stream().anyMatch(this::hasOutstandingLoan)) {
+            orders.forEach(this::reconcileOutstandingLoan);
+            orders = orderMapper.selectList(query);
+        }
         orders.forEach(mallOrderService::reconcileSettlement);
         List<StoreWorkbenchModels.OrderSummary> result = summarize(orders);
         auditSensitiveViews(session, orders);
@@ -269,6 +273,7 @@ public class StoreOrderService {
     public StoreWorkbenchModels.OrderSummary getOrder(String orderNo) {
         StoreSession session = accessService.require("store:order:list");
         MallOrder order = requireOrder(orderNo, session.storeId());
+        order = reconcileOutstandingLoan(order);
         mallOrderService.reconcileSettlement(order);
         com.folypay.credit.api.domain.RemoteCreditGrantStateVo creditState = null;
         if ("STORE_ASSISTED".equals(order.getSource()) && mallCreditService != null
@@ -308,6 +313,7 @@ public class StoreOrderService {
         StoreSession session = accessService.require("store:order:list");
         List<MallOrder> orders = orderMapper.selectList(QueryBuilder.lambda(MallOrder.class)
             .eq(true, MallOrder::getStoreId, session.storeId()).build());
+        orders = orders.stream().map(this::reconcileOutstandingLoan).toList();
         StoreWorkbenchModels.Overview result = new StoreWorkbenchModels.Overview();
         result.setTotalOrders(orders.size());
         result.setPendingCredit(count(orders, OrderStatusEnum.PENDING_CREDIT.getCode()));
@@ -353,6 +359,7 @@ public class StoreOrderService {
     public StoreWorkbenchModels.TimelineResponse timeline(String orderNo) {
         StoreSession session = accessService.require("store:order:list");
         MallOrder order = requireOrder(orderNo, session.storeId());
+        order = reconcileOutstandingLoan(order);
         mallOrderService.reconcileSettlement(order);
         MallPurchaseProcess process = order.getPurchaseProcessId() == null ? null
             : purchaseProcessMapper.selectById(order.getPurchaseProcessId());
@@ -365,6 +372,29 @@ public class StoreOrderService {
         }
         return PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
             ? installmentTimeline(order, null) : directOrderTimeline(order);
+    }
+
+    /** 门店读路径按原用信请求号刷新放款结果，远端暂不可用时保留本地事实供页面降级展示。 */
+    private MallOrder reconcileOutstandingLoan(MallOrder order) {
+        if (!hasOutstandingLoan(order)) {
+            return order;
+        }
+        try {
+            if (!Boolean.TRUE.equals(mallOrderService.reconcileLoan(order.getOrderId()))) {
+                return order;
+            }
+            MallOrder refreshed = orderMapper.selectById(order.getOrderId());
+            return refreshed == null ? order : refreshed;
+        } catch (RuntimeException exception) {
+            log.warn("门店读路径刷新放款结果失败,orderNo={},error={}", order.getOrderNo(),
+                exception.getClass().getSimpleName());
+            return order;
+        }
+    }
+
+    private boolean hasOutstandingLoan(MallOrder order) {
+        return OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())
+            && StringUtils.isNotBlank(order.getLoanRequestId());
     }
 
     /** 门店代客订单八节点只读时间线：仅依据服务端授信、合同与交付事实重建。 */

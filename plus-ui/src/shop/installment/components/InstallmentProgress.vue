@@ -6,26 +6,36 @@
       :class="{ 'is-current': item === currentStage, 'is-before': index < currentIndex }"
       :aria-current="item === currentStage ? 'step' : undefined"
     >
-      <span>{{ index + 1 }}</span>{{ t(`shop.installment.step.${item.toLowerCase()}`) }}
+      <component
+        :is="item === 'RESULT' && resultTarget ? RouterLink : 'div'"
+        class="installment-progress__step"
+        :class="{ 'is-link': item === 'RESULT' && resultTarget }"
+        :to="item === 'RESULT' ? resultTarget || undefined : undefined"
+      >
+        <span>{{ index + 1 }}</span>{{ t(`shop.installment.step.${item.toLowerCase()}`) }}
+      </component>
     </li>
   </ol>
 </template>
 
 <script setup lang="ts">
+import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { INSTALLMENT_STEPS } from '@/shop/installment/model';
-import type { InstallmentStep } from '@/shop/installment/types';
+import type { InstallmentProgressStage, InstallmentStep } from '@/shop/installment/types';
 
-const props = defineProps<{ currentStage?: InstallmentStep | null }>();
+const props = defineProps<{ currentStage?: InstallmentStep | InstallmentProgressStage | null; resultTarget?: string | null }>();
 const { t } = useI18n();
 const steps = INSTALLMENT_STEPS;
-const currentIndex = computed(() => props.currentStage ? steps.indexOf(props.currentStage) : -1);
+const currentIndex = computed(() => props.currentStage
+  ? steps.indexOf(props.currentStage as InstallmentProgressStage)
+  : -1);
 </script>
 
 <style lang="scss" scoped>
 .installment-progress {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
   padding: 0;
   margin: 0;
@@ -37,7 +47,23 @@ const currentIndex = computed(() => props.currentStage ? steps.indexOf(props.cur
     text-align: center;
     font-size: 12px;
 
-    span {
+    .installment-progress__step {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+
+      &.is-link {
+        border-radius: 6px;
+        cursor: pointer;
+
+        &:focus-visible {
+          outline: 2px solid var(--shop-color-brand);
+          outline-offset: 4px;
+        }
+      }
+    }
+
+    .installment-progress__step > span {
       display: grid;
       place-items: center;
       width: 28px;
@@ -48,8 +74,8 @@ const currentIndex = computed(() => props.currentStage ? steps.indexOf(props.cur
       color: var(--shop-color-text);
     }
 
-    &.is-before span,
-    &.is-current span {
+    &.is-before .installment-progress__step > span,
+    &.is-current .installment-progress__step > span {
       background: var(--shop-color-brand);
       color: white;
     }

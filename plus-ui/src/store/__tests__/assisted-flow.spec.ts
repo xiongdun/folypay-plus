@@ -84,6 +84,10 @@ describe('门店代客下单工作台新流程', () => {
     expect(source).toContain('/created');
     expect(source).toContain("codeLabel('status', order.status)");
     expect(source).toContain("codeLabel('payType', order.payType)");
+    expect(source).toContain('class="store-stat-grid overview-stats"');
+    expect(source).toContain('.overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }');
+    expect(source).toContain('@media (max-width: 960px) { .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }');
+    expect(source).toContain('@media (max-width: 480px) { .overview-stats { grid-template-columns: minmax(0, 1fr); } }');
   });
 
   it('订单详情提供八节点只读时间线、方案金额、CURP 后四位、复制办理链接与提车入口', () => {

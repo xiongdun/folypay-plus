@@ -210,10 +210,15 @@ describe('PaymentPanel 与旅程接入静态契约', () => {
     expect(journeyView).toContain("'DELIVERY'");
     expect(journeyView).toContain("'REPAYMENT'");
     expect(INSTALLMENT_STEPS).toContain('DOWN_PAYMENT');
+    expect(INSTALLMENT_STEPS).toEqual([
+      'DRAFT', 'IDENTITY', 'RISK', 'PLAN', 'CONTRACT', 'DOWN_PAYMENT', 'DELIVERY', 'RESULT'
+    ]);
     expect(routeStepOf('DOWN_PAYMENT')).toBe('progress');
     expect(canonicalInstallmentPath('O1', 'DOWN_PAYMENT')).toBe('/shop/installment/O1/progress');
+    expect(canonicalInstallmentPath('O1', 'COMPLETED')).toBe('/shop/installment/O1/progress');
     const styles = read('components/InstallmentProgress.vue');
-    expect(styles).toContain('repeat(7, minmax(0, 1fr))');
+    expect(styles).toContain('repeat(8, minmax(0, 1fr))');
+    expect(styles).toContain("shop.installment.step.${item.toLowerCase()}");
   });
 
   it('es/en/zh 三语包含支付状态、渠道、费用税费文案', () => {

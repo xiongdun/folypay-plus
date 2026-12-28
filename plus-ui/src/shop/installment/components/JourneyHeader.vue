@@ -8,18 +8,26 @@
       </div>
       <el-button class="shop-tap" plain :loading="loading" @click="$emit('refresh')">{{ t('shop.installment.refresh') }}</el-button>
     </div>
-    <InstallmentProgress class="journey-header__progress" :current-stage="journey.progressStage ?? journey.currentStep" />
+    <InstallmentProgress
+      class="journey-header__progress"
+      :current-stage="journey.progressStage ?? journey.currentStep"
+      :result-target="resultTarget"
+    />
   </header>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { canonicalInstallmentPath } from '@/shop/installment/routing';
 import type { InstallmentJourney } from '@/shop/installment/types';
 import InstallmentProgress from './InstallmentProgress.vue';
 
-defineProps<{ journey: InstallmentJourney; loading?: boolean }>();
+const props = defineProps<{ journey: InstallmentJourney; loading?: boolean }>();
 defineEmits<{ refresh: [] }>();
 const { t } = useI18n();
+const resultTarget = computed(() => props.journey.progressStage === 'RESULT'
+  ? canonicalInstallmentPath(props.journey.mallOrderNo, 'COMPLETED')
+  : null);
 </script>
 
 <style lang="scss" scoped>

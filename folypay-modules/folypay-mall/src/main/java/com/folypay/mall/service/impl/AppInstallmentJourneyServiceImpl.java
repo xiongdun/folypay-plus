@@ -98,6 +98,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
     private static final String DEGRADED = "DEGRADED";
     private static final String PURCHASE_FLOW = "PURCHASE_FLOW";
     private static final String UNKNOWN = "UNKNOWN";
+    private static final String PROGRESS_RESULT = "RESULT";
 
     private final AppInstallmentOrderAccess orderAccess;
     private final MallInstallmentSubmissionMapper submissionMapper;
@@ -219,7 +220,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         }
         if (OrderStatusEnum.REPAYING.getCode().equals(orderStatus)
             || OrderStatusEnum.COMPLETED.getCode().equals(orderStatus)) {
-            return null;
+            return PROGRESS_RESULT;
         }
         RemoteCreditGrantStateVo state;
         try {
@@ -244,7 +245,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         };
     }
 
-    /** 普通分期旅程按办理进度投影到主流程七阶段，放款与还款仍保留原办理步骤。 */
+    /** 普通分期旅程按办理进度投影到主流程八阶段，放款与还款仍保留原办理步骤。 */
     private String legacyProgressStage(String currentStep) {
         if (currentStep == null) {
             return null;
@@ -257,6 +258,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             case "CONTRACT" -> InstallmentJourneyStepEnum.CONTRACT.name();
             case "DOWN_PAYMENT" -> InstallmentJourneyStepEnum.DOWN_PAYMENT.name();
             case "DELIVERY", "DISBURSEMENT" -> InstallmentJourneyStepEnum.DELIVERY.name();
+            case "REPAYMENT", "COMPLETED" -> PROGRESS_RESULT;
             default -> null;
         };
     }

@@ -14,7 +14,7 @@ export const installmentEs = {
   backAccount: 'Volver a mi cuenta', refresh: 'Actualizar', retry: 'Reintentar', loading: 'Consultando el estado...', saved: 'Borrador guardado',
   saveDraft: 'Guardar borrador', submit: 'Enviar solicitud', next: 'Continuar', previous: 'Anterior', empty: 'Aún no tienes solicitudes a plazos',
   listHint: { credit: 'Continuar con la solicitud a plazos', process: 'Ver progreso del desembolso', repayment: 'Ver pagaré y pagos', journey: 'Ver detalle de la solicitud' },
-  step: { draft: 'Datos', identity: 'Identidad', risk: 'Evaluación', plan: 'Plan', contract: 'Contrato', down_payment: 'Enganche', delivery: 'Entrega', submitting: 'Enviando', supplement: 'Documentos', disbursement: 'Desembolso', repayment: 'Pagos', completed: 'Completado', rejected: 'Rechazado', cancelled: 'Cancelado', unknown: 'No disponible' },
+  step: { draft: 'Datos', identity: 'Identidad', risk: 'Evaluación', plan: 'Plan', contract: 'Contrato', down_payment: 'Enganche', delivery: 'Entrega', result: 'Resultado', submitting: 'Enviando', supplement: 'Documentos', disbursement: 'Desembolso', repayment: 'Pagos', completed: 'Completado', rejected: 'Rechazado', cancelled: 'Cancelado', unknown: 'No disponible' },
   section: { personal: 'Datos personales', address: 'Domicilio', employment: 'Empleo e ingresos', contacts: 'Contacto', bank: 'Cuenta CLABE', documents: 'Documentos', consents: 'Autorizaciones' },
   form: {
     name: 'Nombre completo', mobile: 'Celular (+52)', curp: 'CURP', rfc: 'RFC', ine: 'INE (10 a 20 caracteres)', documentNumber: 'Número de identificación',
@@ -104,7 +104,7 @@ export const installmentEn = {
   backAccount: 'Back to my account', refresh: 'Refresh', retry: 'Retry', loading: 'Checking status...', saved: 'Draft saved', saveDraft: 'Save draft', submit: 'Submit application',
   next: 'Continue', previous: 'Previous', empty: 'You have no installment applications yet',
   listHint: { credit: 'Continue installment application', process: 'View disbursement progress', repayment: 'View loan and repayment', journey: 'View installment details' },
-  step: { draft: 'Details', identity: 'Identity', risk: 'Assessment', plan: 'Plan', contract: 'Contract', down_payment: 'Down payment', delivery: 'Delivery', submitting: 'Submitting', supplement: 'Documents', disbursement: 'Disbursement', repayment: 'Repayment', completed: 'Completed', rejected: 'Rejected', cancelled: 'Cancelled', unknown: 'Unavailable' },
+  step: { draft: 'Details', identity: 'Identity', risk: 'Assessment', plan: 'Plan', contract: 'Contract', down_payment: 'Down payment', delivery: 'Delivery', result: 'Result', submitting: 'Submitting', supplement: 'Documents', disbursement: 'Disbursement', repayment: 'Repayment', completed: 'Completed', rejected: 'Rejected', cancelled: 'Cancelled', unknown: 'Unavailable' },
   section: { personal: 'Personal details', address: 'Address', employment: 'Employment and income', contacts: 'Contact', bank: 'CLABE account', documents: 'Documents', consents: 'Authorizations' },
   form: {
     name: 'Full name', mobile: 'Mobile (+52)', curp: 'CURP', rfc: 'RFC', ine: 'INE (10 to 20 letters or digits)', documentNumber: 'Identification number', birthday: 'Date of birth', email: 'Email (optional)',
@@ -186,7 +186,7 @@ export const installmentZh = {
   pendingClaim: { title: '门店代客订单待认领', hint: '门店顾问使用您的手机号创建了订单，认领后即可继续办理。', claimAction: '认领订单', notFound: '订单不存在或无权访问', failed: '认领失败，请稍后重试。' }, viewJourney: '查看分期申请', orderNo: '订单号', applicationNo: '申请编号', backAccount: '返回我的账户', refresh: '刷新', retry: '重试', loading: '正在查询状态...',
   saved: '草稿已保存', saveDraft: '保存草稿', submit: '正式提交申请', next: '下一步', previous: '上一步', empty: '暂无分期申请',
   listHint: { credit: '继续办理授信', process: '查看放款进度', repayment: '查看借据与还款', journey: '查看分期详情' },
-  step: { draft: '资料', identity: '核身', risk: '风险评估', plan: '分期方案', contract: '合同', down_payment: '首付', delivery: '交付', submitting: '提交中', supplement: '补件', disbursement: '放款', repayment: '还款', completed: '已完成', rejected: '已拒绝', cancelled: '已取消', unknown: '暂不可用' },
+  step: { draft: '资料', identity: '核身', risk: '风险评估', plan: '分期方案', contract: '合同', down_payment: '首付', delivery: '交付', result: '结果', submitting: '提交中', supplement: '补件', disbursement: '放款', repayment: '还款', completed: '已完成', rejected: '已拒绝', cancelled: '已取消', unknown: '暂不可用' },
   section: { personal: '个人资料', address: '居住地址', employment: '工作与收入', contacts: '联系人', bank: '银行账户', documents: '证件资料', consents: '授权' },
   form: {
     name: '姓名', mobile: '手机号（+52）', curp: 'CURP', rfc: 'RFC', ine: 'INE（10-20 位字母或数字）', documentNumber: '证件号码', birthday: '出生日期', email: '邮箱（选填）', contactName: '联系人名字', contactRelationship: '与客户关系',

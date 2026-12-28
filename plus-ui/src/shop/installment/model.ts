@@ -10,12 +10,13 @@ import type {
   InstallmentApplicationData,
   InstallmentDocument,
   InstallmentDraftSection,
+  InstallmentProgressStage,
   InstallmentStep,
   InstallmentSubmitPayload
 } from './types';
 
-/** 主流程展示顺序；SUPPLEMENT 与终态由服务端投影单独映射。 */
-export const INSTALLMENT_STEPS: InstallmentStep[] = ['DRAFT', 'IDENTITY', 'RISK', 'PLAN', 'CONTRACT', 'DOWN_PAYMENT', 'DELIVERY'];
+/** 主流程展示顺序；结果节点汇总最终审批、放款与还款信息。 */
+export const INSTALLMENT_STEPS: InstallmentProgressStage[] = ['DRAFT', 'IDENTITY', 'RISK', 'PLAN', 'CONTRACT', 'DOWN_PAYMENT', 'DELIVERY', 'RESULT'];
 
 export function createEmptyApplication(lang = 'es'): InstallmentApplicationData {
   return {
