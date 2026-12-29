@@ -11,6 +11,11 @@ security:
     # 字符验证码长度
     charLength: 4
 
+# 开发联调固定验证码；注册校验由 folypay-auth 执行
+# 生产环境必须设置 SMS_DEV_FIXED_CODE=OFF
+sms:
+  dev-fixed-code: ${SMS_DEV_FIXED_CODE:1234}
+
 # 用户配置
 user:
   password:

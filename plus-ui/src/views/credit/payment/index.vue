@@ -149,6 +149,10 @@
         </el-card>
       </el-tab-pane>
 
+      <el-tab-pane v-if="auth.hasPermiOr(['mall:collection:order:list'])" label="商城全款收款" name="mall" lazy>
+        <MallCollectionOpsPanel />
+      </el-tab-pane>
+
       <el-tab-pane label="人工SLA队列" name="manual">
         <el-card shadow="hover" class="table-panel">
           <template #header>
@@ -672,6 +676,7 @@ import {
 } from './paymentBusiness';
 import type { PaymentOrderQuickView } from './paymentBusiness';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
+import MallCollectionOpsPanel from './components/MallCollectionOpsPanel.vue';
 
 const CHANNEL_OPTIONS = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
 const BATCH_STATUS_OPTIONS = ['RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED'];
@@ -679,7 +684,7 @@ const userStore = useUserStore();
 const route = useRoute();
 const requestIds = new IdempotentRequestIds();
 
-const activeTab = ref<'orders' | 'manual' | 'recon'>('orders');
+const activeTab = ref<'orders' | 'mall' | 'manual' | 'recon'>('orders');
 const { showSearch: showSearchOrders } = useSearchToggle();
 const { showSearch: showSearchRecon } = useSearchToggle();
 const { showSearch: showSearchBatch } = useSearchToggle();
@@ -1164,6 +1169,8 @@ onMounted(() => {
     activeTab.value = 'recon';
     void loadBatches();
     void loadDiffs();
+  } else if (auth.hasPermiOr(['mall:collection:order:list'])) {
+    activeTab.value = 'mall';
   }
 });
 </script>
