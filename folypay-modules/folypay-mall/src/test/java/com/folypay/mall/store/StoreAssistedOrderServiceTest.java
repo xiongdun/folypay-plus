@@ -300,7 +300,7 @@ class StoreAssistedOrderServiceTest {
     }
 
     @Test
-    void overviewCountsAssistedKpisAndSortsInProgressByUpdateTime() {
+    void overviewCountsAssistedKpisAndIncludesCompletedOrdersByLatestActivity() {
         LocalDateTime now = LocalDateTime.now(ZoneId.of("America/Mexico_City"));
         MallOrder pending = assistedOrder(1L, "MS-1");
         pending.setStatus(OrderStatusEnum.PENDING_CREDIT.getCode());
@@ -332,11 +332,39 @@ class StoreAssistedOrderServiceTest {
         assertEquals(1, overview.getPendingCustomerAction());
         assertEquals(1, overview.getReadyForPickup());
         assertEquals(1, overview.getDeliveredThisMonth());
-        assertEquals(2, overview.getInProgressOrders().size());
+        assertEquals(3, overview.getInProgressOrders().size());
         assertEquals("MS-2", overview.getInProgressOrders().getFirst().getOrderNo());
+        assertEquals("MS-1", overview.getInProgressOrders().get(1).getOrderNo());
         assertEquals("Ana López", overview.getInProgressOrders().get(1).getCustomerName());
-        verify(auditService, times(2)).record(any(), any(), isNull(), eq("ORDER_VIEW_SENSITIVE"),
+        assertEquals("MS-3", overview.getInProgressOrders().get(2).getOrderNo());
+        assertEquals(OrderStatusEnum.COMPLETED.getCode(), overview.getInProgressOrders().get(2).getStatus());
+        assertEquals(now.withDayOfMonth(1), overview.getInProgressOrders().get(2).getUpdatedAt());
+        verify(auditService, times(3)).record(any(), any(), isNull(), eq("ORDER_VIEW_SENSITIVE"),
             isNull(), isNull(), any(), isNull(), contains("full customer contact"));
+    }
+
+    @Test
+    void overviewIncludesCompletedOrdersButExcludesCancelledAndRejectedOrders() {
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("America/Mexico_City"));
+        MallOrder completed = assistedOrder(21L, "MS-DONE");
+        completed.setStatus(OrderStatusEnum.COMPLETED.getCode());
+        completed.setCreateTime(now.minusHours(2));
+        completed.setUpdateTime(now.minusHours(2));
+        completed.setFinishTime(now.minusMinutes(5));
+        MallOrder cancelled = assistedOrder(22L, "MS-CANCEL");
+        cancelled.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        cancelled.setCreateTime(now);
+        cancelled.setCancelTime(now);
+        MallOrder rejected = assistedOrder(23L, "MS-REJECTED");
+        rejected.setStatus(OrderStatusEnum.CREDIT_REJECTED.getCode());
+        when(orderMapper.selectList(any())).thenReturn(List.of(cancelled, completed, rejected));
+        when(orderItemMapper.selectList(any())).thenReturn(List.of());
+
+        StoreWorkbenchModels.Overview overview = service.overview();
+
+        assertEquals(1, overview.getInProgressOrders().size());
+        assertEquals("MS-DONE", overview.getInProgressOrders().getFirst().getOrderNo());
+        assertEquals(now.minusMinutes(5), overview.getInProgressOrders().getFirst().getUpdatedAt());
     }
 
     @Test

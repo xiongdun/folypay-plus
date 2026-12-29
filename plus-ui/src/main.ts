@@ -19,14 +19,12 @@ import plugins from './plugins/index';
 import './permission';
 import router from './router';
 import store from './store';
-import { installChunkLoadRecovery } from '@/utils/chunkRecovery';
 
 VxeUI.setConfig({
   zIndex: 999999
 });
 
 ElDialog.props.closeOnClickModal.default = false;
-installChunkLoadRecovery(router);
 
 const app = createApp(App);
 

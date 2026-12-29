@@ -345,14 +345,25 @@ public class StoreOrderService {
             return deliveredAt != null && !deliveredAt.isBefore(monthStart) && deliveredAt.isBefore(monthStart.plusMonths(1));
         }).count());
         List<MallOrder> inProgress = assisted.stream()
-            .filter(order -> !TERMINAL_ASSISTED_STATUSES.contains(order.getStatus()))
-            .sorted(java.util.Comparator.comparing((MallOrder order) ->
-                    order.getUpdateTime() != null ? order.getUpdateTime() : order.getCreateTime(),
+            .filter(order -> !TERMINAL_ASSISTED_STATUSES.contains(order.getStatus())
+                || OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus()))
+            .sorted(java.util.Comparator.comparing(this::latestActivityTime,
                 java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
             .limit(50).toList();
         result.setInProgressOrders(summarize(inProgress));
         auditSensitiveViews(session, inProgress);
         return result;
+    }
+
+    private LocalDateTime latestActivityTime(MallOrder order) {
+        LocalDateTime latest = order.getUpdateTime() != null ? order.getUpdateTime() : order.getCreateTime();
+        for (LocalDateTime candidate : new LocalDateTime[] {
+            order.getDeliverTime(), order.getFinishTime(), order.getCancelTime() }) {
+            if (candidate != null && (latest == null || candidate.isAfter(latest))) {
+                latest = candidate;
+            }
+        }
+        return latest;
     }
 
     /** 时间线完全由服务端当前事实重建，只输出已发生或当前真实待办节点，旧流水不能把有效状态倒退。 */
@@ -784,7 +795,7 @@ public class StoreOrderService {
         result.setLoanRequestId(order.getLoanRequestId());
         result.setBillNo(order.getBillNo());
         result.setCreateTime(order.getCreateTime());
-        result.setUpdatedAt(order.getUpdateTime() != null ? order.getUpdateTime() : order.getCreateTime());
+        result.setUpdatedAt(latestActivityTime(order));
         result.setClaimStatus(order.getClaimStatus());
         result.setCollectionSource(order.getCollectionSource());
         result.setTotalAmount(order.getTotalAmount());
