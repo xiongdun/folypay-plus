@@ -40,6 +40,7 @@
       <el-table v-loading="loading" :data="list" border class="data-table" empty-text="暂无进件">
         <el-table-column label="申请号" prop="applyNo" min-width="190" />
         <el-table-column label="客户ID" prop="customerId" width="95" />
+        <el-table-column label="姓名" prop="customerName" min-width="120" show-overflow-tooltip />
         <el-table-column label="产品ID" prop="productId" width="95" />
         <el-table-column label="申请额度" min-width="140"><template #default="{ row }">{{ creditAmount(row.applyAmount, row.currency) }}</template></el-table-column>
         <el-table-column label="流程状态" width="120"><template #default="{ row }"><credit-status-tag :value="row.processStatus" /></template></el-table-column>

@@ -135,6 +135,13 @@ export function buildSubmitPayload(application: InstallmentApplicationData, requ
   clone.customerInfo.curp = clone.customerInfo.curp.trim().toUpperCase();
   clone.customerInfo.rfc = clone.customerInfo.rfc.trim().toUpperCase();
   clone.customerInfo.ine = clone.customerInfo.ine.trim().toUpperCase();
+  const financeIncome = clone.finances
+    .filter(item => item.financeType === 'INCOME' && Number(item.amount) > 0)
+    .reduce((total, item) => total + Number(item.amount), 0);
+  clone.employments = clone.employments.map(item => ({
+    ...item,
+    monthlyIncome: Number(item.monthlyIncome) > 0 ? Number(item.monthlyIncome) : financeIncome || item.monthlyIncome
+  }));
   clone.contacts = clone.contacts.map(item => ({ ...item, mobile: normalizeMexicanPhone(item.mobile) }));
   clone.banks = clone.banks.map(item => ({ ...item, clabe: item.clabe.replace(/\s/g, '') }));
   return {

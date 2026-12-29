@@ -19,7 +19,7 @@
           <el-descriptions-item label="INE">{{ detail.snapshot.ine || '-' }}</el-descriptions-item>
           <el-descriptions-item label="手机">{{ detail.snapshot.mobile || '-' }}</el-descriptions-item>
           <el-descriptions-item label="邮箱">{{ detail.snapshot.email || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="CLABE">{{ detail.snapshot.clabe || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="CLABE">{{ detail.snapshot.clabe || detail.banks[0]?.clabe || '-' }}</el-descriptions-item>
           <el-descriptions-item label="KYC等级">{{ detail.snapshot.kycLevel || '-' }}</el-descriptions-item>
           <el-descriptions-item label="自然人主档证件">{{ detail.master?.documentNumber || '-' }}</el-descriptions-item>
         </el-descriptions>
@@ -36,15 +36,15 @@
         <el-descriptions v-for="(item, index) in detail.employments" :key="`work-${index}`" :title="`工作 ${index + 1}`" :column="3" border>
           <el-descriptions-item label="职业">{{ item.occupation || item.position || '-' }}</el-descriptions-item>
           <el-descriptions-item label="单位">{{ item.companyName || item.employerName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="月收入">{{ creditAmount(item.monthlyIncome) }}</el-descriptions-item>
+          <el-descriptions-item label="月收入">{{ creditAmount(effectiveMonthlyIncome(item)) }}</el-descriptions-item>
         </el-descriptions>
       </credit-detail-section>
 
       <credit-detail-section title="银行账户" :empty="!detail.banks.length">
         <el-table :data="detail.banks" border size="small">
-          <el-table-column label="银行" prop="bankName" min-width="140" />
+          <el-table-column label="银行" min-width="140"><template #default="{ row }">{{ row.bankName || row.bankCode || '-' }}</template></el-table-column>
           <el-table-column label="账号" prop="clabe" min-width="180" />
-          <el-table-column label="户名" prop="accountName" min-width="140" />
+          <el-table-column label="户名" prop="customerName" min-width="140" />
         </el-table>
       </credit-detail-section>
 
@@ -129,6 +129,13 @@ async function openSensitive() {
 
 function goBack() {
   void router.push('/credit/customer');
+}
+function effectiveMonthlyIncome(item: Record<string, any>): number {
+  const employmentIncome = Number(item.monthlyIncome || 0);
+  if (employmentIncome > 0) return employmentIncome;
+  return (detail.value?.finances || [])
+    .filter(finance => finance.financeType === 'INCOME')
+    .reduce((total, finance) => total + Number(finance.amount || 0), 0);
 }
 onMounted(load);
 </script>

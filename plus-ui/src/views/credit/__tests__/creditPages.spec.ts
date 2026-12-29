@@ -100,12 +100,27 @@ describe('credit 管理页面静态与交互契约', () => {
     expect(customer).toContain("getCreditCustomerSensitive");
     expect(customer).toContain("v-hasPermi=\"['credit:customer:sensitive']\"");
     expect(customer).toContain('sensitiveVisible');
+    expect(customer).toContain('detail.snapshot.clabe || detail.banks[0]?.clabe');
+    expect(customer).toContain('effectiveMonthlyIncome(item)');
+    expect(customer).toContain("row.bankName || row.bankCode || '-'");
+    expect(customer).toContain('prop="customerName"');
     const intake = readPage('intake/detail.vue');
     expect(intake).toContain('getCreditIntakeRaw');
     expect(intake).toContain("v-hasPermi=\"['credit:intake:raw']\"");
     const audit = readPage('audit/index.vue');
     expect(audit).toContain('getCreditRiskEvidence');
     expect(audit).toContain("v-hasPermi=\"['credit:audit:evidence']\"");
+  });
+
+  it('进件运营列表在客户ID后展示脱敏姓名', () => {
+    const intake = readPage('intake/index.vue');
+    const customerId = intake.indexOf('<el-table-column label="客户ID" prop="customerId"');
+    const customerName = intake.indexOf('<el-table-column label="姓名" prop="customerName"');
+    const productId = intake.indexOf('<el-table-column label="产品ID" prop="productId"');
+    expect(customerId).toBeGreaterThan(-1);
+    expect(customerName).toBeGreaterThan(customerId);
+    expect(customerName).toBeLessThan(productId);
+    expect(intake).toContain('prop="customerName" min-width="120" show-overflow-tooltip');
   });
 
   it('还款与借据详情展示本地入账错误摘要', () => {

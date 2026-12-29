@@ -2,6 +2,8 @@ package com.folypay.credit.domain.vo;
 
 import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
+import com.folypay.common.sensitive.annotation.Sensitive;
+import com.folypay.common.sensitive.core.SensitiveStrategy;
 import com.folypay.credit.domain.CreditApply;
 
 import java.math.BigDecimal;
@@ -37,6 +39,12 @@ public class CreditApplyVo implements Serializable {
      * 客户ID
      */
     private Long customerId;
+
+    /**
+     * 客户姓名；后台列表从本次申请客户快照投影，按敏感权限脱敏。
+     */
+    @Sensitive(strategy = SensitiveStrategy.CHINESE_NAME, perms = "credit:customer:sensitive")
+    private String customerName;
 
     /**
      * 产品ID
