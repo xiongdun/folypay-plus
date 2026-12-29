@@ -116,6 +116,8 @@ export interface AppOrder {
   invoicePostalCode: string;
   payType: string;
   source?: string;
+  /** 全款订单服务端阶段:PENDING_PAYMENT、PAYMENT_CONFIRM、DELIVERY、COMPLETED; 取消订单为空 */
+  fullPayStage?: string | null;
   /** 订单状态:UNPAID 待付款、COMPLETED 已完成、CANCELLED 已取消 */
   status: string;
   finishTime: string;

@@ -207,7 +207,7 @@ class StoreAssistedClaimServiceTest {
         try (MockedStatic<LoginHelper> login = mockStatic(LoginHelper.class)) {
             login.when(LoginHelper::getUserId).thenReturn(7L);
             StoreAssistedClaimService.ClaimResult result = service.claim("MS-1", "CLAIM-1");
-            assertEquals("/shop/orders/MS-1", result.getNextPath());
+            assertEquals("/shop/orders/1", result.getNextPath());
         }
         verifyNoInteractions(foalAdapter);
     }

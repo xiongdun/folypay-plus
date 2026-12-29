@@ -346,8 +346,10 @@ class StoreDeliveryOfflineFaultH2Test {
         @Bean StoreEvidenceService evidenceService(StoreAccessService access, StoreOrderService orders,
                                                     StoreEvidenceMapper evidence, StoreWorkbenchProperties props,
                                                     StoreAuditService audits, JsonMapper json,
-                                                    ControllableChannelAdapter adapter) {
-            return new StoreEvidenceService(access, orders, evidence, props, audits, json, List.of(adapter));
+                                                    ControllableChannelAdapter adapter,
+                                                    MallCollectionOrderMapper collectionMapper) {
+            return new StoreEvidenceService(access, orders, evidence, props, audits, json,
+                List.of(adapter), collectionMapper);
         }
         @Bean StoreDeliveryService deliveryService(DataSource ds, StoreAccessService access, StoreOrderService orders,
                                                     StoreEvidenceService evidence, StoreEvidenceMapper evidenceMapper,

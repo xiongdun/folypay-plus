@@ -116,6 +116,29 @@ describe('门店代客下单工作台新流程', () => {
     expect(source).not.toContain('updateStatus');
   });
 
+  it('代客全款订单详情展示线上/线下收款事实并提供线下登记与刷新', () => {
+    const detail = compileSfc('../views/order-detail.vue');
+    for (const token of [
+      "t('storeWorkbench.order.paymentStatus')",
+      'isAssistedFull',
+      'workbench.collections',
+      "t('storeWorkbench.collection.title')",
+      "t('storeWorkbench.collection.online')",
+      "t('storeWorkbench.collection.offline')",
+      "codeLabel('collectionStatus', latestCollection.status)",
+      "codeLabel('channel', item.channel)",
+      'canRegisterOffline',
+      'submitOfflineCollection',
+      'registerOfflineCollection',
+      "t('storeWorkbench.collection.evidenceRef')",
+      "t('storeWorkbench.collection.refresh')"
+    ]) {
+      expect(detail).toContain(token);
+    }
+    expect(detail).toContain("workbench.order?.status === 'UNPAID'");
+    expect(detail).toContain('hasSuccessCollection');
+  });
+
   it('提车核销弹层展示身份/方案/CURP/VIN 照片状态，校验两项勾选与 VIN，并可修改 VIN 原请求重试', () => {
     const modal = compileSfc('../components/PickupModal.vue');
     for (const token of ['order.curpLast4', 'order.customerName', 'order.customerPhone', 'planSummary',
@@ -127,6 +150,9 @@ describe('门店代客下单工作台新流程', () => {
     expect(modal).toContain('maxlength="17"');
     expect(modal).toContain('autocomplete="off"');
     expect(modal).toContain("errorMessage ? t('storeWorkbench.action.retry') : t('storeWorkbench.pickup.submit')");
+    expect(modal).toContain('precheck && !precheck.canDeliver');
+    expect(modal).toContain("codeLabel('blocker', item)");
+    expect(modal).toContain("codeLabel('missing', item)");
   });
 
   it('提车完成页区分全款完成、放款处理中、放款成功与放款异常，且提供打印', () => {
@@ -198,6 +224,12 @@ describe('门店代客下单工作台新流程', () => {
       expect(messages.pickup.vinPhotoStatus).toContain('{status}');
       expect(messages.evidence.contactRelationship.length).toBeGreaterThan(0);
       expect(messages.evidence.notCaptured.length).toBeGreaterThan(0);
+      expect(messages.blocker.FULL_PAYMENT_NOT_CONFIRMED.length).toBeGreaterThan(0);
+      expect(messages.collection.successHint.length).toBeGreaterThan(0);
+      expect(messages.collection.register.length).toBeGreaterThan(0);
+      expect(messages.collection.evidenceRef.length).toBeGreaterThan(0);
+      expect(messages.collectionStatus.SUCCESS.length).toBeGreaterThan(0);
+      expect(messages.channel.CASH.length).toBeGreaterThan(0);
     }
   });
 });

@@ -181,6 +181,11 @@ public class MallOrderVo implements Serializable {
     private String status;
 
     /**
+     * 全款订单客户展示阶段：PENDING_PAYMENT/PAYMENT_CONFIRM/DELIVERY/COMPLETED；非全款或已取消为空
+     */
+    private String fullPayStage;
+
+    /**
      * 完成时间
      */
     private LocalDateTime finishTime;

@@ -7,13 +7,15 @@ import {
   getDeliveryPrecheck,
   getStoreAssistedResult,
   getStoreCatalog,
+  getStoreCollections,
   getStoreDelivery,
   getStoreEvidence,
   getStoreOrder,
   getStoreOrders,
   getStoreOverview,
   getStoreTimeline,
-  recoverStoreDelivery
+  recoverStoreDelivery,
+  registerStoreOfflineCollection
 } from '@/store/api';
 import type {
   DeliveryCheck,
@@ -25,6 +27,7 @@ import type {
   StoreOverview,
   StoreCatalogResponse,
   StoreAssistedResult,
+  StoreCollection,
   StorePickupCommand
 } from '@/store/api/types';
 import { STORE_CACHE_PREFIX } from '@/store/constants';
@@ -61,6 +64,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
   const order = ref<StoreOrder | null>(null);
   const catalog = ref<StoreCatalogResponse | null>(null);
   const assistedResult = ref<StoreAssistedResult | null>(null);
+  const collections = ref<StoreCollection[]>([]);
   const pickupResult = ref<StoreDelivery | null>(null);
   const precheck = ref<DeliveryCheck | null>(null);
   const confirmation = ref<DeliveryConfirmation>('IDLE');
@@ -119,6 +123,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     if (order.value && order.value.orderNo !== orderNo) {
       order.value = null;
       precheck.value = null;
+      collections.value = [];
       deliveryMissing.value = false;
     }
     const sequence = ++orderSequence;
@@ -138,10 +143,13 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
       const legacyInstallment = !assisted && orderResponse.data.purchaseProcessId == null && orderResponse.data.payType === 'INSTALLMENT';
       let evidenceResponse: Awaited<ReturnType<typeof getStoreEvidence>> | undefined;
       let precheckResponse: Awaited<ReturnType<typeof getDeliveryPrecheck>> | undefined;
+      let collectionsResponse: Awaited<ReturnType<typeof getStoreCollections>> | undefined;
+      const assistedFull = assisted && orderResponse.data.payType === 'FULL';
       if (legacyInstallment || assisted) {
-        [evidenceResponse, precheckResponse] = await Promise.all([
+        [evidenceResponse, precheckResponse, collectionsResponse] = await Promise.all([
           getStoreEvidence(orderNo),
-          getDeliveryPrecheck(orderNo)
+          getDeliveryPrecheck(orderNo),
+          assistedFull ? getStoreCollections(orderNo) : Promise.resolve(undefined)
         ]);
         if (sequence !== orderSequence) return false;
       }
@@ -167,6 +175,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
       };
       order.value = mergeServerProgress(order.value, incoming);
       precheck.value = legacyInstallment || assisted ? precheckResponse?.data ?? null : null;
+      collections.value = assistedFull && sequence === orderSequence && Array.isArray(collectionsResponse?.data) ? collectionsResponse.data : [];
       deliveryMissing.value = false;
       if (assisted && orderResponse.data.status !== 'COMPLETED') {
         try {
@@ -211,6 +220,33 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
         return response.data;
       }
       return null;
+    } finally {
+      pending.value -= 1;
+    }
+  }
+
+  async function registerOfflineCollection(
+    orderNo: string,
+    command: { amount: number; currency: string; channel: string; evidenceRef: string }
+  ): Promise<boolean> {
+    const storeId = session.currentStore?.storeId;
+    if (storeId === undefined) throw new Error('INVALID_STORE_SESSION');
+    const cacheKey = `${STORE_CACHE_PREFIX}collect:${storeId}:${orderNo}`;
+    let requestId = typeof localStorage !== 'undefined' ? localStorage.getItem(cacheKey) || '' : '';
+    if (!requestId) {
+      requestId = createStoreRequestId('collect');
+      if (typeof localStorage !== 'undefined') localStorage.setItem(cacheKey, requestId);
+    }
+    pending.value += 1;
+    try {
+      const registered = await registerStoreOfflineCollection(orderNo, { ...command, requestId });
+      if (registered?.data?.orderNo && registered.data.orderNo !== orderNo) {
+        throw new Error('INVALID_COLLECTION_RECEIPT');
+      }
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(cacheKey);
+      const response = await getStoreCollections(orderNo);
+      if (contextMatches(storeId) && order.value?.orderNo === orderNo) collections.value = Array.isArray(response.data) ? response.data : [];
+      return true;
     } finally {
       pending.value -= 1;
     }
@@ -366,6 +402,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     order.value = null;
     catalog.value = null;
     assistedResult.value = null;
+    collections.value = [];
     pickupResult.value = null;
     precheck.value = null;
     createRequest = undefined;
@@ -387,6 +424,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     order,
     catalog,
     assistedResult,
+    collections,
     pickupResult,
     precheck,
     confirmation,
@@ -401,6 +439,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     loadOrder,
     loadCatalog,
     loadAssistedResult,
+    registerOfflineCollection,
     submitPickup,
     createAssistedOrder,
     resetOrderDraft,

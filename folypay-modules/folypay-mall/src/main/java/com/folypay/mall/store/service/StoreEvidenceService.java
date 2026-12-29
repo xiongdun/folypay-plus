@@ -35,6 +35,7 @@ public class StoreEvidenceService {
     private final StoreAuditService auditService;
     private final JsonMapper jsonMapper;
     private final java.util.List<StoreChannelAdapter> channelAdapters;
+    private final com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
 
     public StoreWorkbenchModels.EvidenceResponse getEvidence(String orderNo) {
         StoreSession session = accessService.require("store:evidence:list");
@@ -138,7 +139,11 @@ public class StoreEvidenceService {
         boolean fullAssisted = assisted && PayTypeEnum.FULL.getCode().equals(order.getPayType());
         List<String> missing = new ArrayList<>();
         List<String> blockers = new ArrayList<>();
-        if (!fullAssisted) {
+        if (PayTypeEnum.FULL.getCode().equals(order.getPayType())) {
+            if (!hasSuccessfulCollection(order)) {
+                blockers.add("FULL_PAYMENT_NOT_CONFIRMED");
+            }
+        } else if (!fullAssisted) {
             if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
                 blockers.add("ORDER_NOT_CREDIT_APPROVED");
             }
@@ -197,6 +202,9 @@ public class StoreEvidenceService {
         if (fullAssisted && OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
             throw new ServiceException("订单已取消，不能交付");
         }
+        if (PayTypeEnum.FULL.getCode().equals(order.getPayType()) && !hasSuccessfulCollection(order)) {
+            throw new ServiceException("全款尚未确认收款成功，不能交付");
+        }
         Map<String, String> images = images(evidence);
         List<String> required = new ArrayList<>(properties.getRequiredImages());
         if (properties.isVinImageRequired()) required.add("VIN");
@@ -210,6 +218,14 @@ public class StoreEvidenceService {
             throw new ServiceException("车辆或必需影像不完整");
         }
         validateVehicle(order, evidence);
+    }
+
+    private boolean hasSuccessfulCollection(MallOrder order) {
+        return collectionOrderMapper.selectCount(com.folypay.common.mybatis.core.query.QueryBuilder
+            .lambda(com.folypay.mall.purchase.domain.MallCollectionOrder.class)
+            .eq(true, com.folypay.mall.purchase.domain.MallCollectionOrder::getOrderId, order.getOrderId())
+            .eq(true, com.folypay.mall.purchase.domain.MallCollectionOrder::getStatus, "SUCCESS")
+            .build()) > 0;
     }
 
     private StoreEvidence save(MallOrder order, StoreWorkbenchModels.EvidenceRequest request, boolean correction) {

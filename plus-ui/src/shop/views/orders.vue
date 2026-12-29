@@ -3,6 +3,16 @@
     <div class="shop-container">
       <h1 class="orders__title">{{ t('shop.order.listTitle') }}</h1>
 
+      <!-- 状态筛选 -->
+      <div class="orders__tabs">
+        <button class="orders__tab shop-tap" :class="{ 'is-active': !status }" @click="changeStatus(undefined)">
+          {{ t('shop.common.viewAll') }}
+        </button>
+        <button v-for="item in statusList" :key="item.value" class="orders__tab shop-tap" :class="{ 'is-active': status === item.value }" @click="changeStatus(item.value)">
+          {{ t(item.label) }}
+        </button>
+      </div>
+
       <section v-if="pendingClaims.length || claimError || pendingClaimsFailed" class="orders__claims shop-card" aria-live="polite">
         <h2>{{ t('shop.order.pendingClaimTitle') }}</h2>
         <p class="orders__claim-hint">{{ t('shop.order.pendingClaimHint') }}</p>
@@ -31,16 +41,6 @@
           </el-button>
         </article>
       </section>
-
-      <!-- 状态筛选 -->
-      <div class="orders__tabs">
-        <button class="orders__tab shop-tap" :class="{ 'is-active': !status }" @click="changeStatus(undefined)">
-          {{ t('shop.common.viewAll') }}
-        </button>
-        <button v-for="item in statusList" :key="item.value" class="orders__tab shop-tap" :class="{ 'is-active': status === item.value }" @click="changeStatus(item.value)">
-          {{ t(item.label) }}
-        </button>
-      </div>
 
       <div v-loading="loading" class="orders__list">
         <div v-for="order in orders" :key="order.orderId" class="orders__item shop-card" @click="goDetail(order)">

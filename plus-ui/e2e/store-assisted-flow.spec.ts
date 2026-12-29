@@ -181,6 +181,9 @@ async function installStoreRoute(page: Page) {
         status: 'LOCKED'
       });
     }
+    if (pathName === `/mall/store/workbench/orders/${ASSISTED_ORDER_NO}/collections` && method === 'GET') {
+      return reply([]);
+    }
     if (pathName === `/mall/store/workbench/orders/${ASSISTED_ORDER_NO}/delivery/precheck` && method === 'GET') {
       return reply({ canDeliver: false, missingItems: [], blockers: [], evidenceVersion: 1 });
     }
@@ -254,6 +257,19 @@ async function installPickupRoute(page: Page) {
         status: 'DRAFT'
       });
     }
+    if (path === `/mall/store/workbench/orders/${PICKUP_ORDER_NO}/collections` && method === 'GET') {
+      return reply([{
+        collectionId: 41,
+        orderNo: PICKUP_ORDER_NO,
+        sourceType: 'ONLINE',
+        channel: 'CARD',
+        provider: 'MALL_MOCK',
+        amount: 12000,
+        currency: 'MXN',
+        status: 'SUCCESS',
+        paidAt: '2026-12-24 09:30:00'
+      }]);
+    }
     if (path === `/mall/store/workbench/orders/${PICKUP_ORDER_NO}/delivery/precheck` && method === 'GET') {
       return reply({ canDeliver: true, missingItems: [], blockers: [], evidenceVersion: 2 });
     }
@@ -316,7 +332,8 @@ test('门店员工登录后创建全款代客订单、查看八节点进度并�
 
   await page.getByRole('navigation', { name: '门店工作台导航' }).getByRole('link', { name: '代客下单' }).click();
   await expect(page.getByRole('heading', { name: '代客下单' })).toBeVisible();
-  await page.getByRole('button', { name: /FolyPay X1/ }).click();
+  await page.locator('.catalog-select').click();
+  await page.getByRole('option', { name: /FolyPay X1/ }).click();
   await page.getByText('全款：客户扫码认领后到店提车').click();
   await page.getByRole('button', { name: '下一步' }).click();
 
@@ -376,6 +393,10 @@ test('门店提车弹窗手输 VIN、校验失败保留输入并用同一请求�
 
   await page.goto(`/store/orders/${PICKUP_ORDER_NO}`);
   await expect(page.getByRole('heading', { name: '订单详情' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '全款收款' })).toBeVisible();
+  await expect(page.getByText('已确认收款，可继续核对提车。')).toBeVisible();
+  await expect(page.locator('.collection-card')).toContainText('线上支付');
+  await expect(page.locator('.collection-card')).toContainText('已成功');
   await page.getByRole('button', { name: '确认提车' }).click();
 
   const dialog = page.getByRole('dialog');
@@ -869,4 +890,216 @@ test('“我的订单”待认领查询失败时保留普通订单并支持重�
   await expect(page.getByRole('button', { name: '认领订单' })).toBeVisible();
   await expect(page.getByText('待认领订单加载失败，请稍后重试。')).toHaveCount(0);
   await expect(page.getByText('MS-ORDINARY-1')).toBeVisible();
+});
+
+
+test('客户 H5 认领全款订单后查看四阶段流程并完成线下收款确认', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  const orderNo = 'MS-FULL-OFFLINE-1';
+  const orderId = 'OD-FULL-OFFLINE-1';
+  const state: { status: 'NONE' | 'WAIT_CONFIRM' | 'SUCCESS' } = { status: 'NONE' };
+  const decisions: Array<Record<string, unknown>> = [];
+  const orderDetail = () => ({
+    orderId,
+    orderNo,
+    pickupCode: '930646',
+    storeId: 301,
+    storeNameEs: 'Centro',
+    storeNameZh: '中心店',
+    storeNameEn: 'Centro',
+    contactName: 'Ana',
+    contactPhone: '+525512345678',
+    totalAmount: 12000,
+    ivaRate: 16,
+    ivaAmount: 0,
+    subtotalAmount: 12000,
+    currency: 'MXN',
+    invoiceRequired: '0',
+    invoiceRfc: '',
+    invoiceName: '',
+    invoiceTaxRegime: '',
+    invoicePostalCode: '',
+    payType: 'FULL',
+    source: 'STORE_ASSISTED',
+    status: 'UNPAID',
+    fullPayStage: state.status === 'SUCCESS' ? 'DELIVERY' : state.status === 'WAIT_CONFIRM' ? 'PAYMENT_CONFIRM' : 'PENDING_PAYMENT',
+    finishTime: '',
+    cancelTime: '',
+    cancelBy: '',
+    cancelReason: '',
+    userRemark: '',
+    items: [],
+    createTime: '2026-12-24 09:00:00'
+  });
+  const collections = () => state.status === 'NONE' ? [] : [{
+    collectionId: 77,
+    orderNo,
+    sourceType: 'OFFLINE',
+    channel: 'CASH',
+    amount: 12000,
+    currency: 'MXN',
+    status: state.status,
+    evidenceRef: 'REC-77'
+  }];
+
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    const method = request.method();
+    const body = request.postData() ? JSON.parse(request.postData() as string) : {};
+    const reply = async (data: unknown) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+    };
+    if (path === '/mall/app/assisted-orders/pending' && method === 'GET') {
+      return reply([{
+        orderNo,
+        storeName: '中心店',
+        goodsNameZh: 'FolyPay X1',
+        totalAmount: 12000,
+        currency: 'MXN',
+        payType: 'FULL',
+        createTime: '2026-12-24 09:00:00'
+      }]);
+    }
+    if (path === `/mall/app/assisted-orders/${orderNo}/claim` && method === 'POST') {
+      return reply({ orderNo, payType: 'FULL', status: 'UNPAID', nextPath: `/shop/orders/${orderId}`, idempotent: false });
+    }
+    if (path === `/mall/app/order/${orderId}` && method === 'GET') return reply(orderDetail());
+    if (path === `/mall/app/purchase-collections/orders/${orderNo}/collections` && method === 'GET') return reply(collections());
+    if (path === `/mall/app/purchase-collections/orders/${orderNo}/collections/77/decision` && method === 'POST') {
+      decisions.push(body);
+      state.status = 'SUCCESS';
+      return reply({ collectionId: 77, orderNo, status: 'SUCCESS' });
+    }
+    if (path === `/mall/app/purchase-deliveries/orders/${orderNo}` && method === 'GET') return reply([]);
+    return reply({});
+  });
+
+  await page.goto('/shop/orders');
+  await page.getByRole('button', { name: '认领订单' }).click();
+  await expect(page).toHaveURL(new RegExp(`/shop/orders/${orderId}$`));
+  await expect(page.getByText('930646')).toBeVisible();
+  const progress = page.locator('.installment-progress');
+  await expect(progress).toContainText('待付款');
+  await expect(progress).toContainText('付款确认');
+  await expect(progress).toContainText('提车/交付');
+  await expect(progress).toContainText('完成');
+  await expect(page.getByRole('button', { name: '线下支付（到店付款）' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '线上支付' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '取消订单' })).toBeVisible();
+
+  await page.getByRole('button', { name: '线下支付（到店付款）' }).click();
+  await expect(page.getByText('请到店出示取货码付款，门店登记收款后请在此确认。')).toBeVisible();
+  state.status = 'WAIT_CONFIRM';
+  await page.getByRole('button', { name: '刷新支付状态' }).click();
+  await expect(page.getByText('门店已登记收款，请核对金额与门店后确认。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '确认已收款' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '取消订单' })).toHaveCount(0);
+  await expect(page.locator('.installment-progress li.is-current')).toContainText('付款确认');
+
+  await page.getByRole('button', { name: '确认已收款' }).click();
+  await expect.poll(() => decisions.length).toBe(1);
+  expect(decisions[0]).toMatchObject({ confirmed: true });
+  expect(decisions[0].requestId).toMatch(/^collect-/);
+  await expect(page.getByText('已付款，等待门店提车/交付')).toBeVisible();
+  await expect(page.getByRole('button', { name: '确认已收款' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '取消订单' })).toHaveCount(0);
+  await expect(page.locator('.installment-progress li.is-current')).toContainText('提车/交付');
+});
+
+test('客户 H5 全款订单线上 Mock 支付后进入待提车阶段', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    localStorage.setItem('folypay.shop.token', 'browser-e2e-shop-token');
+    localStorage.setItem('shopLanguage', 'zh_CN');
+  });
+  const orderNo = 'MS-FULL-ONLINE-1';
+  const orderId = 'OD-FULL-ONLINE-1';
+  const state = { paid: false };
+  const createBodies: Array<Record<string, unknown>> = [];
+  let mockSuccessCalls = 0;
+  const collection = () => ({
+    collectionId: 88,
+    orderNo,
+    sourceType: 'ONLINE',
+    channel: 'CARD',
+    provider: 'MALL_MOCK',
+    amount: 12000,
+    currency: 'MXN',
+    status: state.paid ? 'SUCCESS' : 'WAIT_PAY'
+  });
+
+  await page.route('**/dev-api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
+    const method = request.method();
+    const body = request.postData() ? JSON.parse(request.postData() as string) : {};
+    const reply = async (data: unknown) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
+    };
+    if (path === `/mall/app/order/${orderId}` && method === 'GET') {
+      return reply({
+        orderId,
+        orderNo,
+        pickupCode: '930647',
+        storeId: 301,
+        storeNameEs: 'Centro',
+        storeNameZh: '中心店',
+        storeNameEn: 'Centro',
+        contactName: 'Ana',
+        contactPhone: '+525512345678',
+        totalAmount: 12000,
+        ivaRate: 16,
+        ivaAmount: 0,
+        subtotalAmount: 12000,
+        currency: 'MXN',
+        invoiceRequired: '0',
+        invoiceRfc: '',
+        invoiceName: '',
+        invoiceTaxRegime: '',
+        invoicePostalCode: '',
+        payType: 'FULL',
+        source: 'STORE_ASSISTED',
+        status: 'UNPAID',
+        fullPayStage: state.paid ? 'DELIVERY' : 'PENDING_PAYMENT',
+        finishTime: '',
+        cancelTime: '',
+        cancelBy: '',
+        cancelReason: '',
+        userRemark: '',
+        items: [],
+        createTime: '2026-12-24 09:00:00'
+      });
+    }
+    if (path === `/mall/app/purchase-collections/orders/${orderNo}/collections` && method === 'GET') {
+      return reply(state.paid ? [collection()] : []);
+    }
+    if (path === `/mall/app/purchase-online-collections/orders/${orderNo}` && method === 'POST') {
+      createBodies.push(body);
+      return reply(collection());
+    }
+    if (path === `/mall/app/purchase-online-collections/orders/${orderNo}/88/mock-success` && method === 'POST') {
+      mockSuccessCalls += 1;
+      state.paid = true;
+      return reply(collection());
+    }
+    if (path === `/mall/app/purchase-deliveries/orders/${orderNo}` && method === 'GET') return reply([]);
+    return reply({});
+  });
+
+  await page.goto(`/shop/orders/${orderId}`);
+  await expect(page.locator('.installment-progress li.is-current')).toContainText('待付款');
+  await page.getByRole('button', { name: '线上支付' }).click();
+  await expect.poll(() => mockSuccessCalls).toBe(1);
+  expect(createBodies).toHaveLength(1);
+  expect(createBodies[0].requestId).toMatch(/^online-/);
+  expect(createBodies[0].channel).toBe('CARD');
+  await expect(page.getByText('已付款，等待门店提车/交付')).toBeVisible();
+  await expect(page.locator('.installment-progress li.is-current')).toContainText('提车/交付');
+  await expect(page.getByRole('button', { name: '取消订单' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '线上支付' })).toHaveCount(0);
 });

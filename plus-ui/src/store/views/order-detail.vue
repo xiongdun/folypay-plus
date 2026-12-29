@@ -10,6 +10,13 @@
           <dt>{{ t('storeWorkbench.order.goods') }}</dt>
           <dd>{{ goodsDisplay }}<span v-if="workbench.order.goodsQuantity"> × {{ workbench.order.goodsQuantity }}</span></dd>
           <dt>{{ t('storeWorkbench.order.payType') }}</dt><dd>{{ codeLabel('payType', workbench.order.payType) }}</dd>
+          <template v-if="isAssistedFull">
+            <dt>{{ t('storeWorkbench.order.paymentStatus') }}</dt>
+            <dd>
+              <el-tag v-if="latestCollection" :type="collectionTagType">{{ codeLabel('collectionStatus', latestCollection.status) }}</el-tag>
+              <span v-else class="store-muted">{{ t('storeWorkbench.collection.unpaidHint') }}</span>
+            </dd>
+          </template>
           <template v-if="isFlowOrder">
             <dt>{{ t('storeWorkbench.order.processNo') }}</dt><dd>{{ workbench.order.processNo || '-' }}</dd>
           </template>
@@ -60,6 +67,52 @@
     </section>
 
     <template v-if="workbench.order">
+      <section v-if="isAssistedFull" class="store-card collection-card">
+        <div class="store-actions detail-heading">
+          <h2>{{ t('storeWorkbench.collection.title') }}</h2>
+          <el-button class="store-tap" :disabled="workbench.busy" @click="load()">{{ t('storeWorkbench.collection.refresh') }}</el-button>
+        </div>
+        <p class="store-muted" role="status">{{ collectionHint }}</p>
+        <p v-if="collectionError" class="store-error" role="alert">{{ collectionError }}</p>
+        <div v-if="workbench.collections.length" class="collection-list">
+          <div v-for="item in workbench.collections" :key="item.collectionId" class="collection-row">
+            <div class="collection-row__head">
+              <strong>{{ item.sourceType === 'ONLINE' ? t('storeWorkbench.collection.online') : t('storeWorkbench.collection.offline') }}</strong>
+              <el-tag :type="collectionTagTypeOf(item.status)">{{ codeLabel('collectionStatus', item.status) }}</el-tag>
+            </div>
+            <p>{{ t('storeWorkbench.collection.amount') }}: {{ formatStorePrice(item.amount) }} {{ item.currency }}</p>
+            <p>{{ t('storeWorkbench.collection.channel') }}: {{ codeLabel('channel', item.channel) }}</p>
+            <p v-if="item.provider">{{ t('storeWorkbench.collection.provider') }}: {{ item.provider }}</p>
+            <p v-if="item.evidenceRef">{{ t('storeWorkbench.collection.evidenceRef') }}: {{ item.evidenceRef }}</p>
+            <p v-if="item.paidAt">{{ t('storeWorkbench.collection.paidAt') }}: {{ formatStoreTime(item.paidAt) }}</p>
+            <p v-if="item.failureMessage" class="store-error">{{ t('storeWorkbench.collection.failure') }}: {{ item.failureMessage }}</p>
+          </div>
+        </div>
+        <p v-else class="store-muted">{{ t('storeWorkbench.collection.empty') }}</p>
+        <template v-if="canRegisterOffline">
+          <h3 class="collection-register-title">{{ t('storeWorkbench.collection.registerTitle') }}</h3>
+          <el-form label-position="top" class="collection-form" @submit.prevent="submitOfflineCollection">
+            <el-form-item :label="t('storeWorkbench.collection.amount')" required>
+              <el-input v-model="offlineForm.amount" inputmode="decimal" autocomplete="off" />
+            </el-form-item>
+            <el-form-item :label="t('storeWorkbench.collection.currency')" required>
+              <el-input v-model="offlineForm.currency" maxlength="3" autocomplete="off" />
+            </el-form-item>
+            <el-form-item :label="t('storeWorkbench.collection.channel')" required>
+              <el-select v-model="offlineForm.channel">
+                <el-option :label="codeLabel('channel', 'CASH')" value="CASH" />
+                <el-option :label="codeLabel('channel', 'EXTERNAL_POS')" value="EXTERNAL_POS" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('storeWorkbench.collection.evidenceRef')" required>
+              <el-input v-model="offlineForm.evidenceRef" maxlength="500" autocomplete="off" />
+            </el-form-item>
+            <el-button type="primary" class="store-tap" :loading="workbench.busy" @click="submitOfflineCollection">
+              {{ t('storeWorkbench.collection.register') }}
+            </el-button>
+          </el-form>
+        </template>
+      </section>
       <section class="store-card">
         <h2>{{ t('storeWorkbench.order.timeline') }}</h2>
         <ol v-if="isAssisted && assistedEntries.length" class="store-timeline assisted-timeline">
@@ -108,6 +161,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { ElMessage } from 'element-plus';
 import DeliveryPanel from '@/store/components/DeliveryPanel.vue';
 import EvidenceSummary from '@/store/components/EvidenceSummary.vue';
 import PickupModal from '@/store/components/PickupModal.vue';
@@ -128,12 +182,28 @@ const { handleStoreError } = useStoreErrors();
 const pickupOpen = ref(false);
 const copyMessage = ref('');
 const copyError = ref('');
+const collectionError = ref('');
+const offlineForm = reactive({ amount: '', currency: 'MXN', channel: 'CASH', evidenceRef: '' });
 const orderNo = computed(() => props.orderNo);
 const source = computed(() => (workbench.order ? orderSource(workbench.order) : 'LEGACY_CASH'));
 const isFlowOrder = computed(() => source.value === 'FLOW');
 const isLegacyCash = computed(() => source.value === 'LEGACY_CASH');
 const isLegacyInstallment = computed(() => source.value === 'LEGACY_INSTALLMENT');
 const isAssisted = computed(() => source.value === 'ASSISTED');
+const isAssistedFull = computed(() => isAssisted.value && workbench.order?.payType === 'FULL');
+const latestCollection = computed(() => workbench.collections[0] || null);
+const hasSuccessCollection = computed(() => workbench.collections.some(item => item.status === 'SUCCESS'));
+const hasOpenCollection = computed(() => workbench.collections.some(item =>
+  ['WAIT_CONFIRM', 'CREATED', 'WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'].includes(item.status)));
+const canRegisterOffline = computed(() => isAssistedFull.value
+  && workbench.order?.status === 'UNPAID'
+  && !hasSuccessCollection.value
+  && !hasOpenCollection.value);
+const collectionHint = computed(() => {
+  if (hasSuccessCollection.value) return t('storeWorkbench.collection.successHint');
+  if (hasOpenCollection.value) return t('storeWorkbench.collection.pendingHint');
+  return t('storeWorkbench.collection.unpaidHint');
+});
 const payTypeLabel = computed(() => (workbench.order?.payType ? codeLabel('payType', workbench.order.payType) : '-'));
 const goodsDisplay = computed(() => {
   const current = workbench.order;
@@ -186,6 +256,12 @@ const assistedEntries = computed(() => {
     reached: entry.reached
   }));
 });
+function collectionTagTypeOf(status: string): 'success' | 'danger' | 'warning' {
+  if (status === 'SUCCESS') return 'success';
+  if (['FAILED', 'EXPIRED', 'VOID'].includes(status)) return 'danger';
+  return 'warning';
+}
+const collectionTagType = computed(() => latestCollection.value ? collectionTagTypeOf(latestCollection.value.status) : 'warning');
 const claimStatusLabel = computed(() => {
   const status = workbench.order?.claimStatus;
   if (status === 'CLAIMED') return t('storeWorkbench.order.claimClaimed');
@@ -237,10 +313,53 @@ async function onPickupConfirmed(): Promise<void> {
   }
 }
 
-async function load(silent = false): Promise<void> {
-  try { await workbench.loadOrder(orderNo.value, silent); } catch (error) { await handleStoreError(error); }
+async function submitOfflineCollection(): Promise<void> {
+  if (!orderNo.value || workbench.busy) return;
+  collectionError.value = '';
+  const amount = Number(offlineForm.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    collectionError.value = t('storeWorkbench.collection.amountInvalid');
+    return;
+  }
+  const currency = offlineForm.currency.trim().toUpperCase();
+  if (!currency) {
+    collectionError.value = t('storeWorkbench.collection.amountInvalid');
+    return;
+  }
+  const evidenceRef = offlineForm.evidenceRef.trim();
+  if (!evidenceRef) {
+    collectionError.value = t('storeWorkbench.collection.evidenceRefRequired');
+    return;
+  }
+  try {
+    await workbench.registerOfflineCollection(orderNo.value, {
+      amount,
+      currency,
+      channel: offlineForm.channel,
+      evidenceRef
+    });
+    offlineForm.evidenceRef = '';
+    ElMessage.success(t('storeWorkbench.collection.registered'));
+    await load(true);
+  } catch (error) {
+    collectionError.value = t('storeWorkbench.collection.registerFailed');
+    await handleStoreError(error);
+  }
 }
-watch(orderNo, () => load());
+
+async function load(silent = false): Promise<void> {
+  try {
+    await workbench.loadOrder(orderNo.value, silent);
+    if (!offlineForm.amount && workbench.order?.totalAmount !== undefined && workbench.order?.totalAmount !== null) {
+      offlineForm.amount = String(workbench.order.totalAmount);
+    }
+  } catch (error) { await handleStoreError(error); }
+}
+watch(orderNo, () => {
+  offlineForm.amount = '';
+  collectionError.value = '';
+  return load();
+});
 onMounted(() => load());
 </script>
 
@@ -253,5 +372,11 @@ onMounted(() => load());
 .assisted-timeline li { color: var(--store-muted); }
 .assisted-timeline li.is-reached { color: var(--store-text); }
 .assisted-timeline li.is-reached strong { font-weight: 700; }
+.collection-list { display: grid; gap: 10px; margin-top: 10px; }
+.collection-row { padding: 10px; border: 1px solid var(--store-border, #e5e7eb); border-radius: 8px; }
+.collection-row__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.collection-row p { margin: 2px 0; overflow-wrap: anywhere; }
+.collection-register-title { margin: 16px 0 8px; font-size: 16px; }
+.collection-form { max-width: 420px; }
 @media (max-width: 480px) { .detail-fields { grid-template-columns: minmax(0, 1fr); } }
 </style>

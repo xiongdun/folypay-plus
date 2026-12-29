@@ -364,7 +364,8 @@ public class StoreOrderService {
         MallPurchaseProcess process = order.getPurchaseProcessId() == null ? null
             : purchaseProcessMapper.selectById(order.getPurchaseProcessId());
         if ("STORE_ASSISTED".equals(order.getSource())) {
-            return assistedTimeline(order);
+            return PayTypeEnum.FULL.getCode().equals(order.getPayType())
+                ? assistedFullTimeline(order) : assistedTimeline(order);
         }
         if (order.getPurchaseProcessId() != null) {
             return PayTypeEnum.FULL.getCode().equals(order.getPayType())
@@ -395,6 +396,57 @@ public class StoreOrderService {
     private boolean hasOutstandingLoan(MallOrder order) {
         return OrderStatusEnum.DISBURSING.getCode().equals(order.getStatus())
             && StringUtils.isNotBlank(order.getLoanRequestId());
+    }
+
+    /** 代客全款订单只读时间线：按订单、收款与提车事实投影，不套用授信节点。 */
+    private StoreWorkbenchModels.TimelineResponse assistedFullTimeline(MallOrder order) {
+        List<MallCollectionOrder> collections = collectionMapper.selectList(QueryBuilder
+            .lambda(MallCollectionOrder.class)
+            .eq(true, MallCollectionOrder::getOrderId, order.getOrderId())
+            .orderByDesc(MallCollectionOrder::getCollectionId).build());
+        MallCollectionOrder success = collections.stream()
+            .filter(item -> "SUCCESS".equals(item.getStatus())).findFirst().orElse(null);
+        MallCollectionOrder pending = collections.stream()
+            .filter(item -> List.of("WAIT_CONFIRM", "CREATED", "WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING")
+                .contains(item.getStatus())).findFirst().orElse(null);
+        boolean delivered = order.getDeliverTime() != null || OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus());
+        boolean cancelled = OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus());
+        List<StoreWorkbenchModels.TimelineEntry> entries = new ArrayList<>();
+        addTimelineEntry(entries, "PUSHED", "已推送 Foly Pay", 10, order.getCreateTime(), true);
+        addTimelineEntry(entries, "PENDING_PAYMENT", "待付款", 20, order.getCreateTime(), true);
+        LocalDateTime pendingAt = pending == null ? null
+            : pending.getRegisteredAt() != null ? pending.getRegisteredAt()
+            : pending.getCreateTime() != null ? pending.getCreateTime() : pending.getPaidAt();
+        addTimelineEntry(entries, "COLLECTION_PENDING",
+            "ONLINE".equals(pending == null ? null : pending.getSourceType()) ? "线上支付处理中" : "收款待客户确认",
+            30, pendingAt, pending != null);
+        LocalDateTime paidAt = success == null ? null
+            : success.getPaidAt() != null ? success.getPaidAt()
+            : success.getConfirmedAt() != null ? success.getConfirmedAt() : success.getRegisteredAt();
+        addTimelineEntry(entries, "PAID", "已收款，待交付", 40, paidAt, success != null);
+        LocalDateTime pickupAt = order.getDeliverTime() != null ? order.getDeliverTime() : order.getFinishTime();
+        addTimelineEntry(entries, "PICKUP_COMPLETED", "提车完成", 50, pickupAt, delivered);
+        String step;
+        int rank;
+        if (cancelled) {
+            entries.add(timelineEntry("CANCELLED", OrderStatusEnum.CANCELLED.getLabel(), 60,
+                order.getCancelTime() != null ? order.getCancelTime() : order.getUpdateTime()));
+            step = "CANCELLED";
+            rank = 60;
+        } else if (delivered) {
+            step = "PICKUP_COMPLETED";
+            rank = 50;
+        } else if (success != null) {
+            step = "PAID";
+            rank = 40;
+        } else if (pending != null) {
+            step = "COLLECTION_PENDING";
+            rank = 30;
+        } else {
+            step = "PENDING_PAYMENT";
+            rank = 20;
+        }
+        return timelineResponse(order, step, rank, entries);
     }
 
     /** 门店代客订单八节点只读时间线：仅依据服务端授信、合同与交付事实重建。 */

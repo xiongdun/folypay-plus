@@ -1,4 +1,4 @@
-export type StoreLabelGroup = 'status' | 'step' | 'payType' | 'missing' | 'blocker' | 'deliveryStatus';
+export type StoreLabelGroup = 'status' | 'step' | 'payType' | 'missing' | 'blocker' | 'deliveryStatus' | 'collectionStatus' | 'channel';
 
 export const STORE_STATUS_CODES = [
   'PENDING_CREDIT',
@@ -50,9 +50,13 @@ export const STORE_MISSING_CODES = [
   'VIN_INVALID'
 ] as const;
 
-export const STORE_BLOCKER_CODES = ['ORDER_NOT_CREDIT_APPROVED', 'CREDIT_CONTRACT_NOT_SIGNED', 'DOWN_PAYMENT_NOT_CONFIRMED'] as const;
+export const STORE_BLOCKER_CODES = ['ORDER_NOT_CREDIT_APPROVED', 'CREDIT_CONTRACT_NOT_SIGNED', 'DOWN_PAYMENT_NOT_CONFIRMED', 'FULL_PAYMENT_NOT_CONFIRMED'] as const;
 
 export const STORE_DELIVERY_STATUS_CODES = ['PENDING', 'ACCEPTED', 'CONFIRMED', 'PROCESSING', 'SUCCESS', 'FAILED', 'UNKNOWN'] as const;
+
+export const STORE_COLLECTION_STATUS_CODES = ['WAIT_CONFIRM', 'CREATED', 'WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING', 'SUCCESS', 'FAILED', 'EXPIRED', 'VOID'] as const;
+
+export const STORE_CHANNEL_CODES = ['CASH', 'EXTERNAL_POS', 'CARD', 'SPEI', 'OXXO', 'PAY_PAGE'] as const;
 
 export function storeLabelKey(group: StoreLabelGroup, code: string): string {
   return `storeWorkbench.${group}.${code}`;

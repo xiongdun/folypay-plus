@@ -72,6 +72,12 @@ public class AppOrderServiceImpl implements IAppOrderService {
     private final MallCreditService mallCreditService;
     private final MallInstallmentProperties installmentProperties;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper orderDeliveryMapper;
+
     /**
      * 创建到店付款的订单
      *
@@ -365,7 +371,32 @@ public class AppOrderServiceImpl implements IAppOrderService {
         if (order == null || !currentUserId().equals(order.getUserId())) {
             throw new ServiceException("订单不存在");
         }
+        order.setFullPayStage(fullPayStage(order));
         return order;
+    }
+
+    private String fullPayStage(MallOrderVo order) {
+        if (!"FULL".equals(order.getPayType()) || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            return null;
+        }
+        List<com.folypay.mall.purchase.domain.MallCollectionOrder> collections = collectionOrderMapper == null
+            ? List.of() : collectionOrderMapper.selectList(QueryBuilder.lambda(com.folypay.mall.purchase.domain.MallCollectionOrder.class)
+                .eq(true, com.folypay.mall.purchase.domain.MallCollectionOrder::getOrderId, order.getOrderId()).build());
+        List<com.folypay.mall.purchase.domain.MallOrderDelivery> deliveries = orderDeliveryMapper == null
+            ? List.of() : orderDeliveryMapper.selectList(QueryBuilder.lambda(com.folypay.mall.purchase.domain.MallOrderDelivery.class)
+                .eq(true, com.folypay.mall.purchase.domain.MallOrderDelivery::getOrderId, order.getOrderId()).build());
+        boolean paid = collections.stream().anyMatch(item -> "SUCCESS".equals(item.getStatus()));
+        boolean deliveryConfirmed = deliveries.stream().anyMatch(item -> "CONFIRMED".equals(item.getStatus()));
+        if (OrderStatusEnum.COMPLETED.getCode().equals(order.getStatus())
+            || (paid && (deliveryConfirmed || order.getDeliverTime() != null))) {
+            return "COMPLETED";
+        }
+        if (paid) {
+            return "DELIVERY";
+        }
+        boolean paymentPending = collections.stream().anyMatch(item -> List.of("WAIT_CONFIRM", "CREATED",
+            "WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING").contains(item.getStatus()));
+        return paymentPending ? "PAYMENT_CONFIRM" : "PENDING_PAYMENT";
     }
 
     /**

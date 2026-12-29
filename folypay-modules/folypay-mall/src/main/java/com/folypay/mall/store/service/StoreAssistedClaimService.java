@@ -196,7 +196,7 @@ public class StoreAssistedClaimService {
         result.setIdempotent(idempotent);
         result.setNextPath(PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
             ? "/shop/purchase/credit/" + order.getOrderNo()
-            : "/shop/orders/" + order.getOrderNo());
+            : "/shop/orders/" + order.getOrderId());
         return result;
     }
 

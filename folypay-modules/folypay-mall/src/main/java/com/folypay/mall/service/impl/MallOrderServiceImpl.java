@@ -57,6 +57,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
     @Autowired(required = false)
     private com.folypay.mall.purchase.service.PurchaseProcessLifecycleService purchaseProcessLifecycleService;
 
+    @Autowired(required = false)
+    private com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
+
     /**
      * 取消方:后台
      */
@@ -640,6 +643,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
             registerCreditCancel(order);
             return true;
         }
+        if (hasBlockingCollection(order)) {
+            throw new ServiceException("订单存在处理中或已成功收款，不能直接取消");
+        }
         List<String> cancellableStatuses = List.of(
             OrderStatusEnum.UNPAID.getCode(),
             OrderStatusEnum.PENDING_CREDIT.getCode(),
@@ -678,6 +684,17 @@ public class MallOrderServiceImpl implements IMallOrderService {
         restoreStock(orderId);
         registerCreditCancel(order);
         return true;
+    }
+
+    private boolean hasBlockingCollection(MallOrder order) {
+        if (collectionOrderMapper == null || !"FULL".equals(order.getPayType())) {
+            return false;
+        }
+        return collectionOrderMapper.lambda()
+            .eq(com.folypay.mall.purchase.domain.MallCollectionOrder::getOrderId, order.getOrderId())
+            .in(com.folypay.mall.purchase.domain.MallCollectionOrder::getStatus,
+                List.of("WAIT_CONFIRM", "CREATED", "WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING", "SUCCESS"))
+            .count() > 0;
     }
 
     private void registerCreditCancel(MallOrder order) {

@@ -165,6 +165,27 @@ export interface EvidenceDraft {
   correctionReason?: string;
 }
 
+/** 全款收款尝试的可见事实，与后端 CollectionVo 对齐。 */
+export interface StoreCollection {
+  collectionId: StoreId;
+  collectionNo?: string;
+  orderId?: StoreId;
+  orderNo: string;
+  storeId?: StoreId;
+  sourceType: 'OFFLINE' | 'ONLINE' | string;
+  channel: string;
+  provider?: string;
+  amount: number | string;
+  currency: string;
+  status: string;
+  requestId?: string;
+  evidenceRef?: string;
+  paidAt?: string;
+  registeredAt?: string;
+  failureMessage?: string;
+  rejectReason?: string;
+}
+
 export interface DeliveryCheck {
   canDeliver: boolean;
   missingItems: string[];

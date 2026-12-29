@@ -1,6 +1,6 @@
 import { createRequestId } from '@/utils/crypto';
 
-export function createStoreRequestId(prefix: 'order' | 'delivery'): string {
+export function createStoreRequestId(prefix: 'order' | 'delivery' | 'collect'): string {
   return createRequestId(prefix);
 }
 

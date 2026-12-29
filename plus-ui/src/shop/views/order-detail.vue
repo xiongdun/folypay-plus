@@ -7,12 +7,135 @@
       </el-button>
 
       <template v-if="order">
+        <!-- 全款订单流程 -->
+        <section
+          v-if="order.payType === 'FULL' && order.status === 'CANCELLED'"
+          class="order-detail__cancelled shop-card"
+          role="status"
+        >
+          {{ t('shop.order.cancelledResult') }}
+        </section>
+        <section
+          v-else-if="order.payType === 'FULL' && order.fullPayStage"
+          class="order-detail__progress shop-card"
+        >
+          <InstallmentProgress
+            :steps="FULL_PAY_STEPS"
+            :current-stage="order.fullPayStage"
+            label-key-prefix="shop.order.fullPayStage"
+          />
+        </section>
+
         <!-- 取货码 -->
         <section class="order-detail__pickup shop-card">
           <span class="order-detail__pickup-label">{{ t('shop.order.pickupCode') }}</span>
           <span class="order-detail__pickup-code">{{ order.pickupCode }}</span>
           <span class="order-detail__status" :class="`is-${orderDisplayStatus.toLowerCase()}`">{{ orderStatusLabel(orderDisplayStatus) }}</span>
           <p v-if="orderDisplayStatus === 'UNPAID'" class="order-detail__hint">{{ t('shop.order.payAtStore') }}</p>
+        </section>
+
+        <!-- 全款支付方式与收款状态 -->
+        <section v-if="showPaymentSection" class="order-detail__block shop-card order-detail__payment">
+          <h2 class="order-detail__heading">{{ t('shop.order.payMethodTitle') }}</h2>
+          <p v-if="paymentError" class="order-detail__payment-error" role="alert">{{ paymentError }}</p>
+
+          <template v-if="pendingOffline">
+            <p class="order-detail__text">{{ t('shop.order.collectionPendingHint') }}</p>
+            <p class="order-detail__text">
+              {{ t('shop.order.store') }}: {{ orderName(order.storeNameEs, order.storeNameZh, order.storeNameEn) }}
+            </p>
+            <p class="order-detail__text">
+              {{ t('shop.order.paymentAmount') }}:
+              <strong class="shop-price">{{ formatPrice(Number(pendingOffline.amount)) }}</strong>
+            </p>
+            <p class="order-detail__text">
+              {{ t('shop.order.paymentChannel') }}: {{ codeLabel('purchaseChannel', pendingOffline.channel) }}
+            </p>
+            <div class="order-detail__payment-actions">
+              <el-button
+                class="shop-tap"
+                type="primary"
+                :loading="decidingCollection"
+                :disabled="decidingCollection"
+                @click="confirmCollection(pendingOffline, true)"
+              >
+                {{ t('shop.order.confirmCollection') }}
+              </el-button>
+              <el-button
+                class="shop-tap"
+                :disabled="decidingCollection"
+                @click="confirmCollection(pendingOffline, false)"
+              >
+                {{ t('shop.purchase.reject') }}
+              </el-button>
+            </div>
+          </template>
+
+          <template v-else-if="activeOnline">
+            <p class="order-detail__text">
+              {{ t('shop.order.paymentStatus') }}: {{ codeLabel('purchaseCollectionStatus', activeOnline.status) }}
+            </p>
+            <p class="order-detail__text">
+              {{ t('shop.order.paymentAmount') }}:
+              <strong class="shop-price">{{ formatPrice(Number(activeOnline.amount)) }}</strong>
+            </p>
+            <p class="order-detail__text">{{ t('shop.order.onlinePayHint') }}</p>
+            <el-button
+              class="shop-tap order-detail__pay-btn"
+              type="primary"
+              :loading="paymentBusy"
+              :disabled="paymentBusy"
+              @click="recoverOnlinePayment(activeOnline)"
+            >
+              {{ t('shop.order.refreshPayment') }}
+            </el-button>
+          </template>
+
+          <template v-else-if="paidCollection">
+            <p class="order-detail__text order-detail__paid">{{ t('shop.order.paidWaitPickup') }}</p>
+            <p class="order-detail__text">
+              {{ t('shop.order.paymentAmount') }}:
+              <strong class="shop-price">{{ formatPrice(Number(paidCollection.amount)) }}</strong>
+            </p>
+          </template>
+
+          <template v-else-if="orderDisplayStatus === 'UNPAID'">
+            <p class="order-detail__text">{{ t('shop.order.payMethodHint') }}</p>
+            <div class="order-detail__payment-actions">
+              <el-button
+                class="shop-tap"
+                :type="payMethod === 'OFFLINE' ? 'primary' : 'default'"
+                :disabled="paymentBusy"
+                @click="chooseOffline"
+              >
+                {{ t('shop.order.payOffline') }}
+              </el-button>
+              <el-button
+                class="shop-tap"
+                type="primary"
+                :loading="paymentBusy"
+                :disabled="paymentBusy"
+                @click="payOnline"
+              >
+                {{ t('shop.order.payOnline') }}
+              </el-button>
+            </div>
+            <template v-if="payMethod === 'OFFLINE'">
+              <p class="order-detail__text order-detail__offline-hint">{{ t('shop.order.offlinePayHint') }}</p>
+              <p class="order-detail__pickup-inline">
+                {{ t('shop.order.pickupCode') }}: <strong class="order-detail__pickup-code">{{ order.pickupCode }}</strong>
+              </p>
+              <el-button
+                class="shop-tap"
+                plain
+                :loading="paymentBusy"
+                :disabled="paymentBusy"
+                @click="refreshPayment"
+              >
+                {{ t('shop.order.refreshPayment') }}
+              </el-button>
+            </template>
+          </template>
         </section>
 
         <!-- 自提门店 -->
@@ -97,7 +220,7 @@
         </el-button>
 
         <el-button
-          v-if="orderDisplayStatus === 'UNPAID'"
+          v-if="orderDisplayStatus === 'UNPAID' && !hasBlockingCollection"
           class="order-detail__cancel shop-tap"
           plain
           type="danger"
@@ -115,7 +238,16 @@ import { useI18n } from 'vue-i18n';
 import { ArrowLeft } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus/es';
 import { cancelOrder, getMyOrder } from '@/shop/api';
-import { decideDelivery, getCollections, getDeliveries, purchaseRequestId } from '@/shop/purchase/api';
+import { decideCollection, decideDelivery, getCollections, getDeliveries, purchaseRequestId } from '@/shop/purchase/api';
+import {
+  FULL_PAY_STEPS,
+  activeOnlineCollection,
+  findBlockingCollection,
+  pendingOfflineCollection,
+  recoverOnlineCollection,
+  startOnlineCollection
+} from '@/shop/purchase/full-pay';
+import InstallmentProgress from '@/shop/installment/components/InstallmentProgress.vue';
 import type { AppOrder } from '@/shop/api/types';
 import type { Collection, Delivery } from '@/shop/purchase/types';
 import { customerOrderStatus } from '@/shop/purchase/next-step';
@@ -130,7 +262,7 @@ import { useShopLabels } from '@/shop/composables/useShopLabels';
  * 商品名称与门店名称随界面语言切换。
  */
 const { t } = useI18n();
-const { orderStatusLabel } = useShopLabels();
+const { orderStatusLabel, codeLabel } = useShopLabels();
 const route = useRoute();
 const router = useRouter();
 
@@ -138,18 +270,28 @@ const order = ref<AppOrder | null>(null);
 const collections = ref<Collection[]>([]);
 const deliveries = ref<Delivery[]>([]);
 const confirmingDelivery = ref(false);
+const decidingCollection = ref(false);
+const paymentBusy = ref(false);
+const paymentError = ref('');
+const payMethod = ref<'OFFLINE' | 'ONLINE' | ''>('');
 const pendingDelivery = computed(() =>
   deliveries.value.find(item => item.status === 'WAIT_CUSTOMER_CONFIRM') || null);
 const orderDisplayStatus = computed(() => order.value
   ? customerOrderStatus(order.value, collections.value)
   : '');
+const showPaymentSection = computed(() => order.value?.payType === 'FULL'
+  && !['CANCELLED', 'COMPLETED'].includes(order.value.status));
+const pendingOffline = computed(() => pendingOfflineCollection(collections.value) || null);
+const activeOnline = computed(() => activeOnlineCollection(collections.value) || null);
+const paidCollection = computed(() => collections.value.find(item => item.status === 'SUCCESS') || null);
+const hasBlockingCollection = computed(() => Boolean(findBlockingCollection(collections.value)));
 
 const loadOrder = async (orderId: string) => {
   const res = await getMyOrder(orderId);
   order.value = res.data;
   collections.value = [];
   deliveries.value = [];
-  if (order.value.payType === 'FULL' && order.value.status === 'UNPAID') {
+  if (order.value.payType === 'FULL') {
     try {
       collections.value = (await getCollections(order.value.orderNo)).data || [];
     } catch {
@@ -160,6 +302,116 @@ const loadOrder = async (orderId: string) => {
     deliveries.value = (await getDeliveries(order.value.orderNo)).data || [];
   } catch {
     deliveries.value = [];
+  }
+};
+
+const persistedRequestId = (key: string, prefix: string) => {
+  const existing = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : '';
+  if (existing) {
+    return existing;
+  }
+  const requestId = purchaseRequestId(prefix);
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(key, requestId);
+  }
+  return requestId;
+};
+
+const clearPersistedRequestId = (key: string) => {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem(key);
+  }
+};
+
+const chooseOffline = () => {
+  payMethod.value = 'OFFLINE';
+  paymentError.value = '';
+};
+
+const refreshPayment = async () => {
+  if (!order.value || paymentBusy.value) {
+    return;
+  }
+  paymentBusy.value = true;
+  paymentError.value = '';
+  try {
+    await loadOrder(String(order.value.orderId));
+  } catch {
+    paymentError.value = t('shop.order.paymentFailed');
+  } finally {
+    paymentBusy.value = false;
+  }
+};
+
+const payOnline = async () => {
+  if (!order.value || paymentBusy.value) {
+    return;
+  }
+  paymentBusy.value = true;
+  paymentError.value = '';
+  payMethod.value = 'ONLINE';
+  const requestKey = `shop-full-pay:online:${order.value.orderNo}`;
+  try {
+    const result = await startOnlineCollection(order.value.orderNo, collections.value, {
+      requestId: persistedRequestId(requestKey, 'online')
+    });
+    clearPersistedRequestId(requestKey);
+    if (result.mockCompleted) {
+      ElMessage.success(t('shop.purchase.onlinePaymentSuccess'));
+    } else if (result.collection.status === 'WAIT_PAY') {
+      ElMessage.info(t('shop.purchase.followProvider'));
+    }
+    await loadOrder(String(order.value.orderId));
+  } catch {
+    paymentError.value = t('shop.order.paymentFailed');
+  } finally {
+    paymentBusy.value = false;
+  }
+};
+
+const recoverOnlinePayment = async (item: Collection) => {
+  if (!order.value || paymentBusy.value) {
+    return;
+  }
+  paymentBusy.value = true;
+  paymentError.value = '';
+  try {
+    const result = await recoverOnlineCollection(order.value.orderNo, item);
+    if (result.mockCompleted) {
+      ElMessage.success(t('shop.purchase.onlinePaymentSuccess'));
+    }
+    await loadOrder(String(order.value.orderId));
+  } catch {
+    paymentError.value = t('shop.order.paymentFailed');
+  } finally {
+    paymentBusy.value = false;
+  }
+};
+
+const confirmCollection = async (item: Collection, confirmed: boolean) => {
+  if (!order.value || decidingCollection.value) {
+    return;
+  }
+  decidingCollection.value = true;
+  paymentError.value = '';
+  const requestKey = `shop-full-pay:collect:${order.value.orderNo}:${item.collectionId}:${confirmed ? 'confirm' : 'reject'}`;
+  try {
+    await decideCollection(order.value.orderNo, item.collectionId, {
+      requestId: persistedRequestId(requestKey, 'collect'),
+      confirmed,
+      reason: confirmed ? undefined : 'customer-disputed'
+    });
+    clearPersistedRequestId(requestKey);
+    if (confirmed) {
+      ElMessage.success(t('shop.order.collectionConfirmed'));
+    } else {
+      ElMessage.info(t('shop.order.collectionRejected'));
+    }
+    await loadOrder(String(order.value.orderId));
+  } catch {
+    paymentError.value = t('shop.order.paymentFailed');
+  } finally {
+    decidingCollection.value = false;
   }
 };
 
@@ -341,6 +593,43 @@ onMounted(async () => {
       color: var(--shop-color-text);
       font-size: 18px;
     }
+  }
+
+  &__progress,
+  &__cancelled {
+    margin-bottom: 12px;
+    padding: 16px;
+  }
+
+  &__cancelled {
+    color: var(--shop-color-text-sub);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  &__payment-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+
+    .el-button {
+      flex: 1;
+      margin-left: 0;
+    }
+  }
+
+  &__payment-error {
+    margin: 0 0 8px;
+    color: var(--shop-color-promo);
+    font-size: 14px;
+  }
+
+  &__pickup-inline {
+    margin: 8px 0;
+  }
+
+  &__pay-btn {
+    margin-top: 12px;
   }
 
   &__installment,

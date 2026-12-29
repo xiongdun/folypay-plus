@@ -38,6 +38,7 @@ public class StoreWorkbenchController {
     private final com.folypay.mall.store.service.StoreCatalogService catalogService;
     private final com.folypay.mall.store.service.StorePickupService pickupService;
     private final com.folypay.mall.store.service.StoreAuditService auditService;
+    private final com.folypay.mall.purchase.service.PurchaseCollectionService collectionService;
 
     @GetMapping("/catalog")
     public R<StoreWorkbenchModels.CatalogResponse> catalog() {
@@ -85,6 +86,12 @@ public class StoreWorkbenchController {
     @GetMapping("/orders/{orderNo}/timeline")
     public R<StoreWorkbenchModels.TimelineResponse> timeline(@PathVariable String orderNo) {
         return R.ok(orderService.timeline(orderNo));
+    }
+
+    /** 当前门店订单的全款收款事实，用于代客订单详情与提车门禁核对。 */
+    @GetMapping("/orders/{orderNo}/collections")
+    public R<List<com.folypay.mall.purchase.domain.vo.CollectionVo>> collections(@PathVariable String orderNo) {
+        return R.ok(collectionService.listForStore(orderNo));
     }
 
     @GetMapping("/orders/{orderNo}/upload-tickets/current")

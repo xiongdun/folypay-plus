@@ -21,6 +21,7 @@ import type {
   UploadSession,
   StoreCatalogResponse,
   StoreAssistedResult,
+  StoreCollection,
   StorePickupCommand
 } from './types';
 
@@ -77,6 +78,22 @@ export function getStoreCatalog(): AxiosPromise<StoreCatalogResponse> {
 
 export function getStoreAssistedResult(orderNo: string): AxiosPromise<StoreAssistedResult> {
   return storeRequest<StoreAssistedResult>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/result`, method: 'get' });
+}
+
+export function getStoreCollections(orderNo: string): AxiosPromise<StoreCollection[]> {
+  return storeRequest<StoreCollection[]>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/collections`, method: 'get' });
+}
+
+export function registerStoreOfflineCollection(
+  orderNo: string,
+  data: { requestId: string; channel: string; amount: number; currency: string; evidenceRef: string }
+): AxiosPromise<StoreCollection> {
+  return storeRequest<StoreCollection>({
+    url: `${workbench}/purchase-collections/orders/${encodeURIComponent(orderNo)}/offline`,
+    method: 'post',
+    data,
+    headers: { repeatSubmit: false }
+  });
 }
 
 export function confirmStorePickup(orderNo: string, data: StorePickupCommand): AxiosPromise<StoreDelivery> {

@@ -1,5 +1,7 @@
 export default {
   deliveryStatus: { PENDING: 'Pendiente de entrega', ACCEPTED: 'Aceptado', CONFIRMED: 'Confirmado', PROCESSING: 'En proceso', SUCCESS: 'Entrega exitosa', FAILED: 'Entrega fallida', UNKNOWN: 'Resultado desconocido' },
+  collectionStatus: { WAIT_CONFIRM: 'Esperando confirmación del cliente', CREATED: 'Creado', WAIT_PAY: 'Pendiente de pago', PROCESSING: 'En proceso', UNKNOWN: 'Resultado desconocido', RECOVERING: 'Recuperando', SUCCESS: 'Exitoso', FAILED: 'Fallido', EXPIRED: 'Vencido', VOID: 'Anulado' },
+  channel: { CASH: 'Efectivo', EXTERNAL_POS: 'Terminal POS de la sucursal', CARD: 'Tarjeta', SPEI: 'SPEI', OXXO: 'OXXO', PAY_PAGE: 'Página de pago' },
   purchase: {
     title: 'Flujo de compra en tienda',
     intro: 'En esta primera versión, el personal verifica el código de llegada del cliente y crea el pedido; el cliente confirma el cobro, acepta el producto y completa el crédito en su propio H5.',
@@ -49,7 +51,7 @@ export default {
   action: { login: 'Iniciar sesión', logout: 'Cerrar sesión', switchStore: 'Cambiar sucursal', refresh: 'Actualizar', view: 'Ver', choose: 'Seleccionar', confirm: 'Confirmar', cancel: 'Cancelar', back: 'Volver', save: 'Guardar', next: 'Continuar', previous: 'Anterior', retry: 'Reintentar', recover: 'Consultar y recuperar', revoke: 'Revocar código', regenerate: 'Generar código nuevo', search: 'Buscar', reset: 'Limpiar', submitOrder: 'Crear pedido', upload: 'Elegir imagen', language: 'Idioma', continue: 'Continuar gestión', result: 'Página del cliente' },
   auth: { title: 'Acceso de empleados', username: 'Usuario', password: 'Contraseña', selectTitle: 'Selecciona una sucursal', selectHint: 'La sesión completa se emite solo después de seleccionar la sucursal.', expired: 'La sesión expiró. Inicia sesión de nuevo.', revoked: 'La sucursal actual fue deshabilitada o el acceso fue revocado. Inicia sesión de nuevo.', contextExpired: 'La selección expiró. Inicia sesión de nuevo.', noStores: 'No hay sucursales habilitadas.', loginSuccess: 'Sesión iniciada', badCredentials: 'Usuario o contraseña incorrectos', switched: 'Selecciona la nueva sucursal' },
   overview: { title: 'Resumen de la sucursal', total: 'Pedidos', applications: 'Solicitudes en curso', pickups: 'Listos para entrega', processing: 'Entregas en proceso', delivered: 'Entregados hoy', repaying: 'En pagos', serverTime: 'Hora del servidor', todayAssisted: 'Pedidos asistidos hoy', pendingCustomer: 'Esperando al cliente', readyPickup: 'Listos para entrega', deliveredMonth: 'Entregados este mes', inProgress: 'Pedidos en curso', inProgressHint: 'Pedidos en curso de esta sucursal, con la actualización más reciente primero.', noInProgress: 'No hay pedidos en curso' },
-  order: { title: 'Pedidos', createTitle: 'Pedido para cliente', pickupTitle: 'Pedidos por entregar', orderNo: 'Número de pedido', customer: 'Cliente', phone: 'Celular', goods: 'Vehículo / producto', status: 'Estado', progress: 'Progreso', createdAt: 'Creado', updatedAt: 'Actualizado', goodsId: 'ID del producto', customerName: 'Nombre del cliente', documentType: 'Tipo de documento', documentNumber: 'Número de documento', quantity: 'Cantidad', downPayment: 'Enganche', installmentTerm: 'Plazo', vin: 'VIN', empty: 'No hay pedidos', created: 'Pedido creado', duplicateRecovered: 'Se recuperó el pedido original', queryHint: 'Consulta solo los pedidos de la sucursal actual.', timeline: 'Progreso confirmado por el servidor', detail: 'Detalle del pedido', processNo: 'Número de proceso', payType: 'Forma de pago', legacyCash: 'Pedido antiguo de pago en tienda', legacyCashHint: 'Este es un pedido directo antiguo. Complétalo en Administración → Pedidos del centro comercial; el mostrador de tienda no registra cobro ni entrega para él.', amount: 'Importe del pedido', installmentAmount: 'Monto financiado', claimStatus: 'Estado de reclamación', claimClaimed: 'Reclamado por el cliente', claimUnclaimed: 'Esperando reclamación', actions: 'Acciones' },
+  order: { title: 'Pedidos', createTitle: 'Pedido para cliente', pickupTitle: 'Pedidos por entregar', orderNo: 'Número de pedido', customer: 'Cliente', phone: 'Celular', goods: 'Vehículo / producto', status: 'Estado', progress: 'Progreso', createdAt: 'Creado', updatedAt: 'Actualizado', goodsId: 'ID del producto', customerName: 'Nombre del cliente', documentType: 'Tipo de documento', documentNumber: 'Número de documento', quantity: 'Cantidad', downPayment: 'Enganche', installmentTerm: 'Plazo', vin: 'VIN', empty: 'No hay pedidos', created: 'Pedido creado', duplicateRecovered: 'Se recuperó el pedido original', queryHint: 'Consulta solo los pedidos de la sucursal actual.', timeline: 'Progreso confirmado por el servidor', detail: 'Detalle del pedido', processNo: 'Número de proceso', payType: 'Forma de pago', legacyCash: 'Pedido antiguo de pago en tienda', legacyCashHint: 'Este es un pedido directo antiguo. Complétalo en Administración → Pedidos del centro comercial; el mostrador de tienda no registra cobro ni entrega para él.', amount: 'Importe del pedido', installmentAmount: 'Monto financiado', claimStatus: 'Estado de reclamación', claimClaimed: 'Reclamado por el cliente', claimUnclaimed: 'Esperando reclamación', paymentStatus: 'Estado del cobro', actions: 'Acciones' },
   evidence: { title: 'Evidencia del vehículo', vin: 'VIN (17 caracteres)', VIN: 'Foto del VIN (si se requiere)', STAMP: 'Foto del grabado', FRONT: 'Frente', REAR: 'Parte trasera', LEFT: 'Lado izquierdo', RIGHT: 'Lado derecho', contactName: 'Nombre del contacto de emergencia', contactPhone: 'Celular del contacto', contactRelationship: 'Relación', authorization: 'Confirmo que el contacto fue informado y autorizo el registro.', saved: 'Evidencia guardada', uploaded: 'Imagen cargada; guarda este paso', notCaptured: 'Sin capturar', invalidVin: 'VIN inválido: usa 17 caracteres sin I, O ni Q.', vinMismatch: 'El VIN no coincide con el vehículo del pedido.', incomplete: 'Faltan datos o imágenes obligatorios.', locked: 'La evidencia entregada está bloqueada; cualquier corrección requiere el proceso controlado.', version: 'Versión de evidencia' },
   ticket: { title: 'Código de carga móvil', hint: 'Escanea el código más reciente. Solo permite cargar evidencia de este pedido.', generate: 'Generar código', countdown: 'Vence en {time}', expired: 'Código vencido', revoked: 'Código revocado', used: 'Código ya utilizado', active: 'Código disponible', revokedOk: 'El código anterior fue revocado', generation: 'Generación del código', regenerateRequired: 'El código QR original no se conserva tras actualizar. Genera uno nuevo y escanéalo.', previewTitle: 'Ampliar código QR', previewHint: 'Acerca el teléfono para escanear el código.', qrAlt: 'Código QR de carga móvil' },
   upload: { title: 'Carga de evidencia', subtitle: 'Solo puedes editar el pedido vinculado a este código.', order: 'Pedido', sessionExpires: 'La sesión de carga vence', stepVehicle: 'VIN', stepPhotos: 'Grabado y exteriores', stepContact: 'Contacto', stepReview: 'Revisión', steps: 'Pasos de carga', exchangeFailed: 'El código es inválido, está vencido, revocado o ya fue utilizado. Solicita un código nuevo.', noSession: 'No hay una sesión de carga válida. Escanea el código de nuevo.', restored: 'Borrador recuperado del servidor', emptyProtected: 'El borrador vacío no reemplazó la evidencia guardada.', forbidden: 'Esta sesión no permite acceder a ese pedido.', expired: 'La sesión de carga expiró. Escanea un código nuevo.', completed: 'Todos los datos obligatorios están guardados. La tienda confirmará la entrega.', operationFailed: 'No se pudo completar la operación. Revisa los datos e inténtalo de nuevo sin repetir el envío.', imageError: 'La imagen no es válida. Usa JPG, PNG o WebP de máximo 10 MB.', stepVin: 'Captura de VIN', vinHint: 'Ingresa o edita el VIN manualmente desde el grabado, o sáltalo y complétalo en la revisión.', skipVin: 'Omitir VIN', photosHint: 'Captura el grabado y frente, parte trasera, lado izquierdo y derecho; la foto del VIN es opcional.', required: 'Obligatorio', optional: 'Opcional', reviewHint: 'Revisa el VIN (edítalo manualmente desde el grabado) y agrega opcionalmente un contacto de emergencia; guarda al terminar.', vinEditHint: 'Si el grabado no es claro, edita el VIN aquí; la confirmación de entrega en tienda es final.', emergencyTitle: 'Contacto de emergencia (opcional)', photosIncomplete: 'Faltan fotos' },
@@ -180,9 +182,35 @@ export default {
     VIN_MISMATCH: 'El VIN no coincide con el vehículo del pedido',
     VIN_INVALID: 'Formato de VIN inválido (17 caracteres sin I/O/Q)'
   },
+  collection: {
+    title: 'Cobro de pago completo',
+    empty: 'Aún no hay registros de cobro',
+    successHint: 'Cobro confirmado. Ya puedes continuar con la validación de entrega.',
+    pendingHint: 'El cobro está en proceso o esperando confirmación del cliente; aún no se puede entregar.',
+    unpaidHint: 'Aún no se recibe el pago completo. Registra un cobro en efectivo o espera el pago en línea del cliente.',
+    registerTitle: 'Registrar cobro en efectivo',
+    amount: 'Importe recibido',
+    currency: 'Moneda',
+    channel: 'Canal de cobro',
+    evidenceRef: 'Referencia del comprobante',
+    evidenceRefRequired: 'Ingresa la referencia del comprobante',
+    amountInvalid: 'Ingresa un importe mayor que cero',
+    register: 'Registrar cobro en efectivo',
+    registered: 'Cobro en efectivo registrado; esperando confirmación del cliente.',
+    registerFailed: 'No se pudo registrar el cobro. Inténtalo de nuevo.',
+    refresh: 'Actualizar estado del cobro',
+    source: 'Forma de cobro',
+    online: 'Pago en línea',
+    offline: 'Cobro en efectivo',
+    provider: 'Proveedor',
+    paidAt: 'Pagado el',
+    failure: 'Motivo del fallo'
+  },
+
   blocker: {
     ORDER_NOT_CREDIT_APPROVED: 'El pedido aún no está aprobado para crédito / listo para entrega',
     CREDIT_CONTRACT_NOT_SIGNED: 'Contrato de crédito no firmado',
-    DOWN_PAYMENT_NOT_CONFIRMED: 'Enganche no confirmado'
+    DOWN_PAYMENT_NOT_CONFIRMED: 'Enganche no confirmado',
+    FULL_PAYMENT_NOT_CONFIRMED: 'El pago completo aún no está confirmado como recibido'
   }
 };

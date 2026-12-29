@@ -223,6 +223,15 @@ class StoreAssistedLifecycleH2Test {
             assertEquals(0, adapter.createOrderCalls);
 
             uploadRequiredEvidence(summary.getOrderNo(), 0);
+            com.folypay.mall.purchase.domain.MallCollectionOrder paidCollection =
+                new com.folypay.mall.purchase.domain.MallCollectionOrder();
+            paidCollection.setCollectionId(9001L);
+            paidCollection.setOrderId(claimed.getOrderId());
+            paidCollection.setStatus("SUCCESS");
+            paidCollection.setSourceType("OFFLINE");
+            paidCollection.setPaidAt(java.time.LocalDateTime.now());
+            when(context.getBean(MallCollectionOrderMapper.class).selectList(any())).thenReturn(List.of(paidCollection));
+            when(context.getBean(MallCollectionOrderMapper.class).selectCount(any())).thenReturn(1L);
             StoreWorkbenchModels.PickupRequest pickup = pickupRequest("PICK-FULL-1", VIN);
             StoreWorkbenchModels.DeliveryResponse response = pickupService.confirmPickup(summary.getOrderNo(), pickup);
             assertEquals("PICK-FULL-1", response.getDeliveryRequestId());
@@ -235,8 +244,12 @@ class StoreAssistedLifecycleH2Test {
             assertEquals(0, adapter.prepareDeliveryCalls);
             assertEquals(0, adapter.confirmDeliveryCalls);
             StoreWorkbenchModels.TimelineResponse timeline = orderService.timeline(summary.getOrderNo());
+            assertEquals("PICKUP_COMPLETED", timeline.getCurrentStep());
             assertTrue(timeline.getEntries().stream()
                 .anyMatch(entry -> "PICKUP_COMPLETED".equals(entry.getCode()) && entry.isReached()));
+            assertFalse(timeline.getEntries().stream()
+                .anyMatch(entry -> "PROFILE_SUBMITTED".equals(entry.getCode())
+                    || "CONTRACT_SIGNED".equals(entry.getCode())));
         }
     }
 
@@ -823,8 +836,10 @@ class StoreAssistedLifecycleH2Test {
         @Bean StoreEvidenceService evidenceService(StoreAccessService access, StoreOrderService orders,
                                                     StoreEvidenceMapper evidence, StoreWorkbenchProperties props,
                                                     StoreAuditService audits, JsonMapper json,
-                                                    FailingFoalAdapter adapter) {
-            return new StoreEvidenceService(access, orders, evidence, props, audits, json, List.of(adapter));
+                                                    FailingFoalAdapter adapter,
+                                                    MallCollectionOrderMapper collectionMapper) {
+            return new StoreEvidenceService(access, orders, evidence, props, audits, json,
+                List.of(adapter), collectionMapper);
         }
         @Bean StoreDeliveryService deliveryService(StoreAccessService access, StoreOrderService orders,
                                                     StoreEvidenceService evidence, StoreEvidenceMapper evidenceMapper,

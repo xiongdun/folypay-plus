@@ -289,6 +289,50 @@ class StoreOrderServiceTest {
     }
 
     @Test
+    void assistedFullOrderTimelineProjectsCollectionAndPickupFactsWithoutCreditNodes() {
+        stubSession();
+        MallOrder order = order(1L, "MS-FULL-1", PayTypeEnum.FULL.getCode(), OrderStatusEnum.UNPAID.getCode());
+        order.setSource("STORE_ASSISTED");
+        when(orderMapper.selectOne(any())).thenReturn(order);
+        when(collectionMapper.selectList(any())).thenReturn(List.of());
+        StoreWorkbenchModels.TimelineResponse unpaid = service().timeline("MS-FULL-1");
+        assertEquals("PENDING_PAYMENT", unpaid.getCurrentStep());
+        assertEquals(List.of("PUSHED", "PENDING_PAYMENT", "COLLECTION_PENDING", "PAID", "PICKUP_COMPLETED"),
+            codes(unpaid));
+        assertFalse(unpaid.getEntries().stream().anyMatch(entry -> Set.of("PROFILE_SUBMITTED", "IDENTITY_VERIFIED",
+            "RISK_PASSED", "PLAN_SELECTED", "CONTRACT_SIGNED", "READY_PICKUP").contains(entry.getCode())));
+
+        MallCollectionOrder pending = collection("WAIT_CONFIRM", null);
+        pending.setCreateTime(LATER);
+        when(collectionMapper.selectList(any())).thenReturn(List.of(pending));
+        StoreWorkbenchModels.TimelineResponse pendingTimeline = service().timeline("MS-FULL-1");
+        assertEquals("COLLECTION_PENDING", pendingTimeline.getCurrentStep());
+        assertEquals(30, pendingTimeline.getCurrentRank());
+
+        MallCollectionOrder success = collection("SUCCESS", LATER);
+        success.setPaidAt(LATER);
+        when(collectionMapper.selectList(any())).thenReturn(List.of(success));
+        StoreWorkbenchModels.TimelineResponse paidTimeline = service().timeline("MS-FULL-1");
+        assertEquals("PAID", paidTimeline.getCurrentStep());
+        assertEquals(40, paidTimeline.getCurrentRank());
+
+        order.setStatus(OrderStatusEnum.COMPLETED.getCode());
+        order.setDeliverTime(LATER);
+        StoreWorkbenchModels.TimelineResponse completed = service().timeline("MS-FULL-1");
+        assertEquals("PICKUP_COMPLETED", completed.getCurrentStep());
+        assertTrue(completed.getEntries().stream()
+            .anyMatch(entry -> "PICKUP_COMPLETED".equals(entry.getCode()) && entry.isReached()));
+        assertFalse(completed.getEntries().stream().anyMatch(entry -> "RISK_PASSED".equals(entry.getCode())
+            || "CONTRACT_SIGNED".equals(entry.getCode()) || "PLAN_SELECTED".equals(entry.getCode())));
+
+        order.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        order.setCancelTime(LATER);
+        StoreWorkbenchModels.TimelineResponse cancelled = service().timeline("MS-FULL-1");
+        assertEquals("CANCELLED", cancelled.getCurrentStep());
+        assertEquals("CANCELLED", cancelled.getEntries().getLast().getCode());
+    }
+
+    @Test
     void sameStoreRequestReplaysFirstOrderWithoutSecondCreditOrStockSideEffect() {
         StoreOrderRequestMapper requests = mock(StoreOrderRequestMapper.class);
         AppOrderServiceImpl app = mock(AppOrderServiceImpl.class);

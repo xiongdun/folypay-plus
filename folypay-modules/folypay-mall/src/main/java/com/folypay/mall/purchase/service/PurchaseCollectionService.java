@@ -186,6 +186,19 @@ public class PurchaseCollectionService {
     }
 
     /**
+     * 门店查询当前门店订单的收款事实，供代客订单详情与提车前核对。
+     */
+    public List<CollectionVo> listForStore(String orderNo) {
+        StoreSession session = accessService.require("store:order:list");
+        MallOrder order = orderNo == null ? null : orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
+        if (order == null || !session.storeId().equals(order.getStoreId())) {
+            throw new ServiceException("订单不存在");
+        }
+        return collectionMapper.lambda().eq(MallCollectionOrder::getOrderId, order.getOrderId())
+            .orderByDesc(MallCollectionOrder::getCollectionId).list().stream().map(this::toVo).toList();
+    }
+
+    /**
      * 客户查询本人订单的收款、退款事实。
      */
     public List<CollectionVo> listMine(String orderNo) {
@@ -329,7 +342,9 @@ public class PurchaseCollectionService {
 
     private MallOrder requireFlowOrderForStaff(String orderNo, Long storeId) {
         MallOrder order = orderNo == null ? null : orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
-        if (order == null || !storeId.equals(order.getStoreId()) || order.getPurchaseProcessId() == null) {
+        boolean supportedOrder = order != null && (order.getPurchaseProcessId() != null
+            || ("STORE_ASSISTED".equals(order.getSource()) && order.getUserId() != null));
+        if (!supportedOrder || !storeId.equals(order.getStoreId())) {
             throw new ServiceException("流程订单不存在");
         }
         return order;

@@ -30,6 +30,15 @@
       </dl>
       <p v-if="order.vin" class="store-muted">{{ t('storeWorkbench.pickup.existingVin', { vin: order.vin }) }}</p>
       <p class="store-muted">{{ t('storeWorkbench.pickup.vinPhotoStatus', { status: order.evidence?.images?.VIN ? t('storeWorkbench.evidence.uploaded') : t('storeWorkbench.evidence.notCaptured') }) }}</p>
+      <div v-if="precheck && !precheck.canDeliver" class="pickup-blockers" role="alert">
+        <strong>{{ t('storeWorkbench.delivery.blockers') }}</strong>
+        <ul v-if="precheck.blockers.length">
+          <li v-for="item in precheck.blockers" :key="item">{{ codeLabel('blocker', item) }}</li>
+        </ul>
+        <ul v-if="precheck.missingItems.length">
+          <li v-for="item in precheck.missingItems" :key="item">{{ codeLabel('missing', item) }}</li>
+        </ul>
+      </div>
     </div>
 
     <el-form label-position="top" class="pickup-form" @submit.prevent="submit">
@@ -178,6 +187,8 @@ watch(() => props.modelValue, value => {
 
 <style scoped>
 .pickup-summary { margin-bottom: 12px; }
+.pickup-blockers { margin-top: 10px; padding: 10px; border-radius: 8px; background: #fff7e6; color: #7a4b00; }
+.pickup-blockers ul { margin: 6px 0 0; padding-left: 20px; }
 .pickup-summary h3 { margin: 0 0 8px; }
 .detail-fields { display: grid; grid-template-columns: minmax(100px, auto) minmax(0, 1fr); gap: 6px 14px; margin: 0; }
 .detail-fields dd { margin: 0; overflow-wrap: anywhere; }

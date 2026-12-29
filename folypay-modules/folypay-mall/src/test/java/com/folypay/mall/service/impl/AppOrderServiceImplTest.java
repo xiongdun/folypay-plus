@@ -72,6 +72,12 @@ class AppOrderServiceImplTest {
     @Mock
     private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderWrapper;
 
+    @Mock
+    private com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
+
+    @Mock
+    private com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper orderDeliveryMapper;
+
     @InjectMocks
     @Spy
     private AppOrderServiceImpl appOrderService;
@@ -269,6 +275,52 @@ class AppOrderServiceImplTest {
         when(orderService.queryById(1L)).thenReturn(mine);
 
         assertSame(mine, appOrderService.queryMyById(1L));
+    }
+
+    @Test
+    void queryMyByIdProjectsFullPayStageFromServerFacts() {
+        org.springframework.test.util.ReflectionTestUtils.setField(appOrderService, "collectionOrderMapper",
+            collectionOrderMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(appOrderService, "orderDeliveryMapper",
+            orderDeliveryMapper);
+        lenient().doReturn(7L).when(appOrderService).currentUserId();
+        MallOrderVo mine = new MallOrderVo();
+        mine.setOrderId(1L);
+        mine.setUserId(7L);
+        mine.setPayType("FULL");
+        mine.setStatus(OrderStatusEnum.UNPAID.getCode());
+        when(orderService.queryById(1L)).thenReturn(mine);
+        when(orderDeliveryMapper.selectList(any())).thenReturn(List.of());
+
+        when(collectionOrderMapper.selectList(any())).thenReturn(List.of());
+        assertEquals("PENDING_PAYMENT", appOrderService.queryMyById(1L).getFullPayStage());
+
+        com.folypay.mall.purchase.domain.MallCollectionOrder pending =
+            new com.folypay.mall.purchase.domain.MallCollectionOrder();
+        pending.setOrderId(1L);
+        pending.setStatus("WAIT_CONFIRM");
+        when(collectionOrderMapper.selectList(any())).thenReturn(List.of(pending));
+        assertEquals("PAYMENT_CONFIRM", appOrderService.queryMyById(1L).getFullPayStage());
+
+        com.folypay.mall.purchase.domain.MallCollectionOrder paid =
+            new com.folypay.mall.purchase.domain.MallCollectionOrder();
+        paid.setOrderId(1L);
+        paid.setStatus("SUCCESS");
+        when(collectionOrderMapper.selectList(any())).thenReturn(List.of(paid));
+        assertEquals("DELIVERY", appOrderService.queryMyById(1L).getFullPayStage());
+
+        com.folypay.mall.purchase.domain.MallOrderDelivery confirmed =
+            new com.folypay.mall.purchase.domain.MallOrderDelivery();
+        confirmed.setOrderId(1L);
+        confirmed.setStatus("CONFIRMED");
+        when(orderDeliveryMapper.selectList(any())).thenReturn(List.of(confirmed));
+        assertEquals("COMPLETED", appOrderService.queryMyById(1L).getFullPayStage());
+
+        mine.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        assertNull(appOrderService.queryMyById(1L).getFullPayStage());
+
+        mine.setPayType("INSTALLMENT");
+        assertNull(appOrderService.queryMyById(1L).getFullPayStage());
     }
 
     @Test

@@ -1,5 +1,7 @@
 export default {
   deliveryStatus: { PENDING: '待发起交付', ACCEPTED: '已受理', CONFIRMED: '已确认', PROCESSING: '处理中', SUCCESS: '交付成功', FAILED: '交付失败', UNKNOWN: '结果未知' },
+  collectionStatus: { WAIT_CONFIRM: '待客户确认', CREATED: '已创建', WAIT_PAY: '待支付', PROCESSING: '处理中', UNKNOWN: '结果未知', RECOVERING: '恢复中', SUCCESS: '已成功', FAILED: '失败', EXPIRED: '已过期', VOID: '已作废' },
+  channel: { CASH: '现金', EXTERNAL_POS: '门店POS', CARD: '银行卡', SPEI: 'SPEI', OXXO: 'OXXO', PAY_PAGE: '支付页' },
   purchase: {
     title: '到店成交流程',
     intro: '第一版由员工核验客户到店码并发起订单；客户在自己的 H5 确认收款、接受商品和完成授信。',
@@ -49,7 +51,7 @@ export default {
   action: { login: '登录', logout: '退出', switchStore: '切换门店', refresh: '刷新', view: '查看', choose: '选择', confirm: '确认', cancel: '取消', back: '返回', save: '保存', next: '下一步', previous: '上一步', retry: '重试', recover: '查单恢复', revoke: '撤销二维码', regenerate: '重新出码', search: '查询', reset: '重置', submitOrder: '创建订单', upload: '选择图片', language: '语言', continue: '继续办理', result: '办理页' },
   auth: { title: '员工登录', username: '员工账号', password: '密码', selectTitle: '选择门店', selectHint: '只有选择有效门店后才会签发完整门店会话。', expired: '会话已过期，请重新登录。', revoked: '当前门店已停用或访问权限已撤销，请重新登录。', contextExpired: '选店上下文已过期，请重新登录。', noStores: '没有可用门店。', loginSuccess: '登录成功', badCredentials: '账号或密码不正确', switched: '请选择新门店' },
   overview: { title: '门店概览', total: '订单数', applications: '申请处理中', pickups: '待提车', processing: '交付处理中', delivered: '今日已交付', repaying: '还款中', serverTime: '服务端时间', todayAssisted: '今日代客下单', pendingCustomer: '待客户办理', readyPickup: '待到店提车', deliveredMonth: '本月已交付', inProgress: '进行中订单', inProgressHint: '按最近更新时间倒序，展示当前门店进行中的订单。', noInProgress: '暂无进行中订单' },
-  order: { title: '门店订单', createTitle: '代客下单', pickupTitle: '待提车订单', orderNo: '订单号', customer: '客户', phone: '手机号', goods: '车辆 / 商品', status: '状态', progress: '进度', createdAt: '创建时间', updatedAt: '更新时间', goodsId: '商品 ID', customerName: '客户姓名', documentType: '证件类型', documentNumber: '证件号码', quantity: '数量', downPayment: '首付金额', installmentTerm: '分期期数', vin: 'VIN', empty: '暂无订单', created: '订单创建成功', duplicateRecovered: '已恢复原订单', queryHint: '只能查询当前门店的订单。', timeline: '服务端确认进度', detail: '订单详情', processNo: '流程编号', payType: '付款方式', legacyCash: '旧版到店付款订单', legacyCashHint: '该订单为旧版直接订单，请到后台“商城管理 → 订单管理”完成；门店工作台不提供收款或交付登记。', amount: '订单金额', installmentAmount: '分期金额', claimStatus: '认领状态', claimClaimed: '客户已认领', claimUnclaimed: '待客户认领', actions: '操作' },
+  order: { title: '门店订单', createTitle: '代客下单', pickupTitle: '待提车订单', orderNo: '订单号', customer: '客户', phone: '手机号', goods: '车辆 / 商品', status: '状态', progress: '进度', createdAt: '创建时间', updatedAt: '更新时间', goodsId: '商品 ID', customerName: '客户姓名', documentType: '证件类型', documentNumber: '证件号码', quantity: '数量', downPayment: '首付金额', installmentTerm: '分期期数', vin: 'VIN', empty: '暂无订单', created: '订单创建成功', duplicateRecovered: '已恢复原订单', queryHint: '只能查询当前门店的订单。', timeline: '服务端确认进度', detail: '订单详情', processNo: '流程编号', payType: '付款方式', legacyCash: '旧版到店付款订单', legacyCashHint: '该订单为旧版直接订单，请到后台“商城管理 → 订单管理”完成；门店工作台不提供收款或交付登记。', amount: '订单金额', installmentAmount: '分期金额', claimStatus: '认领状态', claimClaimed: '客户已认领', claimUnclaimed: '待客户认领', paymentStatus: '收款状态', actions: '操作' },
   evidence: { title: '车辆证据', vin: 'VIN（17 位）', VIN: 'VIN 图片（按规则）', STAMP: '钢印图片', FRONT: '车前图片', REAR: '车后图片', LEFT: '车左图片', RIGHT: '车右图片', contactName: '紧急联系人姓名', contactPhone: '紧急联系人手机号', contactRelationship: '联系人关系', authorization: '确认已告知联系人并授权保存必要信息。', notCaptured: '未拍摄', saved: '证据已保存', uploaded: '图片已上传，请保存当前步骤', invalidVin: 'VIN 无效：须为 17 位且不含 I、O、Q。', vinMismatch: 'VIN 与订单车辆不一致。', incomplete: '必填信息或图片不完整。', locked: '已交付证据已锁定，补正必须走受控流程。', version: '证据版本' },
   ticket: { title: '手机上传二维码', hint: '请扫描最新二维码。它只允许上传当前订单的证据。', generate: '生成二维码', countdown: '{time} 后过期', expired: '二维码已过期', revoked: '二维码已撤销', used: '二维码已使用', active: '二维码可用', revokedOk: '旧二维码已撤销', generation: '出码代数', regenerateRequired: '未保留原始二维码，请重新出码后扫码。', previewTitle: '查看大图', previewHint: '请将手机靠近二维码进行扫描。', qrAlt: '手机上传二维码' },
   upload: { title: '上传车辆证据', subtitle: '只能编辑本二维码绑定订单的证据。', order: '订单', sessionExpires: '上传会话过期时间', stepVehicle: 'VIN', stepPhotos: '钢印与四向照片', stepContact: '紧急联系人', stepReview: '核对', steps: '上传步骤', exchangeFailed: '二维码无效、过期、已撤销或已使用，请重新扫码。', noSession: '没有有效上传会话，请重新扫码。', restored: '已恢复服务端草稿', emptyProtected: '空草稿未覆盖已保存证据。', forbidden: '当前上传会话无权访问该订单。', expired: '上传会话已过期，请重新扫码。', completed: '必填证据已保存，门店将确认最终交付。', operationFailed: '操作未完成，请核对后重试，不要重复提交。', imageError: '图片无效，请使用 10 MB 以内的 JPG、PNG 或 WebP。', stepVin: 'VIN 识别', vinHint: 'VIN 可对照车辆钢印手动输入或修改，也可以先跳过，稍后在核对步骤补填。', skipVin: '跳过 VIN', photosHint: '请拍摄车辆钢印与车头、车尾、左侧、右侧四个角度；VIN 图片为可选。', required: '必填', optional: '可选', reviewHint: '请核对 VIN（按钢印手动修改）并可按需填写紧急联系人，完成后保存。', vinEditHint: '如钢印不清晰，可直接在此修改 VIN，最终以门店提车核销为准。', emergencyTitle: '紧急联系人（可选）', photosIncomplete: '图片未拍全' },
@@ -180,9 +182,35 @@ export default {
     VIN_MISMATCH: 'VIN 与订单车辆不一致',
     VIN_INVALID: 'VIN 格式无效（须为17位且不含 I/O/Q）'
   },
+  collection: {
+    title: '全款收款',
+    empty: '暂无收款记录',
+    successHint: '已确认收款，可继续核对提车。',
+    pendingHint: '收款处理中或待客户确认，暂不可提车。',
+    unpaidHint: '尚未收到全款，可登记线下收款或等待客户线上支付。',
+    registerTitle: '登记线下收款',
+    amount: '实收金额',
+    currency: '币种',
+    channel: '收款渠道',
+    evidenceRef: '收款凭证引用',
+    evidenceRefRequired: '请填写收款凭证引用',
+    amountInvalid: '请输入大于零的实收金额',
+    register: '登记线下收款',
+    registered: '线下收款已登记，等待客户确认。',
+    registerFailed: '登记失败，请稍后重试。',
+    refresh: '刷新收款状态',
+    source: '收款方式',
+    online: '线上支付',
+    offline: '线下收款',
+    provider: '渠道方',
+    paidAt: '支付时间',
+    failure: '失败原因'
+  },
+
   blocker: {
     ORDER_NOT_CREDIT_APPROVED: '订单尚未达到已授信 / 待交付状态',
     CREDIT_CONTRACT_NOT_SIGNED: '授信合同未签署',
-    DOWN_PAYMENT_NOT_CONFIRMED: '首付状态未确认'
+    DOWN_PAYMENT_NOT_CONFIRMED: '首付状态未确认',
+    FULL_PAYMENT_NOT_CONFIRMED: '全款尚未确认收款成功'
   }
 };

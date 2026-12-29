@@ -1,5 +1,5 @@
 <template>
-  <ol class="installment-progress" :aria-label="t('shop.installment.title')">
+  <ol class="installment-progress" :aria-label="t('shop.installment.title')" :style="{ '--progress-columns': steps.length }">
     <li
       v-for="(item, index) in steps"
       :key="item"
@@ -12,7 +12,7 @@
         :class="{ 'is-link': item === 'RESULT' && resultTarget }"
         :to="item === 'RESULT' ? resultTarget || undefined : undefined"
       >
-        <span>{{ index + 1 }}</span>{{ t(`shop.installment.step.${item.toLowerCase()}`) }}
+        <span>{{ index + 1 }}</span>{{ labelKeyPrefix ? t(`${labelKeyPrefix}.${item.toLowerCase()}`) : t(`shop.installment.step.${item.toLowerCase()}`) }}
       </component>
     </li>
   </ol>
@@ -24,11 +24,19 @@ import { useI18n } from 'vue-i18n';
 import { INSTALLMENT_STEPS } from '@/shop/installment/model';
 import type { InstallmentProgressStage, InstallmentStep } from '@/shop/installment/types';
 
-const props = defineProps<{ currentStage?: InstallmentStep | InstallmentProgressStage | null; resultTarget?: string | null }>();
+const props = withDefaults(defineProps<{
+  currentStage?: InstallmentStep | InstallmentProgressStage | string | null;
+  resultTarget?: string | null;
+  steps?: string[];
+  labelKeyPrefix?: string;
+}>(), {
+  steps: () => INSTALLMENT_STEPS,
+  labelKeyPrefix: ''
+});
 const { t } = useI18n();
-const steps = INSTALLMENT_STEPS;
+const steps = computed(() => props.steps);
 const currentIndex = computed(() => props.currentStage
-  ? steps.indexOf(props.currentStage as InstallmentProgressStage)
+  ? steps.value.indexOf(props.currentStage)
   : -1);
 </script>
 
@@ -36,6 +44,7 @@ const currentIndex = computed(() => props.currentStage
 .installment-progress {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--progress-columns, 8), minmax(0, 1fr));
   gap: 4px;
   padding: 0;
   margin: 0;

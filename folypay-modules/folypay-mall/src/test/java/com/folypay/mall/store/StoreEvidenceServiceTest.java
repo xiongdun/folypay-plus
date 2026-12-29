@@ -40,6 +40,8 @@ class StoreEvidenceServiceTest {
     private StoreEvidenceMapper evidenceMapper;
     @Mock
     private StoreAuditService auditService;
+    @Mock
+    private com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
     private StoreEvidenceService service;
     private MallOrder order;
 
@@ -47,7 +49,7 @@ class StoreEvidenceServiceTest {
     void setUp() {
         StoreWorkbenchProperties properties = new StoreWorkbenchProperties();
         service = new StoreEvidenceService(accessService, orderService, evidenceMapper, properties, auditService,
-            JsonMapper.builder().build(), List.of());
+            JsonMapper.builder().build(), List.of(), collectionOrderMapper);
         order = new MallOrder();
         order.setOrderId(1L);
         order.setOrderNo("MO1");
@@ -223,6 +225,15 @@ class StoreEvidenceServiceTest {
             + "\"RIGHT\":\"oss://store/evidence/MO1/RIGHT/0123456789abcdef0123456789abcdef.enc\"}");
         when(evidenceMapper.findLatest(1L)).thenReturn(evidence);
 
+        when(collectionOrderMapper.selectCount(any())).thenReturn(0L);
+        StoreWorkbenchModels.PrecheckResponse blocked = service.precheck("MO1");
+        assertFalse(blocked.isCanDeliver());
+        assertTrue(blocked.getMissingItems().isEmpty());
+        assertTrue(blocked.getBlockers().contains("FULL_PAYMENT_NOT_CONFIRMED"));
+        assertNull(blocked.getConfirmationToken());
+        assertThrows(ServiceException.class, () -> service.assertDeliverable(order, evidence));
+
+        when(collectionOrderMapper.selectCount(any())).thenReturn(1L);
         StoreWorkbenchModels.PrecheckResponse precheck = service.precheck("MO1");
 
         assertTrue(precheck.isCanDeliver());
@@ -256,7 +267,8 @@ class StoreEvidenceServiceTest {
         assertTrue(precheck.getMissingItems().containsAll(List.of("FRONT", "REAR", "LEFT", "RIGHT")));
         assertFalse(precheck.getMissingItems().contains("STAMP"));
         assertFalse(precheck.getMissingItems().contains("VIN_IMAGE"));
-        assertTrue(precheck.getBlockers().isEmpty());
+        assertTrue(precheck.getBlockers().contains("FULL_PAYMENT_NOT_CONFIRMED"));
+        assertFalse(precheck.getBlockers().contains("ORDER_NOT_CREDIT_APPROVED"));
     }
 
     private StoreWorkbenchModels.EvidenceRequest request(int version) {
