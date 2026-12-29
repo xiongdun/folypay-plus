@@ -3,8 +3,14 @@ package com.folypay.mcpdb.config;
 import com.folypay.mcpdb.core.DbQueryService;
 import com.folypay.mcpdb.core.McpDataSourceRegistry;
 import com.zaxxer.hikari.HikariConfig;
+import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
@@ -125,5 +131,50 @@ class McpDbConfigurationTest {
             () -> configuration.mcpDataSourceRegistry(properties));
 
         assertTrue(ex.getMessage().contains("datasources"));
+    }
+
+    @Test
+    @DisplayName("聚合所有工具规格 Bean 并按工具名去重")
+    void shouldAggregateAllToolSpecificationBeans() {
+        try (AnnotationConfigApplicationContext context =
+                 new AnnotationConfigApplicationContext(ToolSpecificationTestConfig.class)) {
+            ToolNames holder = context.getBean(ToolNames.class);
+
+            assertEquals(3, holder.names().size());
+            assertTrue(holder.names().containsAll(List.of("query", "list_tables", "list_datasources")));
+        }
+    }
+
+    record ToolNames(List<String> names) {
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class ToolSpecificationTestConfig {
+
+        @Bean
+        List<McpServerFeatures.SyncToolSpecification> syncTools() {
+            return List.of(toolSpecification("query"));
+        }
+
+        @Bean
+        List<McpServerFeatures.SyncToolSpecification> toolSpecs() {
+            return List.of(toolSpecification("query"), toolSpecification("list_tables"),
+                toolSpecification("list_datasources"));
+        }
+
+        @Bean
+        ToolNames toolNames(ObjectProvider<List<McpServerFeatures.SyncToolSpecification>> toolSpecifications) {
+            return new ToolNames(McpDbConfiguration.aggregateToolSpecifications(toolSpecifications).stream()
+                .map(specification -> specification.tool().name())
+                .toList());
+        }
+
+        private static McpServerFeatures.SyncToolSpecification toolSpecification(String name) {
+            McpSchema.Tool tool = McpSchema.Tool.builder()
+                .name(name)
+                .inputSchema(Map.of("type", "object"))
+                .build();
+            return new McpServerFeatures.SyncToolSpecification(tool, null);
+        }
     }
 }

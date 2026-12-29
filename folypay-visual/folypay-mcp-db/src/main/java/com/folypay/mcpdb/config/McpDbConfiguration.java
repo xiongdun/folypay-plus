@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * MCP 数据库查询服务配置
@@ -222,7 +223,24 @@ public class McpDbConfiguration {
     @Bean
     public McpNacosRegistrar mcpNacosRegistrar(McpDbProperties properties,
                                                ObjectProvider<List<McpServerFeatures.SyncToolSpecification>> toolSpecifications) {
-        return new McpNacosRegistrar(properties, toolSpecifications.getIfAvailable(List::of));
+        return new McpNacosRegistrar(properties, aggregateToolSpecifications(toolSpecifications));
+    }
+
+    /**
+     * 聚合 Spring AI 暴露的全部 MCP 工具规格并按工具名去重
+     *
+     * @param toolSpecifications MCP 工具规格 Bean
+     * @return 去重后的工具规格
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    static List<McpServerFeatures.SyncToolSpecification> aggregateToolSpecifications(
+        ObjectProvider<List<McpServerFeatures.SyncToolSpecification>> toolSpecifications) {
+        return toolSpecifications.stream()
+            .flatMap(List::stream)
+            .collect(Collectors.toMap(specification -> specification.tool().name(), specification -> specification,
+                (existing, duplicate) -> existing, LinkedHashMap::new))
+            .values().stream().toList();
     }
 
     /**
