@@ -82,7 +82,7 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
             .eqIfPresent(RiskExperiment::getChallengerId, bo.getChallengerId())
             .eqIfText(RiskExperiment::getExperimentStatus, bo.getExperimentStatus())
             .orderByDesc(RiskExperiment::getCreateTime)
-            .orderByAsc(RiskExperiment::getExperimentId)
+            .orderByDesc(RiskExperiment::getExperimentId)
             .build();
     }
 

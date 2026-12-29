@@ -1,8 +1,18 @@
 <template>
     <div class="p-2 page-shell">
-        <el-card shadow="hover">
+        <el-card shadow="hover" class="table-panel">
             <template #header>
-                <div class="table-heading"><h3>内部勾结监控</h3></div>
+                <div class="toolbar-shell">
+                    <div class="table-heading"><h3>内部勾结监控</h3></div>
+                    <div class="toolbar-actions">
+                        <span v-hasPermi="['risk:insider:review']">
+                            <right-toolbar
+                                :search="false"
+                                @query-table="load"
+                            />
+                        </span>
+                    </div>
+                </div>
             </template>
             <el-alert
                 title="门店与员工经手指标偏离仅作为预警线索；样本默认脱敏，敏感查看由服务端独立授权控制。"
@@ -10,14 +20,7 @@
                 :closable="false"
                 class="mb-3"
             />
-            <el-button
-                v-hasPermi="['risk:insider:review']"
-                type="primary"
-                class="mb-3"
-                @click="load"
-                >刷新预警</el-button
-            >
-            <el-table v-loading="loading" :data="alerts" border>
+            <el-table v-loading="loading" :data="alerts" border class="data-table">
                 <el-table-column label="预警编号" prop="alertNo" min-width="160" />
                 <el-table-column label="主体类型" prop="subjectType" width="120" />
                 <el-table-column label="主体哈希" prop="subjectRefHash" min-width="160" />
@@ -29,22 +32,32 @@
                         {{ scope.row.passRateDeviation ?? "-" }} / {{ scope.row.badDebtRateDeviation ?? "-" }}
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" width="220" fixed="right">
+                <el-table-column
+                    label="操作"
+                    width="95"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
+                >
                     <template #default="scope">
-                        <el-button
-                            v-hasPermi="['risk:insider:query']"
-                            link
-                            type="primary"
-                            @click="detail(scope.row as RiskInsiderAlertVO)"
-                            >查看</el-button
-                        >
-                        <el-button
-                            v-hasPermi="['risk:insider:review']"
-                            link
-                            type="warning"
-                            @click="claim(scope.row as RiskInsiderAlertVO)"
-                            >认领</el-button
-                        >
+                        <el-tooltip content="查看" placement="top">
+                            <el-button
+                                v-hasPermi="['risk:insider:query']"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click="detail(scope.row as RiskInsiderAlertVO)"
+                            />
+                        </el-tooltip>
+                        <el-tooltip content="认领" placement="top">
+                            <el-button
+                                v-hasPermi="['risk:insider:review']"
+                                link
+                                type="warning"
+                                icon="User"
+                                @click="claim(scope.row as RiskInsiderAlertVO)"
+                            />
+                        </el-tooltip>
                     </template>
                 </el-table-column>
             </el-table>

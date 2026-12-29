@@ -299,7 +299,9 @@
                             <el-button v-hasPermi="['risk:operations:experiment', 'risk:operations:guardrail', 'risk:operations:metric']" type="primary" :loading="buttonLoading" @click="submitMetricDefinition"
                                 >发布新指标版本</el-button
                             >
-                            <el-button @click="loadMetricDefinitions">刷新版本</el-button>
+                            <el-tooltip content="刷新版本" placement="top">
+                                <el-button circle icon="Refresh" @click="loadMetricDefinitions" />
+                            </el-tooltip>
                         </el-form-item>
                     </el-form>
                     <el-table :data="metricDefinitions" border>

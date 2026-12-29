@@ -80,7 +80,7 @@ public class PaymentMonitoringService {
                 .and(wrapper -> wrapper
                     .in(CreditPaymentOrder::getStatus, "CREATED", "WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING")
                     .or().in(CreditPaymentOrder::getLocalPostingStatus, "PENDING", "PROCESSING", "FAILED"))
-                .orderByAsc(CreditPaymentOrder::getPaymentOrderId))
+                .orderByDesc(CreditPaymentOrder::getPaymentOrderId))
             .stream().filter(order -> ageAnchor(order).isBefore(threshold)
                 || order.getRecoveryCount() != null
                 && order.getRecoveryCount() >= properties.getRecoveryMaxAttempts())

@@ -98,7 +98,7 @@ public class RiskVariableLineageServiceImpl extends ServiceImpl<RiskVariableLine
             .eqIfText(RiskVariableLineage::getSourceCode, bo.getSourceCode())
             .eqIfText(RiskVariableLineage::getTargetType, bo.getTargetType())
             .eqIfText(RiskVariableLineage::getTargetCode, bo.getTargetCode())
-            .orderByAsc(RiskVariableLineage::getLineageId)
+            .orderByDesc(RiskVariableLineage::getLineageId)
             .build();
     }
 

@@ -68,7 +68,7 @@ public class MallPromotionServiceImpl implements IMallPromotionService {
      */
     @Override
     public PageResult<MallPromotionVo> queryPageList(MallPromotionBo bo, PageQuery pageQuery) {
-        Page<MallPromotionVo> result = promotionMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
+        Page<MallPromotionVo> result = promotionMapper.selectVoPage(pageQuery.build(), buildAdminQueryWrapper(bo));
         fillGoodsIds(result.getRecords());
         return PageResult.build(result.getRecords(), result.getTotal());
     }
@@ -95,6 +95,14 @@ public class MallPromotionServiceImpl implements IMallPromotionService {
             .likeIfText(MallPromotion::getTitleEs, bo.getTitleEs())
             .eqIfText(MallPromotion::getStatus, bo.getStatus())
             .orderByAsc(MallPromotion::getSortOrder)
+            .orderByDesc(MallPromotion::getPromotionId)
+            .build();
+    }
+
+    private LambdaQueryWrapper<MallPromotion> buildAdminQueryWrapper(MallPromotionBo bo) {
+        return QueryBuilder.lambda(MallPromotion.class)
+            .likeIfText(MallPromotion::getTitleEs, bo.getTitleEs())
+            .eqIfText(MallPromotion::getStatus, bo.getStatus())
             .orderByDesc(MallPromotion::getPromotionId)
             .build();
     }

@@ -9,6 +9,7 @@
           <div class="toolbar-actions">
             <el-button type="primary" plain icon="Plus" @click="handleAdd()" v-hasPermi="['mall:category:add']">新增</el-button>
             <el-button type="info" plain icon="Sort" @click="handleToggleExpand">展开/折叠</el-button>
+            <right-toolbar :search="false" @query-table="getList" />
           </div>
         </div>
       </template>
@@ -40,7 +41,7 @@
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="120" fixed="right">
           <template #default="scope">
             <el-tooltip content="新增下级分类" placement="top" v-if="scope.row.parentId == 0">
               <el-button link type="primary" icon="Plus" @click="handleAdd(scope.row as CategoryVO)" v-hasPermi="['mall:category:add']"></el-button>

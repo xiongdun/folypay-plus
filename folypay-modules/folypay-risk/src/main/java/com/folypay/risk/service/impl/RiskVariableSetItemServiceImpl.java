@@ -65,8 +65,7 @@ public class RiskVariableSetItemServiceImpl extends ServiceImpl<RiskVariableSetI
             .eqIfPresent(RiskVariableSetItem::getVariableId, bo.getVariableId())
             .eqIfText(RiskVariableSetItem::getVariableCode, bo.getVariableCode())
             .eqIfText(RiskVariableSetItem::getVariableVersion, bo.getVariableVersion())
-            .orderByAsc(RiskVariableSetItem::getSortNo)
-            .orderByAsc(RiskVariableSetItem::getItemId)
+            .orderByDesc(RiskVariableSetItem::getItemId)
             .build();
     }
 

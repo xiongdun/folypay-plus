@@ -55,7 +55,7 @@ public class RiskModelValidationServiceImpl extends ServiceImpl<RiskModelValidat
     public List<RiskModelValidationVo> queryByVersionId(Long modelVersionId) {
         return MapstructUtils.convert(validationMapper.selectList(QueryBuilder.lambda(RiskModelValidation.class)
             .eq(RiskModelValidation::getModelVersionId, modelVersionId)
-            .orderByAsc(RiskModelValidation::getValidationId).build()), RiskModelValidationVo.class);
+            .orderByDesc(RiskModelValidation::getValidationId).build()), RiskModelValidationVo.class);
     }
 
     private LambdaQueryWrapper<RiskModelValidation> buildQueryWrapper(RiskModelValidationBo bo) {
@@ -63,7 +63,7 @@ public class RiskModelValidationServiceImpl extends ServiceImpl<RiskModelValidat
             .eqIfPresent(RiskModelValidation::getModelVersionId, bo.getModelVersionId())
             .eqIfText(RiskModelValidation::getValidationNo, bo.getValidationNo())
             .eqIfText(RiskModelValidation::getValidationStatus, bo.getValidationStatus())
-            .orderByAsc(RiskModelValidation::getValidationId).build();
+            .orderByDesc(RiskModelValidation::getValidationId).build();
     }
 
     @Override

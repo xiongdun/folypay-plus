@@ -51,6 +51,7 @@
                         <el-button
                             v-hasPermi="['risk:strategy:add']"
                             type="primary"
+                            plain
                             icon="Plus"
                             @click="handleAdd"
                             >新增策略</el-button
@@ -66,6 +67,7 @@
             <el-table
                 v-loading="loading"
                 border
+                class="data-table"
                 :data="strategyList"
                 highlight-current-row
                 row-key="strategyId"
@@ -91,32 +93,41 @@
                     min-width="180"
                     show-overflow-tooltip
                 />
-                <el-table-column label="操作" width="230" fixed="right">
+                <el-table-column
+                    label="操作"
+                    width="125"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
+                >
                     <template #default="scope">
-                        <el-button
-                            v-hasPermi="['risk:strategy:edit']"
-                            link
-                            type="primary"
-                            icon="Edit"
-                            @click.stop="handleEdit(scope.row as RiskStrategyVO)"
-                            >编辑</el-button
-                        >
-                        <el-button
-                            v-hasPermi="['risk:strategy:add']"
-                            link
-                            type="primary"
-                            icon="Plus"
-                            @click.stop="handleAddVersion(scope.row as RiskStrategyVO)"
-                            >新版本</el-button
-                        >
-                        <el-button
-                            v-hasPermi="['risk:strategy:query']"
-                            link
-                            type="primary"
-                            icon="View"
-                            @click.stop="selectStrategy(scope.row as RiskStrategyVO)"
-                            >版本管理</el-button
-                        >
+                        <el-tooltip content="编辑" placement="top">
+                            <el-button
+                                v-hasPermi="['risk:strategy:edit']"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click.stop="handleEdit(scope.row as RiskStrategyVO)"
+                            />
+                        </el-tooltip>
+                        <el-tooltip content="新版本" placement="top">
+                            <el-button
+                                v-hasPermi="['risk:strategy:add']"
+                                link
+                                type="primary"
+                                icon="Plus"
+                                @click.stop="handleAddVersion(scope.row as RiskStrategyVO)"
+                            />
+                        </el-tooltip>
+                        <el-tooltip content="版本管理" placement="top">
+                            <el-button
+                                v-hasPermi="['risk:strategy:query']"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click.stop="selectStrategy(scope.row as RiskStrategyVO)"
+                            />
+                        </el-tooltip>
                     </template>
                 </el-table-column>
             </el-table>
@@ -139,6 +150,7 @@
                     <el-button
                         v-hasPermi="['risk:strategy:add']"
                         type="primary"
+                        plain
                         icon="Plus"
                         @click="handleAddVersion(selectedStrategy)"
                         >创建草稿版本</el-button
@@ -147,7 +159,7 @@
             </template>
             <el-tabs v-model="activeTab">
                 <el-tab-pane label="版本与发布门禁" name="versions">
-                    <el-table v-loading="historyLoading" :data="versionList" border>
+                    <el-table v-loading="historyLoading" :data="versionList" border class="data-table">
                         <el-table-column label="版本" prop="versionNo" width="90" />
                         <el-table-column label="状态" width="110"
                             ><template #default="scope"
@@ -176,64 +188,87 @@
                             min-width="170"
                             show-overflow-tooltip
                         />
-                        <el-table-column label="操作" width="440" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="250"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button
+                                <el-tooltip
                                     v-if="scope.row.versionStatus === 'DRAFT'"
-                                    v-hasPermi="['risk:strategy:edit']"
-                                    link
-                                    type="primary"
-                                    @click="handleEditVersion(scope.row as RiskStrategyVersionVO)"
-                                    >编辑</el-button
+                                    content="编辑"
+                                    placement="top"
                                 >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:add']"
-                                    link
-                                    type="primary"
-                                    @click="handleCopyVersion(scope.row as RiskStrategyVersionVO)"
-                                    >复制草稿</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:query']"
-                                    link
-                                    type="primary"
-                                    @click="handleNodes(scope.row as RiskStrategyVersionVO)"
-                                    >节点</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:validate']"
-                                    link
-                                    type="primary"
-                                    @click="handleValidate(scope.row as RiskStrategyVersionVO)"
-                                    >校验</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:regress']"
-                                    link
-                                    type="primary"
-                                    @click="handleRegression(scope.row as RiskStrategyVersionVO)"
-                                    >回归</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:approve']"
-                                    link
-                                    type="success"
-                                    @click="openApproval('VERSION', scope.row.strategyVersionId)"
-                                    >审批</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:add']"
-                                    link
-                                    type="warning"
-                                    @click="openRelease(scope.row as RiskStrategyVersionVO)"
-                                    >发布/灰度</el-button
-                                >
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:edit']"
+                                        link
+                                        type="primary"
+                                        icon="Edit"
+                                        @click="handleEditVersion(scope.row as RiskStrategyVersionVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="复制草稿" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:add']"
+                                        link
+                                        type="primary"
+                                        icon="CopyDocument"
+                                        @click="handleCopyVersion(scope.row as RiskStrategyVersionVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="节点" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:query']"
+                                        link
+                                        type="primary"
+                                        icon="Connection"
+                                        @click="handleNodes(scope.row as RiskStrategyVersionVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="校验" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:validate']"
+                                        link
+                                        type="primary"
+                                        icon="Checked"
+                                        @click="handleValidate(scope.row as RiskStrategyVersionVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="回归" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:regress']"
+                                        link
+                                        type="primary"
+                                        icon="RefreshLeft"
+                                        @click="handleRegression(scope.row as RiskStrategyVersionVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="审批" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:approve']"
+                                        link
+                                        type="success"
+                                        icon="CircleCheck"
+                                        @click="openApproval('VERSION', scope.row.strategyVersionId)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="发布/灰度" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:add']"
+                                        link
+                                        type="warning"
+                                        icon="Upload"
+                                        @click="openRelease(scope.row as RiskStrategyVersionVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
                 </el-tab-pane>
                 <el-tab-pane label="发布、灰度与回滚" name="releases">
-                    <el-table v-loading="historyLoading" :data="releaseList" border>
+                    <el-table v-loading="historyLoading" :data="releaseList" border class="data-table">
                         <el-table-column label="发布单号" prop="releaseNo" min-width="150" />
                         <el-table-column label="目标版本ID" prop="strategyVersionId" width="100" />
                         <el-table-column label="模式" width="100"
@@ -286,80 +321,112 @@
                             min-width="160"
                             show-overflow-tooltip
                         />
-                        <el-table-column label="操作" width="360" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="220"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button
-                                    v-hasPermi="['risk:strategy:approve']"
-                                    link
-                                    type="success"
-                                    @click="openApproval('RELEASE', scope.row.releaseId)"
-                                    >审批</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:publish']"
-                                    link
-                                    type="primary"
-                                    @click="
-                                        handleReleaseAction(
-                                            'activate',
-                                            scope.row as RiskStrategyReleaseVO,
-                                        )
-                                    "
-                                    >激活</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:edit']"
-                                    link
-                                    type="warning"
-                                    @click="
-                                        handleReleaseAction(
-                                            'pause',
-                                            scope.row as RiskStrategyReleaseVO,
-                                        )
-                                    "
-                                    >暂停</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:edit']"
-                                    link
-                                    type="danger"
-                                    @click="
-                                        handleReleaseAction(
-                                            'stop',
-                                            scope.row as RiskStrategyReleaseVO,
-                                        )
-                                    "
-                                    >停止</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:guardrail']"
-                                    link
-                                    type="primary"
-                                    @click="openGuardrail(scope.row as RiskStrategyReleaseVO)"
-                                    >护栏</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:rollback']"
-                                    link
-                                    type="danger"
-                                    @click="openRollback(scope.row as RiskStrategyReleaseVO)"
-                                    >回滚</el-button
-                                >
+                                <el-tooltip content="审批" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:approve']"
+                                        link
+                                        type="success"
+                                        icon="CircleCheck"
+                                        @click="openApproval('RELEASE', scope.row.releaseId)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="激活" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:publish']"
+                                        link
+                                        type="primary"
+                                        icon="VideoPlay"
+                                        @click="
+                                            handleReleaseAction(
+                                                'activate',
+                                                scope.row as RiskStrategyReleaseVO,
+                                            )
+                                        "
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="暂停" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:edit']"
+                                        link
+                                        type="warning"
+                                        icon="VideoPause"
+                                        @click="
+                                            handleReleaseAction(
+                                                'pause',
+                                                scope.row as RiskStrategyReleaseVO,
+                                            )
+                                        "
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="停止" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:edit']"
+                                        link
+                                        type="danger"
+                                        icon="CircleClose"
+                                        @click="
+                                            handleReleaseAction(
+                                                'stop',
+                                                scope.row as RiskStrategyReleaseVO,
+                                            )
+                                        "
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="护栏" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:guardrail']"
+                                        link
+                                        type="primary"
+                                        icon="Warning"
+                                        @click="openGuardrail(scope.row as RiskStrategyReleaseVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="回滚" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:rollback']"
+                                        link
+                                        type="danger"
+                                        icon="RefreshLeft"
+                                        @click="openRollback(scope.row as RiskStrategyReleaseVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
                 </el-tab-pane>
                 <el-tab-pane label="冠军挑战者实验" name="experiments">
-                    <div class="mb-3 flex gap-2">
-                        <el-button
-                            v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
-                            type="primary"
-                            @click="openExperimentDialog"
-                            >新增实验</el-button
-                        >
-                        <el-button @click="loadExperiments">刷新实验</el-button>
+                    <div class="toolbar-shell mb-3">
+                        <div class="table-heading"><h3>冠军挑战者实验</h3></div>
+                        <div class="toolbar-actions">
+                            <el-button
+                                v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                type="primary"
+                                plain
+                                icon="Plus"
+                                @click="openExperimentDialog"
+                                >新增实验</el-button
+                            >
+                            <right-toolbar
+                                v-model:show-search="showSearch"
+                                :search="false"
+                                @query-table="loadExperiments"
+                            />
+                        </div>
                     </div>
-                    <el-table v-loading="experimentLoading" :data="experimentList" border>
+                    <el-table
+                        v-loading="experimentLoading"
+                        :data="experimentList"
+                        border
+                        class="data-table"
+                    >
                         <el-table-column label="实验编码" prop="experimentCode" min-width="150" />
                         <el-table-column label="名称" prop="experimentName" min-width="160" />
                         <el-table-column label="冠军版本" prop="championVersionId" width="110" />
@@ -371,56 +438,76 @@
                             }}</template></el-table-column
                         >
                         <el-table-column label="状态" prop="experimentStatus" width="130" />
-                        <el-table-column label="操作" width="330" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="250"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button
-                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
-                                    link
-                                    type="success"
-                                    @click="startExperiment(scope.row as RiskExperimentVO)"
-                                    >启动</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
-                                    link
-                                    type="warning"
-                                    @click="pauseExperiment(scope.row as RiskExperimentVO)"
-                                    >暂停</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
-                                    link
-                                    @click="openEvaluation(scope.row as RiskExperimentVO)"
-                                    >记录评价</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
-                                    link
-                                    type="primary"
-                                    @click="requestExperimentPromotion(scope.row as RiskExperimentVO)"
-                                    >晋级申请</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:approve', 'risk:operations:experiment']"
-                                    link
-                                    type="success"
-                                    @click="openExperimentApproval(scope.row as RiskExperimentVO)"
-                                    >晋级审批</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:strategy:approve', 'risk:operations:experiment']"
-                                    link
-                                    type="danger"
-                                    @click="rejectExperimentPromotion(scope.row as RiskExperimentVO)"
-                                    >驳回</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
-                                    link
-                                    type="danger"
-                                    @click="terminateExperiment(scope.row as RiskExperimentVO)"
-                                    >终止</el-button
-                                >
+                                <el-tooltip content="启动" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                        link
+                                        type="success"
+                                        icon="VideoPlay"
+                                        @click="startExperiment(scope.row as RiskExperimentVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="暂停" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                        link
+                                        type="warning"
+                                        icon="VideoPause"
+                                        @click="pauseExperiment(scope.row as RiskExperimentVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="记录评价" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                        link
+                                        icon="EditPen"
+                                        @click="openEvaluation(scope.row as RiskExperimentVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="晋级申请" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                        link
+                                        type="primary"
+                                        icon="Top"
+                                        @click="requestExperimentPromotion(scope.row as RiskExperimentVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="晋级审批" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:approve', 'risk:operations:experiment']"
+                                        link
+                                        type="success"
+                                        icon="CircleCheck"
+                                        @click="openExperimentApproval(scope.row as RiskExperimentVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="驳回" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:strategy:approve', 'risk:operations:experiment']"
+                                        link
+                                        type="danger"
+                                        icon="CircleClose"
+                                        @click="rejectExperimentPromotion(scope.row as RiskExperimentVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="终止" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:operations:experiment', 'risk:strategy:edit', 'risk:strategy:add']"
+                                        link
+                                        type="danger"
+                                        icon="SwitchButton"
+                                        @click="terminateExperiment(scope.row as RiskExperimentVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>

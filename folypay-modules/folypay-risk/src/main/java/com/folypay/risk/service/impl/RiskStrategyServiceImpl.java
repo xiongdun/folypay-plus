@@ -63,7 +63,7 @@ public class RiskStrategyServiceImpl extends ServiceImpl<RiskStrategyMapper, Ris
             .eqIfText(RiskStrategy::getStrategyType, bo.getStrategyType())
             .eqIfText(RiskStrategy::getStrategyStatus, bo.getStrategyStatus())
             .orderByDesc(RiskStrategy::getCreateTime)
-            .orderByAsc(RiskStrategy::getStrategyId)
+            .orderByDesc(RiskStrategy::getStrategyId)
             .build();
     }
 

@@ -2,17 +2,34 @@
   <div class="p-2 page-shell credit-repayment-page">
     <el-tabs v-model="activeTab" @tab-change="handleTabChange">
       <el-tab-pane v-if="can('credit:repay:apply:list')" label="还款申请" name="applies">
-        <el-card shadow="hover">
-          <el-form ref="applyFormRef" :inline="true" :model="applyQuery" class="query-form">
-            <el-form-item label="申请号"><el-input v-model="applyQuery.applyNo" clearable @keyup.enter="queryApplies" /></el-form-item>
-            <el-form-item label="客户ID"><el-input v-model="applyQuery.customerId" clearable @keyup.enter="queryApplies" /></el-form-item>
-            <el-form-item label="渠道"><el-select v-model="applyQuery.payChannel" clearable><el-option v-for="item in repay_channel" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
-            <el-form-item label="扣款流程"><el-select v-model="applyQuery.processStatus" clearable><el-option v-for="item in credit_process_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
-            <el-form-item label="核销状态"><el-input v-model="applyQuery.bizStatus" clearable placeholder="TO_VERIFY / VERIFIED" /></el-form-item>
-            <el-form-item label="申请时间"><el-date-picker v-model="applyDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" /></el-form-item>
-            <el-form-item><el-button type="primary" @click="queryApplies">搜索</el-button><el-button @click="resetApplies">重置</el-button></el-form-item>
-          </el-form>
-          <el-table v-loading="applyLoading" :data="applyRows" border empty-text="暂无还款申请">
+        <div class="search-wrap">
+          <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearchApply }">
+            <template #header>
+              <div class="panel-heading search-panel-toggle" @click.stop="showSearchApply = !showSearchApply">
+                <div><h3>筛选条件</h3></div>
+              </div>
+            </template>
+            <el-form ref="applyFormRef" :inline="true" :model="applyQuery" class="query-form">
+              <el-form-item label="申请号"><el-input v-model="applyQuery.applyNo" clearable @keyup.enter="queryApplies" /></el-form-item>
+              <el-form-item label="客户ID"><el-input v-model="applyQuery.customerId" clearable @keyup.enter="queryApplies" /></el-form-item>
+              <el-form-item label="渠道"><el-select v-model="applyQuery.payChannel" clearable><el-option v-for="item in repay_channel" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+              <el-form-item label="扣款流程"><el-select v-model="applyQuery.processStatus" clearable><el-option v-for="item in credit_process_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+              <el-form-item label="核销状态"><el-input v-model="applyQuery.bizStatus" clearable placeholder="TO_VERIFY / VERIFIED" /></el-form-item>
+              <el-form-item label="申请时间"><el-date-picker v-model="applyDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" /></el-form-item>
+              <el-form-item><el-button type="primary" icon="Search" @click="queryApplies">搜索</el-button><el-button icon="Refresh" @click="resetApplies">重置</el-button></el-form-item>
+            </el-form>
+          </el-card>
+        </div>
+        <el-card shadow="hover" class="table-panel">
+          <template #header>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>还款申请</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar v-model:show-search="showSearchApply" :search="false" @query-table="getApplyList" />
+              </div>
+            </div>
+          </template>
+          <el-table v-loading="applyLoading" :data="applyRows" border class="data-table" empty-text="暂无还款申请">
             <el-table-column label="申请号" prop="applyNo" min-width="180" />
             <el-table-column label="还款金额" min-width="140"><template #default="{ row }">{{ creditAmount(row.repayAmount, row.currency) }}</template></el-table-column>
             <el-table-column label="渠道" width="90"><template #default="{ row }"><dict-tag :options="repay_channel" :value="row.payChannel" /></template></el-table-column>
@@ -20,34 +37,71 @@
             <el-table-column label="核销状态" width="115"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
             <el-table-column label="还款时间" prop="repayTime" width="170" />
             <el-table-column label="核销时间" prop="verifyTime" width="170" />
-            <el-table-column label="操作" width="150" fixed="right"><template #default="{ row }"><el-button v-hasPermi="['credit:repay:apply:query']" link type="primary" @click="openApply(row as RepayApplyVO)">详情/核销</el-button></template></el-table-column>
+            <el-table-column label="操作" width="80" fixed="right" align="center">
+              <template #default="{ row }">
+                <el-tooltip content="详情/核销" placement="top">
+                  <el-button v-hasPermi="['credit:repay:apply:query']" link type="primary" icon="View" @click="openApply(row as RepayApplyVO)"></el-button>
+                </el-tooltip>
+              </template>
+            </el-table-column>
           </el-table>
           <pagination v-show="applyTotal > 0" v-model:page="applyQuery.pageNum" v-model:limit="applyQuery.pageSize" :total="applyTotal" @pagination="getApplyList" />
         </el-card>
       </el-tab-pane>
 
       <el-tab-pane v-if="can('credit:repay:apply:list')" label="扣款成功待核销" name="pending">
-        <el-card shadow="hover">
+        <el-card shadow="hover" class="table-panel">
+          <template #header>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>扣款成功待核销</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar :search="false" @query-table="getPendingList" />
+              </div>
+            </div>
+          </template>
           <el-alert type="warning" :closable="false" title="渠道已成功但本地尚未核销：不代表期次已还或额度已恢复，应使用核销恢复入口。" />
-          <el-table v-loading="pendingLoading" :data="pendingRows" border empty-text="暂无待核销申请">
+          <el-table v-loading="pendingLoading" :data="pendingRows" border class="data-table" empty-text="暂无待核销申请">
             <el-table-column label="申请号" prop="applyNo" min-width="180" />
             <el-table-column label="还款金额" min-width="140"><template #default="{ row }">{{ creditAmount(row.repayAmount, row.currency) }}</template></el-table-column>
             <el-table-column label="支付流水" prop="paymentTransNo" min-width="160" />
             <el-table-column label="扣款流程" width="110"><template #default="{ row }"><credit-status-tag :value="row.processStatus" /></template></el-table-column>
             <el-table-column label="核销状态" width="110"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
-            <el-table-column label="操作" width="130"><template #default="{ row }"><el-button v-hasPermi="['credit:repay:apply:query']" link type="primary" @click="openApply(row as RepayApplyVO)">查看/恢复</el-button></template></el-table-column>
+            <el-table-column label="操作" width="80" fixed="right" align="center">
+              <template #default="{ row }">
+                <el-tooltip content="查看/恢复" placement="top">
+                  <el-button v-hasPermi="['credit:repay:apply:query']" link type="primary" icon="View" @click="openApply(row as RepayApplyVO)"></el-button>
+                </el-tooltip>
+              </template>
+            </el-table-column>
           </el-table>
           <pagination v-show="pendingTotal > 0" v-model:page="pendingQuery.pageNum" v-model:limit="pendingQuery.pageSize" :total="pendingTotal" @pagination="getPendingList" />
         </el-card>
       </el-tab-pane>
 
       <el-tab-pane v-if="can('credit:repay:schedule:list')" label="还款计划" name="schedules">
-        <el-card shadow="hover">
-          <el-form ref="scheduleFormRef" :inline="true" :model="scheduleQuery" class="query-form">
-            <el-form-item label="借据ID"><el-input v-model="scheduleQuery.loanContractId" clearable @keyup.enter="querySchedules" /></el-form-item>
-            <el-form-item label="计划状态"><el-select v-model="scheduleQuery.bizStatus" clearable><el-option v-for="item in repay_schedule_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
-            <el-form-item><el-button type="primary" @click="querySchedules">搜索</el-button><el-button @click="resetSchedules">重置</el-button></el-form-item>
-          </el-form>
+        <div class="search-wrap">
+          <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearchSchedule }">
+            <template #header>
+              <div class="panel-heading search-panel-toggle" @click.stop="showSearchSchedule = !showSearchSchedule">
+                <div><h3>筛选条件</h3></div>
+              </div>
+            </template>
+            <el-form ref="scheduleFormRef" :inline="true" :model="scheduleQuery" class="query-form">
+              <el-form-item label="借据ID"><el-input v-model="scheduleQuery.loanContractId" clearable @keyup.enter="querySchedules" /></el-form-item>
+              <el-form-item label="计划状态"><el-select v-model="scheduleQuery.bizStatus" clearable><el-option v-for="item in repay_schedule_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+              <el-form-item><el-button type="primary" icon="Search" @click="querySchedules">搜索</el-button><el-button icon="Refresh" @click="resetSchedules">重置</el-button></el-form-item>
+            </el-form>
+          </el-card>
+        </div>
+        <el-card shadow="hover" class="table-panel">
+          <template #header>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>还款计划</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar v-model:show-search="showSearchSchedule" :search="false" @query-table="getScheduleList" />
+              </div>
+            </div>
+          </template>
           <el-table v-loading="scheduleLoading" :data="scheduleRows" border empty-text="暂无还款计划">
             <el-table-column label="借据ID" prop="loanContractId" width="90" /><el-table-column label="期次" prop="period" width="65" />
             <el-table-column label="到期日" prop="dueDate" width="170" />
@@ -61,25 +115,56 @@
       </el-tab-pane>
 
       <el-tab-pane v-if="can('credit:repay:schedule:list')" label="逾期计划" name="overdue">
-        <el-card shadow="hover">
-          <el-table v-loading="overdueLoading" :data="overdueRows" border empty-text="暂无逾期计划">
+        <el-card shadow="hover" class="table-panel">
+          <template #header>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>逾期计划</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar :search="false" @query-table="getOverdueList" />
+              </div>
+            </div>
+          </template>
+          <el-table v-loading="overdueLoading" :data="overdueRows" border class="data-table" empty-text="暂无逾期计划">
             <el-table-column label="借据ID" prop="loanContractId" width="90" /><el-table-column label="期次" prop="period" width="65" /><el-table-column label="到期日" prop="dueDate" width="170" />
             <el-table-column label="本金" prop="principal" width="100" /><el-table-column label="罚息" prop="overdueFee" width="100" /><el-table-column label="剩余应还" prop="remainAmount" width="110" />
             <el-table-column label="逾期天数" prop="overdueDays" width="100" /><el-table-column label="状态" width="100"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
-            <el-table-column label="催收入口" width="130"><template #default="{ row }"><el-button v-hasPermi="['credit:collection:query']" link type="primary" @click="openCollection(row.loanContractId)">催收工作台</el-button></template></el-table-column>
+            <el-table-column label="催收入口" width="100" fixed="right" align="center">
+              <template #default="{ row }">
+                <el-tooltip content="催收工作台" placement="top">
+                  <el-button v-hasPermi="['credit:collection:query']" link type="primary" icon="Service" @click="openCollection(row.loanContractId)"></el-button>
+                </el-tooltip>
+              </template>
+            </el-table-column>
           </el-table>
           <pagination v-show="overdueTotal > 0" v-model:page="overdueQuery.pageNum" v-model:limit="overdueQuery.pageSize" :total="overdueTotal" @pagination="getOverdueList" />
         </el-card>
       </el-tab-pane>
 
       <el-tab-pane v-if="can('credit:repay:record:list')" label="核销流水" name="records">
-        <el-card shadow="hover">
-          <el-form ref="recordFormRef" :inline="true" :model="recordQuery" class="query-form">
-            <el-form-item label="借据ID"><el-input v-model="recordQuery.loanContractId" clearable @keyup.enter="queryRecords" /></el-form-item>
-            <el-form-item label="支付渠道"><el-select v-model="recordQuery.payChannel" clearable><el-option v-for="item in repay_channel" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
-            <el-form-item label="流水号"><el-input v-model="recordQuery.transNo" clearable @keyup.enter="queryRecords" /></el-form-item>
-            <el-form-item><el-button type="primary" @click="queryRecords">搜索</el-button><el-button @click="resetRecords">重置</el-button></el-form-item>
-          </el-form>
+        <div class="search-wrap">
+          <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearchRecord }">
+            <template #header>
+              <div class="panel-heading search-panel-toggle" @click.stop="showSearchRecord = !showSearchRecord">
+                <div><h3>筛选条件</h3></div>
+              </div>
+            </template>
+            <el-form ref="recordFormRef" :inline="true" :model="recordQuery" class="query-form">
+              <el-form-item label="借据ID"><el-input v-model="recordQuery.loanContractId" clearable @keyup.enter="queryRecords" /></el-form-item>
+              <el-form-item label="支付渠道"><el-select v-model="recordQuery.payChannel" clearable><el-option v-for="item in repay_channel" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+              <el-form-item label="流水号"><el-input v-model="recordQuery.transNo" clearable @keyup.enter="queryRecords" /></el-form-item>
+              <el-form-item><el-button type="primary" icon="Search" @click="queryRecords">搜索</el-button><el-button icon="Refresh" @click="resetRecords">重置</el-button></el-form-item>
+            </el-form>
+          </el-card>
+        </div>
+        <el-card shadow="hover" class="table-panel">
+          <template #header>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>核销流水</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar v-model:show-search="showSearchRecord" :search="false" @query-table="getRecordList" />
+              </div>
+            </div>
+          </template>
           <el-table v-loading="recordLoading" :data="recordRows" border empty-text="暂无核销流水">
             <el-table-column label="流水ID" prop="recordId" width="90" /><el-table-column label="还款申请ID" prop="repayApplyId" width="110" /><el-table-column label="借据ID" prop="loanContractId" width="90" />
             <el-table-column label="还款总额" width="120"><template #default="{ row }">{{ creditAmount(row.amount, row.currency) }}</template></el-table-column>
@@ -121,30 +206,30 @@
             <el-table-column label="期次" prop="period" width="65" /><el-table-column label="到期日" prop="dueDate" width="170" /><el-table-column label="本金" prop="principal" width="95" /><el-table-column label="利息" prop="interest" width="90" /><el-table-column label="费用" prop="fee" width="85" /><el-table-column label="税费" prop="tax" width="85" /><el-table-column label="罚息" prop="overdueFee" width="90" /><el-table-column label="剩余" prop="remainAmount" width="95" /><el-table-column label="状态" width="100"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
           </el-table>
           <h4 class="sub-title">支付流水 / 核销明细</h4>
-          <el-table :data="detail.paymentOrders" border size="small">
+          <el-table :data="detail.paymentOrders" border size="small" class="data-table">
             <el-table-column label="支付单号" prop="paymentNo" min-width="165" /><el-table-column label="请求号" prop="businessRequestNo" min-width="155" /><el-table-column label="金额" prop="amount" width="105" /><el-table-column label="渠道状态" width="125"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column><el-table-column label="本地核销" prop="localPostingStatus" width="125" /><el-table-column label="入账错误" min-width="180"><template #default="{ row }">{{ row.postingError || '-' }}</template></el-table-column><el-table-column label="人工核对" width="170"><template #default="{ row }">{{ manualReviewStatusLabel(row.manualReviewStatus) }}</template></el-table-column><el-table-column label="人工核对原因" min-width="180"><template #default="{ row }">{{ row.manualReviewReason || '-' }}</template></el-table-column>
-            <el-table-column label="操作" width="190" fixed="right">
+            <el-table-column label="操作" width="110" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button
-                  v-if="canRecoverPayment(row as CreditPaymentOrderVO)"
-                  v-hasPermi="['credit:payment:order:recover']"
-                  link
-                  type="warning"
-                  :loading="acting"
-                  @click="recoverPayment(row as CreditPaymentOrderVO)"
-                >
-                  查单恢复
-                </el-button>
-                <el-button
-                  v-if="canRetryPaymentPosting(row as CreditPaymentOrderVO)"
-                  v-hasPermi="['credit:payment:order:retry-posting']"
-                  link
-                  type="primary"
-                  :loading="acting"
-                  @click="retryPaymentPosting(row as CreditPaymentOrderVO)"
-                >
-                  重试本地联动
-                </el-button>
+                <el-tooltip v-if="canRecoverPayment(row as CreditPaymentOrderVO)" content="查单恢复" placement="top">
+                  <el-button
+                    v-hasPermi="['credit:payment:order:recover']"
+                    link
+                    type="warning"
+                    icon="Search"
+                    :loading="acting"
+                    @click="recoverPayment(row as CreditPaymentOrderVO)"
+                  ></el-button>
+                </el-tooltip>
+                <el-tooltip v-if="canRetryPaymentPosting(row as CreditPaymentOrderVO)" content="重试本地联动" placement="top">
+                  <el-button
+                    v-hasPermi="['credit:payment:order:retry-posting']"
+                    link
+                    type="primary"
+                    icon="RefreshRight"
+                    :loading="acting"
+                    @click="retryPaymentPosting(row as CreditPaymentOrderVO)"
+                  ></el-button>
+                </el-tooltip>
               </template>
             </el-table-column>
           </el-table>
@@ -163,6 +248,7 @@ import { useRouter } from 'vue-router';
 import { ElMessageBox } from 'element-plus';
 import modal from '@/plugins/modal';
 import auth from '@/plugins/auth';
+import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
 import {
   cancelCreditRepay, deductCreditRepay, getCreditRepay, listCreditOverdueSchedule, listCreditPendingPosting,
@@ -184,6 +270,9 @@ const { repay_channel, repay_schedule_status, credit_process_status } = toRefs<a
   useDict('repay_channel', 'repay_schedule_status', 'credit_process_status')
 );
 const activeTab = ref('applies');
+const { showSearch: showSearchApply } = useSearchToggle();
+const { showSearch: showSearchSchedule } = useSearchToggle();
+const { showSearch: showSearchRecord } = useSearchToggle();
 const acting = ref(false);
 const detailVisible = ref(false);
 const detailLoading = ref(false);
@@ -424,6 +513,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.search-wrap { margin-bottom: 12px !important; }
 .section-gap { margin-top: 12px; }
 .dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .sub-title { margin: 16px 0 8px; }

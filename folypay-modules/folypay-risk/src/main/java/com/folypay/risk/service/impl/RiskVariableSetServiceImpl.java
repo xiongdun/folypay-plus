@@ -69,7 +69,7 @@ public class RiskVariableSetServiceImpl extends ServiceImpl<RiskVariableSetMappe
             .eqIfText(RiskVariableSet::getVersionNo, bo.getVersionNo())
             .eqIfText(RiskVariableSet::getPurpose, bo.getPurpose())
             .eqIfText(RiskVariableSet::getVersionStatus, bo.getVersionStatus())
-            .orderByAsc(RiskVariableSet::getVariableSetId)
+            .orderByDesc(RiskVariableSet::getVariableSetId)
             .build();
     }
 

@@ -62,7 +62,7 @@ public class RiskVariableServiceImpl extends ServiceImpl<RiskVariableMapper, Ris
             .eqIfText(RiskVariable::getSourceType, bo.getSourceType())
             .eqIfText(RiskVariable::getVariableStatus, bo.getVariableStatus())
             .eqIfPresent(RiskVariable::getOwnerId, bo.getOwnerId())
-            .orderByAsc(RiskVariable::getVariableId)
+            .orderByDesc(RiskVariable::getVariableId)
             .build();
     }
 

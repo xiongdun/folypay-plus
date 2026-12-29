@@ -2,29 +2,80 @@
     <div class="p-2 page-shell risk-sample-label-page">
         <el-tabs v-model="activeTab">
             <el-tab-pane label="模型样本" name="samples">
-                <el-card shadow="hover">
+                <div class="search-wrap">
+                    <el-card
+                        shadow="hover"
+                        class="search-panel"
+                        :class="{ 'is-collapsed': !sampleShowSearch }"
+                    >
+                        <template #header>
+                            <div
+                                class="panel-heading search-panel-toggle"
+                                @click.stop="sampleShowSearch = !sampleShowSearch"
+                            >
+                                <h3>样本筛选</h3>
+                            </div>
+                        </template>
+                        <el-form :model="sampleQuery" :inline="true" class="query-form">
+                            <el-form-item label="样本编号"
+                                ><el-input v-model="sampleQuery.sampleNo" clearable
+                            /></el-form-item>
+                            <el-form-item label="样本类型"
+                                ><el-select v-model="sampleQuery.sampleType" clearable
+                                    ><el-option label="通过" value="PASS" /><el-option
+                                        label="拒绝"
+                                        value="REJECT" /><el-option
+                                        label="人工"
+                                        value="MANUAL" /></el-select
+                            ></el-form-item>
+                            <el-form-item label="时点校验"
+                                ><el-select v-model="sampleQuery.pointInTimeStatus" clearable
+                                    ><el-option label="通过" value="PASSED" /><el-option
+                                        label="失败"
+                                        value="FAILED" /></el-select
+                            ></el-form-item>
+                            <el-form-item
+                                ><el-button
+                                    v-hasPermi="['risk:model:list', 'risk:sample:list']"
+                                    type="primary"
+                                    icon="Search"
+                                    @click="loadSamples"
+                                    >查询</el-button
+                                ></el-form-item
+                            >
+                        </el-form>
+                    </el-card>
+                </div>
+                <el-card shadow="hover" class="table-panel">
                     <template #header>
                         <div class="toolbar-shell">
                             <div class="table-heading"><h3>决策样本与拒绝推断</h3></div>
                             <div class="toolbar-actions">
-                                <el-button v-hasPermi="['risk:model:list', 'risk:sample:list']" @click="loadSamples">刷新样本</el-button>
-                                <el-button v-hasPermi="['risk:model:add', 'risk:sample:label']" type="primary" @click="openSampleDialog(null)">登记样本</el-button>
+                                <el-button
+                                    v-hasPermi="['risk:model:add', 'risk:sample:label']"
+                                    type="primary"
+                                    plain
+                                    icon="Plus"
+                                    @click="openSampleDialog(null)"
+                                    >登记样本</el-button
+                                >
+                                <span v-hasPermi="['risk:model:list', 'risk:sample:list']">
+                                    <right-toolbar
+                                        v-model:show-search="sampleShowSearch"
+                                        :search="false"
+                                        @query-table="loadSamples"
+                                    />
+                                </span>
                             </div>
                         </div>
                     </template>
-                    <el-form :model="sampleQuery" :inline="true" class="query-form">
-                        <el-form-item label="样本编号"><el-input v-model="sampleQuery.sampleNo" clearable /></el-form-item>
-                        <el-form-item label="样本类型"><el-select v-model="sampleQuery.sampleType" clearable><el-option label="通过" value="PASS" /><el-option label="拒绝" value="REJECT" /><el-option label="人工" value="MANUAL" /></el-select></el-form-item>
-                        <el-form-item label="时点校验"><el-select v-model="sampleQuery.pointInTimeStatus" clearable><el-option label="通过" value="PASSED" /><el-option label="失败" value="FAILED" /></el-select></el-form-item>
-                        <el-form-item><el-button v-hasPermi="['risk:model:list', 'risk:sample:list']" type="primary" @click="loadSamples">查询</el-button></el-form-item>
-                    </el-form>
                     <el-alert
                         title="样本快照仅展示摘要与哈希；拒绝样本不直接标记为好客户，放行/拒绝推断需经审批口径。"
                         type="info"
                         :closable="false"
                         class="mb-3"
                     />
-                    <el-table v-loading="loading" :data="samples" border>
+                    <el-table v-loading="loading" :data="samples" border class="data-table">
                         <el-table-column label="样本编号" prop="sampleNo" min-width="160" />
                         <el-table-column label="决策ID" prop="decisionId" width="170" />
                         <el-table-column label="类型" prop="sampleType" width="90" />
@@ -33,11 +84,41 @@
                         <el-table-column label="拒绝标志/口径" width="160"><template #default="scope">{{ scope.row.rejectFlag || "-" }} / {{ scope.row.rejectInferenceMethod || "-" }}</template></el-table-column>
                         <el-table-column label="快照哈希" prop="snapshotHash" min-width="170" show-overflow-tooltip />
                         <el-table-column label="标签" width="140"><template #default="scope">{{ (scope.row.labels || []).map((item: RiskSampleLabelVO) => `${item.yCode}:${item.labelValue}`).join("，") || "-" }}</template></el-table-column>
-                        <el-table-column label="操作" width="300" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="125"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button v-hasPermi="['risk:model:edit', 'risk:sample:label']" link type="primary" @click="openSampleDialog(scope.row as RiskSampleVO)">编辑</el-button>
-                                <el-button v-hasPermi="['risk:model:edit', 'risk:sample:label']" link type="warning" @click="invalidateSample(scope.row as RiskSampleVO)">作废样本</el-button>
-                                <el-button v-hasPermi="['risk:model:edit', 'risk:sample:label']" link type="danger" @click="applyRejectInferenceRow(scope.row as RiskSampleVO)">拒绝推断</el-button>
+                                <el-tooltip content="编辑" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:model:edit', 'risk:sample:label']"
+                                        link
+                                        type="primary"
+                                        icon="Edit"
+                                        @click="openSampleDialog(scope.row as RiskSampleVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="作废样本" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:model:edit', 'risk:sample:label']"
+                                        link
+                                        type="warning"
+                                        icon="CircleClose"
+                                        @click="invalidateSample(scope.row as RiskSampleVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="拒绝推断" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:model:edit', 'risk:sample:label']"
+                                        link
+                                        type="danger"
+                                        icon="Remove"
+                                        @click="applyRejectInferenceRow(scope.row as RiskSampleVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -53,14 +134,28 @@
             </el-tab-pane>
 
             <el-tab-pane label="Y 定义" name="ydef">
-                <el-card shadow="hover">
+                <el-card shadow="hover" class="table-panel">
                     <template #header>
                         <div class="toolbar-shell">
                             <div class="table-heading"><h3>产品 Y 定义与成熟规则</h3></div>
-                            <el-button v-hasPermi="['risk:model:add', 'risk:sample:label']" type="primary" @click="openYDefDialog()">新增 Y 定义</el-button>
+                            <div class="toolbar-actions">
+                                <el-button
+                                    v-hasPermi="['risk:model:add', 'risk:sample:label']"
+                                    type="primary"
+                                    plain
+                                    icon="Plus"
+                                    @click="openYDefDialog()"
+                                    >新增 Y 定义</el-button
+                                >
+                                <right-toolbar
+                                    v-model:show-search="yDefShowSearch"
+                                    :search="false"
+                                    @query-table="loadYDefs"
+                                />
+                            </div>
                         </div>
                     </template>
-                    <el-table :data="yDefs" border>
+                    <el-table :data="yDefs" border class="data-table">
                         <el-table-column label="编码" prop="yCode" width="140" />
                         <el-table-column label="名称" prop="yName" min-width="150" />
                         <el-table-column label="版本" prop="versionNo" width="80" />
@@ -68,10 +163,32 @@
                         <el-table-column label="好/坏定义" min-width="220" show-overflow-tooltip><template #default="scope">{{ scope.row.goodDefinition }}；{{ scope.row.badDefinition }}</template></el-table-column>
                         <el-table-column label="成熟规则" prop="maturityRule" min-width="150" show-overflow-tooltip />
                         <el-table-column label="状态" prop="yStatus" width="100" />
-                        <el-table-column label="操作" width="200" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="95"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button v-hasPermi="['risk:model:edit', 'risk:sample:label']" link type="primary" @click="openYDefDialog(scope.row as RiskYDefVO)">编辑</el-button>
-                                <el-button v-hasPermi="['risk:model:deploy', 'risk:sample:label']" link type="success" @click="publishY(scope.row as RiskYDefVO)">发布</el-button>
+                                <el-tooltip content="编辑" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:model:edit', 'risk:sample:label']"
+                                        link
+                                        type="primary"
+                                        icon="Edit"
+                                        @click="openYDefDialog(scope.row as RiskYDefVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="发布" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:model:deploy', 'risk:sample:label']"
+                                        link
+                                        type="success"
+                                        icon="Upload"
+                                        @click="publishY(scope.row as RiskYDefVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -79,17 +196,22 @@
             </el-tab-pane>
 
             <el-tab-pane label="标签成熟" name="labels">
-                <el-card shadow="hover">
+                <el-card shadow="hover" class="table-panel">
                     <template #header>
                         <div class="toolbar-shell">
                             <div class="table-heading"><h3>样本标签与成熟状态</h3></div>
                             <div class="toolbar-actions">
                                 <el-button v-hasPermi="['risk:model:edit', 'risk:sample:label']" type="warning" @click="runMaturity">执行标签成熟任务</el-button>
-                                <el-button v-hasPermi="['risk:model:add', 'risk:sample:label']" type="primary" @click="labelDialogVisible = true">登记标签</el-button>
+                                <el-button v-hasPermi="['risk:model:add', 'risk:sample:label']" type="primary" plain icon="Plus" @click="labelDialogVisible = true">登记标签</el-button>
+                                <right-toolbar
+                                    v-model:show-search="labelShowSearch"
+                                    :search="false"
+                                    @query-table="loadLabels"
+                                />
                             </div>
                         </div>
                     </template>
-                    <el-table :data="labels" border>
+                    <el-table :data="labels" border class="data-table">
                         <el-table-column label="标签ID" prop="labelId" width="170" />
                         <el-table-column label="样本ID" prop="sampleId" width="170" />
                         <el-table-column label="Y 编码/版本" width="160"><template #default="scope">{{ scope.row.yCode }} / {{ scope.row.yVersion }}</template></el-table-column>
@@ -97,9 +219,23 @@
                         <el-table-column label="标签状态" prop="labelStatus" width="110" />
                         <el-table-column label="成熟时间" prop="matureTime" width="170" />
                         <el-table-column label="失效/脱敏说明" min-width="180" show-overflow-tooltip><template #default="scope">{{ scope.row.invalidateReason || "-" }}</template></el-table-column>
-                        <el-table-column label="操作" width="150" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="76"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button v-hasPermi="['risk:model:remove', 'risk:sample:label']" link type="danger" @click="removeLabel(scope.row as RiskSampleLabelVO)">删除</el-button>
+                                <el-tooltip content="删除" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:model:remove', 'risk:sample:label']"
+                                        link
+                                        type="danger"
+                                        icon="Delete"
+                                        @click="removeLabel(scope.row as RiskSampleLabelVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -185,8 +321,12 @@ import type {
     RiskYDefForm,
     RiskYDefVO,
 } from "@/api/risk/sample/types";
+import { useSearchToggle } from "@/hooks/form/useSearchToggle";
 import modal from "@/plugins/modal";
 
+const { showSearch: sampleShowSearch } = useSearchToggle();
+const { showSearch: yDefShowSearch } = useSearchToggle();
+const { showSearch: labelShowSearch } = useSearchToggle();
 const activeTab = ref("samples");
 const loading = ref(false);
 const buttonLoading = ref(false);

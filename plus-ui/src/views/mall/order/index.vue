@@ -84,49 +84,55 @@
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="310" fixed="right">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="130" fixed="right">
           <template #default="scope">
-            <el-button link type="primary" icon="View" @click="handleView(scope.row as OrderVO)" v-hasPermi="['mall:order:query']">详情</el-button>
-            <el-button
-              v-if="scope.row.status === 'UNPAID'"
-              link
-              type="success"
-              icon="Check"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'complete'"
-              :disabled="actionOrderId !== null"
-              @click="handleComplete(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:complete']"
-            >完成</el-button>
-            <el-button
-              v-if="scope.row.status === 'CREDIT_APPROVED'"
-              link
-              type="success"
-              icon="Box"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'deliver'"
-              :disabled="actionOrderId !== null"
-              @click="handleDeliver(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:complete']"
-            >交付</el-button>
-            <el-button
-              v-if="scope.row.status === 'DISBURSING'"
-              link
-              type="warning"
-              icon="Refresh"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'reconcile'"
-              :disabled="actionOrderId !== null"
-              @click="handleReconcile(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:complete']"
-            >对账</el-button>
-            <el-button
-              v-if="canCancel(scope.row as OrderVO)"
-              link
-              type="danger"
-              icon="Close"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'cancel'"
-              :disabled="actionOrderId !== null"
-              @click="handleCancel(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:cancel']"
-            >取消</el-button>
+            <el-tooltip content="详情" placement="top">
+              <el-button link type="primary" icon="View" @click="handleView(scope.row as OrderVO)" v-hasPermi="['mall:order:query']"></el-button>
+            </el-tooltip>
+            <el-tooltip content="完成" placement="top" v-if="scope.row.status === 'UNPAID'">
+              <el-button
+                link
+                type="success"
+                icon="Check"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'complete'"
+                :disabled="actionOrderId !== null"
+                @click="handleComplete(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:complete']"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="交付" placement="top" v-if="scope.row.status === 'CREDIT_APPROVED'">
+              <el-button
+                link
+                type="success"
+                icon="Box"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'deliver'"
+                :disabled="actionOrderId !== null"
+                @click="handleDeliver(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:complete']"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="对账" placement="top" v-if="scope.row.status === 'DISBURSING'">
+              <el-button
+                link
+                type="warning"
+                icon="Refresh"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'reconcile'"
+                :disabled="actionOrderId !== null"
+                @click="handleReconcile(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:complete']"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="取消" placement="top" v-if="canCancel(scope.row as OrderVO)">
+              <el-button
+                link
+                type="danger"
+                icon="Close"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'cancel'"
+                :disabled="actionOrderId !== null"
+                @click="handleCancel(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:cancel']"
+              ></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>

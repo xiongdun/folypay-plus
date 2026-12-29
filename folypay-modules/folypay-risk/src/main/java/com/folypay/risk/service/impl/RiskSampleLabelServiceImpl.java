@@ -67,7 +67,7 @@ public class RiskSampleLabelServiceImpl extends ServiceImpl<RiskSampleLabelMappe
             .eqIfPresent(RiskSampleLabel::getYDefId, bo.getYDefId())
             .eqIfText(RiskSampleLabel::getLabelStatus, bo.getLabelStatus())
             .eqIfText(RiskSampleLabel::getYCode, bo.getYCode())
-            .orderByAsc(RiskSampleLabel::getSampleId, RiskSampleLabel::getYDefId, RiskSampleLabel::getLabelVersion).build();
+            .orderByDesc(RiskSampleLabel::getLabelId).build();
     }
 
     @Override

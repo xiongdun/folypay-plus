@@ -62,7 +62,7 @@ public class RiskSampleServiceImpl extends ServiceImpl<RiskSampleMapper, RiskSam
             .eqIfPresent(RiskSample::getCustomerId, bo.getCustomerId())
             .eqIfText(RiskSample::getSampleType, bo.getSampleType())
             .eqIfText(RiskSample::getSampleStatus, bo.getSampleStatus())
-            .orderByAsc(RiskSample::getSampleId).build();
+            .orderByDesc(RiskSample::getSampleId).build();
     }
 
     @Override

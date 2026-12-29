@@ -319,7 +319,7 @@ public class PaymentReconciliationServiceImpl implements IPaymentReconciliationS
         return diffMapper.selectVoList(QueryBuilder.lambda(CreditPaymentReconDiff.class)
             .eqIfPresent(CreditPaymentReconDiff::getBatchId, batchId)
             .eqIfText(CreditPaymentReconDiff::getStatus, status)
-            .orderByAsc(CreditPaymentReconDiff::getDiffId).build());
+            .orderByDesc(CreditPaymentReconDiff::getDiffId).build());
     }
 
     @Override

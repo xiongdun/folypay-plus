@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.CreditProductRiskConfig;
 import com.folypay.credit.domain.bo.CreditProductRiskConfigBo;
@@ -49,7 +50,9 @@ public class CreditProductRiskConfigService {
     private final JsonMapper jsonMapper;
 
     public List<CreditProductRiskConfigVo> list(Long productId) {
-        List<CreditProductRiskConfig> configs = productId == null ? riskConfigMapper.selectList(null)
+        List<CreditProductRiskConfig> configs = productId == null
+            ? riskConfigMapper.selectList(QueryBuilder.lambda(CreditProductRiskConfig.class)
+                .orderByDesc(CreditProductRiskConfig::getRiskConfigId).build())
             : riskConfigMapper.selectByProductId(productId);
         return configs.stream().map(config -> MapstructUtils.convert(config, CreditProductRiskConfigVo.class)).toList();
     }

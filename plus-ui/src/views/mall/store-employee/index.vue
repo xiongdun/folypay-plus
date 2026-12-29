@@ -1,34 +1,51 @@
 <template>
-  <div class="p-2 page-shell">
-    <el-card shadow="never">
-      <el-form :model="query" :inline="true" class="query-form">
-        <el-form-item label="登录账号">
-          <el-input v-model="query.username" clearable placeholder="例如 mariana.centro" @keyup.enter="load" />
-        </el-form-item>
-        <el-form-item label="员工姓名">
-          <el-input v-model="query.employeeName" clearable @keyup.enter="load" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="query.status" clearable placeholder="全部">
-            <el-option label="启用" value="ENABLE" />
-            <el-option label="停用" value="DISABLE" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="授权门店">
-          <el-select v-model="query.storeId" clearable filterable placeholder="全部门店">
-            <el-option v-for="store in stores" :key="store.storeId" :label="storeLabel(store)" :value="store.storeId" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="load">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+  <div class="p-2 page-shell mall-store-employee-page">
+    <div class="search-wrap">
+      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
+        <template #header>
+          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
+            <div><h3>筛选条件</h3></div>
+          </div>
+        </template>
+        <el-form :model="query" :inline="true" class="query-form">
+          <el-form-item label="登录账号">
+            <el-input v-model="query.username" clearable placeholder="例如 mariana.centro" @keyup.enter="load" />
+          </el-form-item>
+          <el-form-item label="员工姓名">
+            <el-input v-model="query.employeeName" clearable @keyup.enter="load" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="query.status" clearable placeholder="全部">
+              <el-option label="启用" value="ENABLE" />
+              <el-option label="停用" value="DISABLE" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="授权门店">
+            <el-select v-model="query.storeId" clearable filterable placeholder="全部门店">
+              <el-option v-for="store in stores" :key="store.storeId" :label="storeLabel(store)" :value="store.storeId" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" icon="Search" @click="load">查询</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </el-card>
+    </div>
 
-    <el-card shadow="never" class="mt-2">
-      <el-button v-hasPermi="['mall:store:employee:add']" type="primary" @click="openAdd">新增门店员工</el-button>
-      <el-table v-loading="loading" :data="rows" class="mt-2" border>
+    <el-card shadow="hover" class="table-panel">
+      <template #header>
+        <div class="toolbar-shell">
+          <div class="table-heading">
+            <h3>门店员工</h3>
+          </div>
+          <div class="toolbar-actions">
+            <el-button v-hasPermi="['mall:store:employee:add']" type="primary" plain icon="Plus" @click="openAdd">新增门店员工</el-button>
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="load" />
+          </div>
+        </div>
+      </template>
+      <el-table v-loading="loading" :data="rows" class="data-table" border>
         <el-table-column prop="username" label="登录账号" min-width="150" />
         <el-table-column prop="employeeName" label="员工姓名" min-width="150" />
         <el-table-column label="授权门店" min-width="220">
@@ -45,10 +62,14 @@
           </template>
         </el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="180" />
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="100" fixed="right">
           <template #default="{ row }">
-            <el-button v-hasPermi="['mall:store:employee:edit']" link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="row.status === 'ENABLE'" v-hasPermi="['mall:store:employee:remove']" link type="danger" @click="disable(row)">停用</el-button>
+            <el-tooltip content="编辑" placement="top">
+              <el-button v-hasPermi="['mall:store:employee:edit']" link type="primary" icon="Edit" @click="openEdit(row)"></el-button>
+            </el-tooltip>
+            <el-tooltip content="停用" placement="top" v-if="row.status === 'ENABLE'">
+              <el-button v-hasPermi="['mall:store:employee:remove']" link type="danger" icon="Lock" @click="disable(row)"></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -98,7 +119,9 @@ import { addStoreEmployee, disableStoreEmployee, getStoreEmployee, listStoreEmpl
 import type { StoreEmployeeForm, StoreEmployeeQuery, StoreEmployeeVo } from '@/api/mall/store-employee/types';
 import { listStore } from '@/api/mall/store';
 import type { StoreVO } from '@/api/mall/store/types';
+import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 
+const { showSearch } = useSearchToggle();
 const loading = ref(false);
 const saving = ref(false);
 const visible = ref(false);

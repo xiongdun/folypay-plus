@@ -1,38 +1,51 @@
 <template>
   <div class="p-2 page-shell credit-collection-page">
-    <el-card shadow="hover" class="search-panel">
-      <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-        <el-form-item label="借据号"><el-input v-model="queryParams.billNo" clearable @keyup.enter="handleQuery" /></el-form-item>
-        <el-form-item label="负责人"><el-input v-model="queryParams.ownerId" clearable @keyup.enter="handleQuery" /></el-form-item>
-        <el-form-item label="案件状态"><el-select v-model="queryParams.caseStatus" clearable placeholder="全部"><el-option label="未领取" value="UNASSIGNED" /><el-option v-for="item in credit_collection_case_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
-        <el-form-item label="排序"><el-select v-model="queryParams.sortField" clearable placeholder="逾期日最早"><el-option label="逾期金额" value="overdueAmount" /><el-option label="下次跟进" value="nextFollowTime" /><el-option label="承诺还款" value="promiseDate" /></el-select></el-form-item>
-        <el-form-item><el-button type="primary" @click="handleQuery">搜索</el-button><el-button @click="resetQuery">重置</el-button></el-form-item>
-      </el-form>
-    </el-card>
+    <div class="search-wrap">
+      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
+        <template #header>
+          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
+            <div><h3>筛选条件</h3></div>
+          </div>
+        </template>
+        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
+          <el-form-item label="借据号"><el-input v-model="queryParams.billNo" clearable @keyup.enter="handleQuery" /></el-form-item>
+          <el-form-item label="负责人"><el-input v-model="queryParams.ownerId" clearable @keyup.enter="handleQuery" /></el-form-item>
+          <el-form-item label="案件状态"><el-select v-model="queryParams.caseStatus" clearable placeholder="全部"><el-option label="未领取" value="UNASSIGNED" /><el-option v-for="item in credit_collection_case_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+          <el-form-item label="排序"><el-select v-model="queryParams.sortField" clearable placeholder="逾期日最早"><el-option label="逾期金额" value="overdueAmount" /><el-option label="下次跟进" value="nextFollowTime" /><el-option label="承诺还款" value="promiseDate" /></el-select></el-form-item>
+          <el-form-item><el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button><el-button icon="Refresh" @click="resetQuery">重置</el-button></el-form-item>
+        </el-form>
+      </el-card>
+    </div>
     <el-card shadow="hover" class="table-panel">
       <template #header>
         <div class="toolbar-shell">
-          <h3>逾期催收工作队列</h3>
+          <div class="table-heading"><h3>逾期催收工作队列</h3></div>
           <div class="toolbar-actions">
             <el-button v-hasPermi="['credit:collection:strategy']" type="warning" @click="openStrategies">分案策略</el-button>
             <el-button v-hasPermi="['credit:collection:list']" type="primary" @click="openPerformance">催收绩效</el-button>
-            <el-button :loading="loading" @click="getList">刷新</el-button>
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList" />
           </div>
         </div>
       </template>
       <el-alert type="info" :closable="false" title="队列按逾期计划聚合；人工登记不代表短信/WhatsApp 已发送。系统不展示供应商发送成功回执。" />
-      <el-table v-loading="loading" :data="list" border empty-text="暂无逾期借据">
+      <el-table v-loading="loading" :data="list" border class="data-table" empty-text="暂无逾期借据">
         <el-table-column label="借据号" prop="billNo" min-width="170" /><el-table-column label="借据ID" prop="loanContractId" width="85" /><el-table-column label="客户ID" prop="customerId" width="85" />
         <el-table-column label="逾期期数" prop="overdueScheduleCount" width="90" />
         <el-table-column label="逾期金额" min-width="135"><template #default="{ row }">{{ creditAmount(row.overdueAmount, row.currency) }}</template></el-table-column>
         <el-table-column label="最长逾期天数" prop="maxOverdueDays" width="115" /><el-table-column label="最早应还" prop="earliestDueDate" width="170" />
         <el-table-column label="承诺还款" prop="latestPromiseDate" width="170" /><el-table-column label="下次跟进" prop="nextFollowTime" width="170" />
         <el-table-column label="负责人 / 状态" min-width="170"><template #default="{ row }"><credit-status-tag :value="row.caseStatus || 'OPEN'" /> {{ row.ownerName || row.ownerId || '未领取' }}</template></el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-hasPermi="['credit:collection:query']" link type="primary" @click="openDetail(row as CreditCollectionQueueItemVO)">详情/跟进</el-button>
-            <el-button v-if="!row.ownerId" v-hasPermi="['credit:collection:claim']" link type="success" :loading="actingId === row.loanContractId" @click="claim(row as CreditCollectionQueueItemVO)">领取</el-button>
-            <el-button v-hasPermi="['credit:collection:assign']" link type="warning" @click="assign(row as CreditCollectionQueueItemVO)">分派</el-button>
+            <el-tooltip content="详情/跟进" placement="top">
+              <el-button v-hasPermi="['credit:collection:query']" link type="primary" icon="View" @click="openDetail(row as CreditCollectionQueueItemVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="!row.ownerId" content="领取" placement="top">
+              <el-button v-hasPermi="['credit:collection:claim']" link type="success" icon="Pointer" :loading="actingId === row.loanContractId" @click="claim(row as CreditCollectionQueueItemVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip content="分派" placement="top">
+              <el-button v-hasPermi="['credit:collection:assign']" link type="warning" icon="Share" @click="assign(row as CreditCollectionQueueItemVO)"></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -59,16 +72,18 @@
         </el-row>
         <el-button v-hasPermi="['credit:collection:strategy']" type="primary" :loading="acting" @click="saveStrategy">保存策略版本</el-button>
       </el-form>
-      <el-table :data="strategies" border class="mt-3">
+      <el-table :data="strategies" border class="mt-3 data-table">
         <el-table-column label="编码" prop="strategyCode" />
         <el-table-column label="版本" prop="versionNo" width="80" />
         <el-table-column label="目标" width="190"><template #default="{ row }">{{ row.targetOwnerType }} / {{ row.targetOwnerId || row.targetQueueCode }}</template></el-table-column>
         <el-table-column label="容量" prop="maxCapacity" width="80" />
         <el-table-column label="优先级" prop="priority" width="80" />
         <el-table-column label="状态" prop="strategyStatus" width="100" />
-        <el-table-column label="操作" width="120" fixed="right">
+        <el-table-column label="操作" width="80" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-if="row.strategyStatus !== 'ACTIVE'" v-hasPermi="['credit:collection:strategy']" link type="success" @click="activateStrategy(row as CreditCollectionAssignStrategyVO)">启用</el-button>
+            <el-tooltip v-if="row.strategyStatus !== 'ACTIVE'" content="启用" placement="top">
+              <el-button v-hasPermi="['credit:collection:strategy']" link type="success" icon="CircleCheck" @click="activateStrategy(row as CreditCollectionAssignStrategyVO)"></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -87,7 +102,7 @@
         <el-form-item label="结束"><el-date-picker v-model="performanceQuery.toTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" /></el-form-item>
         <el-form-item><el-button type="primary" @click="loadPerformance">查询绩效</el-button></el-form-item>
       </el-form>
-      <el-table :data="performanceRows" border>
+      <el-table :data="performanceRows" border class="data-table">
         <el-table-column label="分组" prop="groupKey" />
         <el-table-column label="案件数" prop="caseCount" />
         <el-table-column label="联系率" prop="contactRate" />
@@ -96,9 +111,11 @@
         <el-table-column label="回收率" prop="recoveryRate" />
         <el-table-column label="投诉率" prop="complaintRate" />
         <el-table-column label="平均处理(小时)" prop="averageHandleHours" />
-        <el-table-column label="操作" width="110" fixed="right">
+        <el-table-column label="操作" width="80" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="drillDown(row as CollectionPerformanceVO)">下钻明细</el-button>
+            <el-tooltip content="下钻明细" placement="top">
+              <el-button link type="primary" icon="View" @click="drillDown(row as CollectionPerformanceVO)"></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -121,6 +138,7 @@ import { onMounted, ref, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessageBox } from 'element-plus';
 import modal from '@/plugins/modal';
+import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
 import {
   activateCreditCollectionStrategy,
@@ -147,6 +165,7 @@ import CreditStatusTag from '@/views/credit/shared/components/CreditStatusTag.vu
 import { IdempotentRequestIds } from '@/views/credit/payment/paymentBusiness';
 
 const router = useRouter();
+const { showSearch } = useSearchToggle();
 const { credit_collection_case_status } = toRefs<any>(useDict('credit_collection_case_status'));
 const requestIds = new IdempotentRequestIds();
 const actingId = ref<string | number>();
@@ -258,8 +277,3 @@ async function drillDown(row: CollectionPerformanceVO) {
 }
 onMounted(getList);
 </script>
-
-<style scoped>
-.toolbar-shell { display: flex; align-items: center; justify-content: space-between; }
-.toolbar-shell h3 { margin: 0; }
-</style>

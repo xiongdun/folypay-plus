@@ -87,17 +87,21 @@
         </credit-detail-section>
 
         <credit-detail-section title="高风险双人复核" :empty="!detail.reviews.length" empty-text="暂无人工推翻复核记录">
-          <el-table :data="detail.reviews" border size="small">
+          <el-table :data="detail.reviews" border size="small" class="data-table">
             <el-table-column label="复核ID" prop="reviewId" width="100" /><el-table-column label="状态" width="100"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column>
             <el-table-column label="申请人" prop="requestedBy" /><el-table-column label="申请原因" prop="reason" min-width="180" /><el-table-column label="复核人" prop="reviewedBy" />
             <el-table-column label="申请参数" min-width="220"><template #default="{ row }">{{ JSON.stringify(row.payload || {}) }}</template></el-table-column>
-            <el-table-column label="复核/执行" width="200" fixed="right">
+            <el-table-column label="复核/执行" width="110" fixed="right" align="center">
               <template #default="{ row }">
                 <template v-if="row.status === 'PENDING'">
                   <el-alert v-if="row.requestedBy === userStore.name" type="warning" :closable="false" title="申请人不能自审" />
                   <template v-else>
-                    <el-button v-hasPermi="['credit:grant:apply:override:review']" link type="success" @click="decideOverride(row as CreditAdminReviewVO, true)">批准</el-button>
-                    <el-button v-hasPermi="['credit:grant:apply:override:review']" link type="danger" @click="decideOverride(row as CreditAdminReviewVO, false)">拒绝</el-button>
+                    <el-tooltip content="批准" placement="top">
+                      <el-button v-hasPermi="['credit:grant:apply:override:review']" link type="success" icon="CircleCheck" @click="decideOverride(row as CreditAdminReviewVO, true)"></el-button>
+                    </el-tooltip>
+                    <el-tooltip content="拒绝" placement="top">
+                      <el-button v-hasPermi="['credit:grant:apply:override:review']" link type="danger" icon="CircleClose" @click="decideOverride(row as CreditAdminReviewVO, false)"></el-button>
+                    </el-tooltip>
                   </template>
                 </template>
                 <span v-else>{{ row.reviewNote || '-' }}</span>

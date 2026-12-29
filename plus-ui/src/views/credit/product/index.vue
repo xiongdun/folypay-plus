@@ -1,44 +1,51 @@
 <template>
   <div class="p-2 page-shell credit-product-page">
-    <el-card shadow="hover" class="search-panel">
-      <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
-        <el-form-item label="产品编码" prop="productCode">
-          <el-input v-model="queryParams.productCode" clearable placeholder="精确编码" @keyup.enter="handleQuery" />
-        </el-form-item>
-        <el-form-item label="产品名称" prop="productName">
-          <el-input v-model="queryParams.productName" clearable placeholder="产品名称" @keyup.enter="handleQuery" />
-        </el-form-item>
-        <el-form-item label="产品类型" prop="productType">
-          <el-select v-model="queryParams.productType" clearable placeholder="全部">
-            <el-option v-for="item in credit_product_type" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="产品状态" prop="bizStatus">
-          <el-select v-model="queryParams.bizStatus" clearable placeholder="全部">
-            <el-option v-for="item in credit_product_status" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="创建时间">
-          <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleQuery">搜索</el-button>
-          <el-button @click="resetQuery">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <div class="search-wrap">
+      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
+        <template #header>
+          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
+            <div><h3>筛选条件</h3></div>
+          </div>
+        </template>
+        <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
+          <el-form-item label="产品编码" prop="productCode">
+            <el-input v-model="queryParams.productCode" clearable placeholder="精确编码" @keyup.enter="handleQuery" />
+          </el-form-item>
+          <el-form-item label="产品名称" prop="productName">
+            <el-input v-model="queryParams.productName" clearable placeholder="产品名称" @keyup.enter="handleQuery" />
+          </el-form-item>
+          <el-form-item label="产品类型" prop="productType">
+            <el-select v-model="queryParams.productType" clearable placeholder="全部">
+              <el-option v-for="item in credit_product_type" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="产品状态" prop="bizStatus">
+            <el-select v-model="queryParams.bizStatus" clearable placeholder="全部">
+              <el-option v-for="item in credit_product_status" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="创建时间">
+            <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </el-card>
+    </div>
 
     <el-card shadow="hover" class="table-panel">
       <template #header>
         <div class="toolbar-shell">
-          <h3>信贷产品</h3>
-          <div>
-            <el-button v-hasPermi="['credit:product:add']" type="primary" @click="handleAdd">新增产品</el-button>
-            <el-button :loading="loading" @click="getList">刷新</el-button>
+          <div class="table-heading"><h3>信贷产品</h3></div>
+          <div class="toolbar-actions">
+            <el-button v-hasPermi="['credit:product:add']" type="primary" plain icon="Plus" @click="handleAdd">新增产品</el-button>
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList" />
           </div>
         </div>
       </template>
-      <el-table v-loading="loading" :data="list" border empty-text="暂无产品">
+      <el-table v-loading="loading" :data="list" border class="data-table" empty-text="暂无产品">
         <el-table-column label="编码" prop="productCode" min-width="120" />
         <el-table-column label="产品名称" prop="productName" min-width="160" show-overflow-tooltip />
         <el-table-column label="类型" min-width="100">
@@ -62,30 +69,38 @@
         <el-table-column label="版本读取时间" width="180">
           <template #default="{ row }">{{ parseTime(row.rowVersion) || '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="340" fixed="right">
+        <el-table-column label="操作" width="175" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-hasPermi="['credit:product:query']" link type="primary" @click="handleEdit(row as CreditProductVO)">查看/编辑</el-button>
-            <el-button
-              v-if="row.bizStatus === 'DRAFT' || row.bizStatus === 'OFF_SHELF'"
-              v-hasPermi="['credit:product:edit']"
-              link
-              type="success"
-              @click="handleLifecycle(row as CreditProductVO, 'on-shelf')"
-            >上架</el-button>
-            <el-button
-              v-if="row.bizStatus === 'ON_SHELF'"
-              v-hasPermi="['credit:product:edit']"
-              link
-              type="warning"
-              @click="handleLifecycle(row as CreditProductVO, 'off-shelf')"
-            >下架</el-button>
-            <el-button
-              v-if="row.bizStatus === 'DRAFT' || row.bizStatus === 'OFF_SHELF'"
-              v-hasPermi="['credit:product:archive']"
-              link
-              type="danger"
-              @click="handleLifecycle(row as CreditProductVO, 'archive')"
-            >归档</el-button>
+            <el-tooltip content="查看/编辑" placement="top">
+              <el-button v-hasPermi="['credit:product:query']" link type="primary" icon="Edit" @click="handleEdit(row as CreditProductVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.bizStatus === 'DRAFT' || row.bizStatus === 'OFF_SHELF'" content="上架" placement="top">
+              <el-button
+                v-hasPermi="['credit:product:edit']"
+                link
+                type="success"
+                icon="Upload"
+                @click="handleLifecycle(row as CreditProductVO, 'on-shelf')"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.bizStatus === 'ON_SHELF'" content="下架" placement="top">
+              <el-button
+                v-hasPermi="['credit:product:edit']"
+                link
+                type="warning"
+                icon="Download"
+                @click="handleLifecycle(row as CreditProductVO, 'off-shelf')"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.bizStatus === 'DRAFT' || row.bizStatus === 'OFF_SHELF'" content="归档" placement="top">
+              <el-button
+                v-hasPermi="['credit:product:archive']"
+                link
+                type="danger"
+                icon="Delete"
+                @click="handleLifecycle(row as CreditProductVO, 'archive')"
+              ></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -143,6 +158,7 @@
 import { onMounted, reactive, ref, toRefs } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import modal from '@/plugins/modal';
+import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import {
@@ -164,6 +180,7 @@ import CreditStatusTag from '@/views/credit/shared/components/CreditStatusTag.vu
 import { useCreditList } from '@/views/credit/shared/useCreditList';
 import { IdempotentRequestIds } from '@/views/credit/payment/paymentBusiness';
 
+const { showSearch } = useSearchToggle();
 const { credit_product_type, credit_product_status, repay_method } = toRefs<any>(
   useDict('credit_product_type', 'credit_product_status', 'repay_method')
 );
@@ -258,8 +275,3 @@ async function handleLifecycle(row: CreditProductVO, action: 'on-shelf' | 'off-s
 
 onMounted(getList);
 </script>
-
-<style scoped>
-.toolbar-shell { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.toolbar-shell h3 { margin: 0; }
-</style>

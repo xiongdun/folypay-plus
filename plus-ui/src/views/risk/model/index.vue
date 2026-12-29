@@ -50,6 +50,7 @@
                         <el-button
                             v-hasPermi="['risk:model:add']"
                             type="primary"
+                            plain
                             icon="Plus"
                             @click="handleAdd"
                             >登记模型</el-button
@@ -64,6 +65,7 @@
                 v-loading="loading"
                 :data="modelList"
                 border
+                class="data-table"
                 highlight-current-row
                 row-key="modelId"
                 @row-click="selectModel"
@@ -94,27 +96,37 @@
                     prop="championVersionId"
                     width="110"
                 /><el-table-column label="状态" prop="modelStatus" width="100" />
-                <el-table-column label="操作" width="220" fixed="right"
+                <el-table-column
+                    label="操作"
+                    width="125"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
                     ><template #default="scope"
-                        ><el-button
-                            v-hasPermi="['risk:model:edit']"
-                            link
-                            type="primary"
-                            @click.stop="handleEdit(scope.row as RiskModelVO)"
-                            >编辑</el-button
-                        ><el-button
-                            v-hasPermi="['risk:model:add']"
-                            link
-                            type="primary"
-                            @click.stop="handleAddVersion(scope.row as RiskModelVO)"
-                            >登记版本</el-button
-                        ><el-button
-                            v-hasPermi="['risk:model:query']"
-                            link
-                            type="primary"
-                            @click.stop="selectModel(scope.row as RiskModelVO)"
-                            >版本管理</el-button
-                        ></template
+                        ><el-tooltip content="编辑" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:edit']"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click.stop="handleEdit(scope.row as RiskModelVO)"
+                        /></el-tooltip>
+                        <el-tooltip content="登记版本" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:add']"
+                                link
+                                type="primary"
+                                icon="Plus"
+                                @click.stop="handleAddVersion(scope.row as RiskModelVO)"
+                        /></el-tooltip>
+                        <el-tooltip content="版本管理" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:query']"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click.stop="selectModel(scope.row as RiskModelVO)"
+                        /></el-tooltip></template
                     ></el-table-column
                 >
             </el-table>
@@ -137,6 +149,7 @@
                     <el-button
                         v-hasPermi="['risk:model:add']"
                         type="primary"
+                        plain
                         icon="Plus"
                         @click="handleAddVersion(selectedModel)"
                         >登记模型版本</el-button
@@ -149,7 +162,7 @@
                 :closable="false"
                 class="mb-3"
             />
-            <el-table v-loading="historyLoading" :data="versionList" border>
+            <el-table v-loading="historyLoading" :data="versionList" border class="data-table">
                 <el-table-column type="expand"
                     ><template #default="scope"
                         ><el-descriptions :column="3" border class="p-3"
@@ -249,50 +262,76 @@
                         parseTime(scope.row.deployedTime)
                     }}</template></el-table-column
                 >
-                <el-table-column label="操作" width="235" fixed="right"
+                <el-table-column
+                    label="操作"
+                    width="220"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
                     ><template #default="scope"
-                        ><el-button
+                        ><el-tooltip
                             v-if="scope.row.versionStatus === 'DRAFT'"
-                            v-hasPermi="['risk:model:edit']"
-                            link
-                            type="primary"
-                            @click="handleEditVersion(scope.row as RiskModelVersionVO)"
-                            >编辑</el-button
-                        ><el-button
-                            v-hasPermi="['risk:model:add']"
-                            link
-                            type="primary"
-                            @click="openValidation(scope.row as RiskModelVersionVO)"
-                            >独立验证</el-button
-                        ><el-button
+                            content="编辑"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:edit']"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click="handleEditVersion(scope.row as RiskModelVersionVO)"
+                        /></el-tooltip>
+                        <el-tooltip content="独立验证" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:add']"
+                                link
+                                type="primary"
+                                icon="DocumentChecked"
+                                @click="openValidation(scope.row as RiskModelVersionVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.versionStatus !== 'DEPLOYED'"
-                            v-hasPermi="['risk:model:deploy']"
-                            link
-                            type="success"
-                            @click="openApproval('DEPLOY', scope.row as RiskModelVersionVO)"
-                            >批准并部署</el-button
-                        ><el-button
+                            content="批准并部署"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:deploy']"
+                                link
+                                type="success"
+                                icon="CircleCheck"
+                                @click="openApproval('DEPLOY', scope.row as RiskModelVersionVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.approvalStatus === 'PENDING'"
-                            v-hasPermi="['risk:model:deploy']"
-                            link
-                            type="danger"
-                            @click="rejectVersion(scope.row as RiskModelVersionVO)"
-                            >驳回</el-button
-                        ><el-button
+                            content="驳回"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:deploy']"
+                                link
+                                type="danger"
+                                icon="CircleClose"
+                                @click="rejectVersion(scope.row as RiskModelVersionVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.versionStatus === 'APPROVED'"
-                            v-hasPermi="['risk:model:deploy']"
-                            link
-                            type="warning"
-                            @click="standbyVersion(scope.row as RiskModelVersionVO)"
-                            >标记备用</el-button
-                        ><el-button
+                            content="标记备用"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:deploy']"
+                                link
+                                type="warning"
+                                icon="Star"
+                                @click="standbyVersion(scope.row as RiskModelVersionVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.versionStatus === 'DEPLOYED'"
-                            v-hasPermi="['risk:model:retire']"
-                            link
-                            type="danger"
-                            @click="openApproval('RETIRE', scope.row as RiskModelVersionVO)"
-                            >授权退役</el-button
-                        ></template
+                            content="授权退役"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:model:retire']"
+                                link
+                                type="danger"
+                                icon="TurnOff"
+                                @click="openApproval('RETIRE', scope.row as RiskModelVersionVO)"
+                        /></el-tooltip></template
                     ></el-table-column
                 >
             </el-table>

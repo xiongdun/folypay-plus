@@ -24,7 +24,9 @@
         </div>
         <div>
           <el-button v-if="timeline.businessType === 'CREDIT'" v-hasPermi="['credit:audit:evidence']" type="warning" @click="loadRiskEvidence">查看风险授权证据</el-button>
-          <el-button @click="loadTimeline">回查刷新</el-button>
+          <el-tooltip content="回查刷新" placement="top">
+            <el-button circle icon="Refresh" :loading="loading" @click="loadTimeline" />
+          </el-tooltip>
         </div>
       </div>
       <div class="source-counts">

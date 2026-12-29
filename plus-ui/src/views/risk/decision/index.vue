@@ -139,17 +139,17 @@
                         parseTime(scope.row.decisionTime || scope.row.createTime)
                     }}</template>
                 </el-table-column>
-                <el-table-column label="操作" width="100" fixed="right" align="center">
+                <el-table-column label="操作" width="76" fixed="right" align="center">
                     <template #default="scope">
-                        <el-button
-                            v-hasPermi="['risk:decision:query']"
-                            link
-                            type="primary"
-                            icon="View"
-                            @click="handleDetail(scope.row as RiskDecisionVO)"
-                        >
-                            详情
-                        </el-button>
+                        <el-tooltip content="详情" placement="top">
+                            <el-button
+                                v-hasPermi="['risk:decision:query']"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click="handleDetail(scope.row as RiskDecisionVO)"
+                            ></el-button>
+                        </el-tooltip>
                     </template>
                 </el-table-column>
             </el-table>

@@ -100,7 +100,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
             .eqIfText(RiskStrategyVersion::getVersionNo, bo.getVersionNo())
             .eqIfText(RiskStrategyVersion::getVersionStatus, bo.getVersionStatus())
             .orderByDesc(RiskStrategyVersion::getCreateTime)
-            .orderByAsc(RiskStrategyVersion::getStrategyVersionId)
+            .orderByDesc(RiskStrategyVersion::getStrategyVersionId)
             .build();
     }
 

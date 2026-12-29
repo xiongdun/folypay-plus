@@ -2,33 +2,60 @@
     <div class="p-2 page-shell risk-model-monitor-page">
         <el-tabs v-model="activeTab">
             <el-tab-pane label="模型监控与评估任务" name="monitor">
-                <el-card shadow="hover">
+                <div class="search-wrap">
+                    <el-card
+                        shadow="hover"
+                        class="search-panel"
+                        :class="{ 'is-collapsed': !monitorShowSearch }"
+                    >
+                        <template #header>
+                            <div
+                                class="panel-heading search-panel-toggle"
+                                @click.stop="monitorShowSearch = !monitorShowSearch"
+                            >
+                                <h3>监控筛选</h3>
+                            </div>
+                        </template>
+                        <el-form :model="monitorQuery" :inline="true" class="query-form">
+                            <el-form-item label="模型版本">
+                                <el-select v-model="monitorQuery.modelVersionId" filterable placeholder="选择模型版本" style="width: 260px">
+                                    <el-option
+                                        v-for="item in versionOptions"
+                                        :key="item.modelVersionId"
+                                        :label="`${item.modelVersionId} / ${item.versionNo}`"
+                                        :value="item.modelVersionId"
+                                    />
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item label="窗口类型">
+                                <el-select v-model="monitorQuery.windowType">
+                                    <el-option label="日" value="DAY" />
+                                    <el-option label="周" value="WEEK" />
+                                    <el-option label="月" value="MONTH" />
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item>
+                                <el-button v-hasPermi="['risk:model:query', 'risk:monitor:query']" type="primary" icon="Search" @click="loadReports">查询监控报告</el-button>
+                                <el-button v-hasPermi="['risk:model:query', 'risk:monitor:config']" type="warning" :loading="buttonLoading" @click="runAutoMonitor">触发自动监控</el-button>
+                            </el-form-item>
+                        </el-form>
+                    </el-card>
+                </div>
+                <el-card shadow="hover" class="table-panel">
                     <template #header>
-                        <div class="table-heading"><h3>模型 PSI/KS/AUC 与成熟效果监控</h3></div>
+                        <div class="toolbar-shell">
+                            <div class="table-heading"><h3>模型 PSI/KS/AUC 与成熟效果监控</h3></div>
+                            <div class="toolbar-actions">
+                                <span v-hasPermi="['risk:model:query', 'risk:monitor:query']">
+                                    <right-toolbar
+                                        v-model:show-search="monitorShowSearch"
+                                        :search="false"
+                                        @query-table="loadReports"
+                                    />
+                                </span>
+                            </div>
+                        </div>
                     </template>
-                    <el-form :model="monitorQuery" :inline="true" class="query-form">
-                        <el-form-item label="模型版本">
-                            <el-select v-model="monitorQuery.modelVersionId" filterable placeholder="选择模型版本" style="width: 260px">
-                                <el-option
-                                    v-for="item in versionOptions"
-                                    :key="item.modelVersionId"
-                                    :label="`${item.modelVersionId} / ${item.versionNo}`"
-                                    :value="item.modelVersionId"
-                                />
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="窗口类型">
-                            <el-select v-model="monitorQuery.windowType">
-                                <el-option label="日" value="DAY" />
-                                <el-option label="周" value="WEEK" />
-                                <el-option label="月" value="MONTH" />
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item>
-                            <el-button v-hasPermi="['risk:model:query', 'risk:monitor:query']" type="primary" @click="loadReports">查询监控报告</el-button>
-                            <el-button v-hasPermi="['risk:model:query', 'risk:monitor:config']" type="warning" :loading="buttonLoading" @click="runAutoMonitor">触发自动监控</el-button>
-                        </el-form-item>
-                    </el-form>
                     <el-alert
                         v-if="monitorReport"
                         :title="monitorReport.evaluationTaskRequired ? '监控越界：已生成评估任务与告警' : '监控指标在阈值内'"
@@ -53,13 +80,19 @@
             </el-tab-pane>
 
             <el-tab-pane label="挑战者与晋级" name="challenger">
-                <el-card shadow="hover">
+                <el-card shadow="hover" class="table-panel">
                     <template #header>
                         <div class="toolbar-shell">
                             <div class="table-heading"><h3>模型挑战者实验、成熟评价与退出回落</h3></div>
                             <div class="toolbar-actions">
-                                <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:config']" type="primary" @click="challengerVisible = true">新增挑战者实验</el-button>
-                                <el-button v-hasPermi="['risk:model:query', 'risk:monitor:query']" @click="loadChallengers">刷新</el-button>
+                                <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:config']" type="primary" plain icon="Plus" @click="challengerVisible = true">新增挑战者实验</el-button>
+                                <span v-hasPermi="['risk:model:query', 'risk:monitor:query']">
+                                    <right-toolbar
+                                        v-model:show-search="challengerShowSearch"
+                                        :search="false"
+                                        @query-table="loadChallengers"
+                                    />
+                                </span>
                             </div>
                         </div>
                     </template>
@@ -69,7 +102,7 @@
                         :closable="false"
                         class="mb-3"
                     />
-                    <el-table :data="challengers" border>
+                    <el-table :data="challengers" border class="data-table">
                         <el-table-column label="实验编码" prop="experimentCode" min-width="150" />
                         <el-table-column label="名称" prop="experimentName" min-width="150" />
                         <el-table-column label="冠军版本" prop="championVersionId" width="110" />
@@ -77,13 +110,29 @@
                         <el-table-column label="流量(%)" prop="trafficRate" width="90" />
                         <el-table-column label="样本/成熟" width="120"><template #default="scope">{{ scope.row.sampleCount ?? 0 }}/{{ scope.row.matureSampleCount ?? 0 }}</template></el-table-column>
                         <el-table-column label="状态" prop="experimentStatus" width="130" />
-                        <el-table-column label="操作" width="400" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="180"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:config']" link type="success" @click="startChallenger(scope.row as ModelChallengerRow)">启动</el-button>
-                                <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:alert']" link type="primary" @click="evaluateChallenger(scope.row as ModelChallengerRow)">成熟评价</el-button>
-                                <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:alert']" link type="warning" @click="requestPromotion(scope.row as ModelChallengerRow)">晋级申请</el-button>
-                                <el-button v-hasPermi="['risk:model:deploy', 'risk:monitor:alert']" link type="success" @click="approvePromotion(scope.row as ModelChallengerRow)">晋级审批</el-button>
-                                <el-button v-hasPermi="['risk:model:deploy', 'risk:monitor:alert']" link type="danger" @click="exitChallenger(scope.row as ModelChallengerRow)">退出回落</el-button>
+                                <el-tooltip content="启动" placement="top">
+                                    <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:config']" link type="success" icon="VideoPlay" @click="startChallenger(scope.row as ModelChallengerRow)" />
+                                </el-tooltip>
+                                <el-tooltip content="成熟评价" placement="top">
+                                    <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:alert']" link type="primary" icon="DataAnalysis" @click="evaluateChallenger(scope.row as ModelChallengerRow)" />
+                                </el-tooltip>
+                                <el-tooltip content="晋级申请" placement="top">
+                                    <el-button v-hasPermi="['risk:model:challenger', 'risk:monitor:alert']" link type="warning" icon="Top" @click="requestPromotion(scope.row as ModelChallengerRow)" />
+                                </el-tooltip>
+                                <el-tooltip content="晋级审批" placement="top">
+                                    <el-button v-hasPermi="['risk:model:deploy', 'risk:monitor:alert']" link type="success" icon="CircleCheck" @click="approvePromotion(scope.row as ModelChallengerRow)" />
+                                </el-tooltip>
+                                <el-tooltip content="退出回落" placement="top">
+                                    <el-button v-hasPermi="['risk:model:deploy', 'risk:monitor:alert']" link type="danger" icon="SwitchButton" @click="exitChallenger(scope.row as ModelChallengerRow)" />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -99,18 +148,46 @@
             </el-tab-pane>
 
             <el-tab-pane label="解释与公平性" name="explain">
-                <el-card shadow="hover">
-                    <template #header><div class="table-heading"><h3>模型解释与群体公平性证据</h3></div></template>
-                    <el-form :inline="true" class="query-form">
-                        <el-form-item label="决策ID"><el-input v-model="explainDecisionId" clearable /></el-form-item>
-                        <el-form-item>
-                            <el-button v-hasPermi="['risk:model:explain']" type="primary" @click="loadExplanation">查询解释</el-button>
-                        </el-form-item>
-                        <el-form-item label="模型版本ID"><el-input v-model="fairnessModelVersionId" clearable /></el-form-item>
-                        <el-form-item>
-                            <el-button v-hasPermi="['risk:model:query']" @click="loadFairness">查询公平性</el-button>
-                        </el-form-item>
-                    </el-form>
+                <div class="search-wrap">
+                    <el-card
+                        shadow="hover"
+                        class="search-panel"
+                        :class="{ 'is-collapsed': !explainShowSearch }"
+                    >
+                        <template #header>
+                            <div
+                                class="panel-heading search-panel-toggle"
+                                @click.stop="explainShowSearch = !explainShowSearch"
+                            >
+                                <h3>解释与公平性筛选</h3>
+                            </div>
+                        </template>
+                        <el-form :inline="true" class="query-form">
+                            <el-form-item label="决策ID"><el-input v-model="explainDecisionId" clearable /></el-form-item>
+                            <el-form-item>
+                                <el-button v-hasPermi="['risk:model:explain']" type="primary" icon="Search" @click="loadExplanation">查询解释</el-button>
+                            </el-form-item>
+                            <el-form-item label="模型版本ID"><el-input v-model="fairnessModelVersionId" clearable /></el-form-item>
+                            <el-form-item>
+                                <el-button v-hasPermi="['risk:model:query']" icon="Search" @click="loadFairness">查询公平性</el-button>
+                            </el-form-item>
+                        </el-form>
+                    </el-card>
+                </div>
+                <el-card shadow="hover" class="table-panel">
+                    <template #header>
+                        <div class="toolbar-shell">
+                            <div class="table-heading"><h3>模型解释与群体公平性证据</h3></div>
+                            <div class="toolbar-actions">
+                                <el-tooltip content="刷新解释" placement="top">
+                                    <el-button v-hasPermi="['risk:model:explain']" circle icon="Refresh" @click="loadExplanation" />
+                                </el-tooltip>
+                                <el-tooltip content="刷新公平性" placement="top">
+                                    <el-button v-hasPermi="['risk:model:query']" circle icon="Refresh" @click="loadFairness" />
+                                </el-tooltip>
+                            </div>
+                        </div>
+                    </template>
                     <template v-if="explanation">
                         <el-alert
                             :title="explanation.sensitiveMasked ? '解释特征已脱敏展示' : '已授权查看模型解释'"
@@ -188,7 +265,12 @@ import type {
     RiskModelMonitoringReportVO,
     RiskModelVersionVO,
 } from "@/api/risk/model/types";
+import { useSearchToggle } from "@/hooks/form/useSearchToggle";
 import modal from "@/plugins/modal";
+
+const { showSearch: monitorShowSearch } = useSearchToggle();
+const { showSearch: challengerShowSearch } = useSearchToggle();
+const { showSearch: explainShowSearch } = useSearchToggle();
 
 type ModelChallengerRow = {
     experimentId: string | number;
