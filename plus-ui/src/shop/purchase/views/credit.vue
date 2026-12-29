@@ -4,7 +4,7 @@
       <h1>{{ t('shop.purchase.credit.title') }}</h1>
       <section v-if="journey" class="shop-card purchase-credit__progress" :aria-label="t('shop.installment.title')">
         <InstallmentProgress
-          :current-stage="journey.progressStage ?? journey.currentStep"
+          :current-stage="displayProgressStage"
           :result-target="resultTarget"
         />
       </section>
@@ -76,40 +76,86 @@
             <el-checkbox v-model="behaviorConsent" class="credit-consent" @change="onBehaviorConsentChange">{{ t('shop.purchase.credit.behaviorConsent') }}</el-checkbox>
             <div class="purchase-credit__actions">
               <el-button class="shop-tap" :loading="saving" :disabled="submitting" @click="saveDraft">{{ t('shop.installment.saveDraft') }}</el-button>
-              <el-button class="shop-tap" type="primary" :loading="submitting" :disabled="saving" @click="submit">{{ state?.nextStep === 'SUBMIT' ? t('shop.installment.submit') : t('shop.purchase.credit.saveAndVerify') }}</el-button>
+              <el-button class="shop-tap" type="primary" :loading="saving" :disabled="submitting" @click="saveAndStartIdentity">{{ t('shop.purchase.credit.saveAndVerify') }}</el-button>
             </div>
           </el-form>
         </section>
       </template>
 
       <template v-else-if="step === 'IDENTITY'">
-        <section class="shop-card">
-          <h2>{{ t('shop.installment.verification.title') }}</h2>
-          <p>{{ t('shop.purchase.credit.identityHint') }}</p>
-          <div class="credit-uploads credit-uploads--single">
-            <UploadTile
-              :label="t('shop.installment.form.ineFront')"
-              :hint="t('shop.purchase.credit.uploadHint')"
-              :icon="Postcard"
-              :uploaded="!!uploaded.INE_FRONT"
-              :busy="!!uploading.INE_FRONT"
-              :preview="previews.INE_FRONT"
-              :file-name="fileNames.INE_FRONT"
-              @select="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')"
-            />
+        <section class="shop-card credit-identity">
+          <div class="credit-identity__heading">
+            <div><h2>{{ t('shop.installment.verification.title') }}</h2><p>{{ t('shop.purchase.credit.identityHint') }}</p></div>
+            <el-button class="shop-tap" plain :loading="loading" @click="refreshIdentityState">{{ t('shop.installment.refresh') }}</el-button>
           </div>
-          <el-button class="shop-tap" @click="identity('OCR')">{{ t('shop.purchase.credit.runOcr') }}</el-button>
-          <p>
-            {{ t('shop.installment.verification.ocr') }}: {{ identityStatus.OCR ? codeLabel('installmentStatus', identityStatus.OCR) : t('shop.installment.verification.notStarted') }};
-            {{ t('shop.installment.verification.liveness') }}: {{ identityStatus.LIVENESS ? codeLabel('installmentStatus', identityStatus.LIVENESS) : t('shop.installment.verification.notStarted') }};
-            {{ t('shop.installment.verification.faceMatch') }}: {{ identityStatus.FACE_MATCH ? codeLabel('installmentStatus', identityStatus.FACE_MATCH) : t('shop.installment.verification.notStarted') }}
-          </p>
-          <el-form label-position="top">
-            <el-button class="shop-tap" @click="identity('LIVENESS')">{{ t('shop.purchase.credit.submitLiveness') }}</el-button>
-            <el-button class="shop-tap" @click="identity('FACE_MATCH')">{{ t('shop.purchase.credit.submitFaceMatch') }}</el-button>
-          </el-form>
-          <el-button class="shop-tap" @click="load()">{{ t('shop.installment.refresh') }}</el-button>
+          <div class="credit-identity__flow">
+            <article class="identity-step" :class="{ 'is-complete': canRunOcr || identityConfirmation, 'is-active': step === 'IDENTITY' && !identityConfirmation && !identityPassed('OCR') }">
+              <header><span>1</span><h3>{{ t('shop.purchase.credit.identityFlow.documentTitle') }}</h3></header>
+              <p>{{ t('shop.purchase.credit.identityFlow.documentHint') }}</p>
+              <div class="credit-uploads credit-identity__uploads">
+                <UploadTile :label="t('shop.installment.form.ineFront')" :hint="t('shop.purchase.credit.uploadHint')" :icon="Postcard" :uploaded="!!uploaded.INE_FRONT" :busy="!!uploading.INE_FRONT" :preview="previews.INE_FRONT" :file-name="fileNames.INE_FRONT" @select="uploadDoc($event, 'INE_FRONT', 'DOCUMENT_FRONT')" />
+                <UploadTile :label="t('shop.installment.form.ineBack')" :hint="t('shop.purchase.credit.uploadHint')" :icon="Postcard" :uploaded="!!uploaded.INE_BACK" :busy="!!uploading.INE_BACK" :preview="previews.INE_BACK" :file-name="fileNames.INE_BACK" @select="uploadDoc($event, 'INE_BACK', 'DOCUMENT_BACK')" />
+              </div>
+            </article>
+
+            <article class="identity-step" :class="identityStepClass('OCR', canRunOcr || identityConfirmation)">
+              <header><span>2</span><h3>{{ t('shop.purchase.credit.identityFlow.ocrTitle') }}</h3><b>{{ verificationText('OCR') }}</b></header>
+              <p>{{ canRunOcr || identityConfirmation ? t('shop.purchase.credit.identityFlow.ocrHint') : t('shop.purchase.credit.identityFlow.documentsRequired') }}</p>
+              <el-button v-if="!identityPassed('OCR')" type="primary" class="shop-tap" :loading="!!identityPending.OCR" :disabled="!canRunOcr || !!identityPending.OCR" @click="identity('OCR')">{{ t('shop.purchase.credit.identityFlow.runOcr') }}</el-button>
+              <dl v-if="identityRecords.OCR?.ocrFields?.length" class="identity-ocr-result">
+                <div v-for="field in identityRecords.OCR.ocrFields" :key="field.fieldName"><dt>{{ identityFieldLabel(field.fieldName) }}</dt><dd>{{ field.fieldValue }}</dd></div>
+              </dl>
+            </article>
+
+            <article class="identity-step" :class="identityStepClass('LIVENESS', identityPassed('OCR'))">
+              <header><span>3</span><h3>{{ t('shop.purchase.credit.identityFlow.livenessTitle') }}</h3><b>{{ verificationText('LIVENESS') }}</b></header>
+              <p>{{ identityPassed('OCR') ? t('shop.purchase.credit.identityFlow.livenessHint') : t('shop.purchase.credit.identityFlow.ocrRequired') }}</p>
+              <el-button v-if="!identityPassed('LIVENESS')" type="primary" class="shop-tap" :disabled="!identityPassed('OCR') || !!identityPending.LIVENESS" @click="openLiveness">{{ t('shop.purchase.credit.identityFlow.startLiveness') }}</el-button>
+            </article>
+
+            <article class="identity-step" :class="identityStepClass('FACE_MATCH', identityPassed('LIVENESS'))">
+              <header><span>4</span><h3>{{ t('shop.purchase.credit.identityFlow.faceTitle') }}</h3><b>{{ verificationText('FACE_MATCH') }}</b></header>
+              <p>{{ identityPassed('LIVENESS') ? t('shop.purchase.credit.identityFlow.faceHint') : t('shop.purchase.credit.identityFlow.livenessRequired') }}</p>
+              <el-button v-if="!identityPassed('FACE_MATCH')" type="primary" class="shop-tap" :disabled="!identityPassed('LIVENESS') || !!identityPending.FACE_MATCH" @click="openFaceMatch">{{ t('shop.purchase.credit.identityFlow.startFaceMatch') }}</el-button>
+            </article>
+          </div>
+
+          <div v-if="identityConfirmation" class="credit-identity-confirm" role="status">
+            <span class="credit-identity-confirm__mark" aria-hidden="true">✓</span>
+            <div>
+              <h3>{{ t('shop.purchase.credit.identityConfirm.title') }}</h3>
+              <p>{{ t('shop.purchase.credit.identityConfirm.hint') }}</p>
+            </div>
+            <el-button
+              type="primary"
+              class="shop-tap credit-identity-confirm__action"
+              :loading="submitting"
+              :disabled="saving"
+              @click="confirmFormalSubmit"
+            >
+              {{ t('shop.purchase.credit.identityConfirm.action') }}
+            </el-button>
+          </div>
         </section>
+
+        <el-dialog v-model="livenessDialog" :title="t('shop.purchase.credit.identityFlow.livenessDialogTitle')" width="min(460px, 92vw)" append-to-body>
+          <div class="identity-capture" :class="{ 'is-scanning': captureBusy }">
+            <div class="identity-capture__frame"><div class="identity-capture__face"><Camera /></div><i /></div>
+            <strong>{{ captureBusy ? t('shop.purchase.credit.identityFlow.capturing') : t('shop.purchase.credit.identityFlow.captureReady') }}</strong>
+            <p>{{ t('shop.purchase.credit.identityFlow.captureHint') }}</p>
+          </div>
+          <template #footer><el-button class="shop-tap" :disabled="captureBusy" @click="livenessDialog = false">{{ t('shop.common.cancel') }}</el-button><el-button type="primary" class="shop-tap" :loading="captureBusy" @click="captureLiveness">{{ t('shop.purchase.credit.identityFlow.captureAction') }}</el-button></template>
+        </el-dialog>
+
+        <el-dialog v-model="faceDialog" :title="t('shop.purchase.credit.identityFlow.faceDialogTitle')" width="min(560px, 94vw)" append-to-body>
+          <div class="identity-compare" :class="{ 'is-comparing': compareBusy }">
+            <figure><img v-if="previews.INE_FRONT" :src="previews.INE_FRONT" alt="" /><Postcard v-else /><figcaption>{{ t('shop.purchase.credit.identityFlow.idPhoto') }}</figcaption></figure>
+            <div class="identity-compare__link"><i /><span>{{ compareBusy ? t('shop.purchase.credit.identityFlow.comparing') : t('shop.purchase.credit.identityFlow.readyCompare') }}</span></div>
+            <figure><div class="identity-capture__face"><Camera /></div><figcaption>{{ t('shop.purchase.credit.identityFlow.liveFace') }}</figcaption></figure>
+          </div>
+          <p class="identity-compare__hint">{{ t('shop.purchase.credit.identityFlow.compareHint') }}</p>
+          <template #footer><el-button class="shop-tap" :disabled="compareBusy" @click="faceDialog = false">{{ t('shop.common.cancel') }}</el-button><el-button type="primary" class="shop-tap" :loading="compareBusy" @click="compareFace">{{ t('shop.purchase.credit.identityFlow.compareAction') }}</el-button></template>
+        </el-dialog>
       </template>
 
       <template v-else-if="step === 'CONFIRM'">
@@ -276,10 +322,10 @@ import { validateInstallmentApplication } from '@/shop/installment/validation';
 import { startInstallmentDownPayment, uploadInstallmentFile, startInstallmentIdentity, getInstallmentIdentity, recoverInstallmentPayment, getInstallmentJourney, getInstallmentContractContent } from '@/shop/installment/api';
 import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media';
 import { canonicalInstallmentPath } from '@/shop/installment/routing';
-import type { InstallmentContractContent, InstallmentJourney } from '@/shop/installment/types';
+import type { InstallmentContractContent, InstallmentJourney, InstallmentVerification } from '@/shop/installment/types';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as purchaseApi from '../api';
-import { canConfirmCreditOffer, creditTermOptions, normalizeCreditPlan, preferredCreditTerm } from '../credit-presentation';
+import { canConfirmCreditOffer, creditPageStage, creditTermOptions, isCreditIdentityConfirmation, normalizeCreditPlan, preferredCreditTerm } from '../credit-presentation';
 import type { CreditGrantState, VehicleEvidence } from '../types';
 import { collectShopDeviceInfo } from '@/shop/utils/deviceSignals';
 import { createBehaviorTracker, fieldCodeFromTarget } from '@/shop/utils/behaviorTracker';
@@ -324,7 +370,6 @@ const previews = reactive<Record<string, string>>({});
 const fileNames = reactive<Record<string, string>>({});
 const signature = ref<any>(null);
 const payment = ref<any>(null);
-const mode = ref<'FORM' | 'IDENTITY'>('FORM');
 const evidence = reactive<Record<string, { ref: string; sha: string }>>({
   LIVENESS: { ref: '', sha: '' }, FACE_MATCH: { ref: '', sha: '' }
 });
@@ -334,6 +379,12 @@ const vehicleEvidence = reactive<VehicleEvidence>({ version: 0, images: {}, miss
 const vehicleEvidenceError = ref('');
 const vehicleSaving = ref(false);
 const identityStatus = reactive<Record<string, string>>({});
+const identityPending = reactive<Record<string, boolean>>({});
+const identityRecords = reactive<Record<string, InstallmentVerification | undefined>>({});
+const livenessDialog = ref(false);
+const faceDialog = ref(false);
+const captureBusy = ref(false);
+const compareBusy = ref(false);
 const creditPlan = computed(() => normalizeCreditPlan(state.value?.plan));
 const resultTarget = computed(() => journey.value?.progressStage === 'RESULT'
   ? canonicalInstallmentPath(orderNo, 'COMPLETED')
@@ -372,18 +423,14 @@ const vehicleEvidenceMissingText = computed(() => {
     items: vehicleEvidence.missingItems.map(code => vehicleEvidenceLabel(code)).join('、')
   });
 });
-const step = computed(() => {
-  if (!state.value) return 'WAIT';
-  if (state.value.nextStep === 'FILL_DRAFT' || state.value.profileSaved === false) return 'FORM';
-  if (!state.value.latestVersion) return 'WAIT';
-  if (state.value.latestVersionStatus === 'DRAFT' || state.value.nextStep === 'SUBMIT') return mode.value;
-  if (state.value.nextStep === 'CONFIRM') return 'CONFIRM';
-  if (state.value.nextStep === 'SIGN') return 'SIGN';
-  if (state.value.nextStep === 'DOWN_PAYMENT') return 'PAY';
-  if (state.value.nextStep === 'DELIVERY') return 'DELIVERY';
-  if (state.value.nextStep === 'IDENTITY') return 'IDENTITY';
-  return 'RESULT';
+const step = computed(() => creditPageStage(state.value));
+const identityConfirmation = computed(() => isCreditIdentityConfirmation(state.value));
+const displayProgressStage = computed(() => {
+  if (step.value === 'FORM') return 'DRAFT' as const;
+  if (step.value === 'IDENTITY') return 'IDENTITY' as const;
+  return journey.value?.progressStage ?? journey.value?.currentStep;
 });
+const canRunOcr = computed(() => !!uploaded.INE_FRONT && !!uploaded.INE_BACK);
 function backToProcess() {
   if (processNo) {
     router.push({ name: 'ShopPurchaseProcess', params: { processNo } });
@@ -520,8 +567,7 @@ async function load(options: { restoreDraft?: boolean } = {}) {
       if (draft?.application) restoreDraftApplication(draft.application);
     }
     if (state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT') clearSubmitRequestId();
-    if (state.value?.nextStep === 'SUBMIT' && state.value.latestVersionStatus === 'DRAFT') mode.value = 'FORM';
-    if (state.value?.nextStep === 'IDENTITY') await refreshIdentities();
+    if (step.value === 'IDENTITY') await refreshIdentities();
     if (step.value === 'SIGN') await loadContractDocument();
     if (step.value === 'DELIVERY') await loadVehicleEvidence();
     message.value = '';
@@ -582,12 +628,75 @@ async function refreshIdentities() {
     if (!requestId) continue;
     try {
       const result = (await getInstallmentIdentity(orderNo, requestId)).data;
+      identityRecords[type] = result;
       identityStatus[type] = result.status;
       if (result.status === 'PASS' && type === 'LIVENESS' && result.captureResourceRef && result.captureSha256) {
         evidence.FACE_MATCH = { ref: result.captureResourceRef, sha: result.captureSha256 };
       }
     } catch { /* 原请求号失效时保持可重新发起 */ }
   }
+}
+function identityPassed(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH'): boolean {
+  return identityConfirmation.value || identityStatus[type] === 'PASS';
+}
+function verificationText(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH'): string {
+  const status = identityPassed(type) ? 'PASS' : identityStatus[type];
+  return status ? codeLabel('installmentStatus', status) : t('shop.installment.verification.notStarted');
+}
+function identityStepClass(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH', unlocked: boolean) {
+  const passed = identityPassed(type);
+  return {
+    'is-complete': passed,
+    'is-active': unlocked && !passed,
+    'is-locked': !unlocked && !passed
+  };
+}
+function identityFieldLabel(fieldName: string): string {
+  const key = `shop.purchase.credit.identityFlow.fields.${fieldName}`;
+  return te(key) ? t(key) : fieldName;
+}
+function resetIdentityProgress(): void {
+  for (const type of ['OCR', 'LIVENESS', 'FACE_MATCH'] as const) {
+    delete identityStatus[type];
+    delete identityRecords[type];
+    identityPending[type] = false;
+    localStorage.removeItem(identityKey(type));
+  }
+  evidence.LIVENESS = { ref: '', sha: '' };
+  evidence.FACE_MATCH = { ref: '', sha: '' };
+}
+async function refreshIdentityState(): Promise<void> {
+  await load();
+  if (step.value === 'IDENTITY') await refreshIdentities();
+}
+function openLiveness(): void {
+  if (identityStatus.OCR !== 'PASS') return showAndToast(t('shop.purchase.credit.identityFlow.ocrRequired'), 'warning');
+  livenessDialog.value = true;
+}
+function openFaceMatch(): void {
+  if (identityStatus.LIVENESS !== 'PASS') return showAndToast(t('shop.purchase.credit.identityFlow.livenessRequired'), 'warning');
+  faceDialog.value = true;
+}
+function wait(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+async function captureLiveness(): Promise<void> {
+  if (captureBusy.value) return;
+  captureBusy.value = true;
+  try {
+    await wait(900);
+    const passed = await identity('LIVENESS');
+    if (passed) livenessDialog.value = false;
+  } finally { captureBusy.value = false; }
+}
+async function compareFace(): Promise<void> {
+  if (compareBusy.value) return;
+  compareBusy.value = true;
+  try {
+    await wait(900);
+    const passed = await identity('FACE_MATCH');
+    if (passed) faceDialog.value = false;
+  } finally { compareBusy.value = false; }
 }
 function show(text: string, type: typeof messageType.value = 'info') { message.value = text; messageType.value = type; }
 function showAndToast(text: string, type: typeof messageType.value = 'info') {
@@ -654,6 +763,7 @@ async function uploadDoc(file: File, docType: string, evidenceType: any) {
     setUploadPreview(docType, file);
     app.documents = [...app.documents.filter((d: any) => d.docType !== docType),
       { docType, fileUrl: receipt.evidenceResourceRef, evidenceSha256: receipt.evidenceSha256, documentHash: receipt.documentHash }];
+    if (docType === 'INE_FRONT') resetIdentityProgress();
     showAndToast(t('shop.purchase.credit.fileUploaded'), 'success');
   } catch (e: any) { showAndToast(t('shop.purchase.credit.uploadFailed', { message: e?.message || '' }), 'error'); }
   finally { uploading[docType] = false; }
@@ -857,7 +967,6 @@ async function saveDraft() {
     if (firstDraft) {
       await load();
       showAndToast(t('shop.purchase.credit.draftSavedHint'), 'success');
-      mode.value = 'IDENTITY';
       await refreshIdentities();
       return;
     }
@@ -866,7 +975,6 @@ async function saveDraft() {
       return;
     }
     showAndToast(t('shop.purchase.credit.draftSavedHint'), 'success');
-    mode.value = 'IDENTITY';
     await refreshIdentities();
   } catch (e: any) {
     showAndToast(t('shop.purchase.credit.saveFailed', { message: e?.message || t('shop.purchase.credit.tryLater') }), 'error');
@@ -875,14 +983,15 @@ async function saveDraft() {
     saving.value = false;
   }
 }
-async function submit() {
+async function saveAndStartIdentity() {
   if (saving.value || submitting.value) return;
   if (!prepare()) return;
-  // 未完成身份验证时，服务端会拒绝冻结版本；先保存完整草稿并引导到身份验证步骤。
-  if (state.value?.nextStep !== 'SUBMIT') {
-    await saveDraft();
-    return;
-  }
+  await saveDraft();
+}
+async function confirmFormalSubmit() {
+  if (saving.value || submitting.value) return;
+  if (!identityConfirmation.value) return;
+  if (!prepare()) return;
   submitting.value = true;
   try {
     await ensureBehaviorConsentPersisted();
@@ -915,13 +1024,32 @@ async function submit() {
     submitting.value = false;
   }
 }
-async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
+async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH'): Promise<boolean> {
+  if (identityPending[type]) return false;
+  if (type === 'OCR' && !canRunOcr.value) {
+    showAndToast(t('shop.purchase.credit.identityFlow.documentsRequired'), 'warning');
+    return false;
+  }
+  if (type === 'LIVENESS' && identityStatus.OCR !== 'PASS') {
+    showAndToast(t('shop.purchase.credit.identityFlow.ocrRequired'), 'warning');
+    return false;
+  }
+  if (type === 'FACE_MATCH' && identityStatus.LIVENESS !== 'PASS') {
+    showAndToast(t('shop.purchase.credit.identityFlow.livenessRequired'), 'warning');
+    return false;
+  }
+  identityPending[type] = true;
+  identityStatus[type] = 'PROCESSING';
+  delete identityRecords[type];
   try {
     const front = uploaded.INE_FRONT;
     const requestId = localStorage.getItem(identityKey(type)) || purchaseApi.purchaseRequestId('id');
     const payload: any = { verificationType: type, verificationRequestId: requestId };
     if (type === 'OCR') {
-      if (!front) return show(t('shop.purchase.credit.uploadFrontFirst'), 'warning');
+      if (!front) {
+        show(t('shop.purchase.credit.uploadFrontFirst'), 'warning');
+        return false;
+      }
       Object.assign(payload, { evidenceResourceRef: front.evidenceResourceRef, evidenceSha256: front.evidenceSha256, documentHash: front.documentHash });
     } else {
       const proof = type === 'FACE_MATCH' ? evidence.FACE_MATCH : evidence[type];
@@ -930,13 +1058,27 @@ async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH') {
       }
     }
     localStorage.setItem(identityKey(type), requestId);
+    if (type === 'OCR') await wait(650);
     const result = (await startInstallmentIdentity(orderNo, payload)).data;
+    identityRecords[type] = result;
     identityStatus[type] = result.status;
     if (result.actionUrl) window.open(result.actionUrl, '_blank', 'noopener');
-    show(t('shop.purchase.credit.identitySubmitted'), 'success');
     await refreshIdentities();
-    if (identityStatus.FACE_MATCH === 'PASS') await load();
-  } catch (e: any) { show(t('shop.purchase.credit.identityFailed', { message: e?.message || '' }), 'error'); }
+    if (identityStatus[type] === 'PASS') {
+      showAndToast(t(`shop.purchase.credit.identityFlow.${type === 'OCR' ? 'ocrPassed' : type === 'LIVENESS' ? 'livenessPassed' : 'faceMatched'}`), 'success');
+      if (type === 'FACE_MATCH') await load();
+      return true;
+    }
+    if (result.actionUrl) showAndToast(t('shop.purchase.credit.identityFlow.externalPending'), 'info');
+    else showAndToast(t('shop.purchase.credit.identitySubmitted'), 'info');
+    return false;
+  } catch (e: any) {
+    identityStatus[type] = 'TECHNICAL_FAILURE';
+    showAndToast(t('shop.purchase.credit.identityFailed', { message: e?.message || '' }), 'error');
+    return false;
+  } finally {
+    identityPending[type] = false;
+  }
 }
 async function confirmOffer() {
   if (confirming.value || !state.value?.offerId || !state.value?.offerVersion || !canConfirmCreditOffer(state.value, creditPlan.value)) return;
@@ -1020,6 +1162,49 @@ onBeforeUnmount(() => {
 .credit-contract-reader__frame { display: block; width: 100%; height: 460px; border: 1px solid var(--shop-color-border); border-radius: 10px; background: #fff; }
 .credit-contract-reader__status { margin: 8px 0 0; color: var(--shop-color-text-sub); font-size: 13px; }
 .credit-contract-reader__status.is-complete { color: var(--shop-color-success); font-weight: 600; }
+.credit-identity__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.credit-identity__heading h2 { margin: 0 0 8px; }
+.credit-identity__heading p { margin: 0; color: var(--shop-color-text-sub); line-height: 1.6; }
+.credit-identity__flow { display: grid; gap: 12px; margin-top: 16px; }
+.identity-step { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--shop-color-border); border-radius: 12px; background: #fff; transition: border-color .2s, box-shadow .2s, opacity .2s; }
+.identity-step header { display: flex; align-items: center; gap: 10px; }
+.identity-step header > span { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border-radius: 50%; color: var(--shop-color-text-sub); background: var(--shop-color-border); font-weight: 700; }
+.identity-step header h3 { flex: 1; margin: 0; font-size: 17px; }
+.identity-step header b { color: var(--shop-color-text-sub); font-size: 13px; }
+.identity-step > p { margin: 0; color: var(--shop-color-text-sub); line-height: 1.55; }
+.identity-step > .el-button { justify-self: start; min-height: 44px; }
+.identity-step.is-locked { opacity: .55; background: #f8fafc; }
+.identity-step.is-active { border-color: var(--shop-color-brand); box-shadow: 0 0 0 3px rgb(23 92 211 / 8%); }
+.identity-step.is-active header > span { color: #fff; background: var(--shop-color-brand); }
+.identity-step.is-complete { border-color: #a6d8c4; }
+.identity-step.is-complete header > span { color: #fff; background: var(--shop-color-success); }
+.identity-step.is-complete header b { color: var(--shop-color-success); }
+.credit-identity-confirm { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-top: 16px; padding: 16px; border: 1px solid #a6d8c4; border-radius: 12px; background: #f1fbf6; }
+.credit-identity-confirm__mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: var(--shop-color-success); font-size: 20px; font-weight: 700; }
+.credit-identity-confirm h3 { margin: 0 0 6px; font-size: 17px; }
+.credit-identity-confirm p { margin: 0; color: var(--shop-color-text-sub); line-height: 1.55; }
+.credit-identity-confirm__action { justify-self: end; height: auto; min-height: 44px; padding-top: 10px; padding-bottom: 10px; white-space: normal; }
+.credit-identity__uploads { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 2px 0 0; }
+.identity-ocr-result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 2px 0 0; }
+.identity-ocr-result div { padding: 10px 12px; border-radius: 8px; background: #f4f7fb; }
+.identity-ocr-result dt { color: var(--shop-color-text-sub); font-size: 12px; }
+.identity-ocr-result dd { margin: 4px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.identity-capture { display: grid; justify-items: center; gap: 12px; padding: 8px 0; text-align: center; }
+.identity-capture__frame { position: relative; display: grid; place-items: center; width: 210px; height: 250px; overflow: hidden; border: 3px solid var(--shop-color-brand); border-radius: 48% 48% 42% 42%; background: linear-gradient(155deg, #eaf1ff, #dce6f7); }
+.identity-capture__frame i { position: absolute; left: 12px; right: 12px; height: 2px; background: linear-gradient(90deg, transparent, #2e90fa, transparent); box-shadow: 0 0 12px #2e90fa; opacity: 0; }
+.identity-capture.is-scanning .identity-capture__frame i { opacity: 1; animation: identity-scan 1.35s ease-in-out infinite; }
+.identity-capture__face { display: grid; place-items: center; width: 72px; height: 72px; color: #fff; background: linear-gradient(145deg, #84adff, #175cd3); border-radius: 50%; }
+.identity-capture__face svg { width: 34px; height: 34px; }
+.identity-capture p { max-width: 340px; margin: 0; color: var(--shop-color-text-sub); line-height: 1.55; }
+.identity-compare { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.identity-compare figure { display: grid; justify-items: center; gap: 8px; min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--shop-color-border); border-radius: 12px; background: #f8fafc; }
+.identity-compare figure > img, .identity-compare figure > svg { width: 96px; height: 108px; object-fit: cover; border-radius: 10px; color: var(--shop-color-brand); }
+.identity-compare__link { display: grid; justify-items: center; gap: 6px; max-width: 110px; color: var(--shop-color-text-sub); text-align: center; font-size: 12px; }
+.identity-compare__link i { width: 44px; height: 4px; border-radius: 999px; background: var(--shop-color-border); }
+.identity-compare.is-comparing .identity-compare__link i { background: var(--shop-color-brand); animation: identity-pulse .8s ease-in-out infinite alternate; }
+.identity-compare__hint { margin: 14px 0 0; color: var(--shop-color-text-sub); line-height: 1.55; text-align: center; }
+@keyframes identity-scan { from { top: 22px; } to { top: 220px; } }
+@keyframes identity-pulse { from { opacity: .35; transform: scaleX(.7); } to { opacity: 1; transform: scaleX(1); } }
 .credit-uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .credit-uploads--single { grid-template-columns: minmax(0, 1fr); }
 .credit-consent { height: auto; align-items: flex-start; white-space: normal; }
@@ -1036,5 +1221,13 @@ onBeforeUnmount(() => {
 .plan-select__summary dd { margin: 4px 0 0; font-weight: 700; color: var(--shop-color-brand); overflow-wrap: anywhere; }
 .plan-select__error { margin: 0 0 8px; color: var(--shop-color-promo); }
 .vehicle-evidence__missing { margin: 8px 0 0; color: var(--shop-color-promo); font-size: 13px; }
-@media (max-width: 480px) { .plan-select__summary { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .plan-select__summary { grid-template-columns: minmax(0, 1fr); }
+  .credit-identity__heading { flex-direction: column; }
+  .credit-identity-confirm { grid-template-columns: auto minmax(0, 1fr); }
+  .credit-identity-confirm__action { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
+  .credit-identity__uploads, .identity-ocr-result { grid-template-columns: minmax(0, 1fr); }
+  .identity-compare { grid-template-columns: minmax(0, 1fr); }
+  .identity-compare__link { max-width: none; }
+}
 </style>

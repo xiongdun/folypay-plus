@@ -42,7 +42,8 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('captureResourceRef');
     expect(source).toContain('captureSha256');
     expect(source).toContain('recoverInstallmentPayment');
-    expect(source).toContain("identityStatus.FACE_MATCH === 'PASS'");
+    expect(source).toContain("identityStatus[type] === 'PASS'");
+    expect(source).toContain('identityRecords[type] = result');
   });
 
   it('lets liveness and face match buttons reach the backend before local evidence exists', () => {
@@ -86,8 +87,33 @@ describe('versioned purchase credit H5 page', () => {
     expect(progress).toBeLessThan(alert);
     expect(source).toContain('getInstallmentJourney(orderNo).catch(() => null)');
     expect(source).toContain("journeyResponse?.data || null");
-    expect(source).toContain('journey.progressStage ?? journey.currentStep');
+    expect(source).toContain(':current-stage="displayProgressStage"');
+    expect(source).toContain("if (step.value === 'FORM') return 'DRAFT' as const");
+    expect(source).toContain("if (step.value === 'IDENTITY') return 'IDENTITY' as const");
     expect(source).toContain('InstallmentProgress');
+  });
+
+  it('keeps a verified submit draft in the identity stage and restores its verification records', () => {
+    expect(source).toContain('const step = computed(() => creditPageStage(state.value));');
+    expect(source).toContain("if (step.value === 'IDENTITY') await refreshIdentities();");
+    expect(source).toContain("return identityConfirmation.value || identityStatus[type] === 'PASS';");
+    expect(source).toContain("'is-complete': canRunOcr || identityConfirmation");
+    expect(source).toContain("'is-locked': !unlocked && !passed");
+    expect(source).not.toContain("mode.value = 'FORM'");
+    expect(source).not.toContain("mode.value = 'IDENTITY'");
+  });
+
+  it('guides identity verification through gated OCR, liveness and face comparison interactions', () => {
+    expect(source).toContain('const canRunOcr = computed(() => !!uploaded.INE_FRONT && !!uploaded.INE_BACK)');
+    expect(source).toContain(":disabled=\"!canRunOcr || !!identityPending.OCR\"");
+    expect(source).toContain(":disabled=\"!identityPassed('OCR') || !!identityPending.LIVENESS\"");
+    expect(source).toContain(":disabled=\"!identityPassed('LIVENESS') || !!identityPending.FACE_MATCH\"");
+    expect(source).toContain('identity-capture__frame');
+    expect(source).toContain('identity-compare');
+    expect(source).toContain('async function captureLiveness()');
+    expect(source).toContain('async function compareFace()');
+    expect(source).toContain('await startInstallmentIdentity(orderNo, payload)');
+    expect(source).toContain('resetIdentityProgress()');
   });
 
   it('restores the latest saved credit draft when returning to the page', () => {
@@ -113,12 +139,42 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('catch');
   });
 
-  it('saves and moves to identity verification before freezing a version', () => {
-    expect(source).toContain("if (state.value?.nextStep !== 'SUBMIT')");
-    expect(source).toContain('await saveDraft();');
+  it('keeps formal submission in the identity confirmation area instead of the profile form', () => {
+    const formStart = source.indexOf('<template v-else-if="step === \'FORM\'">');
+    const identityStart = source.indexOf('<template v-else-if="step === \'IDENTITY\'">');
+    const form = source.slice(formStart, identityStart);
+
+    expect(form).toContain('@click="saveAndStartIdentity"');
+    expect(form).not.toContain('@click="confirmFormalSubmit"');
+    expect(source).toContain('<div v-if="identityConfirmation" class="credit-identity-confirm" role="status">');
+    expect(source).toContain('@click="confirmFormalSubmit"');
+    expect(source).toContain(':loading="submitting"');
+    expect(source).toContain(':disabled="saving"');
     expect(source).toContain('state.value?.requiredConsentType');
     expect(source).toContain('evidence: `web-checkbox:v1:${consentTime}`');
-    expect(source).toContain("state?.nextStep === 'SUBMIT' ? t('shop.installment.submit') : t('shop.purchase.credit.saveAndVerify')");
+  });
+
+  it('separates saving and identity checks from an explicit guarded formal submission', () => {
+    const saveStart = source.indexOf('async function saveAndStartIdentity()');
+    const confirmStart = source.indexOf('async function confirmFormalSubmit()');
+    const identityStart = source.indexOf("async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH'): Promise<boolean>");
+    const confirmOfferStart = source.indexOf('async function confirmOffer()');
+    const saveStartBody = source.slice(saveStart, confirmStart);
+    const confirmBody = source.slice(confirmStart, identityStart);
+    const identityBody = source.slice(identityStart, confirmOfferStart);
+
+    expect(saveStartBody).toContain('if (!prepare()) return;');
+    expect(saveStartBody).toContain('await saveDraft();');
+    expect(saveStartBody).not.toContain('submitCreditApplication');
+    expect(confirmBody).toContain('if (saving.value || submitting.value) return;');
+    expect(confirmBody).toContain('if (!identityConfirmation.value) return;');
+    expect(confirmBody).toContain('submitting.value = true;');
+    expect(confirmBody).toContain('purchaseApi.submitCreditApplication(orderNo');
+    expect(confirmBody).toContain('await load();');
+    expect(confirmBody).not.toContain('saveDraft(');
+    expect(confirmBody).not.toContain('saveCreditDraft');
+    expect(identityBody).not.toContain('confirmFormalSubmit');
+    expect(identityBody).not.toContain('submitCreditApplication');
   });
 
   it('saves partial drafts without full submit validation and shows visible feedback', () => {
@@ -135,6 +191,25 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).toContain('clearSubmitRequestId');
     expect(source).toContain('submitPayloadKey');
     expect(source).toContain('syncSubmittedConsent(!!getSubmitRequestId())');
+  });
+
+  it('keeps the original submit identity and payload when a formal submission fails or is uncertain', () => {
+    const confirmStart = source.indexOf('async function confirmFormalSubmit()');
+    const confirmEnd = source.indexOf("async function identity(type: 'OCR' | 'LIVENESS' | 'FACE_MATCH'): Promise<boolean>");
+    const body = source.slice(confirmStart, confirmEnd);
+    const tryStart = body.indexOf('try {');
+    const catchStart = body.indexOf('} catch');
+    const success = body.slice(tryStart, catchStart);
+    const failure = body.slice(catchStart);
+    const submitAt = success.indexOf('await purchaseApi.submitCreditApplication(orderNo');
+
+    expect(success.indexOf('localStorage.setItem(submitPayloadKey()')).toBeGreaterThan(-1);
+    expect(success.indexOf('localStorage.setItem(submitPayloadKey()')).toBeLessThan(submitAt);
+    expect(success.slice(submitAt)).toContain('clearSubmitRequestId();');
+    expect(failure).not.toContain('clearSubmitRequestId');
+    expect(failure).toContain('await load();');
+    expect(failure).toContain("state.value?.latestVersionStatus && state.value.latestVersionStatus !== 'DRAFT'");
+    expect(failure).toContain("showAndToast(failure, 'error');");
   });
 
   it('blocks duplicate save/submit requests while the previous request is in flight', () => {

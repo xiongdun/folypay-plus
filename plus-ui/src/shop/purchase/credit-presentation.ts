@@ -14,6 +14,36 @@ export type CreditResultKind =
 
 export type CreditOfferUnavailableReason = 'EXPIRED' | 'REPLACED' | 'CANCELLED' | 'UNAVAILABLE';
 
+export type CreditPageStage = 'WAIT' | 'FORM' | 'IDENTITY' | 'CONFIRM' | 'SIGN' | 'PAY' | 'DELIVERY' | 'RESULT';
+
+type CreditPageState = Pick<CreditGrantState, 'nextStep' | 'latestVersionStatus' | 'latestVersion' | 'profileSaved'>;
+
+/** 核身通过但版本仍为草稿时，服务端以 SUBMIT 表示等待客户确认正式提交。 */
+export function isCreditIdentityConfirmation(state?: CreditPageState | null): boolean {
+  return !!state?.latestVersion
+    && (state.latestVersionStatus || '').toUpperCase() === 'DRAFT'
+    && (state.nextStep || '').toUpperCase() === 'SUBMIT';
+}
+
+/** 页面主阶段只由服务端申请状态推导，避免刷新时把待确认草稿带回资料表单。 */
+export function creditPageStage(state?: CreditPageState | null): CreditPageStage {
+  if (!state) return 'WAIT';
+  const nextStep = (state.nextStep || '').toUpperCase();
+  if (nextStep === 'FILL_DRAFT' || state.profileSaved === false) return 'FORM';
+  if (!state.latestVersion) return 'WAIT';
+  const versionStatus = (state.latestVersionStatus || '').toUpperCase();
+  if (versionStatus === 'DRAFT') {
+    if (nextStep === 'IDENTITY' || nextStep === 'SUBMIT') return 'IDENTITY';
+    return 'FORM';
+  }
+  if (nextStep === 'CONFIRM') return 'CONFIRM';
+  if (nextStep === 'SIGN') return 'SIGN';
+  if (nextStep === 'DOWN_PAYMENT') return 'PAY';
+  if (nextStep === 'DELIVERY') return 'DELIVERY';
+  if (nextStep === 'IDENTITY') return 'IDENTITY';
+  return 'RESULT';
+}
+
 function numeric(value: unknown): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;

@@ -53,6 +53,20 @@ export const purchaseEs = {
     consent: 'He leído y acepto la autorización de crédito y el tratamiento de mis datos personales',
     behaviorConsent: 'Autorizo la recopilación de eventos de comportamiento de esta solicitud para la evaluación de riesgo',
     identityHint: 'Sube primero el documento por ambos lados. OCR usa el frente del documento; la prueba de vida y la comparación facial se envían con la evidencia controlada capturada por la app.',
+    identityFlow: {
+      documentTitle: 'Subir identificación', documentHint: 'Sube el frente y reverso de tu INE o documento de identidad.', documentsRequired: 'Completa primero ambas caras del documento.',
+      ocrTitle: 'Reconocer documento', ocrHint: 'Revisa los datos extraídos antes de continuar.', runOcr: 'Iniciar reconocimiento', ocrRequired: 'Completa el reconocimiento del documento.', ocrPassed: 'Documento reconocido correctamente',
+      livenessTitle: 'Prueba de vida', livenessHint: 'Coloca tu rostro dentro del marco y sigue la animación de captura.', startLiveness: 'Iniciar prueba de vida', livenessRequired: 'Completa primero la prueba de vida.', livenessPassed: 'Prueba de vida aprobada',
+      faceTitle: 'Comparación facial', faceHint: 'Compararemos tu rostro con la fotografía del documento.', startFaceMatch: 'Iniciar comparación facial', faceMatched: 'Identidad confirmada correctamente',
+      livenessDialogTitle: 'Captura de prueba de vida', captureReady: 'Listo para capturar', capturing: 'Capturando y verificando…', captureHint: 'Mantén el rostro centrado, con buena luz y sin cubrir ojos ni rostro.', captureAction: 'Capturar y verificar',
+      faceDialogTitle: 'Comparación de identidad', idPhoto: 'Foto del documento', liveFace: 'Rostro capturado', readyCompare: 'Listo para comparar', comparing: 'Comparando rasgos faciales…', compareHint: 'Confirma que el rostro capturado corresponde a la identidad del documento.', compareAction: 'Comparar rostro',
+      externalPending: 'Continúa la verificación en la ventana externa y vuelve a consultar el estado.', fields: { documentType: 'Tipo de documento', documentNumber: 'Número de documento' }
+    },
+    identityConfirm: {
+      title: 'Verificación de identidad completada',
+      hint: 'Confirma para enviar formalmente esta solicitud e iniciar la evaluación de riesgo.',
+      action: 'Confirmar y enviar solicitud'
+    },
     runOcr: 'Ejecutar OCR',
     submitLiveness: 'Enviar verificación de vida',
     submitFaceMatch: 'Enviar comparación facial',
@@ -257,6 +271,20 @@ export const purchaseEn = {
     consent: 'I have read and agree to the credit and personal data processing authorization',
     behaviorConsent: 'I authorize collecting behavior events from this application for risk assessment',
     identityHint: 'Upload both sides of your ID first. OCR uses the front of the ID; liveness and face match are submitted with the controlled evidence returned by native capture.',
+    identityFlow: {
+      documentTitle: 'Upload identification', documentHint: 'Upload the front and back of your ID document.', documentsRequired: 'Upload both sides of the document first.',
+      ocrTitle: 'Recognize document', ocrHint: 'Review the extracted information before continuing.', runOcr: 'Start recognition', ocrRequired: 'Complete document recognition first.', ocrPassed: 'Document recognized successfully',
+      livenessTitle: 'Liveness check', livenessHint: 'Place your face inside the frame and follow the capture animation.', startLiveness: 'Start liveness check', livenessRequired: 'Complete the liveness check first.', livenessPassed: 'Liveness check passed',
+      faceTitle: 'Face comparison', faceHint: 'We will compare your face with the photo on your ID.', startFaceMatch: 'Start face comparison', faceMatched: 'Identity confirmed successfully',
+      livenessDialogTitle: 'Liveness capture', captureReady: 'Ready to capture', capturing: 'Capturing and verifying…', captureHint: 'Keep your face centered in good light and do not cover your eyes or face.', captureAction: 'Capture and verify',
+      faceDialogTitle: 'Identity comparison', idPhoto: 'Document photo', liveFace: 'Captured face', readyCompare: 'Ready to compare', comparing: 'Comparing facial features…', compareHint: 'Confirm that the captured face matches the identity document.', compareAction: 'Compare face',
+      externalPending: 'Continue verification in the external window, then refresh this status.', fields: { documentType: 'Document type', documentNumber: 'Document number' }
+    },
+    identityConfirm: {
+      title: 'Identity verification complete',
+      hint: 'Confirm to formally submit this application and begin the risk assessment.',
+      action: 'Confirm and submit application'
+    },
     runOcr: 'Run OCR',
     submitLiveness: 'Submit liveness verification',
     submitFaceMatch: 'Submit face match verification',
@@ -461,6 +489,20 @@ export const purchaseZh = {
     consent: '我已阅读并同意授信及个人信息处理授权',
     behaviorConsent: '授权采集本申请的行为事件用于风险评估',
     identityHint: '请先上传正反面证件。OCR 使用证件正面；活体和人脸按原生采集返回的受控证据提交。',
+    identityFlow: {
+      documentTitle: '上传身份证件', documentHint: '请上传证件正面和反面，确保边缘完整、文字清晰。', documentsRequired: '请先完成证件正反面上传',
+      ocrTitle: 'OCR 识别', ocrHint: '确认识别出的证件信息后继续。', runOcr: '开始 OCR 识别', ocrRequired: '请先完成 OCR 识别', ocrPassed: '证件识别成功',
+      livenessTitle: '活体检测', livenessHint: '请将面部置于采集框内，按提示完成活体采集。', startLiveness: '开始活体检测', livenessRequired: '请先完成活体检测', livenessPassed: '活体检测通过',
+      faceTitle: '人证比对', faceHint: '将现场人脸与证件照片进行一致性比对。', startFaceMatch: '开始人证比对', faceMatched: '人证核验通过',
+      livenessDialogTitle: '活体采集', captureReady: '准备采集', capturing: '正在采集并核验…', captureHint: '请保持面部居中、光线充足，不要遮挡眼睛和面部。', captureAction: '开始采集并核验',
+      faceDialogTitle: '人证比对', idPhoto: '证件照片', liveFace: '现场人脸', readyCompare: '准备比对', comparing: '正在比对面部特征…', compareHint: '请确认现场人脸与证件照片为同一人。', compareAction: '开始比对',
+      externalPending: '请在弹出的外部页面完成核验，返回后刷新状态。', fields: { documentType: '证件类型', documentNumber: '证件号码' }
+    },
+    identityConfirm: {
+      title: '核身已完成',
+      hint: '请确认提交，系统将正式提交本次申请并进入风险评估。',
+      action: '确认并提交申请'
+    },
     runOcr: '执行 OCR',
     submitLiveness: '提交活体核验',
     submitFaceMatch: '提交人证核验',

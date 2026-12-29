@@ -111,7 +111,7 @@ describe('分期 Vue SFC 编译与业务安全契约', () => {
     expect(header).toContain("journey.progressStage === 'RESULT'");
     expect(header).not.toContain('journey-header__steps');
     expect(credit).toContain("import InstallmentProgress from '@/shop/installment/components/InstallmentProgress.vue'");
-    expect(credit).toContain('journey.progressStage ?? journey.currentStep');
+    expect(credit).toContain(':current-stage="displayProgressStage"');
     expect(credit).toContain("journey.value?.progressStage === 'RESULT'");
   });
 
