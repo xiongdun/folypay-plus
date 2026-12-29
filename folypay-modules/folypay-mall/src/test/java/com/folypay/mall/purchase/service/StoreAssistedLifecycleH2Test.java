@@ -222,7 +222,7 @@ class StoreAssistedLifecycleH2Test {
             assertEquals(0, adapter.prepareOrderCalls);
             assertEquals(0, adapter.createOrderCalls);
 
-            uploadRequiredEvidence(summary.getOrderNo(), 0);
+            uploadCustomerRequiredEvidence(summary.getOrderNo());
             com.folypay.mall.purchase.domain.MallCollectionOrder paidCollection =
                 new com.folypay.mall.purchase.domain.MallCollectionOrder();
             paidCollection.setCollectionId(9001L);
@@ -532,6 +532,22 @@ class StoreAssistedLifecycleH2Test {
         vo.setVersion(version);
         vo.setStatus("DRAFT");
         return vo;
+    }
+
+    private void uploadCustomerRequiredEvidence(String orderNo) {
+        StoreWorkbenchModels.VehicleEvidenceRequest request = new StoreWorkbenchModels.VehicleEvidenceRequest();
+        request.setExpectedVersion(0);
+        Map<String, String> images = new LinkedHashMap<>();
+        for (String type : List.of("STAMP", "FRONT", "REAR", "LEFT", "RIGHT")) {
+            images.put(type, "oss://store/evidence/" + orderNo + "/" + type
+                + "/0123456789abcdef0123456789abcdef.enc");
+        }
+        request.setImages(images);
+        StoreWorkbenchModels.VehicleEvidenceResponse response =
+            creditJourney.saveVehicleEvidence(orderNo, request);
+        assertEquals(1, response.getVersion());
+        assertTrue(response.getMissingItems().isEmpty());
+        assertTrue(response.getImages().keySet().containsAll(List.of("STAMP", "FRONT", "REAR", "LEFT", "RIGHT")));
     }
 
     private void uploadRequiredEvidence(String orderNo, int expectedVersion) {

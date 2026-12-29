@@ -138,6 +138,30 @@
           </template>
         </section>
 
+        <!-- 已付款全款订单：客户上传提车所需车辆照片 -->
+        <section v-if="showVehicleEvidence" class="order-detail__block shop-card order-detail__evidence">
+          <h2 class="order-detail__heading">{{ t('shop.purchase.credit.vehicleEvidence.title') }}</h2>
+          <p class="order-detail__text">{{ t('shop.purchase.credit.vehicleEvidence.hint') }}</p>
+          <div class="order-detail__evidence-grid">
+            <UploadTile
+              v-for="code in vehicleEvidenceCodes"
+              :key="code"
+              :label="vehicleEvidenceLabel(code)"
+              :hint="t('shop.installment.upload.hint')"
+              :icon="Camera"
+              :uploaded="!!vehicleEvidence.images[code]"
+              :busy="!!uploadingEvidence[code]"
+              :disabled="vehicleEvidenceSaving && !uploadingEvidence[code]"
+              :preview="vehicleEvidencePreviews[code]"
+              :file-name="vehicleEvidenceFileNames[code]"
+              @select="uploadVehicleEvidence($event, code)"
+            />
+          </div>
+          <p v-if="vehicleEvidenceError" class="order-detail__evidence-error" role="alert">{{ vehicleEvidenceError }}</p>
+          <p v-if="vehicleEvidenceMissingText" class="order-detail__evidence-missing" role="status">{{ vehicleEvidenceMissingText }}</p>
+          <p v-else class="order-detail__evidence-complete">{{ t('shop.purchase.credit.vehicleEvidence.complete') }}</p>
+        </section>
+
         <!-- 自提门店 -->
         <section class="order-detail__block shop-card">
           <h2 class="order-detail__heading">{{ t('shop.order.store') }}</h2>
@@ -235,10 +259,18 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { ArrowLeft } from '@element-plus/icons-vue';
+import { ArrowLeft, Camera } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus/es';
 import { cancelOrder, getMyOrder } from '@/shop/api';
-import { decideCollection, decideDelivery, getCollections, getDeliveries, purchaseRequestId } from '@/shop/purchase/api';
+import {
+  decideCollection,
+  decideDelivery,
+  getCollections,
+  getDeliveries,
+  getVehicleEvidence,
+  purchaseRequestId,
+  saveVehicleEvidence
+} from '@/shop/purchase/api';
 import {
   FULL_PAY_STEPS,
   activeOnlineCollection,
@@ -248,8 +280,11 @@ import {
   startOnlineCollection
 } from '@/shop/purchase/full-pay';
 import InstallmentProgress from '@/shop/installment/components/InstallmentProgress.vue';
+import UploadTile from '@/shop/purchase/components/UploadTile.vue';
+import { uploadInstallmentFile } from '@/shop/installment/api';
+import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media';
 import type { AppOrder } from '@/shop/api/types';
-import type { Collection, Delivery } from '@/shop/purchase/types';
+import type { Collection, Delivery, VehicleEvidence } from '@/shop/purchase/types';
 import { customerOrderStatus } from '@/shop/purchase/next-step';
 import { installmentEntryTarget } from '@/shop/installment/routing';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
@@ -261,7 +296,7 @@ import { useShopLabels } from '@/shop/composables/useShopLabels';
  * 订单详情:取货码、自提门店、商品、金额拆分、联系人和发票信息;
  * 商品名称与门店名称随界面语言切换。
  */
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { orderStatusLabel, codeLabel } = useShopLabels();
 const route = useRoute();
 const router = useRouter();
@@ -274,6 +309,14 @@ const decidingCollection = ref(false);
 const paymentBusy = ref(false);
 const paymentError = ref('');
 const payMethod = ref<'OFFLINE' | 'ONLINE' | ''>('');
+const vehicleEvidenceCodes = ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT'] as const;
+type VehicleEvidenceCode = (typeof vehicleEvidenceCodes)[number];
+const vehicleEvidence = reactive<VehicleEvidence>({ version: 0, images: {}, missingItems: [] });
+const vehicleEvidenceError = ref('');
+const vehicleEvidenceSaving = ref(false);
+const uploadingEvidence = reactive<Record<string, boolean>>({});
+const vehicleEvidencePreviews = reactive<Record<string, string>>({});
+const vehicleEvidenceFileNames = reactive<Record<string, string>>({});
 const pendingDelivery = computed(() =>
   deliveries.value.find(item => item.status === 'WAIT_CUSTOMER_CONFIRM') || null);
 const orderDisplayStatus = computed(() => order.value
@@ -281,10 +324,89 @@ const orderDisplayStatus = computed(() => order.value
   : '');
 const showPaymentSection = computed(() => order.value?.payType === 'FULL'
   && !['CANCELLED', 'COMPLETED'].includes(order.value.status));
+const showVehicleEvidence = computed(() => order.value?.payType === 'FULL'
+  && order.value.fullPayStage === 'DELIVERY');
 const pendingOffline = computed(() => pendingOfflineCollection(collections.value) || null);
 const activeOnline = computed(() => activeOnlineCollection(collections.value) || null);
 const paidCollection = computed(() => collections.value.find(item => item.status === 'SUCCESS') || null);
 const hasBlockingCollection = computed(() => Boolean(findBlockingCollection(collections.value)));
+
+function vehicleEvidenceLabel(code: string): string {
+  const key = `shop.purchase.credit.vehicleEvidence.types.${code}`;
+  return te(key) ? t(key) : code;
+}
+function missingEvidenceItems(current: VehicleEvidence | undefined, fallbackImages?: Record<string, string>): string[] {
+  if (Array.isArray(current?.missingItems)) return [...current.missingItems];
+  const images = fallbackImages || current?.images || {};
+  return vehicleEvidenceCodes.filter(code => !images[code]);
+}
+const vehicleEvidenceMissingText = computed(() => {
+  if (!vehicleEvidence.missingItems.length) return '';
+  return t('shop.purchase.credit.vehicleEvidence.missing', {
+    items: vehicleEvidence.missingItems.map(code => vehicleEvidenceLabel(code)).join('、')
+  });
+});
+
+const resetVehicleEvidence = () => {
+  vehicleEvidence.version = 0;
+  vehicleEvidence.images = {};
+  vehicleEvidence.missingItems = [];
+  vehicleEvidenceError.value = '';
+};
+
+const loadVehicleEvidence = async () => {
+  if (!order.value) return;
+  vehicleEvidenceError.value = '';
+  try {
+    const current = (await getVehicleEvidence(order.value.orderNo)).data;
+    vehicleEvidence.version = current?.version || 0;
+    vehicleEvidence.images = { ...(current?.images || {}) };
+    vehicleEvidence.missingItems = missingEvidenceItems(current);
+  } catch (e: any) {
+    vehicleEvidence.version = 0;
+    vehicleEvidence.images = {};
+    vehicleEvidence.missingItems = [...vehicleEvidenceCodes];
+    vehicleEvidenceError.value = t('shop.purchase.credit.vehicleEvidence.loadFailed', {
+      message: e?.message || t('shop.purchase.credit.tryLater')
+    });
+  }
+};
+
+const setVehicleEvidencePreview = (code: string, file: File) => {
+  if (vehicleEvidencePreviews[code]) URL.revokeObjectURL(vehicleEvidencePreviews[code]);
+  vehicleEvidencePreviews[code] = URL.createObjectURL(file);
+  vehicleEvidenceFileNames[code] = file.name;
+};
+
+const uploadVehicleEvidence = async (file: File, code: VehicleEvidenceCode) => {
+  if (!order.value || vehicleEvidenceSaving.value) return;
+  vehicleEvidenceSaving.value = true;
+  uploadingEvidence[code] = true;
+  vehicleEvidenceError.value = '';
+  try {
+    const prepared = await prepareInstallmentImage(file);
+    const receipt = (await uploadInstallmentFile(prepared.file, order.value.orderNo, code)).data;
+    const latest = (await saveVehicleEvidence(order.value.orderNo, {
+      expectedVersion: vehicleEvidence.version,
+      images: { [code]: receipt.evidenceResourceRef }
+    })).data;
+    vehicleEvidence.version = latest?.version || vehicleEvidence.version;
+    vehicleEvidence.images = { ...(latest?.images || {}), [code]: receipt.evidenceResourceRef };
+    vehicleEvidence.missingItems = missingEvidenceItems(latest, vehicleEvidence.images);
+    setVehicleEvidencePreview(code, prepared.file);
+    ElMessage.success(t('shop.purchase.credit.vehicleEvidence.uploaded'));
+  } catch (e: any) {
+    const imageKey = e instanceof InstallmentImageError ? `shop.installment.errors.${e.code}` : '';
+    const message = imageKey && te(imageKey)
+      ? t(imageKey)
+      : e?.message || t('shop.purchase.credit.tryLater');
+    vehicleEvidenceError.value = t('shop.purchase.credit.vehicleEvidence.uploadFailed', { message });
+    ElMessage.error(vehicleEvidenceError.value);
+  } finally {
+    uploadingEvidence[code] = false;
+    vehicleEvidenceSaving.value = false;
+  }
+};
 
 const loadOrder = async (orderId: string) => {
   const res = await getMyOrder(orderId);
@@ -302,6 +424,11 @@ const loadOrder = async (orderId: string) => {
     deliveries.value = (await getDeliveries(order.value.orderNo)).data || [];
   } catch {
     deliveries.value = [];
+  }
+  if (showVehicleEvidence.value) {
+    await loadVehicleEvidence();
+  } else {
+    resetVehicleEvidence();
   }
 };
 
@@ -622,6 +749,27 @@ onMounted(async () => {
     margin: 0 0 8px;
     color: var(--shop-color-promo);
     font-size: 14px;
+  }
+
+  &__evidence-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin: 12px 0;
+  }
+
+  &__evidence-error,
+  &__evidence-missing {
+    margin: 8px 0 0;
+    color: var(--shop-color-promo);
+    font-size: 14px;
+  }
+
+  &__evidence-complete {
+    margin: 8px 0 0;
+    color: var(--shop-color-success);
+    font-size: 14px;
+    font-weight: 600;
   }
 
   &__pickup-inline {

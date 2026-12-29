@@ -173,7 +173,7 @@ public class AppInstallmentFileService {
 
     private RemoteInstallmentFile uploadStoreEvidence(MultipartFile file, String mallOrderNo, Long customerId,
                                                       String evidenceType) {
-        RemoteInstallmentFileOwnershipVo ownership = remoteMallService.getInstallmentFileOwnership(mallOrderNo);
+        RemoteInstallmentFileOwnershipVo ownership = remoteMallService.getStoreEvidenceFileOwnership(mallOrderNo);
         if (ownership == null || !mallOrderNo.equals(ownership.getMallOrderNo())
             || !customerId.equals(ownership.getCustomerUserId())) {
             throw new ServiceException("商城订单或客户归属不匹配");

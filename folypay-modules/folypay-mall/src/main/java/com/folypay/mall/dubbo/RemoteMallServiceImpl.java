@@ -10,6 +10,7 @@ import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.integration.foal.service.FoalOutboxService;
 import com.folypay.mall.mapper.MallOrderMapper;
 import lombok.RequiredArgsConstructor;
@@ -139,13 +140,27 @@ public class RemoteMallServiceImpl implements RemoteMallService {
     /** 只允许已认领且未取消的分期订单上传客户影像，不返回联系方式等敏感字段。 */
     @Override
     public RemoteInstallmentFileOwnershipVo getInstallmentFileOwnership(String orderNo) {
+        return ownership(orderNo, false);
+    }
+
+    /** 门店车辆交付影像同时服务分期与全款订单，仅返回归属所需标识。 */
+    @Override
+    public RemoteInstallmentFileOwnershipVo getStoreEvidenceFileOwnership(String orderNo) {
+        return ownership(orderNo, true);
+    }
+
+    private RemoteInstallmentFileOwnershipVo ownership(String orderNo, boolean includeFullPayment) {
         if (StringUtils.isBlank(orderNo)) {
             return null;
         }
         MallOrder order = orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
         if (order == null || order.getUserId() == null
-            || !com.folypay.mall.enums.PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
             || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            return null;
+        }
+        boolean payTypeAllowed = PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
+            || (includeFullPayment && PayTypeEnum.FULL.getCode().equals(order.getPayType()));
+        if (!payTypeAllowed) {
             return null;
         }
         RemoteInstallmentFileOwnershipVo vo = new RemoteInstallmentFileOwnershipVo();

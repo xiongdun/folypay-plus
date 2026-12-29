@@ -685,6 +685,37 @@ class PurchaseCreditJourneyServiceTest {
         assertSame(response, service.saveVehicleEvidence("MP1", request));
     }
 
+    @Test
+    void vehicleEvidenceAllowsOwnedActiveFullOrderAndRejectsCancelledOrOtherCustomer() {
+        MallOrder full = new MallOrder();
+        full.setOrderId(102L);
+        full.setOrderNo("MF1");
+        full.setUserId(7L);
+        full.setSource("STORE_ASSISTED");
+        full.setPayType(PayTypeEnum.FULL.getCode());
+        full.setStatus(OrderStatusEnum.UNPAID.getCode());
+        StoreWorkbenchModels.VehicleEvidenceResponse response =
+            new StoreWorkbenchModels.VehicleEvidenceResponse();
+        response.setVersion(1);
+        StoreWorkbenchModels.VehicleEvidenceRequest request = new StoreWorkbenchModels.VehicleEvidenceRequest();
+        request.setExpectedVersion(1);
+        request.setImages(java.util.Map.of("STAMP",
+            "oss://store/evidence/MF1/STAMP/0123456789abcdef0123456789abcdef.enc"));
+        when(orderQuery.one()).thenReturn(full);
+        when(storeEvidenceService.getCustomerVehicleEvidence(full)).thenReturn(response);
+        when(storeEvidenceService.saveCustomerVehicleEvidence(full, request)).thenReturn(response);
+
+        assertSame(response, service.vehicleEvidence("MF1"));
+        assertSame(response, service.saveVehicleEvidence("MF1", request));
+
+        full.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        assertThrows(ServiceException.class, () -> service.vehicleEvidence("MF1"));
+
+        full.setStatus(OrderStatusEnum.UNPAID.getCode());
+        full.setUserId(8L);
+        assertThrows(ServiceException.class, () -> service.saveVehicleEvidence("MF1", request));
+    }
+
     private MallOrder order(String creditApplyNo) {
         MallOrder order = new MallOrder();
         order.setOrderId(101L);

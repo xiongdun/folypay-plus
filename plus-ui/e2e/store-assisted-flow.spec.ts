@@ -903,6 +903,13 @@ test('客户 H5 认领全款订单后查看四阶段流程并完成线下收款�
   const orderId = 'OD-FULL-OFFLINE-1';
   const state: { status: 'NONE' | 'WAIT_CONFIRM' | 'SUCCESS' } = { status: 'NONE' };
   const decisions: Array<Record<string, unknown>> = [];
+  const evidenceSaves: Array<Record<string, any>> = [];
+  const vehicleEvidence = {
+    version: 0,
+    images: {} as Record<string, string>,
+    missingItems: ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT']
+  };
+  let uploadCalls = 0;
   const orderDetail = () => ({
     orderId,
     orderNo,
@@ -950,7 +957,9 @@ test('客户 H5 认领全款订单后查看四阶段流程并完成线下收款�
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^\/dev-api/, '');
     const method = request.method();
-    const body = request.postData() ? JSON.parse(request.postData() as string) : {};
+    const isMultipart = (request.headers()['content-type'] || '').includes('multipart/form-data');
+    const rawBody = request.postData();
+    const body = rawBody && !isMultipart ? JSON.parse(rawBody) : {};
     const reply = async (data: unknown) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(data)) });
     };
@@ -974,6 +983,25 @@ test('客户 H5 认领全款订单后查看四阶段流程并完成线下收款�
       decisions.push(body);
       state.status = 'SUCCESS';
       return reply({ collectionId: 77, orderNo, status: 'SUCCESS' });
+    }
+    if (path === `/mall/app/purchase-credit/${orderNo}/vehicle-evidence` && method === 'GET') {
+      return reply({ orderNo, ...vehicleEvidence });
+    }
+    if (path === `/mall/app/purchase-credit/${orderNo}/vehicle-evidence` && method === 'PUT') {
+      evidenceSaves.push(body);
+      vehicleEvidence.version += 1;
+      vehicleEvidence.images = { ...vehicleEvidence.images, ...(body.images || {}) };
+      vehicleEvidence.missingItems = ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT']
+        .filter(code => !vehicleEvidence.images[code]);
+      return reply({ orderNo, ...vehicleEvidence });
+    }
+    if (path === '/resource/app/installment-files/upload' && method === 'POST') {
+      uploadCalls += 1;
+      return reply({
+        evidenceResourceRef: `oss://store/evidence/${orderNo}/STAMP/0123456789abcdef0123456789abcdef.enc`,
+        evidenceSha256: 'a'.repeat(64),
+        documentHash: 'b'.repeat(64)
+      });
     }
     if (path === `/mall/app/purchase-deliveries/orders/${orderNo}` && method === 'GET') return reply([]);
     return reply({});
@@ -1009,6 +1037,24 @@ test('客户 H5 认领全款订单后查看四阶段流程并完成线下收款�
   await expect(page.getByRole('button', { name: '确认已收款' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '取消订单' })).toHaveCount(0);
   await expect(page.locator('.installment-progress li.is-current')).toContainText('提车/交付');
+  await expect(page.getByText('车辆照片上传')).toBeVisible();
+  await expect(page.locator('.order-detail__evidence-missing')).toContainText('钢印照片');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  await page.locator('.order-detail__evidence input[type="file"]').first().setInputFiles({
+    name: 'stamp.png',
+    mimeType: 'image/png',
+    buffer: png
+  });
+  await expect.poll(() => evidenceSaves.length).toBe(1);
+  expect(evidenceSaves[0]).toMatchObject({
+    expectedVersion: 0,
+    images: {
+      STAMP: `oss://store/evidence/${orderNo}/STAMP/0123456789abcdef0123456789abcdef.enc`
+    }
+  });
+  await expect(page.locator('.order-detail__evidence .upload-tile').first()).toHaveClass(/is-uploaded/);
+  await expect(page.locator('.order-detail__evidence-missing')).not.toContainText('钢印照片');
+  expect(uploadCalls).toBe(1);
 });
 
 test('客户 H5 全款订单线上 Mock 支付后进入待提车阶段', async ({ page }) => {

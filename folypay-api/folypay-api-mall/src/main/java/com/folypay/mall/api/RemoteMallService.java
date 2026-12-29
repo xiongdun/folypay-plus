@@ -77,4 +77,14 @@ public interface RemoteMallService {
         throw new UnsupportedOperationException("Installment file ownership is not implemented");
     }
 
+    /**
+     * 查询可上传门店交付车辆影像的订单归属；分期或全款订单已绑定客户且未取消时返回归属信息。
+     *
+     * @param orderNo 商城订单号
+     * @return 仅含订单号与商城客户ID的归属信息，不满足条件时返回 null
+     */
+    default RemoteInstallmentFileOwnershipVo getStoreEvidenceFileOwnership(String orderNo) {
+        throw new UnsupportedOperationException("Store evidence file ownership is not implemented");
+    }
+
 }

@@ -108,6 +108,27 @@ describe('全款订单进度与支付方式', () => {
     expect(findBlockingCollection([collection({ status: 'EXPIRED' })])).toBeUndefined();
   });
 
+  it('已付款全款订单详情提供车辆照片上传入口并复用分期影像能力', () => {
+    const source = compileSfc('../views/order-detail.vue');
+    for (const token of [
+      "import UploadTile from '@/shop/purchase/components/UploadTile.vue'",
+      "import { uploadInstallmentFile } from '@/shop/installment/api'",
+      "import { InstallmentImageError, prepareInstallmentImage } from '@/shop/installment/media'",
+      'getVehicleEvidence',
+      'saveVehicleEvidence',
+      "order.value.fullPayStage === 'DELIVERY'",
+      "['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT']",
+      'uploadVehicleEvidence',
+      'vehicleEvidenceMissingText',
+      "shop.purchase.credit.vehicleEvidence.title",
+      "shop.purchase.credit.vehicleEvidence.uploaded",
+      "shop.purchase.credit.vehicleEvidence.missing",
+      "shop.purchase.credit.vehicleEvidence.complete"
+    ]) {
+      expect(source).toContain(token);
+    }
+  });
+
   it('三种语言的订单全款阶段与支付文案键完整', () => {
     const keys = [
       'cancelledResult',

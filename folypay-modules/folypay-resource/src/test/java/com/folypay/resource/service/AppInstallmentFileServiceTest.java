@@ -144,7 +144,7 @@ class AppInstallmentFileServiceTest {
     @Test
     void storeVehicleEvidenceUsesStoreNamespaceAndStoreEncryptionKey() {
         ReflectionTestUtils.setField(service, "storeEncryptionKey", "fedcba9876543210");
-        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        when(remoteMallService.getStoreEvidenceFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
         byte[] png = png();
 
         RemoteInstallmentFile result = service.upload(
@@ -156,15 +156,16 @@ class AppInstallmentFileServiceTest {
         assertTrue(service.storedKey.startsWith("store/evidence/MO1/STAMP/"));
         assertNotEquals(DigestUtil.sha256Hex(png), DigestUtil.sha256Hex(service.stored));
         Mockito.verify(remoteCreditService, Mockito.never()).getInstallmentJourney(Mockito.anyString(), Mockito.anyLong());
+        Mockito.verify(remoteMallService, Mockito.never()).getInstallmentFileOwnership(Mockito.anyString());
     }
 
     @Test
     void storeVehicleEvidenceRejectsOtherCustomerAndMissingStoreKey() {
-        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 200L));
+        when(remoteMallService.getStoreEvidenceFileOwnership("MO1")).thenReturn(ownership("MO1", 200L));
         assertThrows(ServiceException.class, () -> service.upload(
             new MockMultipartFile("file", "stamp.png", "image/png", png()), "MO1", 100L, "STAMP", null));
 
-        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        when(remoteMallService.getStoreEvidenceFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
         ReflectionTestUtils.setField(service, "storeEncryptionKey", "");
         ServiceException missingKey = assertThrows(ServiceException.class, () -> service.upload(
             new MockMultipartFile("file", "front.png", "image/png", png()), "MO1", 100L, "FRONT", null));

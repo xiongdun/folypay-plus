@@ -191,6 +191,31 @@ class RemoteMallServiceImplTest {
     }
 
     @Test
+    void storeEvidenceOwnershipAllowsFullPaymentOrderAndRejectsCancelledUnclaimed() {
+        MallOrder full = new MallOrder();
+        full.setOrderNo("MO1");
+        full.setUserId(100L);
+        full.setPayType(PayTypeEnum.FULL.getCode());
+        full.setStatus(OrderStatusEnum.UNPAID.getCode());
+        when(orderMapper.lambda()).thenReturn(orderQuery);
+        when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
+        when(orderQuery.one()).thenReturn(full);
+
+        org.junit.jupiter.api.Assertions.assertNull(service.getInstallmentFileOwnership("MO1"));
+        RemoteInstallmentFileOwnershipVo result = service.getStoreEvidenceFileOwnership("MO1");
+        org.junit.jupiter.api.Assertions.assertNotNull(result);
+        org.junit.jupiter.api.Assertions.assertEquals("MO1", result.getMallOrderNo());
+        org.junit.jupiter.api.Assertions.assertEquals(100L, result.getCustomerUserId());
+
+        full.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        org.junit.jupiter.api.Assertions.assertNull(service.getStoreEvidenceFileOwnership("MO1"));
+
+        full.setStatus(OrderStatusEnum.UNPAID.getCode());
+        full.setUserId(null);
+        org.junit.jupiter.api.Assertions.assertNull(service.getStoreEvidenceFileOwnership("MO1"));
+    }
+
+    @Test
     void approvedFoalOrderQueuesOneContractSignedNotification() {
         FoalOutboxService outbox = mock(FoalOutboxService.class);
         ReflectionTestUtils.setField(service, "foalOutboxService", outbox);

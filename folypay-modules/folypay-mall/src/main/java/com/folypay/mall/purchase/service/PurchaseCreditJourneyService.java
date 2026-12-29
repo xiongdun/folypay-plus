@@ -32,6 +32,7 @@ import com.folypay.mall.domain.MallOrderItem;
 import com.folypay.mall.domain.bo.AppCreditBehaviorReportBo;
 import com.folypay.mall.domain.bo.AppCreditDeviceReportBo;
 import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
+import com.folypay.mall.enums.OrderStatusEnum;
 import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.mapper.MallGoodsMapper;
 import com.folypay.mall.mapper.MallOrderItemMapper;
@@ -415,13 +416,13 @@ public class PurchaseCreditJourneyService {
     }
 
     public StoreWorkbenchModels.VehicleEvidenceResponse vehicleEvidence(String orderNo) {
-        MallOrder order = requireOwnedOrder(orderNo);
+        MallOrder order = requireOwnedVehicleEvidenceOrder(orderNo);
         return storeEvidenceService.getCustomerVehicleEvidence(order);
     }
 
     public StoreWorkbenchModels.VehicleEvidenceResponse saveVehicleEvidence(
         String orderNo, StoreWorkbenchModels.VehicleEvidenceRequest request) {
-        MallOrder order = requireOwnedOrder(orderNo);
+        MallOrder order = requireOwnedVehicleEvidenceOrder(orderNo);
         return storeEvidenceService.saveCustomerVehicleEvidence(order, request);
     }
 
@@ -432,6 +433,24 @@ public class PurchaseCreditJourneyService {
         if (order == null || !customerId.equals(order.getUserId())
             || !PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
             || (order.getPurchaseProcessId() == null && !isStoreAssisted(order))) {
+            throw new ServiceException("订单不存在或无权访问");
+        }
+        return order;
+    }
+
+    /** 车辆照片同时服务分期与全款订单，客户本人可读写未取消订单的证据草稿。 */
+    private MallOrder requireOwnedVehicleEvidenceOrder(String orderNo) {
+        Long customerId = currentUserId();
+        MallOrder order = StringUtils.isBlank(orderNo) ? null
+            : orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
+        if (order == null || !customerId.equals(order.getUserId())) {
+            throw new ServiceException("订单不存在或无权访问");
+        }
+        boolean full = PayTypeEnum.FULL.getCode().equals(order.getPayType())
+            && !OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus());
+        boolean installment = PayTypeEnum.INSTALLMENT.getCode().equals(order.getPayType())
+            && (order.getPurchaseProcessId() != null || isStoreAssisted(order));
+        if (!full && !installment) {
             throw new ServiceException("订单不存在或无权访问");
         }
         return order;
