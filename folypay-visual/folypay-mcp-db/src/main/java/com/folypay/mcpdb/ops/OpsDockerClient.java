@@ -128,6 +128,31 @@ public class OpsDockerClient {
     }
 
     /**
+     * 重启指定白名单服务容器
+     *
+     * @param service 服务名
+     * @return 重启结果
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    public RestartResult restartService(String service) {
+        String svc = whitelist.requireRestartAllowed(service);
+        long start = System.nanoTime();
+        CommandResult result = runDocker(List.of("docker", "restart", svc));
+        boolean success = result.success();
+        String summary;
+        if (success) {
+            summary = "重启成功";
+        } else if (result.timedOut()) {
+            summary = "重启超时";
+        } else {
+            summary = "重启失败（退出码 " + result.exitCode() + "）";
+        }
+        return new RestartResult(svc, success, result.exitCode(), result.timedOut(), summary,
+            abbreviate(result.output()), elapsedMillis(start));
+    }
+
+    /**
      * 执行 Docker 命令
      *
      * @param command 命令
@@ -158,5 +183,17 @@ public class OpsDockerClient {
         }
         String trimmed = output.trim();
         return trimmed.length() <= 500 ? trimmed : trimmed.substring(0, 500) + "...[truncated]";
+    }
+
+    /**
+     * 计算耗时毫秒
+     *
+     * @param start 开始时间纳秒
+     * @return 耗时毫秒
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    private long elapsedMillis(long start) {
+        return (System.nanoTime() - start) / 1_000_000L;
     }
 }

@@ -158,6 +158,37 @@ public class OpsService {
     }
 
     /**
+     * 轻量重启指定测试环境服务
+     *
+     * @param service 服务名
+     * @return 重启结果
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    public RestartResult restartService(String service) {
+        long start = System.nanoTime();
+        String detail = "mode=docker_restart";
+        try {
+            requireOpsEnabled();
+            whitelist.requireConfigured();
+            String svc = whitelist.requireRestartAllowed(service);
+            RestartResult result = dockerClient.restartService(svc);
+            if (result.success()) {
+                auditLogger.success("restart_service", result.service(), detail, elapsedMillis(start), result.summary());
+            } else {
+                auditLogger.failed("restart_service", result.service(), detail, elapsedMillis(start), result.summary());
+            }
+            return result;
+        } catch (OpsRejectedException e) {
+            auditLogger.rejected("restart_service", safe(service), detail, elapsedMillis(start), e.getMessage());
+            throw e;
+        } catch (RuntimeException e) {
+            auditLogger.failed("restart_service", safe(service), detail, elapsedMillis(start), failureReason(e));
+            throw e;
+        }
+    }
+
+    /**
      * 执行测试环境服务发布
      *
      * @param service        服务名

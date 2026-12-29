@@ -45,7 +45,7 @@ class McpOpsEnabledContextIntegrationTest {
     private ObjectProvider<List<McpServerFeatures.SyncToolSpecification>> toolSpecifications;
 
     @Test
-    @DisplayName("启用运维工具时暴露 4 个查询工具与 5 个运维工具，Nacos 仍只含查询工具")
+    @DisplayName("启用运维工具时暴露 4 个查询工具与 6 个运维工具，Nacos 仍只含查询工具")
     @SuppressWarnings("unchecked")
     void shouldExposeOpsToolsButKeepNacosDatabaseOnly() {
         assertNotNull(mcpOpsTools);
@@ -53,10 +53,10 @@ class McpOpsEnabledContextIntegrationTest {
             McpDbConfiguration.aggregateToolSpecifications(toolSpecifications);
         List<String> allNames = all.stream().map(specification -> specification.tool().name()).toList();
 
-        assertEquals(9, allNames.size());
+        assertEquals(10, allNames.size());
         assertTrue(allNames.containsAll(List.of(
             "list_datasources", "list_tables", "describe_table", "query",
-            "list_services", "service_status", "tail_logs", "search_logs", "deploy_service")));
+            "list_services", "service_status", "tail_logs", "search_logs", "restart_service", "deploy_service")));
 
         List<McpServerFeatures.SyncToolSpecification> nacosTools =
             (List<McpServerFeatures.SyncToolSpecification>) ReflectionTestUtils.getField(

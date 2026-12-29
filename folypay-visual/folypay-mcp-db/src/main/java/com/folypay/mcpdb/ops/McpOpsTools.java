@@ -99,6 +99,20 @@ public class McpOpsTools {
     }
 
     /**
+     * 轻量重启测试环境服务
+     *
+     * @param service 服务名
+     * @return 重启结果
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    @McpTool(name = "restart_service", description = "轻量重启测试环境白名单服务容器：固定执行 docker restart，不拉取代码、不重建镜像；禁止重启 folypay-mcp-db 自身。")
+    public RestartResult restartService(
+        @McpToolParam(description = "服务名，必须位于运维白名单内，例如 folypay-risk") String service) {
+        return opsService.restartService(service);
+    }
+
+    /**
      * 发布白名单服务到测试环境
      *
      * @param service        服务名

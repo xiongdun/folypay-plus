@@ -137,6 +137,22 @@ public class OpsServiceWhitelist {
     }
 
     /**
+     * 校验服务允许重启，禁止重启自身
+     *
+     * @param service 服务名
+     * @return 规范化后的服务名
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    public String requireRestartAllowed(String service) {
+        String trimmed = requireAllowed(service);
+        if (SELF_SERVICE.equals(trimmed)) {
+            throw new OpsRejectedException("不允许通过 folypay-mcp-db 重启自身服务");
+        }
+        return trimmed;
+    }
+
+    /**
      * 获取服务日志目录短名
      *
      * @param service 服务名

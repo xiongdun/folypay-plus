@@ -8,7 +8,7 @@
 
 ### Requirement: 测试环境运维工具集
 
-运维 MCP 服务 MUST 暴露五个工具：`list_services` 返回容器服务名称、状态、镜像与端口；`service_status` 返回指定服务运行状态与重启信息；`tail_logs` 返回指定服务最近应用日志；`search_logs` 按关键字和时间范围返回匹配日志；`deploy_service` 触发白名单服务的测试环境发布。服务 MUST NOT 暴露任意 shell 命令、任意路径或任意脚本执行工具。
+运维 MCP 服务 MUST 暴露六个工具：`list_services` 返回容器服务名称、状态、镜像与端口；`service_status` 返回指定服务运行状态与重启信息；`tail_logs` 返回指定服务最近应用日志；`search_logs` 按关键字和时间范围返回匹配日志；`restart_service` 轻量重启指定白名单服务容器，固定执行 `docker restart` 且不拉取代码或重建镜像；`deploy_service` 触发白名单服务的测试环境发布。服务 MUST NOT 暴露任意 shell 命令、任意路径或任意脚本执行工具。
 
 #### Scenario: 列出测试服务
 
@@ -32,7 +32,7 @@
 
 ### Requirement: 服务白名单与自升级保护
 
-`deploy_service` MUST 只允许配置白名单内的服务；服务名不在白名单、不在发布脚本支持范围或为 `folypay-mcp-db` 自身时 MUST 拒绝请求并说明原因，且 MUST NOT 执行任何 git 或发布命令。状态与日志工具同样 MUST 拒绝未知服务。
+`deploy_service` 与 `restart_service` MUST 只允许配置白名单内的服务；服务名不在白名单、不在发布脚本支持范围或为 `folypay-mcp-db` 自身时 MUST 拒绝请求并说明原因，且 MUST NOT 执行任何 git、发布或重启命令。状态与日志工具同样 MUST 拒绝未知服务。
 
 #### Scenario: 白名单外服务被拒绝
 
@@ -43,6 +43,11 @@
 
 - **WHEN** 客户端调用 `deploy_service` 传入 `folypay-mcp-db`
 - **THEN** 返回不允许自升级的错误且不执行任何发布操作
+
+#### Scenario: 禁止通过自身工具重启自身
+
+- **WHEN** 客户端调用 `restart_service` 传入 `folypay-mcp-db`
+- **THEN** 返回不允许自重启动的错误且不执行任何重启操作
 
 #### Scenario: 未知服务查询被拒绝
 

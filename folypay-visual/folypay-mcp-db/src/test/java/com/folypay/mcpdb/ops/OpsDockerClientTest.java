@@ -13,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -118,5 +120,32 @@ class OpsDockerClientTest {
             () -> dockerClient.serviceStatus("folypay-mall"));
 
         assertTrue(ex.getMessage().contains("Docker 服务状态查询失败"));
+    }
+
+    @Test
+    @DisplayName("重启白名单服务时固定执行 docker restart")
+    void shouldRestartWhitelistedService() {
+        when(commandRunner.run(eq(List.of("docker", "restart", "folypay-mall")), anyInt(), anyInt()))
+            .thenReturn(new CommandResult(0, false, "folypay-mall\n", false, 5L));
+
+        RestartResult result = dockerClient.restartService("folypay-mall");
+
+        assertTrue(result.success());
+        assertEquals("重启成功", result.summary());
+        assertEquals("folypay-mall", result.output());
+        verify(commandRunner).run(eq(List.of("docker", "restart", "folypay-mall")), anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("重启命令失败时返回失败摘要")
+    void shouldReturnFailureWhenRestartFails() {
+        when(commandRunner.run(eq(List.of("docker", "restart", "folypay-mall")), anyInt(), anyInt()))
+            .thenReturn(new CommandResult(1, false, "Cannot restart container folypay-mall", false, 5L));
+
+        RestartResult result = dockerClient.restartService("folypay-mall");
+
+        assertFalse(result.success());
+        assertEquals("重启失败（退出码 1）", result.summary());
+        assertTrue(result.output().contains("Cannot restart container"));
     }
 }

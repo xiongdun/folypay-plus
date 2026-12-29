@@ -157,6 +157,7 @@ class McpDbConfigurationTest {
             syncToolSpec("service_status"),
             syncToolSpec("tail_logs"),
             syncToolSpec("search_logs"),
+            syncToolSpec("restart_service"),
             syncToolSpec("deploy_service"));
 
         List<McpServerFeatures.SyncToolSpecification> filtered =

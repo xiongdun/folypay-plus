@@ -64,7 +64,7 @@ export MCP_OPS_SERVICES="folypay-mall,folypay-system"  # 服务白名单，逗�
 bash script/docker/release.sh --services folypay-mcp-db --up
 ```
 
-启用后脚本会为 `folypay-mcp-db` 容器额外挂载 `/var/run/docker.sock`、只读的 `/folypay:/host/folypay` 以及测试机代码仓库目录，并把容器内存限制调整为 2g 以支持容器内 Maven 构建。该能力等价于测试机 root 权限，仅用于测试环境，不要在生产开启；`MCP_OPS_ENABLED` 默认关闭，`folypay-mcp-db` 自身不允许通过 `deploy_service` 发布。Nacos MCP 目录仍只显示 4 个数据库查询工具。
+启用后脚本会为 `folypay-mcp-db` 容器额外挂载 `/var/run/docker.sock`、只读的 `/folypay:/host/folypay` 以及测试机代码仓库目录，并把容器内存限制调整为 2g 以支持容器内 Maven 构建。该能力等价于测试机 root 权限，仅用于测试环境，不要在生产开启；`MCP_OPS_ENABLED` 默认关闭，`folypay-mcp-db` 自身不允许通过 `deploy_service` 发布或通过 `restart_service` 重启。Nacos MCP 目录仍只显示 4 个数据库查询工具。
 
 使用 compose 管理容器时，基础 `docker-compose.yml` 不挂载 Docker socket，请叠加运维覆盖文件：
 

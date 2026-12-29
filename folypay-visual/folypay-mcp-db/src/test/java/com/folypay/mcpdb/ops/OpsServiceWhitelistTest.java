@@ -67,4 +67,16 @@ class OpsServiceWhitelistTest {
         assertTrue(ex.getMessage().contains("不允许通过 folypay-mcp-db 发布自身服务"));
         assertEquals("folypay-mall", whitelist.requireDeployAllowed("folypay-mall"));
     }
+
+    @Test
+    @DisplayName("禁止通过自身工具重启 folypay-mcp-db")
+    void shouldRejectSelfRestart() {
+        OpsServiceWhitelist whitelist = new OpsServiceWhitelist(List.of("folypay-mcp-db", "folypay-risk"));
+
+        OpsRejectedException ex = assertThrows(OpsRejectedException.class,
+            () -> whitelist.requireRestartAllowed("folypay-mcp-db"));
+
+        assertTrue(ex.getMessage().contains("不允许通过 folypay-mcp-db 重启自身服务"));
+        assertEquals("folypay-risk", whitelist.requireRestartAllowed("folypay-risk"));
+    }
 }

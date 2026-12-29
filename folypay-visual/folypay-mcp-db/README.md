@@ -6,7 +6,7 @@
 - 端点鉴权：请求头 `X-API-Key`
 - Nacos MCP Registry：启动时注册为 `folypay-mcp-db`（`DIRECT` 端点），正常停止时注销端点；**Nacos 工具目录只发布 4 个数据库查询工具**
 - 数据库查询工具：`list_datasources`、`list_tables`、`describe_table`、`query`
-- 运维工具（`MCP_OPS_ENABLED=true` 时开启，默认关闭）：`list_services`、`service_status`、`tail_logs`、`search_logs`、`deploy_service`
+- 运维工具（`MCP_OPS_ENABLED=true` 时开启，默认关闭）：`list_services`、`service_status`、`tail_logs`、`search_logs`、`restart_service`、`deploy_service`
 
 ## 安全约束
 
@@ -113,9 +113,9 @@ bash script/docker/release.sh --services folypay-mcp-db --up
 - `/folypay:/host/folypay:ro`
 - `${MCP_OPS_REPO_HOST_DIR}:${MCP_OPS_REPO_DIR}`
 
-`folypay-mcp-db` 自身不能通过 `deploy_service` 发布（会重建当前 MCP 容器），首次上线或升级该服务需人工执行部署命令。
+`folypay-mcp-db` 自身不能通过 `deploy_service` 发布或通过 `restart_service` 重启（会中断当前 MCP 容器），首次上线或升级该服务需人工执行部署命令。
 
-启动后可在 Nacos 控制台 `MCP 服务管理`（命名空间 `ef5c3a33-ec64-43f9-b148-8d23d1e5f727`）确认 `folypay-mcp-db` 及 4 个数据库查询工具；Nacos 不会显示运维工具。直连 `/mcp` 且启用运维时应看到 9 个工具（4 个查询 + 5 个运维）。
+启动后可在 Nacos 控制台 `MCP 服务管理`（命名空间 `ef5c3a33-ec64-43f9-b148-8d23d1e5f727`）确认 `folypay-mcp-db` 及 4 个数据库查询工具；Nacos 不会显示运维工具。直连 `/mcp` 且启用运维时应看到 10 个工具（4 个查询 + 6 个运维）。
 
 ## 运维工具说明
 
@@ -125,6 +125,7 @@ bash script/docker/release.sh --services folypay-mcp-db --up
 | `service_status` | 查看白名单服务容器状态、重启次数、健康状态与镜像 |
 | `tail_logs` | 查看白名单服务最近应用日志，支持 `file`（`console.log`、`error.log`、`info.log`）和 `lines` |
 | `search_logs` | 按 `keyword`、`minutes`、`maxMatches`、`file` 在白名单服务日志中检索 |
+| `restart_service` | 轻量重启白名单服务容器，固定执行 `docker restart <service>`，不拉取代码、不重建镜像 |
 | `deploy_service` | 校验代码目录干净与分支匹配后执行 `git pull --ff-only` 和固定 `script/docker/release.sh --services <service> --up`，可选 `expectedCommit` 校验 HEAD |
 
 日志工具返回行数、字符数、超时均受上限保护，超限会标记 `truncated` 并脱敏明显凭证；所有调用写入 `MCP_OPS_AUDIT`。`deploy_service` 输出限制在尾部字符数内，失败返回退出码、摘要和输出尾部，不自动无限重试。

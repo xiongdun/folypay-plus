@@ -100,6 +100,34 @@ class OpsServiceTest {
     }
 
     @Test
+    @DisplayName("重启成功写入成功审计")
+    void shouldAuditRestartSuccess() {
+        when(dockerClient.restartService("folypay-mall")).thenReturn(
+            new RestartResult("folypay-mall", true, 0, false, "重启成功", "", 50L));
+
+        RestartResult result = opsService.restartService("folypay-mall");
+
+        assertTrue(result.success());
+        verify(auditLogger).success(eq("restart_service"), eq("folypay-mall"), eq("mode=docker_restart"),
+            anyLong(), eq("重启成功"));
+    }
+
+    @Test
+    @DisplayName("自重启被拒绝并写入拒绝审计")
+    void shouldAuditSelfRestartRejection() {
+        OpsServiceWhitelist selfWhitelist = new OpsServiceWhitelist(List.of("folypay-mcp-db"));
+        OpsService selfService = new OpsService(properties, selfWhitelist, dockerClient, logReader, deployer, auditLogger);
+
+        OpsRejectedException ex = assertThrows(OpsRejectedException.class,
+            () -> selfService.restartService("folypay-mcp-db"));
+
+        assertTrue(ex.getMessage().contains("不允许通过 folypay-mcp-db 重启自身服务"));
+        verify(dockerClient, never()).restartService(anyString());
+        verify(auditLogger).rejected(eq("restart_service"), eq("folypay-mcp-db"), anyString(), anyLong(),
+            contains("不允许通过 folypay-mcp-db 重启自身服务"));
+    }
+
+    @Test
     @DisplayName("执行异常写入失败审计")
     void shouldAuditExecutionFailure() {
         when(dockerClient.listServices()).thenThrow(new OpsExecutionException("Docker 不可用"));
