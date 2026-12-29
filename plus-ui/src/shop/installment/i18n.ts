@@ -10,7 +10,7 @@ export const installmentEs = {
     actionStatus: { SUCCESS: 'Completado', REJECTED: 'Rechazado', PROCESSING: 'En proceso', FAILED: 'Fallido', REVISION_PENDING: 'Revisión pendiente', UNKNOWN: 'Resultado desconocido' }
   },
   title: 'Solicitud a plazos', listTitle: 'Mis plazos', viewJourney: 'Ver solicitud a plazos', orderNo: 'Pedido', applicationNo: 'Solicitud',
-  pendingClaim: { title: 'Pedido de tienda por reclamar', hint: 'Un asesor de la tienda creó un pedido con tu celular. Reclámalo para continuar en Foly Pay.', claimAction: 'Reclamar pedido', notFound: 'El pedido no existe o no está disponible para tu cuenta', failed: 'No se pudo reclamar el pedido. Inténtalo de nuevo.' },
+  pendingClaim: { title: 'Pedido de tienda por reclamar', hint: 'Un asesor de la tienda creó un pedido con tu celular. Reclámalo para continuar en FoalPay.', claimAction: 'Reclamar pedido', notFound: 'El pedido no existe o no está disponible para tu cuenta', failed: 'No se pudo reclamar el pedido. Inténtalo de nuevo.' },
   backAccount: 'Volver a mi cuenta', refresh: 'Actualizar', retry: 'Reintentar', loading: 'Consultando el estado...', saved: 'Borrador guardado',
   saveDraft: 'Guardar borrador', submit: 'Enviar solicitud', next: 'Continuar', previous: 'Anterior', empty: 'Aún no tienes solicitudes a plazos',
   listHint: { credit: 'Continuar con la solicitud a plazos', process: 'Ver progreso del desembolso', repayment: 'Ver pagaré y pagos', journey: 'Ver detalle de la solicitud' },
@@ -100,7 +100,7 @@ export const installmentEn = {
     actionStatus: { SUCCESS: 'Completed', REJECTED: 'Rejected', PROCESSING: 'Processing', FAILED: 'Failed', REVISION_PENDING: 'Revision pending', UNKNOWN: 'Result unknown' }
   },
   title: 'Installment application', listTitle: 'My installments', viewJourney: 'View installment application', orderNo: 'Order', applicationNo: 'Application',
-  pendingClaim: { title: 'Store order waiting to be claimed', hint: 'A store advisor created an order with your mobile. Claim it to continue in Foly Pay.', claimAction: 'Claim order', notFound: 'The order was not found or is not available for your account', failed: 'Could not claim the order. Try again.' },
+  pendingClaim: { title: 'Store order waiting to be claimed', hint: 'A store advisor created an order with your mobile. Claim it to continue in FoalPay.', claimAction: 'Claim order', notFound: 'The order was not found or is not available for your account', failed: 'Could not claim the order. Try again.' },
   backAccount: 'Back to my account', refresh: 'Refresh', retry: 'Retry', loading: 'Checking status...', saved: 'Draft saved', saveDraft: 'Save draft', submit: 'Submit application',
   next: 'Continue', previous: 'Previous', empty: 'You have no installment applications yet',
   listHint: { credit: 'Continue installment application', process: 'View disbursement progress', repayment: 'View loan and repayment', journey: 'View installment details' },

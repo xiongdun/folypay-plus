@@ -2,7 +2,7 @@
   <div class="shop-app shop-auth">
     <div class="shop-auth__card shop-card">
       <div class="shop-auth__top">
-        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand shop-tap">FolyPay</router-link>
+        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand shop-tap">FoalPay</router-link>
         <ShopLanguageSwitch />
       </div>
 

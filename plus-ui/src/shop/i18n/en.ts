@@ -116,7 +116,7 @@ export default {
     invoiceNone: 'No invoice',
     payAtStore: 'Pay in cash at pickup',
     pendingClaimTitle: 'Store order waiting to be claimed',
-    pendingClaimHint: 'A store advisor created an order with your mobile. Claim it to continue in Foly Pay.',
+    pendingClaimHint: 'A store advisor created an order with your mobile. Claim it to continue in FoalPay.',
     pendingClaimLoadFailed: 'Could not load orders waiting to be claimed. Please try again.',
     retry: 'Retry',
     claimPending: 'Claim order',

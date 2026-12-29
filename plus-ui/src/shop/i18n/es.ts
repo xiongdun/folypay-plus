@@ -116,7 +116,7 @@ export default {
     invoiceNone: 'Sin factura',
     payAtStore: 'Paga en efectivo al recoger',
     pendingClaimTitle: 'Pedido de tienda por reclamar',
-    pendingClaimHint: 'Un asesor de la tienda creó un pedido con tu celular. Reclámalo para continuar en Foly Pay.',
+    pendingClaimHint: 'Un asesor de la tienda creó un pedido con tu celular. Reclámalo para continuar en FoalPay.',
     pendingClaimLoadFailed: 'No se pudieron cargar los pedidos por reclamar. Inténtalo de nuevo.',
     retry: 'Reintentar',
     claimPending: 'Reclamar pedido',

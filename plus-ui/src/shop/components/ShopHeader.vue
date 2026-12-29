@@ -1,7 +1,7 @@
 <template>
   <header class="shop-header">
     <div class="shop-container shop-header__inner">
-      <router-link :to="SHOP_BASE_PATH" class="shop-header__logo shop-tap">FolyPay</router-link>
+      <router-link :to="SHOP_BASE_PATH" class="shop-header__logo shop-tap">FoalPay</router-link>
 
       <!-- PC:顶部横向菜单 -->
       <nav class="shop-header__nav">
