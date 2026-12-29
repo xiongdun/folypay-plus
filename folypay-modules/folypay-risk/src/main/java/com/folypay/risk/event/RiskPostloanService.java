@@ -276,14 +276,23 @@ public class RiskPostloanService {
     }
 
     private void appendHistory(RiskAlert alert, String reason) {
-        List<Object> levels = new ArrayList<>(jsonMapper.readValue(alert.getLevelHistory(), List.class));
-        List<Object> statuses = new ArrayList<>(jsonMapper.readValue(alert.getStatusHistory(), List.class));
+        List<Object> levels = readHistory(alert.getLevelHistory());
+        List<Object> statuses = readHistory(alert.getStatusHistory());
         levels.add(Map.of("level", alert.getAlertLevel(), "previous", alert.getPreviousLevel(),
             "eventId", alert.getSourceEventId(), "time", LocalDateTime.now().toString()));
         statuses.add(Map.of("status", alert.getAlertStatus(), "previous", alert.getPreviousStatus(),
             "eventId", alert.getSourceEventId(), "reason", reason, "time", LocalDateTime.now().toString()));
         alert.setLevelHistory(jsonMapper.writeValueAsString(levels));
         alert.setStatusHistory(jsonMapper.writeValueAsString(statuses));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> readHistory(String content) {
+        if (content == null || content.isBlank()) {
+            return new ArrayList<>();
+        }
+        List<Object> parsed = jsonMapper.readValue(content, List.class);
+        return parsed == null ? new ArrayList<>() : new ArrayList<>(parsed);
     }
 
     private void save(RiskAlert alert) {
