@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -32,6 +33,9 @@ import java.util.stream.Collectors;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(McpDbProperties.class)
 public class McpDbConfiguration {
+
+    private static final Set<String> NACOS_DATABASE_TOOL_NAMES = Set.of(
+        "list_datasources", "list_tables", "describe_table", "query");
 
     /**
      * API Key 鉴权过滤器
@@ -223,7 +227,7 @@ public class McpDbConfiguration {
     @Bean
     public McpNacosRegistrar mcpNacosRegistrar(McpDbProperties properties,
                                                ObjectProvider<List<McpServerFeatures.SyncToolSpecification>> toolSpecifications) {
-        return new McpNacosRegistrar(properties, aggregateToolSpecifications(toolSpecifications));
+        return new McpNacosRegistrar(properties, nacosToolSpecifications(toolSpecifications));
     }
 
     /**
@@ -241,6 +245,34 @@ public class McpDbConfiguration {
             .collect(Collectors.toMap(specification -> specification.tool().name(), specification -> specification,
                 (existing, duplicate) -> existing, LinkedHashMap::new))
             .values().stream().toList();
+    }
+
+    /**
+     * 聚合 Nacos 注册所需的数据库查询工具规格
+     *
+     * @param toolSpecifications MCP 工具规格 Bean
+     * @return 仅包含数据库查询工具的工具规格
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    static List<McpServerFeatures.SyncToolSpecification> nacosToolSpecifications(
+        ObjectProvider<List<McpServerFeatures.SyncToolSpecification>> toolSpecifications) {
+        return filterNacosToolSpecifications(aggregateToolSpecifications(toolSpecifications));
+    }
+
+    /**
+     * 过滤出发布到 Nacos 的数据库查询工具
+     *
+     * @param toolSpecifications 全部工具规格
+     * @return 数据库查询工具规格
+     * @author xiongdun
+     * @since 2026/12/29
+     */
+    static List<McpServerFeatures.SyncToolSpecification> filterNacosToolSpecifications(
+        List<McpServerFeatures.SyncToolSpecification> toolSpecifications) {
+        return toolSpecifications.stream()
+            .filter(specification -> NACOS_DATABASE_TOOL_NAMES.contains(specification.tool().name()))
+            .toList();
     }
 
     /**

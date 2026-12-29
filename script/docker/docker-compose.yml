@@ -388,7 +388,7 @@ services:
   folypay-mcp-db:
     image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-mcp-db:${FOLYPAY_IMAGE_TAG:-6.1.0}
     container_name: folypay-mcp-db
-    mem_limit: 512m
+    mem_limit: 2g
     environment:
       # 时区上海
       TZ: Asia/Shanghai
@@ -402,6 +402,17 @@ services:
       MCP_DB_ADVERTISE_ADDRESS: ${MCP_DB_ADVERTISE_ADDRESS:-149.232.136.182}
       MCP_DB_ADVERTISE_PORT: ${MCP_DB_ADVERTISE_PORT:-9290}
       MCP_NACOS_REGISTRY_ENABLED: ${MCP_NACOS_REGISTRY_ENABLED:-true}
+      MCP_OPS_ENABLED: ${MCP_OPS_ENABLED:-false}
+      MCP_OPS_LOG_ROOT: ${MCP_OPS_LOG_ROOT:-/host/folypay}
+      MCP_OPS_REPO_DIR: ${MCP_OPS_REPO_DIR:-/workspace/folypay-plus}
+      MCP_OPS_BRANCH: ${MCP_OPS_BRANCH:-dev}
+      MCP_OPS_SERVICES: ${MCP_OPS_SERVICES:-}
+      MCP_OPS_COMMAND_TIMEOUT_SECONDS: ${MCP_OPS_COMMAND_TIMEOUT_SECONDS:-30}
+      MCP_OPS_LOG_TIMEOUT_SECONDS: ${MCP_OPS_LOG_TIMEOUT_SECONDS:-10}
+      MCP_OPS_LOG_MAX_LINES: ${MCP_OPS_LOG_MAX_LINES:-200}
+      MCP_OPS_LOG_MAX_CHARS: ${MCP_OPS_LOG_MAX_CHARS:-20000}
+      MCP_OPS_DEPLOY_TIMEOUT_SECONDS: ${MCP_OPS_DEPLOY_TIMEOUT_SECONDS:-1800}
+      MCP_OPS_DEPLOY_OUTPUT_MAX_CHARS: ${MCP_OPS_DEPLOY_OUTPUT_MAX_CHARS:-20000}
     ports:
       - "9290:9290"
     volumes:

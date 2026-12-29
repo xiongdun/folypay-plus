@@ -145,6 +145,35 @@ class McpDbConfigurationTest {
         }
     }
 
+    @Test
+    @DisplayName("Nacos 工具规格只保留四个数据库查询工具")
+    void shouldFilterNacosToolSpecifications() {
+        List<McpServerFeatures.SyncToolSpecification> allSpecifications = List.of(
+            syncToolSpec("list_datasources"),
+            syncToolSpec("list_tables"),
+            syncToolSpec("describe_table"),
+            syncToolSpec("query"),
+            syncToolSpec("list_services"),
+            syncToolSpec("service_status"),
+            syncToolSpec("tail_logs"),
+            syncToolSpec("search_logs"),
+            syncToolSpec("deploy_service"));
+
+        List<McpServerFeatures.SyncToolSpecification> filtered =
+            McpDbConfiguration.filterNacosToolSpecifications(allSpecifications);
+
+        assertEquals(List.of("list_datasources", "list_tables", "describe_table", "query"),
+            filtered.stream().map(specification -> specification.tool().name()).toList());
+    }
+
+    private static McpServerFeatures.SyncToolSpecification syncToolSpec(String name) {
+        McpSchema.Tool tool = McpSchema.Tool.builder()
+            .name(name)
+            .inputSchema(Map.of("type", "object"))
+            .build();
+        return new McpServerFeatures.SyncToolSpecification(tool, null);
+    }
+
     record ToolNames(List<String> names) {
     }
 

@@ -478,11 +478,28 @@ deploy_service() {
                 -v /folypay/mcp-db/logs:/folypay/mcp-db/logs
                 -v /folypay/mcp-db/temp:/folypay/mcp-db/temp)
             for env_name in MCP_DB_API_KEY MCP_DB_USERNAME MCP_DB_PASSWORD MCP_DB_HOST MCP_DB_PORT \
-                MCP_DB_ADVERTISE_ADDRESS MCP_DB_ADVERTISE_PORT MCP_NACOS_REGISTRY_ENABLED MCP_DB_ENABLED; do
+                MCP_DB_ADVERTISE_ADDRESS MCP_DB_ADVERTISE_PORT MCP_NACOS_REGISTRY_ENABLED MCP_DB_ENABLED \
+                MCP_OPS_ENABLED MCP_OPS_LOG_ROOT MCP_OPS_BRANCH MCP_OPS_SERVICES \
+                MCP_OPS_COMMAND_TIMEOUT_SECONDS MCP_OPS_LOG_TIMEOUT_SECONDS MCP_OPS_LOG_MAX_LINES \
+                MCP_OPS_LOG_MAX_CHARS MCP_OPS_DEPLOY_TIMEOUT_SECONDS MCP_OPS_DEPLOY_OUTPUT_MAX_CHARS; do
                 if [[ -n "${!env_name:-}" ]]; then
                     args+=(-e "$env_name")
                 fi
             done
+            if [[ "${MCP_OPS_ENABLED:-false}" == "true" ]]; then
+                local ops_repo_host_dir="${MCP_OPS_REPO_HOST_DIR:-}"
+                local ops_repo_dir="${MCP_OPS_REPO_DIR:-/workspace/folypay-plus}"
+                if [[ -z "$ops_repo_host_dir" ]]; then
+                    die "MCP_OPS_ENABLED=true 时必须设置 MCP_OPS_REPO_HOST_DIR（测试机代码仓库目录）"
+                fi
+                if [[ ! -d "$ops_repo_host_dir" ]]; then
+                    die "测试机代码仓库目录不存在: $ops_repo_host_dir"
+                fi
+                args+=(-e "MCP_OPS_REPO_DIR=$ops_repo_dir"
+                    -v "/var/run/docker.sock:/var/run/docker.sock"
+                    -v "/folypay:/host/folypay:ro"
+                    -v "$ops_repo_host_dir:$ops_repo_dir")
+            fi
             ;;
         folypay-demo)
             args+=(-p 9401:9401 -e SERVER_PORT=9401

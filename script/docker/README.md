@@ -48,6 +48,32 @@ export MCP_DB_PASSWORD="<只读 MySQL 密码>"
 bash script/docker/release.sh --services folypay-mcp-db --up
 ```
 
+### 启用测试环境运维工具（可选）
+
+`folypay-mcp-db` 默认只提供数据库只读查询工具。需要在测试环境启用服务状态、日志排查和自动发布工具时，显式设置运维变量：
+
+```bash
+export MCP_OPS_ENABLED=true
+export MCP_OPS_REPO_HOST_DIR="/root/folypay-plus"   # 测试机代码仓库实际目录，不要写容器内路径
+export MCP_OPS_REPO_DIR="/workspace/folypay-plus"     # 容器内挂载路径，可不设置
+export MCP_OPS_BRANCH="dev"
+export MCP_OPS_SERVICES="folypay-mall,folypay-system"  # 服务白名单，逗号分隔
+# 可选：MCP_OPS_LOG_ROOT、MCP_OPS_COMMAND_TIMEOUT_SECONDS、MCP_OPS_LOG_TIMEOUT_SECONDS、
+#       MCP_OPS_LOG_MAX_LINES、MCP_OPS_LOG_MAX_CHARS、MCP_OPS_DEPLOY_TIMEOUT_SECONDS、
+#       MCP_OPS_DEPLOY_OUTPUT_MAX_CHARS
+bash script/docker/release.sh --services folypay-mcp-db --up
+```
+
+启用后脚本会为 `folypay-mcp-db` 容器额外挂载 `/var/run/docker.sock`、只读的 `/folypay:/host/folypay` 以及测试机代码仓库目录，并把容器内存限制调整为 2g 以支持容器内 Maven 构建。该能力等价于测试机 root 权限，仅用于测试环境，不要在生产开启；`MCP_OPS_ENABLED` 默认关闭，`folypay-mcp-db` 自身不允许通过 `deploy_service` 发布。Nacos MCP 目录仍只显示 4 个数据库查询工具。
+
+使用 compose 管理容器时，基础 `docker-compose.yml` 不挂载 Docker socket，请叠加运维覆盖文件：
+
+```bash
+export MCP_OPS_REPO_HOST_DIR="/root/folypay-plus"
+export MCP_OPS_SERVICES="folypay-mall,folypay-system"
+docker compose -f script/docker/docker-compose.yml -f script/docker/docker-compose.ops.yml up -d folypay-mcp-db
+```
+
 `release.sh` 只透传变量名，不打印密钥值；请将密钥保存在部署环境的密钥管理中，不要提交到仓库。
 
 ## 推送到镜像仓库

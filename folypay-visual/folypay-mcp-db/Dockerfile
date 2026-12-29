@@ -1,9 +1,21 @@
 # 贝尔实验室 Spring 官方推荐镜像 JDK下载地址 https://bell-sw.com/pages/downloads/
+FROM docker:cli AS dockercli
+
 FROM bellsoft/liberica-openjdk-rocky:21.0.13-cds
 
 LABEL maintainer="folypay"
 
-RUN mkdir -p /folypay/mcp-db/logs /folypay/mcp-db/temp
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+
+RUN mkdir -p /folypay/mcp-db/logs /folypay/mcp-db/temp /workspace/folypay-plus \
+    && if ! command -v git >/dev/null 2>&1 || ! command -v bash >/dev/null 2>&1; then \
+         if command -v microdnf >/dev/null 2>&1; then \
+           microdnf install -y git bash && microdnf clean all; \
+         else \
+           dnf install -y git bash && dnf clean all; \
+         fi; \
+       fi \
+    && git --version && bash --version | head -1 && docker --version
 
 WORKDIR /folypay/mcp-db
 

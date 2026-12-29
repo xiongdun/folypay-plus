@@ -80,3 +80,15 @@ folypay:
       version: ${project.version}
       advertise-address: ${MCP_DB_ADVERTISE_ADDRESS:149.232.136.182}
       advertise-port: ${MCP_DB_ADVERTISE_PORT:9290}
+    ops:
+      enabled: ${MCP_OPS_ENABLED:false}
+      log-root: ${MCP_OPS_LOG_ROOT:/host/folypay}
+      repo-dir: ${MCP_OPS_REPO_DIR:/workspace/folypay-plus}
+      branch: ${MCP_OPS_BRANCH:dev}
+      services: ${MCP_OPS_SERVICES:}
+      command-timeout-seconds: ${MCP_OPS_COMMAND_TIMEOUT_SECONDS:30}
+      log-timeout-seconds: ${MCP_OPS_LOG_TIMEOUT_SECONDS:10}
+      log-max-lines: ${MCP_OPS_LOG_MAX_LINES:200}
+      log-max-chars: ${MCP_OPS_LOG_MAX_CHARS:20000}
+      deploy-timeout-seconds: ${MCP_OPS_DEPLOY_TIMEOUT_SECONDS:1800}
+      deploy-output-max-chars: ${MCP_OPS_DEPLOY_OUTPUT_MAX_CHARS:20000}
