@@ -56,7 +56,7 @@ folypay-plus/
 │   ├── folypay-gen/          代码生成服务
 │   ├── folypay-job/          SnailJob 执行器与任务
 │   └── folypay-ai/           SnailAI 接入服务
-├── folypay-visual/           监控与调度控制台（monitor/snailjob-server/snailai-server）
+├── folypay-visual/           监控、调度控制台与 MCP 工具（monitor/snailjob-server/snailai-server/mcp-db）
 ├── folypay-example/          示例服务（demo/test-mq）
 ├── plus-ui/                  管理端前端（含角色自适应首页、信贷/风控/商城/工作流页面）
 ├── docs/                     业务与外部集成文档
@@ -85,6 +85,7 @@ folypay-plus/
 | `folypay-monitor` | 9280 | - | Spring Boot Admin 监控 |
 | `folypay-snailai-server` | 9282 | - | SnailAI 服务端 |
 | `folypay-snailjob-server` | 9284 | - | SnailJob 调度中心 |
+| `folypay-mcp-db` | 9290 | - | 只读数据库查询 MCP 服务（注册到 Nacos MCP Registry，详见 [模块说明](folypay-visual/folypay-mcp-db/README.md)） |
 | `folypay-demo` / `folypay-test-mq` | 9401 / 9402 | `/demo/**`、`/test-mq/**` | 示例服务 |
 | `plus-ui`（Vite dev） | 9300 | - | 管理端前端，代理 `/dev-api` 到网关 |
 
@@ -128,7 +129,7 @@ mysql --default-character-set=utf8mb4 -h <host> -u <user> -p polypay_plus_risk  
 
 ### 3. 启动基础中间件
 
-`script/docker/docker-compose.yml` 汇总了 MySQL、Nacos、Redis、MinIO、Seata、消息队列、监控等中间件与 14 个后端服务的容器定义（卷挂载到 `/docker/...`，部分服务使用 `network_mode: host`，按所在环境调整）。开发时可按需启动基础设施，例如：
+`script/docker/docker-compose.yml` 汇总了 MySQL、Nacos、Redis、MinIO、Seata、消息队列、监控等中间件与 15 个后端服务的容器定义（卷挂载到 `/docker/...`，部分服务使用 `network_mode: host`，按所在环境调整）。开发时可按需启动基础设施，例如：
 
 ```bash
 docker compose -f script/docker/docker-compose.yml up -d mysql nacos redis minio
@@ -187,7 +188,7 @@ pnpm exec playwright test e2e/dashboard.spec.ts
 
 ## 部署
 
-- 一键打包并构建/推送/重建镜像：使用 `script/docker/release.sh`，默认构建 14 个后端服务镜像，具体参数、可选服务与 `.github/workflows/docker-publish.yml` 自动发布流程见 [script/docker/README.md](script/docker/README.md)。
+- 一键打包并构建/推送/重建镜像：使用 `script/docker/release.sh`，默认构建 15 个后端服务镜像，具体参数、可选服务与 `.github/workflows/docker-publish.yml` 自动发布流程见 [script/docker/README.md](script/docker/README.md)。
   ```bash
   # 本地构建并重建指定服务容器
   bash script/docker/release.sh --services folypay-credit,folypay-mall --up

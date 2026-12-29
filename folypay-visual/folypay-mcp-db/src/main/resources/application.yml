@@ -1,0 +1,82 @@
+server:
+  port: 9290
+
+spring:
+  application:
+    name: folypay-mcp-db
+  profiles:
+    active: @profiles.active@
+  autoconfigure:
+    # 数据源由 McpDataSourceRegistry 按 folypay.mcp.db.* 自建只读连接池
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+  cloud:
+    nacos:
+      server-addr: @nacos.server@
+      username: @nacos.username@
+      password: @nacos.password@
+      # 独立服务不加载 Nacos 共享配置，避免引入业务库/Redis 等无关配置
+      config:
+        enabled: false
+        import-check:
+          enabled: false
+      discovery:
+        group: DEFAULT_GROUP
+        namespace: ef5c3a33-ec64-43f9-b148-8d23d1e5f727
+
+# MCP 服务端配置
+spring.ai.mcp:
+  server:
+    enabled: true
+    protocol: STREAMABLE
+    name: ${spring.application.name}
+    version: ${project.version}
+    type: SYNC
+    annotation-scanner:
+      enabled: true
+    streamable-http:
+      mcp-endpoint: /mcp
+  client:
+    enabled: false
+
+folypay:
+  mcp:
+    # MCP 端点鉴权 Key，部署时通过环境变量注入，禁止提交明文
+    api-key: ${MCP_DB_API_KEY:}
+    query:
+      max-rows: 200
+      timeout-seconds: 10
+      max-cell-length: 4096
+    mask:
+      # 额外脱敏规则：列名（忽略大小写和下划线） -> SensitiveStrategy 枚举名
+      extra-rules: {}
+    db:
+      enabled: ${MCP_DB_ENABLED:true}
+      host: ${MCP_DB_HOST:43.139.15.60}
+      port: ${MCP_DB_PORT:3306}
+      username: ${MCP_DB_USERNAME:}
+      password: ${MCP_DB_PASSWORD:}
+      pool-size: 3
+      datasources:
+        system:
+          database: ${MCP_DB_NAME_SYSTEM:polypay_plus_system}
+          description: 系统管理库（用户、角色、菜单、字典、租户、定时任务等）
+        credit:
+          database: ${MCP_DB_NAME_CREDIT:polypay_plus_credit}
+          description: 授信业务库（授信申请、产品、放款、还款、催收等）
+        risk:
+          database: ${MCP_DB_NAME_RISK:polypay_plus_risk}
+          description: 风控业务库（决策、规则、模型、证据、贷后等）
+        mall:
+          database: ${MCP_DB_NAME_MALL:polypay_plus_mall}
+          description: 商城业务库（商品、订单、支付、分期、履约等）
+    nacos:
+      enabled: ${MCP_NACOS_REGISTRY_ENABLED:true}
+      server-addr: @nacos.server@
+      username: @nacos.username@
+      password: @nacos.password@
+      namespace: ef5c3a33-ec64-43f9-b148-8d23d1e5f727
+      server-name: folypay-mcp-db
+      version: ${project.version}
+      advertise-address: ${MCP_DB_ADVERTISE_ADDRESS:149.232.136.182}
+      advertise-port: ${MCP_DB_ADVERTISE_PORT:9290}

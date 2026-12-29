@@ -9,6 +9,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <modules>
+        <module>folypay-mcp-db</module>
         <module>folypay-monitor</module>
         <module>folypay-snailai-server</module>
         <module>folypay-snailjob-server</module>

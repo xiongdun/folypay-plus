@@ -2,12 +2,10 @@
   <div class="register">
     <div class="register-shell">
       <section class="register-brand">
-        <span class="brand-pill">Plus UI Workspace</span>
-        <h1 class="brand-title">企业级后台管理系统</h1>
+        <span class="brand-pill">{{ $t('authBrand.pill') }}</span>
+        <h1 class="brand-title">{{ $t('authBrand.title') }}</h1>
         <p class="brand-desc">
-          真正面向企业级的应用框架 组件化 模块化 轻耦合 高扩展 针对企业痛点 业界一流技术栈
-          <br />
-          重写 RuoYi-Vue 所有功能 集成 Sa-Token、Mybatis-Plus、WarmFlow、SpringDoc、Hutool、OSS 定期同步。
+          {{ $t('authBrand.description') }}
         </p>
         <div class="brand-highlights">
           <span v-for="item in highlights" :key="item" class="highlight-chip">{{ item }}</span>
@@ -23,9 +21,9 @@
       <el-form ref="registerRef" :model="registerForm" :rules="registerRules" class="register-form">
         <div class="title-box">
           <div>
-            <p class="eyebrow">Workspace Register</p>
-            <h3 class="title">{{ title }}</h3>
-            <p class="subtitle">创建新的业务工作台账号，接入当前系统权限与登录体系。</p>
+            <p class="eyebrow">{{ $t('register.eyebrow') }}</p>
+            <h3 class="title">{{ $t('authBrand.appTitle') }}</h3>
+            <p class="subtitle">{{ $t('register.subtitle') }}</p>
           </div>
           <lang-select />
         </div>
@@ -81,7 +79,7 @@
         </el-form-item>
 
         <div class="form-meta">
-          <span class="register-tip">注册后将返回登录页继续完成认证</span>
+          <span class="register-tip">{{ $t('register.tip') }}</span>
           <router-link class="link-type" :to="'/login'">{{ $t('register.switchLoginPage') }}</router-link>
         </div>
 
@@ -112,17 +110,20 @@ import { useI18n } from 'vue-i18n';
 import { getCodeImg, register } from '@/api/login';
 import { RegisterForm } from '@/api/types';
 
-const title = import.meta.env.VITE_APP_TITLE;
 const currentYear = new Date().getFullYear();
-const quickStats = [
-  { label: '细粒度权限管理', value: '动态权限控制' },
-  { label: '主流技术栈', value: '全栈技术集成' },
-  { label: 'UI样式', value: '卡片式' }
-];
-const highlights = ['技术栈全面升级', '动态菜单', '多主题布局', '深浅色主题'];
-const router = useRouter();
-
 const { t } = useI18n();
+const quickStats = computed(() => [
+  { label: t('authBrand.stats.mall.label'), value: t('authBrand.stats.mall.value') },
+  { label: t('authBrand.stats.credit.label'), value: t('authBrand.stats.credit.value') },
+  { label: t('authBrand.stats.risk.label'), value: t('authBrand.stats.risk.value') }
+]);
+const highlights = computed(() => [
+  t('authBrand.highlights.mall'),
+  t('authBrand.highlights.store'),
+  t('authBrand.highlights.credit'),
+  t('authBrand.highlights.risk')
+]);
+const router = useRouter();
 
 const registerForm = ref<RegisterForm>({
   username: '',
@@ -203,7 +204,7 @@ const handleRegister = () => {
       const [err] = await to(register(registerForm.value));
       if (!err) {
         const username = registerForm.value.username;
-        await ElMessageBox.alert(t('register.registerSuccess', { username }), '系统提示', {
+        await ElMessageBox.alert(t('register.registerSuccess', { username }), t('register.alertTitle'), {
           type: 'success'
         });
         await router.push('/login');

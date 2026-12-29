@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "folypay-mcp-db": {
+      "type": "http",
+      "url": "http://149.232.136.182:9290/mcp",
+      "headers": {
+        "X-API-Key": "${FOLYPAY_MCP_DB_TOKEN}"
+      }
+    }
+  }
+}

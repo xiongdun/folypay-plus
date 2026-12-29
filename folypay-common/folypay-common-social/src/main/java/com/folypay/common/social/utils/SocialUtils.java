@@ -61,8 +61,13 @@ public class SocialUtils {
             .clientSecret(obj.getClientSecret())
             .redirectUri(obj.getRedirectUri())
             .serverUrl(obj.getServerUrl())
-            .scopes(obj.getScopes());
+            .scopes(obj.getScopes())
+            .kid(obj.getKid())
+            .teamId(obj.getTeamId());
         return switch (source.toLowerCase()) {
+            case "facebook" -> new AuthFacebookRequest(builder.build(), STATE_CACHE);
+            case "google" -> new AuthGoogleRequest(builder.build(), STATE_CACHE);
+            case "apple" -> new AuthAppleRequest(builder.build(), STATE_CACHE);
             case "dingtalk" -> new AuthDingTalkV2Request(builder.build(), STATE_CACHE);
             case "baidu" -> new AuthBaiduRequest(builder.build(), STATE_CACHE);
             case "github" -> new AuthGithubRequest(builder.build(), STATE_CACHE);

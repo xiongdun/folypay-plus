@@ -39,6 +39,16 @@ public class SocialLoginConfigProperties {
     private String tenantId;
 
     /**
+     * Apple Sign In 密钥标识符（Key ID）
+     */
+    private String kid;
+
+    /**
+     * Apple Sign In 团队标识符（Team ID）
+     */
+    private String teamId;
+
+    /**
      * Coding 企业名称
      */
     private String codingGroupName;

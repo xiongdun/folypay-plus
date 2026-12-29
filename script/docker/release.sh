@@ -24,6 +24,7 @@ folypay-gateway|folypay-gateway|yes
 folypay-monitor|folypay-visual/folypay-monitor|yes
 folypay-snailjob-server|folypay-visual/folypay-snailjob-server|yes
 folypay-snailai-server|folypay-visual/folypay-snailai-server|yes
+folypay-mcp-db|folypay-visual/folypay-mcp-db|yes
 folypay-system|folypay-modules/folypay-system|yes
 folypay-gen|folypay-modules/folypay-gen|yes
 folypay-job|folypay-modules/folypay-job|yes
@@ -52,13 +53,13 @@ usage() {
     cat <<'USAGE'
 用法: bash script/docker/release.sh [选项]
 
-不带 --services 时：Maven 打包整个多模块工程，并构建 14 个默认后端服务镜像。
+不带 --services 时：Maven 打包整个多模块工程，并构建 15 个默认后端服务镜像。
 
 选项:
   -s, --services LIST     只处理指定服务（逗号或空格分隔），可重复指定，例如
                           folypay-auth,folypay-mall。可选服务：
                           folypay-auth folypay-gateway folypay-monitor folypay-snailjob-server
-                          folypay-snailai-server folypay-system folypay-gen folypay-job
+                          folypay-snailai-server folypay-mcp-db folypay-system folypay-gen folypay-job
                           folypay-resource folypay-workflow folypay-ai folypay-mall
                           folypay-credit folypay-risk folypay-demo folypay-test-mq folypay-ui
   -t, --tag TAG           镜像标签，默认取根 pom.xml 的 revision（当前为 6.1.0）
@@ -471,6 +472,17 @@ deploy_service() {
             args+=(-p 9282:9282 -p 18888:18888 -e SERVER_PORT=9282
                 -v /folypay/snailai/logs:/folypay/snailai/logs
                 -v /folypay/snailai/temp:/folypay/snailai/temp)
+            ;;
+        folypay-mcp-db)
+            args+=(-p 9290:9290 -e SERVER_PORT=9290
+                -v /folypay/mcp-db/logs:/folypay/mcp-db/logs
+                -v /folypay/mcp-db/temp:/folypay/mcp-db/temp)
+            for env_name in MCP_DB_API_KEY MCP_DB_USERNAME MCP_DB_PASSWORD MCP_DB_HOST MCP_DB_PORT \
+                MCP_DB_ADVERTISE_ADDRESS MCP_DB_ADVERTISE_PORT MCP_NACOS_REGISTRY_ENABLED MCP_DB_ENABLED; do
+                if [[ -n "${!env_name:-}" ]]; then
+                    args+=(-e "$env_name")
+                fi
+            done
             ;;
         folypay-demo)
             args+=(-p 9401:9401 -e SERVER_PORT=9401

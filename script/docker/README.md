@@ -3,7 +3,7 @@
 服务器上不再需要手工 `mvn package`、逐个 `docker build`。`script/docker/release.sh` 会把这几步串起来：
 
 1. 用项目自带的 Maven Wrapper 执行 `clean package`（默认跳过测试，与原来的手动命令一致）。
-2. 按各模块的 Dockerfile 构建镜像，默认构建 `docker-compose.yml` 中的 14 个后端服务。
+2. 按各模块的 Dockerfile 构建镜像，默认构建 `docker-compose.yml` 中的 15 个后端服务。
 3. 可选 `--push` 推送到镜像仓库，可选 `--up` 自动发现并清理占用本次服务镜像的旧容器（`docker stop` / `docker rm`）、回收旧镜像（`docker rmi`），再用 `docker run -d` 重建本次涉及的服务容器（显式映射端口、挂载 `/folypay/<服务>/logs` 与 `temp`，并设置 `--restart always`）。构建在新镜像完成之后才停旧容器，因此构建失败不会影响仍在运行的旧服务。
 
 ## 快速开始
@@ -11,7 +11,7 @@
 在项目根目录执行：
 
 ```bash
-# Maven 打包 + 构建全部 14 个后端服务镜像
+# Maven 打包 + 构建全部 15 个后端服务镜像
 bash script/docker/release.sh
 
 # 只发布改动过的服务，并自动重建对应容器（映射端口、挂载日志/临时目录）
@@ -36,6 +36,16 @@ bash script/docker/release.sh --services folypay-auth --dry-run
 export RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY="<稳定的32位密钥>"
 export RESOURCE_STORE_FILE_ENCRYPT_KEY="<稳定的32位密钥>"
 bash script/docker/release.sh --services folypay-resource --up
+```
+
+`folypay-mcp-db` 的 API Key 与只读数据库账号同样通过环境变量注入（脚本只透传变量名，不打印值）：
+
+```bash
+export MCP_DB_API_KEY="<MCP 客户端访问令牌>"
+export MCP_DB_USERNAME="<只读 MySQL 账号>"
+export MCP_DB_PASSWORD="<只读 MySQL 密码>"
+# 可选：MCP_DB_HOST、MCP_DB_PORT、MCP_DB_ADVERTISE_ADDRESS、MCP_DB_ADVERTISE_PORT、MCP_NACOS_REGISTRY_ENABLED
+bash script/docker/release.sh --services folypay-mcp-db --up
 ```
 
 `release.sh` 只透传变量名，不打印密钥值；请将密钥保存在部署环境的密钥管理中，不要提交到仓库。
@@ -66,7 +76,7 @@ REGISTRY_PASSWORD="$REGISTRY_PASSWORD" \
 
 ## 在其它服务器拉取并启动
 
-compose 文件中 14 个后端服务的镜像已改为读取同一组环境变量，默认值保持原来的本地镜像名：
+compose 文件中 15 个后端服务的镜像已改为读取同一组环境变量，默认值保持原来的本地镜像名：
 
 ```yaml
 image: ${FOLYPAY_IMAGE_PREFIX:-folypay}/folypay-auth:${FOLYPAY_IMAGE_TAG:-6.1.0}
@@ -86,7 +96,7 @@ docker compose -f script/docker/docker-compose.yml up -d --no-deps folypay-auth 
 
 ## GitHub Actions 自动发布
 
-仓库已包含 `.github/workflows/docker-publish.yml`：推送到 `dev` 或 `main` 分支时，会依次执行 Maven 打包、构建全部 14 个 compose 后端服务镜像并推送。也支持在 Actions 页面手动触发，并可填写 `services`、`tag` 或关闭推送。
+仓库已包含 `.github/workflows/docker-publish.yml`：推送到 `dev` 或 `main` 分支时，会依次执行 Maven 打包、构建全部 15 个 compose 后端服务镜像并推送。也支持在 Actions 页面手动触发，并可填写 `services`、`tag` 或关闭推送。
 
 - 默认镜像仓库：`ghcr.io/<仓库所属账号>/<服务名>`，镜像标签：`sha-<12 位提交哈希>`，使用 Actions 自带的 `GITHUB_TOKEN` 登录，无需额外配置。
 - 需要推送到其它镜像仓库（例如 Harbor、阿里云容器镜像服务）时，在仓库 `Settings → Secrets and variables → Actions` 配置：
@@ -97,7 +107,7 @@ docker compose -f script/docker/docker-compose.yml up -d --no-deps folypay-auth 
 
 ## 说明
 
-- 可选服务：14 个后端服务，以及 `folypay-demo`、`folypay-test-mq`、`folypay-ui`；所有服务均可在 `--up` 时按预定义端口和目录启动容器。
+- 可选服务：15 个后端服务，以及 `folypay-demo`、`folypay-test-mq`、`folypay-ui`；所有服务均可在 `--up` 时按预定义端口和目录启动容器。
 - 默认跳过测试是沿用原先的 `mvn clean package -DskipTests`；CI 或发布前需要校验时请用 `--run-tests`。
 - 工作区有未提交修改时脚本会给出提示，镜像会包含当前工作区内容；正式发布请基于干净的提交并记录镜像标签。
 - 镜像构建依赖各模块的 Dockerfile 及 `target/<服务名>.jar`，沿用现有单模块构建方式。
