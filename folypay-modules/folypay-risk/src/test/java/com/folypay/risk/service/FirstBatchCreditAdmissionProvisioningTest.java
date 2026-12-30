@@ -74,6 +74,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -203,6 +204,43 @@ class FirstBatchCreditAdmissionProvisioningTest {
             () -> assertEquals(1, store.validationByNo.size()),
             () -> assertEquals(2, store.strategyVersions.size()),
             () -> assertEquals(2, store.releases.size())
+        );
+    }
+
+    @Test
+    @DisplayName("候选编排只生成A卡与准入策略草稿，不生成验证、审批、部署或发布记录")
+    void shouldPrepareCreditCandidateDraftsWithoutChangingChampion() {
+        RiskStrategy strategyBefore = store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE);
+        Long championBefore = strategyBefore.getCurrentReleaseId();
+        int releasesBefore = store.releases.size();
+        FirstBatchCreditAdmissionProvisioningService.CandidateRegistration registration =
+            new FirstBatchCreditAdmissionProvisioningService.CandidateRegistration(71L, NOW.minusDays(180),
+                NOW.minusDays(1), 12000L, "{\"scope\":\"mexico-installment-candidate\"}");
+
+        FirstBatchCreditAdmissionProvisioningService.CandidateDraftResult draft =
+            provisioning.prepareCandidateDraft(registration);
+
+        assertAll(
+            () -> assertEquals("DRAFT", draft.modelStatus()),
+            () -> assertEquals("DRAFT", draft.strategyStatus()),
+            () -> assertEquals(64, draft.modelArtifactHash().length()),
+            () -> assertEquals("DRAFT", store.modelVersions.get(draft.modelVersionId()).getVersionStatus()),
+            () -> assertEquals("DRAFT", store.strategyVersions.get(draft.strategyVersionId()).getVersionStatus()),
+            () -> assertTrue(store.validationByNo.isEmpty()),
+            () -> assertEquals(releasesBefore, store.releases.size()),
+            () -> assertEquals(championBefore, strategyBefore.getCurrentReleaseId()),
+            () -> assertNull(store.modelByCode.get(FirstBatchCreditAdmissionCatalog.MODEL_CODE).getChampionVersionId())
+        );
+
+        FirstBatchCreditAdmissionProvisioningService.CandidateDraftResult repeated =
+            provisioning.prepareCandidateDraft(registration);
+        assertAll(
+            () -> assertEquals(draft.modelVersionId(), repeated.modelVersionId()),
+            () -> assertEquals(draft.strategyVersionId(), repeated.strategyVersionId()),
+            () -> assertEquals(1, store.modelVersions.size()),
+            () -> assertEquals(2, store.strategyVersions.size()), // 基线V1 + 候选V2
+            () -> assertEquals(releasesBefore, store.releases.size()),
+            () -> assertTrue(store.validationByNo.isEmpty())
         );
     }
 

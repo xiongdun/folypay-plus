@@ -16,6 +16,9 @@ public final class FraudScorecardCatalog {
     public static final String MODEL_VERSION = "V1";
     public static final String ARTIFACT_TYPE = "SCORECARD_JSON";
     public static final String MODEL_ARTIFACT_URI = "db://models/FRAUD_SCORE_CARD/V1";
+    public static final String YDEF_CODE = "FRAUD_CONFIRMED_DEFAULT";
+    public static final String YDEF_NAME = "确认欺诈表现定义";
+    public static final String YDEF_VERSION = "V1";
     public static final String ENGINE_VERSION = "ENGINE-1";
     public static final BigDecimal HIGH_SCORE_THRESHOLD = new BigDecimal("600");
 
