@@ -929,6 +929,10 @@
 
         <el-dialog v-model="guardrailVisible" title="灰度护栏评估" width="620px" append-to-body>
             <el-form label-width="140px"
+                ><el-form-item label="样本数"
+                    ><el-input-number
+                        v-model="guardrailMetrics.sampleCount"
+                        :min="0" /></el-form-item
                 ><el-form-item label="通过率(0-1)"
                     ><el-input-number
                         v-model="guardrailMetrics.passRate"
@@ -945,7 +949,7 @@
                         :precision="4" /></el-form-item
                 ><el-form-item label="全量 P99(ms)"
                     ><el-input-number
-                        v-model="guardrailMetrics.latencyMillis"
+                        v-model="guardrailMetrics.p99LatencyMillis"
                         :min="0" /></el-form-item
             ></el-form>
             <el-alert
@@ -1333,9 +1337,10 @@ const nodesVisible = ref(false);
 const guardrailVisible = ref(false);
 const guardrailReleaseId = ref<RiskId>("");
 const guardrailMetrics = reactive<StrategyGuardrailMetrics>({
+    sampleCount: 0,
     passRate: 1,
     errorRate: 0,
-    latencyMillis: 0,
+    p99LatencyMillis: 0,
 });
 const guardrailResult = ref<StrategyGuardrailResult>();
 const builderNodeType = ref<

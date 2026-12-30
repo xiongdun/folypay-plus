@@ -194,10 +194,10 @@ export interface RiskStrategyRollbackForm {
 }
 
 export interface StrategyGuardrailMetrics {
+    sampleCount: number;
     passRate: number;
     errorRate: number;
-    latencyMillis: number;
-    [key: string]: number;
+    p99LatencyMillis: number;
 }
 
 export interface StrategyGuardrailResult {

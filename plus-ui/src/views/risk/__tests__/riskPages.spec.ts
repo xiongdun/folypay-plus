@@ -60,6 +60,8 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "approveStrategyVersion",
             "approveStrategyRelease",
             "evaluateStrategyGuardrail",
+            "guardrailMetrics.sampleCount",
+            "guardrailMetrics.p99LatencyMillis",
             "rollbackStrategyRelease",
             "risk:strategy:approve",
             "risk:strategy:rollback",

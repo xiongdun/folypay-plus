@@ -77,6 +77,7 @@
 | `ry-mall.sql` | MySQL 有效来源（已合并） | mall |
 | `ry-risk-baseline-strategy-rollback.sql` | rollback | 仅回滚 CREDIT/LOAN 风控基线策略及变量集，不进入任何重建脚本 |
 | `ry-risk-baseline-strategy.sql` | MySQL 有效来源（已合并） | risk（既有环境初始化 CREDIT/LOAN 已启用基线策略及冻结变量集；全新初始化已并入三方言重建脚本） |
+| `ry-risk-baseline-variable-quality-report.sql` | upgrade-only | 仅补齐存量库基线变量版本缺失的验证报告，可重复执行 |
 | `ry-risk-menu.sql` | MySQL 有效来源（已合并） | system（含业务菜单/字典/客户端；未加入测试记录） |
 | `ry-risk-rollback.sql` | rollback | 仅历史回滚材料，不进入任何重建脚本 |
 | `ry-risk.sql` | MySQL 有效来源（已合并） | risk |
