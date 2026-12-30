@@ -190,6 +190,11 @@ export function getStoreEvidenceAssets(orderNo: string): AxiosPromise<OrderEvide
   });
 }
 
+/** 携带门店会话读取订单影像内容，避免依赖 img 匿名请求被网关登录校验拦截。 */
+export async function fetchStoreEvidencePreview(url: string): Promise<Blob> {
+  return (await storeRequest<Blob>({ url, method: 'get', responseType: 'blob' })) as unknown as Blob;
+}
+
 export function exchangeUploadTicket(ticket: string): AxiosPromise<UploadSession> {
   return publicUploadRequest<UploadSession>({ url: `${upload}/exchange`, method: 'post', data: { ticket }, headers: { repeatSubmit: false } });
 }

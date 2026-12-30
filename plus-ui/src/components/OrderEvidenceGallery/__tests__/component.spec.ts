@@ -25,7 +25,7 @@ describe('共享 OrderEvidenceGallery 组件', () => {
       ':data-category="category.category"',
       'v-for="asset in category.items"',
       ':data-evidence-code="asset.code"',
-      ':data-state="assetDisplayState(asset, failedCodes)"',
+      'assetDisplayState(asset, failedCodes)',
       "evidenceGallery.empty",
       "evidenceGallery.noCategoryImages",
       "evidenceGallery.error",
@@ -38,11 +38,17 @@ describe('共享 OrderEvidenceGallery 组件', () => {
     }
   });
 
-  it('可用影像懒加载缩略图并点击打开 el-image-viewer 放大', () => {
+  it('可用影像通过会话拉取为内存图片并点击打开 el-image-viewer 放大', () => {
     for (const token of [
       'loading="lazy"',
+      'fetchPreview',
+      'URL.createObjectURL(result)',
+      'URL.revokeObjectURL',
+      'onBeforeUnmount',
+      ':src="tileSrc(asset)"',
       '@error="markFailed(asset.code)"',
       '@click="openViewer(asset)"',
+      "t('storeWorkbench.evidenceGallery.loadingImage')",
       '<el-image-viewer',
       'v-if="viewerOpen"',
       ':url-list="viewerList"',

@@ -56,6 +56,7 @@ export default {
   evidenceGallery: {
     title: 'Imágenes del pedido',
     loading: 'Cargando imágenes…',
+    loadingImage: 'Cargando imagen…',
     error: 'No se pudieron cargar las imágenes',
     retry: 'Reintentar',
     empty: 'No hay imágenes disponibles',

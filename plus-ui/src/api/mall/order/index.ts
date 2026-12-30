@@ -36,6 +36,17 @@ export const getOrderEvidenceAssets = (orderId: string | number): AxiosPromise<O
 };
 
 /**
+ * 携带后台会话读取订单影像内容，避免 img 匿名请求被网关登录校验拦截。
+ */
+export const fetchOrderEvidencePreview = (url: string): Promise<Blob> => {
+  return request({
+    url,
+    method: 'get',
+    responseType: 'blob'
+  }) as unknown as Promise<Blob>;
+};
+
+/**
  * 订单完成(客户已到店付款取货)
  */
 export const completeOrder = (orderId: string | number) => {

@@ -113,6 +113,21 @@ export const dynamicRoutes: RouteRecordRaw[] = [
         ]
     },
     {
+        path: '/mall/order/detail/:orderId',
+        name: 'MallOrderDetailRoot',
+        component: Layout,
+        hidden: true,
+        permissions: ['mall:order:query'],
+        children: [
+            {
+                path: '',
+                component: () => import('@/views/mall/order/detail.vue'),
+                name: 'MallOrderDetail',
+                meta: { title: '订单详情', icon: 'money', noCache: true, activeMenu: '/mall/order' }
+            }
+        ]
+    },
+    {
         path: '/credit/payment',
         name: 'CreditPaymentRoot',
         component: Layout,

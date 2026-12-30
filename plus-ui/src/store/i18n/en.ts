@@ -56,6 +56,7 @@ export default {
   evidenceGallery: {
     title: 'Order images',
     loading: 'Loading images…',
+    loadingImage: 'Loading image…',
     error: 'Failed to load images',
     retry: 'Retry',
     empty: 'No images available',

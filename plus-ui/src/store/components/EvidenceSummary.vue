@@ -16,6 +16,7 @@
       :catalog="catalog"
       :loading="catalogLoading"
       :error="catalogError"
+      :fetch-preview="fetchStoreEvidencePreview"
       @retry="loadCatalog"
     />
     <el-empty v-else :description="t('storeWorkbench.evidence.incomplete')" />
@@ -27,7 +28,7 @@ import { useI18n } from 'vue-i18n';
 import OrderEvidenceGallery from '@/components/OrderEvidenceGallery/index.vue';
 import type { EvidenceDraft } from '@/store/api/types';
 import type { OrderEvidenceCatalog } from '@/types/orderEvidence';
-import { getStoreEvidenceAssets } from '@/store/api';
+import { fetchStoreEvidencePreview, getStoreEvidenceAssets } from '@/store/api';
 
 const props = defineProps<{ evidence?: EvidenceDraft; locked?: boolean; orderNo?: string }>();
 const { t } = useI18n();

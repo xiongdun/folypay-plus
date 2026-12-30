@@ -56,6 +56,7 @@ export default {
   evidenceGallery: {
     title: '订单影像',
     loading: '正在加载影像…',
+    loadingImage: '影像加载中…',
     error: '影像加载失败',
     retry: '重试',
     empty: '暂无可查看的影像',
