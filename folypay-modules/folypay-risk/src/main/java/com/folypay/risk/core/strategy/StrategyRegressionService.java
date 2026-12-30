@@ -141,6 +141,9 @@ public class StrategyRegressionService {
                     }
                 }
                 case "MODEL", "SCORECARD" -> executeModel(node, variables, builder);
+                // 名单结果由历史快照变量提供；回归时保留节点轨迹，不再次访问实时外部名单。
+                case "LIST" -> {
+                }
                 case "SUB_STRATEGY" -> {
                     CompiledStrategy sub = strategy.subStrategy(nodeId);
                     if (sub == null) {

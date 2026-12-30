@@ -101,6 +101,29 @@ class StrategyRegressionServiceTest {
     }
 
     @Test
+    @DisplayName("含名单外部依赖节点的策略可按历史快照执行回归")
+    void shouldRegressStrategyWithListBoundaryNode() {
+        Map<String, Object> rule = Map.of("ruleCode", "PASS", "action", "PASS", "reasonCode", "PASS",
+            "condition", Map.of("kind", "COMPARISON", "variableCode", "listScore", "valueType", "DECIMAL",
+                "operator", "LT", "operands", List.of("20")));
+        CompiledStrategy strategy = compiler.compile(new StrategyDefinition("fraud", "V1", "LIST",
+            List.of(new StrategyNode("LIST", "LIST", Map.of("degradePath", "MANUAL")),
+                new StrategyNode("RULES", "RULE_SET", Map.of("rules", List.of(rule)))),
+            List.of(StrategyEdge.between("LIST", "RULES"))));
+        Map<String, Object> variables = Map.of("listScore", new BigDecimal("10"));
+
+        StrategyExecutionSnapshot snapshot = regressionService.execute(strategy, variables);
+
+        assertAll(
+            () -> assertEquals(List.of("LIST", "RULES"), snapshot.executedNodeIds()),
+            () -> assertEquals("PASS", snapshot.outcome()),
+            () -> assertTrue(regressionService.regress(strategy, List.of(
+                new StrategyRegressionSample("S1", variables, List.of("LIST", "RULES"))),
+                BigDecimal.ZERO).passed())
+        );
+    }
+
+    @Test
     @DisplayName("仅评分漂移在批准差异率内允许继续发布并保留差异统计")
     void shouldAllowScoreDriftWithinApprovedTolerance() {
         CompiledStrategy baseline = policyStrategy("V1", "PASS", "PASS_RULE", "700", "5000", "0.18", 6);
