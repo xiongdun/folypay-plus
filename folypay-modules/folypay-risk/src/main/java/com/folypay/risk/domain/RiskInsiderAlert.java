@@ -1,5 +1,6 @@
 package com.folypay.risk.domain;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -70,6 +71,7 @@ public class RiskInsiderAlert extends BaseEntity {
     /** 坏账率偏离 */
     private BigDecimal badDebtRateDeviation;
     /** 近7天非工作时间操作数 */
+    @TableField("off_hours_count_7d")
     private Integer offHoursCount7d;
     /** 客户或同批集中度 */
     private BigDecimal customerConcentrationRatio;
