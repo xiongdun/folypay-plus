@@ -53,7 +53,7 @@
                 <el-table-column label="金额/等级" width="150">
                     <template #default="scope">
                         {{ scope.row.applyAmount ?? '-' }} {{ scope.row.currency || '' }} /
-                        {{ scope.row.riskLevel || '-' }}
+                        {{ resultLabel(scope.row.riskLevel) }}
                     </template>
                 </el-table-column>
                 <el-table-column label="状态" width="145">
@@ -464,7 +464,7 @@
                 <el-descriptions-item label="首次复审人ID">
                     {{ currentTask?.firstReviewerId || '-' }}
                 </el-descriptions-item>
-                <el-descriptions-item label="首次意见">{{ firstProposalResult || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="首次意见">{{ resultLabel(firstProposalResult) }}</el-descriptions-item>
             </el-descriptions>
             <el-form label-width="90px">
                 <el-form-item label="复核结论">

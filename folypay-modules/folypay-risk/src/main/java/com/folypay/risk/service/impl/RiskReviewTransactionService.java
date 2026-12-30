@@ -507,13 +507,10 @@ public class RiskReviewTransactionService {
     private RiskReviewAction action(RiskReviewTask task, String actionType, Long operatorId, String operatorName,
                                     String operatorRole, String afterStatus, String beforeResult, String afterResult,
                                     String reasonCode, String opinion, LocalDateTime now) {
-        long actionCount = reviewActionMapper.selectCount(QueryBuilder.lambda(RiskReviewAction.class)
-            .eq(RiskReviewAction::getReviewTaskId, task.getReviewTaskId())
-            .build());
         RiskReviewAction action = new RiskReviewAction();
         action.setReviewTaskId(task.getReviewTaskId());
         action.setDecisionId(task.getDecisionId());
-        action.setActionSeq(Math.toIntExact(actionCount + 1));
+        action.setActionSeq(nextActionSeq(task.getReviewTaskId()));
         action.setReviewRound(1);
         action.setActionType(actionType);
         action.setOperatorId(operatorId);
@@ -551,6 +548,18 @@ public class RiskReviewTransactionService {
             reasonCodes.add(reasonCode);
         }
         return jsonMapper.writeValueAsString(reasonCodes);
+    }
+
+    private int nextActionSeq(Long reviewTaskId) {
+        List<RiskReviewAction> actions = reviewActionMapper.selectList(QueryBuilder.lambda(RiskReviewAction.class)
+            .eq(RiskReviewAction::getReviewTaskId, reviewTaskId)
+            .orderByDesc(RiskReviewAction::getActionSeq)
+            .last("limit 1")
+            .build());
+        if (actions == null || actions.isEmpty() || actions.getFirst().getActionSeq() == null) {
+            return 1;
+        }
+        return actions.getFirst().getActionSeq() + 1;
     }
 
     private RiskReviewTask requiredTask(Long reviewTaskId) {

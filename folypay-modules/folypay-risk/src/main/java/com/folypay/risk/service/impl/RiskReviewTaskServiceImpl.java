@@ -301,13 +301,10 @@ public class RiskReviewTaskServiceImpl implements IRiskReviewTaskService {
     private void appendAction(RiskReviewTask task, String actionType, Long operatorId, String operatorName,
                               String operatorRole, String afterStatus, String reasonCode, String opinion,
                               String errorMsg, String supplementItems, LocalDateTime deadline, LocalDateTime now) {
-        long count = reviewActionMapper.selectCount(QueryBuilder.lambda(RiskReviewAction.class)
-            .eq(RiskReviewAction::getReviewTaskId, task.getReviewTaskId())
-            .build());
         RiskReviewAction action = new RiskReviewAction();
         action.setReviewTaskId(task.getReviewTaskId());
         action.setDecisionId(task.getDecisionId());
-        action.setActionSeq(Math.toIntExact(count + 1));
+        action.setActionSeq(nextActionSeq(task.getReviewTaskId()));
         action.setReviewRound(1);
         action.setActionType(actionType);
         action.setOperatorId(operatorId);
@@ -330,6 +327,18 @@ public class RiskReviewTaskServiceImpl implements IRiskReviewTaskService {
         if (reviewActionMapper.insert(action) <= 0) {
             throw new ServiceException("复审任务动作保存失败");
         }
+    }
+
+    private int nextActionSeq(Long reviewTaskId) {
+        List<RiskReviewAction> actions = reviewActionMapper.selectList(QueryBuilder.lambda(RiskReviewAction.class)
+            .eq(RiskReviewAction::getReviewTaskId, reviewTaskId)
+            .orderByDesc(RiskReviewAction::getActionSeq)
+            .last("limit 1")
+            .build());
+        if (actions == null || actions.isEmpty() || actions.getFirst().getActionSeq() == null) {
+            return 1;
+        }
+        return actions.getFirst().getActionSeq() + 1;
     }
 
     private RiskReviewTask requiredTask(Long reviewTaskId) {

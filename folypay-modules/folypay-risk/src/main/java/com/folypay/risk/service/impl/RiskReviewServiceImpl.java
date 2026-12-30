@@ -165,9 +165,6 @@ public class RiskReviewServiceImpl implements IRiskReviewService {
             if (task == null) {
                 return;
             }
-            long count = reviewActionMapper.selectCount(QueryBuilder.lambda(RiskReviewAction.class)
-                .eq(RiskReviewAction::getReviewTaskId, reviewTaskId)
-                .build());
             boolean override = List.of(RiskResult.PASS.getCode(), RiskResult.REJECT.getCode())
                 .contains(task.getMachineResult()) && !Objects.equals(task.getMachineResult(), finalResult);
             boolean selfApproval = secondReview && Objects.equals(task.getFirstReviewerId(), operatorId);
@@ -176,7 +173,7 @@ public class RiskReviewServiceImpl implements IRiskReviewService {
             RiskReviewAction action = new RiskReviewAction();
             action.setReviewTaskId(reviewTaskId);
             action.setDecisionId(task.getDecisionId());
-            action.setActionSeq(Math.toIntExact(count + 1));
+            action.setActionSeq(nextActionSeq(reviewTaskId));
             action.setReviewRound(1);
             action.setActionType(secondReview ? "SECOND_REVIEW" : override ? "OVERRIDE" : "SUBMIT");
             action.setOperatorId(operatorId);
@@ -241,6 +238,18 @@ public class RiskReviewServiceImpl implements IRiskReviewService {
             || !Objects.equals(request.getProductId(), original.getProductId())) {
             throw new ServiceException("重评请求与原申请关联不一致");
         }
+    }
+
+    private int nextActionSeq(Long reviewTaskId) {
+        List<RiskReviewAction> actions = reviewActionMapper.selectList(QueryBuilder.lambda(RiskReviewAction.class)
+            .eq(RiskReviewAction::getReviewTaskId, reviewTaskId)
+            .orderByDesc(RiskReviewAction::getActionSeq)
+            .last("limit 1")
+            .build());
+        if (actions == null || actions.isEmpty() || actions.getFirst().getActionSeq() == null) {
+            return 1;
+        }
+        return actions.getFirst().getActionSeq() + 1;
     }
 
     private RiskReviewTask requiredTask(Long reviewTaskId) {
