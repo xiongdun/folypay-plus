@@ -113,7 +113,12 @@
                     ><template #default="scope">{{
                         parseTime(scope.row.expireTime)
                     }}</template></el-table-column
-                ><el-table-column label="状态" prop="entryStatus" width="100" />
+                ><el-table-column label="状态" width="100"
+                    ><template #default="scope"
+                        ><el-tag :type="entryStatusTagType(scope.row.entryStatus)">{{
+                            entryStatusLabel(scope.row.entryStatus)
+                        }}</el-tag></template></el-table-column
+                >
                 <el-table-column
                     label="操作"
                     width="95"
@@ -303,10 +308,19 @@ const sourceTypeOptions = [
     { label: "策略回流", value: "STRATEGY" },
     { label: "监管来源", value: "REGULATORY" },
 ];
+const entryStatusOptions = [
+    { label: "生效", value: "ACTIVE", tagType: "success" as const },
+    { label: "停用", value: "INACTIVE", tagType: "info" as const },
+    { label: "已过期", value: "EXPIRED", tagType: "warning" as const },
+];
 const listTypeLabel = (value?: string) =>
     listTypeOptions.find((item) => item.value === value)?.label || value || "-";
 const listTypeTagType = (value?: string) =>
     listTypeOptions.find((item) => item.value === value)?.tagType || "info";
+const entryStatusLabel = (value?: string) =>
+    entryStatusOptions.find((item) => item.value === value)?.label || value || "-";
+const entryStatusTagType = (value?: string) =>
+    entryStatusOptions.find((item) => item.value === value)?.tagType || "info";
 const queryFormRef = ref<ElFormInstance>();
 const entryFormRef = ref<ElFormInstance>();
 const { loading, withLoading } = useLoading(true);

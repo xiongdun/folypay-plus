@@ -15,7 +15,12 @@ import request from "@/utils/request";
 export const confirmFraud = (
     data: FraudConfirmationForm,
 ): AxiosPromise<FraudFeedbackResultVO> => {
-    return request({ url: "/risk/fraud/feedback/confirm", method: "post", data });
+    return request({
+        url: "/risk/fraud/feedback/confirm",
+        method: "post",
+        data,
+        headers: { isEncrypt: "true", repeatSubmit: false },
+    });
 };
 
 export const listInsiderAlerts = (
@@ -38,7 +43,12 @@ export const reviewInsiderAlert = (
     alertId: RiskId,
     data: RiskInsiderReviewForm,
 ): AxiosPromise<RiskInsiderAlertDetailVO> => {
-    return request({ url: `/risk/insider/alert/${alertId}/review`, method: "post", data });
+    return request({
+        url: `/risk/insider/alert/${alertId}/review`,
+        method: "post",
+        data,
+        headers: { isEncrypt: "true", repeatSubmit: false },
+    });
 };
 
 export const listInsiderMetrics = (

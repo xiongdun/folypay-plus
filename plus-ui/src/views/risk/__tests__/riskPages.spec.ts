@@ -109,10 +109,18 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "risk:fraud:confirm",
             "risk:insider:review",
             "maskSensitiveValue",
+            "insiderReviewForm.result",
+            "DISMISSED",
         ])
             expect(fraud).toContain(token);
         const insider = readView("insider/index.vue");
-        for (const token of ["listInsiderAlerts", "risk:insider:query", "sensitiveMasked"])
+        for (const token of [
+            "listInsiderAlerts",
+            "risk:insider:query",
+            "sensitiveMasked",
+            "reviewStatusMap",
+            "samples",
+        ])
             expect(insider).toContain(token);
         const blacklist = readView("blacklist/index.vue");
         for (const token of [
@@ -135,6 +143,8 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "subjectTypeOptions",
             "sourceType: \"MANUAL\"",
             "strategyAction: \"MANUAL\"",
+            "entryStatusOptions",
+            "entryStatusLabel",
         ])
             expect(riskList).toContain(token);
         const operations = readView("operations/index.vue");

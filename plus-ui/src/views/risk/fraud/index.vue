@@ -66,7 +66,11 @@
                                 {{ scope.row.riskScore ?? "-" }} / {{ scope.row.fraudScore ?? "-" }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="结果" prop="riskResult" width="110" />
+                        <el-table-column label="结果" width="110">
+                            <template #default="scope">
+                                {{ labelOf(riskResultMap, scope.row.riskResult) }}
+                            </template>
+                        </el-table-column>
                         <el-table-column label="原因码" prop="reasonCodes" min-width="180" show-overflow-tooltip />
                         <el-table-column
                             label="操作"
@@ -155,8 +159,16 @@
                         <el-table-column label="坏账率偏离" prop="badDebtRateDeviation" width="120" />
                         <el-table-column label="非工作时间操作" prop="offHoursCount7d" width="140" />
                         <el-table-column label="集中度" prop="customerConcentrationRatio" width="100" />
-                        <el-table-column label="状态" prop="alertStatus" width="110" />
-                        <el-table-column label="复核状态" prop="reviewStatus" width="120" />
+                        <el-table-column label="状态" width="110">
+                            <template #default="scope">
+                                {{ labelOf(alertStatusMap, scope.row.alertStatus) }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="复核状态" width="120">
+                            <template #default="scope">
+                                {{ labelOf(reviewStatusMap, scope.row.reviewStatus) }}
+                            </template>
+                        </el-table-column>
                         <el-table-column
                             label="操作"
                             width="125"
@@ -273,16 +285,13 @@
 
         <el-dialog v-model="insiderReviewVisible" title="内部勾结预警复核" width="520px" append-to-body>
             <el-form :model="insiderReviewForm" label-width="110px">
-                <el-form-item label="复核结论">
-                    <el-select v-model="insiderReviewForm.approved">
-                        <el-option label="确认异常" :value="true" />
-                        <el-option label="排除误报" :value="false" />
+                <el-form-item label="复核结论" required>
+                    <el-select v-model="insiderReviewForm.result">
+                        <el-option label="确认勾结" value="CONFIRMED" />
+                        <el-option label="排除误报" value="DISMISSED" />
                     </el-select>
                 </el-form-item>
-                <el-form-item label="结论">
-                    <el-input v-model="insiderReviewForm.conclusion" />
-                </el-form-item>
-                <el-form-item label="意见">
+                <el-form-item label="复核意见">
                     <el-input v-model="insiderReviewForm.opinion" type="textarea" :rows="3" />
                 </el-form-item>
             </el-form>
@@ -310,6 +319,7 @@ import type {
     RiskInsiderAlertDetailVO,
     RiskInsiderAlertQuery,
     RiskInsiderAlertVO,
+    RiskInsiderReviewForm,
 } from "@/api/risk/fraud/types";
 import { useSearchToggle } from "@/hooks/form/useSearchToggle";
 import modal from "@/plugins/modal";
@@ -340,7 +350,16 @@ const insiderDetailVisible = ref(false);
 const insiderDetail = ref<RiskInsiderAlertDetailVO>();
 const insiderReviewVisible = ref(false);
 const insiderReviewTarget = ref<RiskInsiderAlertVO>();
-const insiderReviewForm = reactive({ approved: true, conclusion: "", opinion: "" });
+const insiderReviewForm = reactive<RiskInsiderReviewForm>({ result: "CONFIRMED", opinion: "" });
+const alertStatusMap: Record<string, string> = { OPEN: "待处理", CLOSED: "已关闭" };
+const reviewStatusMap: Record<string, string> = {
+    PENDING: "待认领",
+    CLAIMED: "已认领",
+    CONFIRMED: "确认勾结",
+    DISMISSED: "排除误报",
+};
+const riskResultMap: Record<string, string> = { PASS: "通过", REJECT: "拒绝", MANUAL: "转人工" };
+const labelOf = (map: Record<string, string>, value?: string) => (value ? map[value] || value : "-");
 
 const loadDecisions = async () => {
     loading.value = true;
@@ -406,20 +425,18 @@ const claimAlert = async (row: RiskInsiderAlertVO) => {
 };
 const openInsiderReview = (row: RiskInsiderAlertVO) => {
     insiderReviewTarget.value = row;
-    insiderReviewForm.approved = true;
-    insiderReviewForm.conclusion = "";
+    insiderReviewForm.result = "CONFIRMED";
     insiderReviewForm.opinion = "";
     insiderReviewVisible.value = true;
 };
 const submitInsiderReview = async () => {
     if (!insiderReviewTarget.value) return;
-    if (!insiderReviewForm.conclusion.trim()) {
-        modal.msgError("复核结论不能为空");
-        return;
-    }
     buttonLoading.value = true;
     try {
-        await reviewInsiderAlert(insiderReviewTarget.value.alertId, { ...insiderReviewForm });
+        await reviewInsiderAlert(insiderReviewTarget.value.alertId, {
+            result: insiderReviewForm.result,
+            opinion: insiderReviewForm.opinion.trim(),
+        });
         modal.msgSuccess("复核完成");
         insiderReviewVisible.value = false;
         await loadInsider();

@@ -160,11 +160,11 @@ describe("risk 增强能力路由契约", () => {
         await getAlertClosure(9);
         expectRequest("/risk/alert/9/closure", "get");
         await confirmFraud({ decisionId: 1, confirmationSource: "MANUAL", reasonCode: "F", reason: "r" });
-        expectRequest("/risk/fraud/feedback/confirm", "post");
+        expectEncryptedRequest("/risk/fraud/feedback/confirm", "post");
         await listInsiderAlerts({ pageNum: 1, pageSize: 10 });
         expectRequest("/risk/insider/alert/list", "get");
-        await reviewInsiderAlert(3, { approved: true, conclusion: "ok" });
-        expectRequest("/risk/insider/alert/3/review", "post");
+        await reviewInsiderAlert(3, { result: "CONFIRMED", opinion: "ok" });
+        expectEncryptedRequest("/risk/insider/alert/3/review", "post");
     });
 
     it("名单证据、运营看板、回放、成本与指标定义路径映射", async () => {

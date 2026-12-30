@@ -100,7 +100,6 @@ export interface RiskInsiderMetricVO {
 }
 
 export interface RiskInsiderReviewForm {
-    approved: boolean;
-    conclusion: string;
+    result: "CONFIRMED" | "DISMISSED";
     opinion?: string;
 }

@@ -24,9 +24,21 @@
                 <el-table-column label="预警编号" prop="alertNo" min-width="160" />
                 <el-table-column label="主体类型" prop="subjectType" width="120" />
                 <el-table-column label="主体哈希" prop="subjectRefHash" min-width="160" />
-                <el-table-column label="等级" prop="alertLevel" width="90" />
-                <el-table-column label="状态" prop="alertStatus" width="120" />
-                <el-table-column label="复核状态" prop="reviewStatus" width="130" />
+                <el-table-column label="等级" width="90">
+                    <template #default="scope">
+                        {{ labelOf(alertLevelMap, scope.row.alertLevel) }}
+                    </template>
+                </el-table-column>
+                <el-table-column label="状态" width="120">
+                    <template #default="scope">
+                        {{ labelOf(alertStatusMap, scope.row.alertStatus) }}
+                    </template>
+                </el-table-column>
+                <el-table-column label="复核状态" width="130">
+                    <template #default="scope">
+                        {{ labelOf(reviewStatusMap, scope.row.reviewStatus) }}
+                    </template>
+                </el-table-column>
                 <el-table-column label="通过率/坏账率偏离" width="180">
                     <template #default="scope">
                         {{ scope.row.passRateDeviation ?? "-" }} / {{ scope.row.badDebtRateDeviation ?? "-" }}
@@ -73,11 +85,19 @@
                 <el-descriptions :column="2" border>
                     <el-descriptions-item label="门店">{{ detailData.alert?.storeRefHash || "-" }}</el-descriptions-item>
                     <el-descriptions-item label="员工">{{ detailData.alert?.employeeRefHash || "-" }}</el-descriptions-item>
-                    <el-descriptions-item label="复核结论">{{ detailData.alert?.reviewResult || "-" }}</el-descriptions-item>
+                    <el-descriptions-item label="复核结论">
+                        {{ labelOf(reviewStatusMap, detailData.alert?.reviewResult) }}
+                    </el-descriptions-item>
                     <el-descriptions-item label="复核意见">{{ detailData.alert?.reviewOpinion || "-" }}</el-descriptions-item>
                 </el-descriptions>
                 <el-table :data="detailData.samples || []" border class="mt-3">
-                    <el-table-column label="脱敏样本 JSON" prop="maskedSummary" show-overflow-tooltip />
+                    <el-table-column
+                        v-for="(_, key) in detailData.samples?.[0] || {}"
+                        :key="String(key)"
+                        :label="String(key)"
+                        :prop="String(key)"
+                        show-overflow-tooltip
+                    />
                 </el-table>
             </template>
         </el-drawer>
@@ -93,6 +113,15 @@ const loading = ref(false);
 const alerts = ref<RiskInsiderAlertVO[]>([]);
 const visible = ref(false);
 const detailData = ref<RiskInsiderAlertDetailVO>();
+const alertLevelMap: Record<string, string> = { HIGH: "高", MEDIUM: "中", LOW: "低" };
+const alertStatusMap: Record<string, string> = { OPEN: "待处理", CLOSED: "已关闭" };
+const reviewStatusMap: Record<string, string> = {
+    PENDING: "待认领",
+    CLAIMED: "已认领",
+    CONFIRMED: "确认勾结",
+    DISMISSED: "排除误报",
+};
+const labelOf = (map: Record<string, string>, value?: string) => (value ? map[value] || value : "-");
 
 const load = async () => {
     loading.value = true;
