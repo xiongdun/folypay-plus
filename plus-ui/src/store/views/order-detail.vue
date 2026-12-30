@@ -130,7 +130,7 @@
       </section>
       <template v-if="isAssisted">
         <UploadTicketPanel v-if="!terminalAssisted" :order-no="orderNo" :disabled="ticketDisabled" @refresh="load(true)" />
-        <EvidenceSummary :evidence="workbench.order.evidence" :locked="evidenceLocked" />
+        <EvidenceSummary :evidence="workbench.order.evidence" :order-no="orderNo" :locked="evidenceLocked" />
         <section v-if="workbench.precheck && canPickup && pickupBlocked" class="store-card">
           <h2>{{ t('storeWorkbench.pickup.precheckTitle') }}</h2>
           <div v-if="workbench.precheck.missingItems.length" class="delivery-reasons">
@@ -152,7 +152,7 @@
       </template>
       <template v-if="isLegacyInstallment">
         <UploadTicketPanel :order-no="orderNo" :disabled="ticketDisabled" @refresh="load(true)" />
-        <EvidenceSummary :evidence="workbench.order.evidence" :locked="evidenceLocked" />
+        <EvidenceSummary :evidence="workbench.order.evidence" :order-no="orderNo" :locked="evidenceLocked" />
         <DeliveryPanel :order="workbench.order" />
       </template>
     </template>

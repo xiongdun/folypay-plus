@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MallOrderController extends BaseController {
 
     private final IMallOrderService orderService;
+    private final com.folypay.mall.evidence.service.OrderEvidenceService orderEvidenceService;
 
     /**
      * 查询订单列表
@@ -53,6 +54,18 @@ public class MallOrderController extends BaseController {
     @GetMapping("/{orderId}")
     public R<MallOrderVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long orderId) {
         return R.ok(orderService.queryById(orderId));
+    }
+
+    /**
+     * 订单影像证据分类目录，需独立影像查询权限并记录访问日志。
+     *
+     * @param orderId 主键
+     */
+    @cn.dev33.satoken.annotation.SaCheckLogin
+    @GetMapping("/{orderId}/evidence-assets")
+    public R<com.folypay.mall.evidence.domain.vo.OrderEvidenceCatalogVo> evidenceAssets(
+        @NotNull(message = "主键不能为空") @PathVariable Long orderId) {
+        return R.ok(orderEvidenceService.adminCatalog(orderId));
     }
 
     /**

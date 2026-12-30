@@ -1143,7 +1143,6 @@ async function recoverPayment() {
 async function handleDownPaymentSuccess() {
   await load();
   showAndToast(t('shop.purchase.credit.paymentSuccess'), 'success');
-  if (state.value?.nextStep === 'DELIVERY') backToProcess();
 }
 onMounted(() => load({ restoreDraft: true }));
 onBeforeUnmount(() => {

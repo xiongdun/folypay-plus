@@ -195,19 +195,25 @@
         <el-table-column label="数量" prop="quantity" width="80" align="center" />
         <el-table-column label="小计" prop="subtotalAmount" width="120" align="right" />
       </el-table>
+      <div v-if="detail && canViewEvidence" class="order-evidence-block">
+        <OrderEvidenceGallery :catalog="evidenceCatalog" :loading="evidenceLoading" :error="evidenceError" @retry="loadEvidence()" />
+      </div>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="MallOrder" lang="ts">
-import { cancelOrder, completeOrder, deliverOrder, getOrder, listOrder, reconcileOrder } from '@/api/mall/order';
+import { cancelOrder, completeOrder, deliverOrder, getOrder, getOrderEvidenceAssets, listOrder, reconcileOrder } from '@/api/mall/order';
 import { OrderItemVO, OrderQuery, OrderVO } from '@/api/mall/order/types';
 import { listStore } from '@/api/mall/store';
 import { StoreVO } from '@/api/mall/store/types';
+import OrderEvidenceGallery from '@/components/OrderEvidenceGallery/index.vue';
+import type { OrderEvidenceCatalog } from '@/types/orderEvidence';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
+import { checkPermi } from '@/utils/permission';
 import { parseTime } from '@/utils/ruoyi';
 import modal from '@/plugins/modal';
 
@@ -217,6 +223,10 @@ const orderList = ref<OrderVO[]>([]);
 const storeOptions = ref<StoreVO[]>([]);
 const detailVisible = ref(false);
 const detail = ref<OrderVO>();
+const canViewEvidence = computed(() => checkPermi(['mall:order:evidence:query']));
+const evidenceCatalog = ref<OrderEvidenceCatalog | null>(null);
+const evidenceLoading = ref(false);
+const evidenceError = ref(false);
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();
 const total = ref(0);
@@ -272,11 +282,35 @@ const { resetQuery } = useSearchReset({
   }
 });
 
+/** 加载订单影像目录：仅具备 mall:order:evidence:query 权限时调用 */
+const loadEvidence = async (orderId?: string | number) => {
+  const targetId = orderId ?? detail.value?.orderId;
+  if (!canViewEvidence.value || targetId === undefined || targetId === null) return;
+  evidenceLoading.value = true;
+  evidenceError.value = false;
+  try {
+    const res = await getOrderEvidenceAssets(targetId);
+    if (String(detail.value?.orderId) === String(targetId)) evidenceCatalog.value = res.data;
+  } catch {
+    if (String(detail.value?.orderId) === String(targetId)) {
+      evidenceCatalog.value = null;
+      evidenceError.value = true;
+    }
+  } finally {
+    if (String(detail.value?.orderId) === String(targetId)) evidenceLoading.value = false;
+  }
+};
+
 /** 查看订单详情 */
 const handleView = async (row: OrderVO) => {
+  detail.value = undefined;
+  evidenceCatalog.value = null;
+  evidenceError.value = false;
+  evidenceLoading.value = false;
   const res = await getOrder(row.orderId);
   detail.value = res.data;
   detailVisible.value = true;
+  if (canViewEvidence.value) loadEvidence(res.data.orderId);
 };
 
 /** 订单完成:客户已到店付款取货 */
@@ -353,5 +387,8 @@ onMounted(() => {
   font-size: 18px;
   font-weight: 600;
   letter-spacing: 2px;
+}
+.order-evidence-block {
+  margin-top: 16px;
 }
 </style>

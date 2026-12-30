@@ -33,6 +33,7 @@ import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
+import com.folypay.credit.api.domain.RemoteOrderEvidenceAssetVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
@@ -326,6 +327,11 @@ public interface RemoteCreditService {
     /** 外部返回或刷新后按原支付单查单恢复，不重发资金请求。 */
     default RemoteInstallmentPaymentVo recoverInstallmentPayment(String mallOrderNo, Long customerId, String paymentNo) {
         throw new UnsupportedOperationException("Installment payment recovery is not implemented");
+    }
+
+    /** 只读返回订单关联的证件照、活体/人脸与签名证据摘要，模拟占位与缺失项标记为不可用。 */
+    default java.util.List<RemoteOrderEvidenceAssetVo> getOrderEvidenceAssets(String mallOrderNo) {
+        throw new UnsupportedOperationException("Order evidence assets is not implemented");
     }
 
     /** 查询同一客户订单下全部首付/还款支付状态，按最新优先。 */

@@ -27,6 +27,8 @@ security:
       # 门店公开手机上传仅使用一次性 ticket 兑换的单订单短会话
       - /mall/store/upload/**
       - /resource/store/upload/**
+      # 订单影像短期授权 key 回显解密内容，权限与订单归属在签发地址时校验
+      - /resource/order-evidence/**
       # 仅实际由 FoalEventController 处理并验签的车辆事件回调
       - /mall/integration/foal/events
       # 仅实际由 Kynect 回跳控制器处理并查询供应商核验的ChromaLive回跳

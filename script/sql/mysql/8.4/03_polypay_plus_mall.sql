@@ -23,6 +23,7 @@ DROP TABLE IF EXISTS `store_upload_ticket`;
 DROP TABLE IF EXISTS `store_upload_session`;
 DROP TABLE IF EXISTS `store_outbox`;
 DROP TABLE IF EXISTS `store_order_request`;
+DROP TABLE IF EXISTS `order_evidence_access_audit`;
 DROP TABLE IF EXISTS `store_operation_audit`;
 DROP TABLE IF EXISTS `store_evidence`;
 DROP TABLE IF EXISTS `store_employee_store`;
@@ -614,6 +615,23 @@ CREATE TABLE `store_operation_audit` (
   KEY `idx_store_audit_order` (`order_id`, `create_time`),
   KEY `idx_store_audit_employee` (`employee_id`, `store_id`, `create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='门店操作审计';
+CREATE TABLE `order_evidence_access_audit` (
+  `audit_id` BIGINT NOT NULL COMMENT '审计ID',
+  `actor_type` VARCHAR(16) NOT NULL COMMENT '操作主体类型(STORE门店员工 ADMIN后台用户)',
+  `actor_id` BIGINT NOT NULL COMMENT '操作主体ID',
+  `store_id` BIGINT DEFAULT NULL COMMENT '门店ID(后台访问为空)',
+  `order_no` VARCHAR(40) NOT NULL COMMENT '订单编号',
+  `category` VARCHAR(32) DEFAULT NULL COMMENT '影像分类',
+  `evidence_code` VARCHAR(32) DEFAULT NULL COMMENT '影像编码',
+  `action` VARCHAR(16) NOT NULL COMMENT '动作(LIST目录查询 PREVIEW预览地址签发)',
+  `allowed` CHAR(1) NOT NULL COMMENT '是否允许(Y/N)',
+  `reason` VARCHAR(500) DEFAULT NULL COMMENT '结果原因',
+  `request_id` VARCHAR(128) DEFAULT NULL COMMENT '请求号',
+  `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+  PRIMARY KEY (`audit_id`),
+  KEY `idx_order_evidence_audit_order` (`order_no`, `create_time`),
+  KEY `idx_order_evidence_audit_actor` (`actor_type`, `actor_id`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='订单影像访问审计';
 CREATE TABLE `store_order_request` (
   `request_pk` BIGINT NOT NULL,
   `request_id` VARCHAR(64) NOT NULL,

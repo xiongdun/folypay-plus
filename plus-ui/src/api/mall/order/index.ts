@@ -1,5 +1,6 @@
 import type { OrderQuery, OrderVO } from '@/api/mall/order/types';
 import type { PageResult } from '@/api/types';
+import type { OrderEvidenceCatalog } from '@/types/orderEvidence';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
 
@@ -20,6 +21,16 @@ export const listOrder = (query?: OrderQuery): AxiosPromise<PageResult<OrderVO>>
 export const getOrder = (orderId: string | number): AxiosPromise<OrderVO> => {
   return request({
     url: '/mall/order/' + orderId,
+    method: 'get'
+  });
+};
+
+/**
+ * 查询订单证据影像目录(需 mall:order:evidence:query 权限)
+ */
+export const getOrderEvidenceAssets = (orderId: string | number): AxiosPromise<OrderEvidenceCatalog> => {
+  return request({
+    url: '/mall/order/' + orderId + '/evidence-assets',
     method: 'get'
   });
 };

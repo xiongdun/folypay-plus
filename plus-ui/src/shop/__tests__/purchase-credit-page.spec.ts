@@ -51,6 +51,18 @@ describe('versioned purchase credit H5 page', () => {
     expect(source).not.toContain('return show(type === \'FACE_MATCH\'');
   });
 
+  it('stays on the delivery step to upload vehicle evidence after down payment success', () => {
+    const start = source.indexOf('async function handleDownPaymentSuccess()');
+    const end = source.indexOf('onMounted(', start);
+    const body = source.slice(start, end);
+
+    expect(body).toContain('await load();');
+    expect(body).toContain("showAndToast(t('shop.purchase.credit.paymentSuccess'), 'success')");
+    expect(body).not.toContain('backToProcess');
+    expect(body).not.toContain('router.push');
+    expect(source).toContain("if (step.value === 'DELIVERY') await loadVehicleEvidence();");
+  });
+
   it('shows a waiting state instead of a load error while the credit draft is pending', () => {
     expect(source).toContain('state.value = credit || null');
     expect(source).toContain("shop.purchase.credit.draftPending");

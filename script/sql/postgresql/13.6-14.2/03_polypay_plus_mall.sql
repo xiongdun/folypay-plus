@@ -24,6 +24,7 @@ DROP TABLE IF EXISTS "store_upload_ticket" CASCADE;
 DROP TABLE IF EXISTS "store_upload_session" CASCADE;
 DROP TABLE IF EXISTS "store_outbox" CASCADE;
 DROP TABLE IF EXISTS "store_order_request" CASCADE;
+DROP TABLE IF EXISTS "order_evidence_access_audit" CASCADE;
 DROP TABLE IF EXISTS "store_operation_audit" CASCADE;
 DROP TABLE IF EXISTS "store_evidence" CASCADE;
 DROP TABLE IF EXISTS "store_employee_store" CASCADE;
@@ -869,6 +870,25 @@ COMMENT ON TABLE "store_operation_audit" IS '门店操作审计';
 CREATE INDEX "idx_store_audit_request" ON "store_operation_audit" ("request_id");
 CREATE INDEX "idx_store_audit_order" ON "store_operation_audit" ("order_id", "create_time");
 CREATE INDEX "idx_store_audit_employee" ON "store_operation_audit" ("employee_id", "store_id", "create_time");
+CREATE TABLE "order_evidence_access_audit" (
+  "audit_id" bigint NOT NULL,
+  "actor_type" varchar(16) NOT NULL,
+  "actor_id" bigint NOT NULL,
+  "store_id" bigint DEFAULT NULL,
+  "order_no" varchar(40) NOT NULL,
+  "category" varchar(32) DEFAULT NULL,
+  "evidence_code" varchar(32) DEFAULT NULL,
+  "action" varchar(16) NOT NULL,
+  "allowed" char(1) NOT NULL,
+  "reason" varchar(500) DEFAULT NULL,
+  "request_id" varchar(128) DEFAULT NULL,
+  "create_time" timestamp DEFAULT NULL,
+  PRIMARY KEY ("audit_id")
+);
+COMMENT ON TABLE "order_evidence_access_audit" IS '订单影像访问审计';
+COMMENT ON COLUMN "order_evidence_access_audit"."actor_type" IS '操作主体类型(STORE门店员工 ADMIN后台用户)';
+CREATE INDEX "idx_order_evidence_audit_order" ON "order_evidence_access_audit" ("order_no", "create_time");
+CREATE INDEX "idx_order_evidence_audit_actor" ON "order_evidence_access_audit" ("actor_type", "actor_id", "create_time");
 CREATE TABLE "store_order_request" (
   "request_pk" bigint NOT NULL,
   "request_id" varchar(64) NOT NULL,

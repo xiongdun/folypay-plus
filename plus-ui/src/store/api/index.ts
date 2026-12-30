@@ -1,4 +1,5 @@
 import type { AxiosPromise } from '@/utils/api-types';
+import type { OrderEvidenceCatalog } from '@/types/orderEvidence';
 import { STORE_CLIENT_ID } from '@/store/constants';
 import { publicUploadRequest, storeRequest } from '@/store/utils/request';
 import type {
@@ -180,6 +181,13 @@ export function recoverStoreDelivery(orderNo: string, deliveryRequestId: string)
 
 export function getStoreEvidenceFileUrl(mallOrderNo: string, resourceRef: string): AxiosPromise<string> {
   return storeRequest<string>({ url: '/resource/store/workbench/files/url', method: 'get', params: { mallOrderNo, resourceRef } });
+}
+
+export function getStoreEvidenceAssets(orderNo: string): AxiosPromise<OrderEvidenceCatalog> {
+  return storeRequest<OrderEvidenceCatalog>({
+    url: `${workbench}/orders/${encodeURIComponent(orderNo)}/evidence-assets`,
+    method: 'get'
+  });
 }
 
 export function exchangeUploadTicket(ticket: string): AxiosPromise<UploadSession> {

@@ -114,7 +114,7 @@ PostgreSQL 脚本先 `DROP TABLE ... CASCADE`（同时清除表上触发器）�
 
 ## 5. 验证与维护
 
-- 已在真实 **MySQL 8.4.9**、**PostgreSQL 14.2**、**PostgreSQL 13.6**、**Oracle XE 21c** 空库及带脏数据/已有表状态上分别导入全部四库脚本至少两轮；逐表核对列、主键、唯一/普通索引、ON UPDATE 触发器与行数，所有业务表均为 10 条测试记录，system 为 906 条正式种子记录且无测试标记。MySQL/PG 四库及 Oracle 四 Schema 的规范化结构对比均为 0 差异。
+- 已在真实 **MySQL 8.4.9**、**PostgreSQL 14.2**、**PostgreSQL 13.6**、**Oracle XE 21c** 空库及带脏数据/已有表状态上分别导入全部四库脚本至少两轮；逐表核对列、主键、唯一/普通索引、ON UPDATE 触发器与行数，所有业务表均为 10 条测试记录，system 为 907 条正式种子记录且无测试标记。MySQL/PG 四库及 Oracle 四 Schema 的规范化结构对比均为 0 差异。
 - **Oracle 版本边界**：脚本按 Oracle 12c R2+（12.2+，128 字节标识符）语法生成，并使用 Oracle XE 21c 完成上述执行验证；当前仓库自带 `oracle12c` 镜像是 12c Release 1（标识符上限 30 字节），而最终模型中至少 `credit_identity_verification_result` 等表名超过该上限，因此 12c R1 无法承载此结构。上线到 Oracle 12.2 前仍应在目标 12.2 实例做一次同脚本冒烟确认。
 - 普通 JAR/服务改造不属于本 SQL 变更；SQL 结构基准来自当前 MySQL 基线、有效增量及现有实体/Mapper 的合并模型。
 - 以后修改任何业务表结构时，必须同步更新三种方言的对应重建脚本和测试数据/行数校验，不能只追加新的零散增量脚本。

@@ -63,6 +63,12 @@ public class MallCreditService {
     @DubboReference(check = false, timeout = 30000, retries = 0)
     private RemoteCreditService remoteCreditService;
 
+    /** 只读查询订单关联的证件、活体/人脸与签名证据摘要，供门店与后台影像目录聚合。 */
+    public java.util.List<com.folypay.credit.api.domain.RemoteOrderEvidenceAssetVo> getOrderEvidenceAssets(
+        String mallOrderNo) {
+        return remoteCreditService.getOrderEvidenceAssets(mallOrderNo);
+    }
+
     /**
      * 分期下单后发起授信进件, 返回授信申请编号
      */

@@ -39,6 +39,7 @@ public class StoreWorkbenchController {
     private final com.folypay.mall.store.service.StorePickupService pickupService;
     private final com.folypay.mall.store.service.StoreAuditService auditService;
     private final com.folypay.mall.purchase.service.PurchaseCollectionService collectionService;
+    private final com.folypay.mall.evidence.service.OrderEvidenceService orderEvidenceService;
 
     @GetMapping("/catalog")
     public R<StoreWorkbenchModels.CatalogResponse> catalog() {
@@ -130,6 +131,13 @@ public class StoreWorkbenchController {
     @GetMapping("/orders/{orderNo}/delivery/precheck")
     public R<StoreWorkbenchModels.PrecheckResponse> precheck(@PathVariable String orderNo) {
         return R.ok(evidenceService.precheck(orderNo));
+    }
+
+    /** 订单影像证据分类目录，仅允许查看当前门店订单并记录访问日志。 */
+    @GetMapping("/orders/{orderNo}/evidence-assets")
+    public R<com.folypay.mall.evidence.domain.vo.OrderEvidenceCatalogVo> evidenceAssets(
+        @PathVariable String orderNo) {
+        return R.ok(orderEvidenceService.storeCatalog(orderNo));
     }
 
     @PostMapping("/orders/{orderNo}/delivery")
