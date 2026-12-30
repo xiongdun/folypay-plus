@@ -111,6 +111,7 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "maskSensitiveValue",
             "insiderReviewForm.result",
             "DISMISSED",
+            "CONFIRMED_FRAUD",
         ])
             expect(fraud).toContain(token);
         const insider = readView("insider/index.vue");

@@ -390,7 +390,7 @@ const openConfirm = (row: RiskDecisionVO) => {
     confirmForm.value = {
         decisionId: row.decisionId,
         confirmationSource: "MANUAL_REVIEW",
-        reasonCode: row.reasonCodes || "FRAUD_CONFIRMED",
+        reasonCode: "CONFIRMED_FRAUD",
         reason: "",
         listCategory: "OBSERVATION",
     };

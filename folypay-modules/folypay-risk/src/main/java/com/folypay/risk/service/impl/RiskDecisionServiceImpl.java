@@ -60,6 +60,8 @@ public class RiskDecisionServiceImpl extends ServiceImpl<RiskDecisionMapper, Ris
     private LambdaQueryWrapper<RiskDecision> buildQueryWrapper(RiskDecisionBo bo) {
         Map<String, Object> params = bo.getParams();
         return QueryBuilder.lambda(RiskDecision.class)
+            .eqIfPresent(RiskDecision::getDecisionId, bo.getDecisionId())
+            .likeIfText(RiskDecision::getBizNo, bo.getBizNo())
             .eqIfText(RiskDecision::getSceneCode, bo.getSceneCode())
             .eqIfText(RiskDecision::getRequestId, bo.getRequestId())
             .eqIfText(RiskDecision::getBizType, bo.getBizType())
