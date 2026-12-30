@@ -205,6 +205,9 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "closureHistory",
             "confirmedByName",
             "reviewedByName",
+            "alertLevelOptions",
+            "alertStatusOptions",
+            "receiptStatusMap",
         ])
             expect(alert).toContain(token);
         const model = readView("model/index.vue");
