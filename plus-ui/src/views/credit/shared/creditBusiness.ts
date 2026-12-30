@@ -16,6 +16,14 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELED: '已撤销',
   APPLYING: '申请中',
   REJECTED: '已拒绝',
+  APPROVED_PENDING: '已核准待接受',
+  PENDING_SIGN: '待签署',
+  PENDING_STEP_UP: '待加验',
+  DELAYED: '延迟放款',
+  TRIAL_PENDING: '低额试放',
+  REDUCED_PENDING: '降额核准',
+  SHORTENED_PENDING: '缩期核准',
+  DOWN_PAYMENT_PENDING: '首付调整核准',
   EFFECTIVE: '已生效',
   EXPIRED: '已到期',
   INVALID: '已失效',
@@ -72,11 +80,32 @@ export function creditStatusTone(value?: string | null): 'success' | 'warning' |
     return 'success';
   }
   if (['FAIL', 'REJECTED', 'REJECT', 'TECHNICAL_FAILURE', 'OVERDUE', 'UNAVAILABLE', 'DEAD'].includes(value)) return 'danger';
-  if (['PROCESSING', 'APPLYING', 'PENDING', 'PENDING_REVIEW', 'TO_VERIFY', 'PARTIAL', 'DUE', 'FROZEN', 'OPEN', 'RECOVERING'].includes(value)) {
+  if (['PROCESSING', 'APPLYING', 'PENDING', 'PENDING_REVIEW', 'TO_VERIFY', 'PARTIAL', 'DUE', 'FROZEN', 'OPEN', 'RECOVERING',
+    'APPROVED_PENDING', 'PENDING_SIGN', 'PENDING_STEP_UP', 'DELAYED', 'TRIAL_PENDING', 'REDUCED_PENDING', 'SHORTENED_PENDING',
+    'DOWN_PAYMENT_PENDING'].includes(value)) {
     return 'warning';
   }
   if (['ON_SHELF', 'ASSIGNED', 'DISBURSED', 'REPAYING'].includes(value)) return 'primary';
   return 'info';
+}
+
+const GRANT_BIZ_STATUS_CODES = [
+  'APPLYING', 'REJECTED', 'APPROVED_PENDING', 'PENDING_SIGN', 'EFFECTIVE', 'EXPIRED', 'INVALID',
+  'PENDING_STEP_UP', 'DELAYED', 'TRIAL_PENDING', 'REDUCED_PENDING', 'SHORTENED_PENDING', 'DOWN_PAYMENT_PENDING'
+];
+
+/** 授信业务状态筛选兜底：旧字典缺少新流程状态时补齐，保证列表标签与筛选项一致。 */
+export function creditGrantBizStatusOptions(options?: DictDataOption[] | null): DictDataOption[] {
+  const current = Array.isArray(options) ? options : [];
+  const missing = GRANT_BIZ_STATUS_CODES
+    .filter(code => !current.some(option => String(option.value) === code))
+    .map(code => ({
+      value: code,
+      label: creditStatusLabel(code),
+      elTagType: creditStatusTone(code),
+      elTagClass: ''
+    }));
+  return missing.length ? [...current, ...missing] : current;
 }
 
 /** 页面按钮可用性判断；服务端仍以 Sa-Token 权限为最终边界。 */

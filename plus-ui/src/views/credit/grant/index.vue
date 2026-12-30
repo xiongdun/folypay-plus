@@ -11,7 +11,7 @@
           <el-form-item label="申请号"><el-input v-model="queryParams.applyNo" clearable @keyup.enter="handleQuery" /></el-form-item>
           <el-form-item label="客户ID"><el-input v-model="queryParams.customerId" clearable @keyup.enter="handleQuery" /></el-form-item>
           <el-form-item label="流程状态"><el-select v-model="queryParams.processStatus" clearable placeholder="全部"><el-option v-for="item in credit_process_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
-          <el-form-item label="业务状态"><el-select v-model="queryParams.bizStatus" clearable placeholder="全部"><el-option v-for="item in credit_grant_biz_status" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+          <el-form-item label="业务状态"><el-select v-model="queryParams.bizStatus" clearable placeholder="全部"><el-option v-for="item in bizStatusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
           <el-form-item label="风险结果"><el-select v-model="queryParams.riskResult" clearable placeholder="全部"><el-option v-for="item in risk_result" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
           <el-form-item label="申请时间"><el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" /></el-form-item>
           <el-form-item><el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button><el-button icon="Refresh" @click="resetQuery">重置</el-button></el-form-item>
@@ -33,7 +33,7 @@
         <el-table-column label="申请额度" min-width="140"><template #default="{ row }">{{ creditAmount(row.applyAmount, row.currency) }}</template></el-table-column>
         <el-table-column label="核准额度" min-width="140"><template #default="{ row }">{{ creditAmount(row.approveAmount, row.currency) }}</template></el-table-column>
         <el-table-column label="流程状态" width="120"><template #default="{ row }"><credit-status-tag :value="row.processStatus" /></template></el-table-column>
-        <el-table-column label="业务状态" width="110"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
+        <el-table-column label="业务状态" width="140"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
         <el-table-column label="风险摘要" min-width="220"><template #default="{ row }">{{ row.riskResult || '-' }} · {{ row.riskReasonSummary || '-' }}</template></el-table-column>
         <el-table-column label="审批人 / 时间" min-width="160"><template #default="{ row }">{{ row.approver || '-' }} / {{ parseTime(row.approveTime) || '-' }}</template></el-table-column>
         <el-table-column label="操作" width="80" fixed="right" align="center">
@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, toRefs } from 'vue';
+import { computed, onMounted, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
@@ -58,7 +58,7 @@ import { parseTime } from '@/utils/ruoyi';
 import { listCreditGrant } from '@/api/credit/grant';
 import type { CreditGrantQuery } from '@/api/credit/grant/types';
 import type { CreditApplyVO } from '@/api/credit/common/types';
-import { creditAmount } from '@/views/credit/shared/creditBusiness';
+import { creditAmount, creditGrantBizStatusOptions } from '@/views/credit/shared/creditBusiness';
 import { useCreditList } from '@/views/credit/shared/useCreditList';
 import CreditStatusTag from '@/views/credit/shared/components/CreditStatusTag.vue';
 
@@ -67,6 +67,7 @@ const { showSearch } = useSearchToggle();
 const { credit_process_status, credit_grant_biz_status, risk_result } = toRefs<any>(
   useDict('credit_process_status', 'credit_grant_biz_status', 'risk_result')
 );
+const bizStatusOptions = computed(() => creditGrantBizStatusOptions(credit_grant_biz_status.value));
 const { queryParams, queryFormRef, list, total, loading, dateRange, getList, handleQuery, resetQuery } =
   useCreditList<CreditGrantQuery & Record<string, any>, CreditApplyVO>({
     initialQuery: { pageNum: 1, pageSize: 10, applyNo: '', customerId: '', processStatus: '', bizStatus: '', riskResult: '', params: {} },

@@ -45,6 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -167,6 +170,62 @@ class CreditLiteFlowExecutionTest {
         collection.setResult(88L);
         assertSuccess(CreditFlowChainExecutor.POSTLOAN_COLLECTION_CHAIN, collection);
         assertEquals(88L, collection.getVariables().get("collectionRecordId"));
+    }
+
+    @Test
+    void singleCreditModeRepaymentDoesNotReleaseCreditLine() {
+        clearInvocations(lineService);
+        RepayApply repayApply = new RepayApply();
+        repayApply.setApplyNo("RA-SINGLE");
+        repayApply.setRepayAmount(new BigDecimal("100"));
+        CreditFlowContext repay = repayContext(repayApply, "SINGLE");
+
+        assertSuccess(CreditFlowChainExecutor.REPAY_CHAIN, repay);
+
+        assertEquals(Boolean.FALSE, repay.getVariables().get("lineReleased"));
+        verify(lineService, never()).release(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void cycleCreditModeRepaymentReleasesCreditLine() {
+        clearInvocations(lineService);
+        RepayApply repayApply = new RepayApply();
+        repayApply.setApplyNo("RA-CYCLE");
+        repayApply.setRepayAmount(new BigDecimal("100"));
+        CreditFlowContext repay = repayContext(repayApply, "CYCLE");
+
+        assertSuccess(CreditFlowChainExecutor.REPAY_CHAIN, repay);
+
+        assertEquals(Boolean.TRUE, repay.getVariables().get("lineReleased"));
+        verify(lineService).release(eq(3L), eq(new BigDecimal("100")), eq("还款释放"), eq("REPAY"), eq("RA-CYCLE"));
+    }
+
+    @Test
+    void revolvingAliasCreditModeRepaymentReleasesCreditLine() {
+        clearInvocations(lineService);
+        RepayApply repayApply = new RepayApply();
+        repayApply.setApplyNo("RA-REVOLVING");
+        repayApply.setRepayAmount(new BigDecimal("100"));
+        CreditFlowContext repay = repayContext(repayApply, "REVOLVING");
+
+        assertSuccess(CreditFlowChainExecutor.REPAY_CHAIN, repay);
+
+        assertEquals(Boolean.TRUE, repay.getVariables().get("lineReleased"));
+        verify(lineService).release(eq(3L), eq(new BigDecimal("100")), eq("还款释放"), eq("REPAY"), eq("RA-REVOLVING"));
+    }
+
+    private CreditFlowContext repayContext(RepayApply repayApply, String creditMode) {
+        LoanContract contract = new LoanContract();
+        contract.setBillNo("LN-REPAY");
+        contract.setLineId(3L);
+        CreditProduct product = new CreditProduct();
+        product.setCreditMode(creditMode);
+        CreditFlowContext repay = context("REPAY");
+        repay.setRepayApply(repayApply);
+        repay.setRepaySchedules(List.of(schedule()));
+        repay.setLoanContract(contract);
+        repay.setProduct(product);
+        return repay;
     }
 
     private CreditFlowContext context(String bizType) {

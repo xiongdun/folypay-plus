@@ -218,6 +218,21 @@ export const dynamicRoutes: RouteRecordRaw[] = [
         ]
     },
     {
+        path: '/credit/repayment/:repayApplyId',
+        name: 'CreditRepayDetailRoot',
+        component: Layout,
+        hidden: true,
+        permissions: ['credit:repay:apply:query'],
+        children: [
+            {
+                path: '',
+                component: () => import('@/views/credit/repayment/detail.vue'),
+                name: 'CreditRepayDetail',
+                meta: { title: '还款详情', icon: 'money', noCache: true, activeMenu: '/credit/repayment' }
+            }
+        ]
+    },
+    {
         path: '/credit/collection/:loanContractId',
         name: 'CreditCollectionDetailRoot',
         component: Layout,

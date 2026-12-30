@@ -15,7 +15,7 @@
             <el-select v-model="queryParams.processStatus" clearable placeholder="全部"><el-option v-for="item in credit_process_status" :key="item.value" :label="item.label" :value="item.value" /></el-select>
           </el-form-item>
           <el-form-item label="业务状态">
-            <el-select v-model="queryParams.bizStatus" clearable placeholder="全部"><el-option v-for="item in credit_grant_biz_status" :key="item.value" :label="item.label" :value="item.value" /></el-select>
+            <el-select v-model="queryParams.bizStatus" clearable placeholder="全部"><el-option v-for="item in bizStatusOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select>
           </el-form-item>
           <el-form-item label="风险结果">
             <el-select v-model="queryParams.riskResult" clearable placeholder="全部"><el-option v-for="item in risk_result" :key="item.value" :label="item.label" :value="item.value" /></el-select>
@@ -44,7 +44,7 @@
         <el-table-column label="产品ID" prop="productId" width="95" />
         <el-table-column label="申请额度" min-width="140"><template #default="{ row }">{{ creditAmount(row.applyAmount, row.currency) }}</template></el-table-column>
         <el-table-column label="流程状态" width="120"><template #default="{ row }"><credit-status-tag :value="row.processStatus" /></template></el-table-column>
-        <el-table-column label="业务状态" width="115"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
+        <el-table-column label="业务状态" width="140"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
         <el-table-column label="风险结果" width="130"><template #default="{ row }"><dict-tag :options="risk_result" :value="row.riskResult" /><span v-if="row.riskFinalFlag === 'Y'">（最终）</span></template></el-table-column>
         <el-table-column label="商城订单号" prop="mallOrderNo" min-width="150" show-overflow-tooltip />
         <el-table-column label="申请时间" width="170"><template #default="{ row }">{{ parseTime(row.createTime) }}</template></el-table-column>
@@ -62,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, toRefs } from 'vue';
+import { computed, onMounted, toRefs } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
@@ -70,7 +70,7 @@ import { parseTime } from '@/utils/ruoyi';
 import { listCreditIntake } from '@/api/credit/intake';
 import type { CreditIntakeQuery } from '@/api/credit/intake/types';
 import type { CreditApplyVO } from '@/api/credit/common/types';
-import { creditAmount } from '@/views/credit/shared/creditBusiness';
+import { creditAmount, creditGrantBizStatusOptions } from '@/views/credit/shared/creditBusiness';
 import { useCreditList } from '@/views/credit/shared/useCreditList';
 import CreditStatusTag from '@/views/credit/shared/components/CreditStatusTag.vue';
 
@@ -79,6 +79,7 @@ const { showSearch } = useSearchToggle();
 const { credit_process_status, credit_grant_biz_status, risk_result } = toRefs<any>(
   useDict('credit_process_status', 'credit_grant_biz_status', 'risk_result')
 );
+const bizStatusOptions = computed(() => creditGrantBizStatusOptions(credit_grant_biz_status.value));
 const { queryParams, queryFormRef, list, total, loading, dateRange, getList, handleQuery, resetQuery } =
   useCreditList<CreditIntakeQuery & Record<string, any>, CreditApplyVO>({
     initialQuery: { pageNum: 1, pageSize: 10, applyNo: '', mallOrderNo: '', partnerReqNo: '', processStatus: '', bizStatus: '', riskResult: '', riskFinalFlag: '', params: {} },

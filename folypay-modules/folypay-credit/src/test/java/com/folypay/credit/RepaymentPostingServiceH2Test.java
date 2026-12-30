@@ -14,6 +14,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.core.WriteOffEngine;
 import com.folypay.credit.core.WriteOffResult;
 import com.folypay.credit.domain.CreditPaymentOrder;
+import com.folypay.credit.domain.CreditProduct;
 import com.folypay.credit.domain.LoanContract;
 import com.folypay.credit.domain.RepayApply;
 import com.folypay.credit.domain.RepayRecord;
@@ -21,6 +22,7 @@ import com.folypay.credit.domain.RepaySchedule;
 import com.folypay.credit.liteflow.CreditFlowChainExecutor;
 import com.folypay.credit.liteflow.CreditFlowContext;
 import com.folypay.credit.mapper.CreditPaymentOrderMapper;
+import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.notify.MallNotifyService;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
@@ -33,6 +35,7 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -74,6 +77,7 @@ class RepaymentPostingServiceH2Test {
     private RepayRecordMapper recordMapper;
     private LoanContractMapper contractMapper;
     private CreditPaymentOrderMapper orderMapper;
+    private CreditFlowChainExecutor flowExecutor;
     private ICreditOutboxEventService outboxEventService;
     private MallNotifyService mallNotifyService;
     private RepaymentPostingService service;
@@ -91,7 +95,7 @@ class RepaymentPostingServiceH2Test {
         recordMapper = context.getBean(RepayRecordMapper.class);
         contractMapper = context.getBean(LoanContractMapper.class);
         orderMapper = context.getBean(CreditPaymentOrderMapper.class);
-        CreditFlowChainExecutor flowExecutor = mock(CreditFlowChainExecutor.class);
+        flowExecutor = mock(CreditFlowChainExecutor.class);
         WriteOffEngine writeOffEngine = new WriteOffEngine();
         when(flowExecutor.execute(eq(CreditFlowChainExecutor.REPAY_CHAIN), any(CreditFlowContext.class)))
             .thenAnswer(invocation -> {
@@ -107,8 +111,9 @@ class RepaymentPostingServiceH2Test {
         IBizStatusLogService bizStatusLogService = mock(IBizStatusLogService.class);
         outboxEventService = mock(ICreditOutboxEventService.class);
         mallNotifyService = mock(MallNotifyService.class);
+        CreditProductMapper productMapper = context.getBean(CreditProductMapper.class);
         service = new RepaymentPostingService(applyMapper, scheduleMapper, recordMapper, contractMapper,
-            flowExecutor, bizStatusLogService, outboxEventService, mallNotifyService);
+            productMapper, flowExecutor, bizStatusLogService, outboxEventService, mallNotifyService);
         transactions = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
     }
 
@@ -212,6 +217,22 @@ class RepaymentPostingServiceH2Test {
         assertEquals(0L, recordMapper.selectCount(null));
     }
 
+    @Test
+    void verifyLoadsContractProductIntoRepayFlowContext() {
+        seedContract();
+        jdbc.update("INSERT INTO credit_product (product_id, product_name, credit_mode, del_flag) VALUES (?, ?, ?, ?)",
+            41L, "消费分期标准产品", "SINGLE", "0");
+        seedSchedule(101L, 1, "100.00");
+        seedApply(1L, "RA1", 1, "100.00", "SUCCESS", "TO_VERIFY", null);
+
+        transactions.executeWithoutResult(status -> service.verify(1L, null));
+
+        ArgumentCaptor<CreditFlowContext> captor = ArgumentCaptor.forClass(CreditFlowContext.class);
+        verify(flowExecutor).execute(eq(CreditFlowChainExecutor.REPAY_CHAIN), captor.capture());
+        assertEquals(41L, captor.getValue().getProduct().getProductId());
+        assertEquals("SINGLE", captor.getValue().getProduct().getCreditMode());
+    }
+
     private TransactionTemplate transactionTemplate(int propagation, int isolation) {
         TransactionTemplate template = new TransactionTemplate(
             context.getBean(PlatformTransactionManager.class));
@@ -279,7 +300,7 @@ class RepaymentPostingServiceH2Test {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("DROP ALL OBJECTS");
         List.of(LoanContract.class, RepayApply.class, RepaySchedule.class, RepayRecord.class,
-                CreditPaymentOrder.class)
+                CreditPaymentOrder.class, CreditProduct.class)
             .forEach(type -> createTable(jdbc, type));
     }
 

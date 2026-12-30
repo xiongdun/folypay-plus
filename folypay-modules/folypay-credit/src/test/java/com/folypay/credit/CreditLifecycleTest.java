@@ -127,7 +127,7 @@ class CreditLifecycleTest {
             flowChainExecutor, bizStatusLogService, paymentApplicationService);
         // 构造真实核销服务，验证手动核销与统一支付成功复用同一事务实现。
         RepaymentPostingService repaymentPostingService = new RepaymentPostingService(repayApplyMapper,
-            scheduleMapper, recordMapper, loanContractMapper, flowChainExecutor, bizStatusLogService,
+            scheduleMapper, recordMapper, loanContractMapper, productMapper, flowChainExecutor, bizStatusLogService,
             outboxEventService, mallNotifyService);
         repayApplyService = new RepayApplyServiceImpl(repayApplyMapper, bizStatusLogService,
             paymentApplicationService, repaymentPostingService);
