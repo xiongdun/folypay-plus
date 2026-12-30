@@ -73,7 +73,7 @@ public class RiskListEntryServiceImpl extends ServiceImpl<RiskListEntryMapper, R
             .eqIfText(RiskListEntry::getListVersion, bo.getListVersion())
             .eqIfText(RiskListEntry::getEntryStatus, bo.getEntryStatus())
             .orderByDesc(RiskListEntry::getEffectiveTime)
-            .orderByAsc(RiskListEntry::getEntryId)
+            .orderByDesc(RiskListEntry::getEntryId)
             .build();
     }
 

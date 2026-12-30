@@ -17,6 +17,8 @@ export type InstallmentStep =
   | 'REJECTED'
   | 'CANCELLED'
   | 'UNKNOWN';
+/** 分期申请八阶段展示位置；不参与办理动作或路由。 */
+export type InstallmentProgressStage = 'DRAFT' | 'IDENTITY' | 'RISK' | 'PLAN' | 'CONTRACT' | 'DOWN_PAYMENT' | 'DELIVERY' | 'RESULT';
 export type InstallmentDraftSection = 'PERSONAL' | 'ADDRESS' | 'EMPLOYMENT' | 'CONTACTS' | 'BANK' | 'DOCUMENTS' | 'CONSENTS';
 export type RiskDecision = 'PASS' | 'REJECT' | 'MANUAL' | 'SUPPLEMENT' | 'PROCESSING' | 'TECHNICAL_FAILURE';
 export type VerificationStatus = 'PROCESSING' | 'PENDING_REVIEW' | 'PASS' | 'REJECT' | 'TECHNICAL_FAILURE' | 'EXPIRED';
@@ -136,7 +138,8 @@ export interface InstallmentFileReceipt {
   evidenceSha256: string;
   documentHash: string;
   evidenceType: 'DOCUMENT_FRONT' | 'DOCUMENT_BACK' | 'LIVENESS' | 'FACE' | 'SIGNATURE'
-    | 'INCOME_DOCUMENT' | 'IDENTITY_DOCUMENT' | 'ADDRESS_DOCUMENT' | 'EMPLOYMENT_DOCUMENT' | 'OTHER_SUPPLEMENT';
+    | 'INCOME_DOCUMENT' | 'IDENTITY_DOCUMENT' | 'ADDRESS_DOCUMENT' | 'EMPLOYMENT_DOCUMENT' | 'OTHER_SUPPLEMENT'
+    | 'STAMP' | 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
   size: number;
 }
 
@@ -364,6 +367,8 @@ export interface InstallmentListItem {
   mallOrderNo: string;
   /** 关联销售流程编号;非空表示版本化授信流程订单 */
   processNo?: string | null;
+  /** 订单来源;STORE_ASSISTED 表示门店代客订单 */
+  source?: string | null;
   creditApplyNo?: string;
   loanRequestId?: string;
   billNo?: string;
@@ -383,6 +388,8 @@ export interface InstallmentContractContent {
   contentResourceRef?: string;
   downloadUrl?: string;
   expireTime?: string;
+  htmlContent?: string;
+  contentSha256?: string;
 }
 
 export interface InstallmentSubmissionReceipt {
@@ -398,6 +405,7 @@ export interface InstallmentSubmissionReceipt {
 /** 与 AppInstallmentJourneyVo 一一对应，不包含影像正文、供应商原始报文或客户身份字段。 */
 export interface InstallmentJourney {
   mallOrderNo: string;
+  source?: string | null;
   /** 关联销售流程编号;非空时旧旅程应跳转到版本化授信或流程详情入口 */
   processNo?: string | null;
   creditApplyNo?: string;
@@ -410,6 +418,7 @@ export interface InstallmentJourney {
   kycStatus: string;
   creditAvailability: 'AVAILABLE' | 'DEGRADED' | 'PURCHASE_FLOW';
   currentStep: InstallmentStep;
+  progressStage?: InstallmentProgressStage | null;
   allowedActions: InstallmentAction[];
   requiredVerificationTypes: VerificationType[];
   requiredSupplements: InstallmentSupplement[];

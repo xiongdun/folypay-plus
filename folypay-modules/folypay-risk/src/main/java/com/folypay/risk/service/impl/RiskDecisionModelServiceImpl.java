@@ -52,7 +52,7 @@ public class RiskDecisionModelServiceImpl extends ServiceImpl<RiskDecisionModelM
             .eqIfText(RiskDecisionModel::getModelCode, bo.getModelCode())
             .eqIfText(RiskDecisionModel::getModelVersion, bo.getModelVersion())
             .eqIfText(RiskDecisionModel::getModelStatus, bo.getModelStatus())
-            .orderByAsc(RiskDecisionModel::getDecisionModelId)
+            .orderByDesc(RiskDecisionModel::getDecisionModelId)
             .build();
     }
 

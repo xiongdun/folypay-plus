@@ -28,4 +28,14 @@ public final class MallTime {
         return LocalDateTime.now(BUSINESS_ZONE);
     }
 
+    /**
+     * 将业务时间转换为绝对时间戳，供跨时区客户端比较过期时间。
+     *
+     * @param businessTime 墨西哥城本地业务时间
+     * @return 毫秒时间戳
+     */
+    public static long toEpochMilli(LocalDateTime businessTime) {
+        return businessTime.atZone(BUSINESS_ZONE).toInstant().toEpochMilli();
+    }
+
 }

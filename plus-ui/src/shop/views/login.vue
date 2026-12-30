@@ -2,7 +2,7 @@
   <div class="shop-app shop-auth">
     <div class="shop-auth__card shop-card">
       <div class="shop-auth__top">
-        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand shop-tap">FolyPay</router-link>
+        <router-link :to="SHOP_BASE_PATH" class="shop-auth__brand shop-tap">FoalPay</router-link>
         <ShopLanguageSwitch />
       </div>
 
@@ -16,7 +16,7 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent>
         <template v-if="mode === 'password'">
           <el-form-item :label="t('shop.auth.account')" prop="username">
-            <el-input v-model="form.username" size="large" autocomplete="username" />
+            <el-input v-model="form.username" size="large" autocomplete="username" :placeholder="t('shop.auth.accountPlaceholder')" />
           </el-form-item>
           <el-form-item :label="t('shop.auth.password')" prop="password">
             <el-input v-model="form.password" type="password" size="large" show-password autocomplete="current-password" @keyup.enter="handleLogin" />
@@ -36,7 +36,7 @@
           <el-form-item :label="t('shop.auth.smsCode')" prop="smsCode">
             <div class="shop-auth__captcha">
               <el-input v-model="form.smsCode" size="large" @keyup.enter="handleLogin" />
-              <el-button class="shop-tap" plain :disabled="countdown > 0" @click="handleSendCode">
+              <el-button class="shop-tap" plain :loading="smsSending" :disabled="countdown > 0" @click="handleSendCode">
                 {{ countdown > 0 ? `${countdown}s` : t('shop.auth.sendCode') }}
               </el-button>
             </div>
@@ -68,6 +68,7 @@ import { safeShopRedirect } from '@/shop/installment/routing';
 import { parsePurchaseEntry } from '@/shop/purchase/entry';
 import { SHOP_BASE_PATH } from '@/shop/constants';
 import { SHOP_REGISTER_PATH } from '@/shop/router';
+import { isValidShopPhone } from '@/shop/utils/phone';
 import '@/shop/styles/theme.scss';
 
 /**
@@ -86,13 +87,24 @@ const captchaEnabled = ref(true);
 const captchaLoading = ref(true);
 const codeUrl = ref('');
 const countdown = ref(0);
+const smsSending = ref(false);
+let countdownTimer: ReturnType<typeof setInterval> | undefined;
 const form = reactive({ username: '', password: '', code: '', uuid: '', phoneNumber: '', smsCode: '' });
 
 const rules = computed(() => ({
   username: [{ required: mode.value === 'password', message: t('shop.auth.account'), trigger: 'blur' }],
   password: [{ required: mode.value === 'password', message: t('shop.auth.password'), trigger: 'blur' }],
-  code: [{ required: captchaEnabled.value, message: t('shop.auth.smsCode'), trigger: 'blur' }],
-  phoneNumber: [{ required: mode.value === 'sms', message: t('shop.auth.account'), trigger: 'blur' }],
+  code: [{ required: captchaEnabled.value, message: t('shop.auth.captcha'), trigger: 'blur' }],
+  phoneNumber: [
+    { required: mode.value === 'sms', message: t('shop.auth.account'), trigger: 'blur' },
+    {
+      validator: (_rule: any, value: string, callback: (error?: Error) => void) =>
+        mode.value !== 'sms' || !value || isValidShopPhone(value)
+          ? callback()
+          : callback(new Error(t('shop.auth.phoneInvalid'))),
+      trigger: 'blur'
+    }
+  ],
   smsCode: [{ required: mode.value === 'sms', message: t('shop.auth.smsCode'), trigger: 'blur' }]
 }));
 
@@ -120,15 +132,30 @@ const loadCaptcha = async () => {
 };
 
 const handleSendCode = async () => {
-  await sendSmsCode(form.phoneNumber);
-  ElMessage.success(t('shop.auth.codeSent'));
-  countdown.value = 60;
-  const timer = setInterval(() => {
-    countdown.value -= 1;
-    if (countdown.value <= 0) {
-      clearInterval(timer);
-    }
-  }, 1000);
+  if (smsSending.value || countdown.value > 0) {
+    return;
+  }
+  if (!isValidShopPhone(form.phoneNumber)) {
+    ElMessage.warning(t('shop.auth.phoneInvalid'));
+    return;
+  }
+  smsSending.value = true;
+  try {
+    await sendSmsCode(form.phoneNumber.trim());
+    ElMessage.success(t('shop.auth.codeSent'));
+    countdown.value = 60;
+    countdownTimer = setInterval(() => {
+      countdown.value -= 1;
+      if (countdown.value <= 0 && countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = undefined;
+      }
+    }, 1000);
+  } catch {
+    // 错误提示由请求封装统一处理
+  } finally {
+    smsSending.value = false;
+  }
 };
 
 /** 登录后把账号保存的偏好同步到本机 */
@@ -187,11 +214,17 @@ const handleLogin = () => {
 
 onMounted(() => {
   applyShopLanguage();
-  // 从注册页跳转而来时回显刚注册的账号
+  // 从注册页跳转而来时回显刚注册的手机号到账号栏
   if (typeof route.query.username === 'string') {
     form.username = route.query.username;
   }
   loadCaptcha();
+});
+
+onUnmounted(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+  }
 });
 </script>
 

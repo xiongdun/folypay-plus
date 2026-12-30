@@ -45,7 +45,8 @@ class StoreDeliveryServiceTest {
     @BeforeEach
     void setUp() {
         service = new StoreDeliveryService(accessService, orderService, evidenceService, evidenceMapper, deliveryMapper,
-            outboxMapper, orderMapper, mallOrderService, auditService, List.of(channelAdapter), foalOutboxService);
+            outboxMapper, orderMapper, mallOrderService, auditService, List.of(channelAdapter), foalOutboxService,
+            new StoreWorkbenchProperties());
         order = new MallOrder();
         order.setOrderId(1L);
         order.setOrderNo("MO1");

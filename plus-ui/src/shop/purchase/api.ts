@@ -1,7 +1,7 @@
 import type { AxiosPromise } from '@/utils/api-types';
 import { shopRequest } from '@/shop/utils/shopRequest';
 import { createRequestId } from '@/utils/crypto';
-import type { Collection, CreditDraft, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from './types';
+import type { AssistedClaimResult, Collection, CreditDraft, CreditGrantState, Delivery, PendingAssistedOrder, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VehicleEvidence, VisitPass } from './types';
 import type { InstallmentBehaviorReport, InstallmentDeviceInfo } from '@/shop/installment/types';
 
 const base = '/mall/app';
@@ -97,6 +97,31 @@ export function renewCreditOffer(orderNo: string, data: { requestId: string; off
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/renew`, method: 'post', data });
 }
 
+export function selectCreditOffer(orderNo: string, data: { requestId: string; downPayment: number; term: number }) {
+  return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/select`, method: 'post', data });
+}
+
+export function getVehicleEvidence(orderNo: string): AxiosPromise<VehicleEvidence> {
+  return shopRequest<VehicleEvidence>({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/vehicle-evidence`, method: 'get' });
+}
+
+export function saveVehicleEvidence(orderNo: string, data: { expectedVersion: number; images: Record<string, string> }): AxiosPromise<VehicleEvidence> {
+  return shopRequest<VehicleEvidence>({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/vehicle-evidence`, method: 'put', data });
+}
+
+export function getPendingAssistedOrders(): AxiosPromise<PendingAssistedOrder[]> {
+  return shopRequest<PendingAssistedOrder[]>({ url: `${base}/assisted-orders/pending`, method: 'get' });
+}
+
+export function claimAssistedOrder(orderNo: string, requestId: string): AxiosPromise<AssistedClaimResult> {
+  return shopRequest<AssistedClaimResult>({
+    url: `${base}/assisted-orders/${encodeURIComponent(orderNo)}/claim`,
+    method: 'post',
+    data: { requestId },
+    headers: { repeatSubmit: false }
+  });
+}
+
 export function saveCreditDraft(orderNo: string, data: { requestId: string; application: unknown }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/draft`, method: 'post', data });
 }
@@ -113,7 +138,7 @@ export function reportCreditBehaviorEvents(orderNo: string, data: InstallmentBeh
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/behavior/events`, method: 'post', data, headers: { repeatSubmit: false }, timeout: 3000 });
 }
 
-export function signCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number; contractId: number; contractVersion: number; evidenceResourceRef: string; evidenceSha256: string }) {
+export function signCreditOffer(orderNo: string, data: { requestId: string; offerId: number; offerVersion: number; contractId: number; contractVersion: number; evidenceResourceRef: string; evidenceSha256: string; contractReadConfirmed: boolean; contractContentSha256: string }) {
   return shopRequest({ url: `${base}/purchase-credit/${encodeURIComponent(orderNo)}/offer/sign`, method: 'post', data });
 }
 

@@ -66,6 +66,7 @@ public class StoreUploadService {
         StoreWorkbenchModels.TicketResponse response = new StoreWorkbenchModels.TicketResponse();
         response.setTicket(rawTicket);
         response.setExpiresAt(ticket.getExpireAt());
+        response.setExpiresAtEpochMs(MallTime.toEpochMilli(ticket.getExpireAt()));
         response.setGeneration(generation);
         return response;
     }
@@ -89,6 +90,7 @@ public class StoreUploadService {
         if ("SUPERSEDED".equals(status)) status = "REVOKED";
         response.setStatus(status);
         response.setExpiresAt(ticket.getExpireAt());
+        response.setExpiresAtEpochMs(MallTime.toEpochMilli(ticket.getExpireAt()));
         response.setGeneration(ticket.getGeneration());
         return response;
     }
@@ -135,6 +137,7 @@ public class StoreUploadService {
         StoreWorkbenchModels.ExchangeResponse response = new StoreWorkbenchModels.ExchangeResponse();
         response.setUploadSession(rawSession);
         response.setExpiresAt(uploadSession.getExpireAt());
+        response.setExpiresAtEpochMs(MallTime.toEpochMilli(uploadSession.getExpireAt()));
         response.setOrderNo(order.getOrderNo());
         response.setEvidence(evidenceService.publicEvidence(order));
         return response;

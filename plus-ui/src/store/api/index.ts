@@ -1,4 +1,5 @@
 import type { AxiosPromise } from '@/utils/api-types';
+import type { OrderEvidenceCatalog } from '@/types/orderEvidence';
 import { STORE_CLIENT_ID } from '@/store/constants';
 import { publicUploadRequest, storeRequest } from '@/store/utils/request';
 import type {
@@ -18,7 +19,11 @@ import type {
   StoreSession,
   StoreDelivery,
   StoreTimelineResponse,
-  UploadSession
+  UploadSession,
+  StoreCatalogResponse,
+  StoreAssistedResult,
+  StoreCollection,
+  StorePickupCommand
 } from './types';
 
 const workbench = '/mall/store/workbench';
@@ -68,15 +73,48 @@ export function getStoreOrder(orderNo: string): AxiosPromise<StoreOrderSummary> 
   return storeRequest<StoreOrderSummary>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}`, method: 'get' });
 }
 
+export function getStoreCatalog(): AxiosPromise<StoreCatalogResponse> {
+  return storeRequest<StoreCatalogResponse>({ url: `${workbench}/catalog`, method: 'get' });
+}
+
+export function getStoreAssistedResult(orderNo: string): AxiosPromise<StoreAssistedResult> {
+  return storeRequest<StoreAssistedResult>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/result`, method: 'get' });
+}
+
+export function getStoreCollections(orderNo: string): AxiosPromise<StoreCollection[]> {
+  return storeRequest<StoreCollection[]>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/collections`, method: 'get' });
+}
+
+export function registerStoreOfflineCollection(
+  orderNo: string,
+  data: { requestId: string; channel: string; amount: number; currency: string; evidenceRef: string }
+): AxiosPromise<StoreCollection> {
+  return storeRequest<StoreCollection>({
+    url: `${workbench}/purchase-collections/orders/${encodeURIComponent(orderNo)}/offline`,
+    method: 'post',
+    data,
+    headers: { repeatSubmit: false }
+  });
+}
+
+export function confirmStorePickup(orderNo: string, data: StorePickupCommand): AxiosPromise<StoreDelivery> {
+  return storeRequest<StoreDelivery>({
+    url: `${workbench}/orders/${encodeURIComponent(orderNo)}/pickup`,
+    method: 'post',
+    data,
+    headers: { isEncrypt: 'true', repeatSubmit: false }
+  });
+}
+
 export function getStoreTimeline(orderNo: string): AxiosPromise<StoreTimelineResponse> {
   return storeRequest<StoreTimelineResponse>({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/timeline`, method: 'get' });
 }
 
-export function getCurrentUploadTicket(orderNo: string): AxiosPromise<{ status: 'NONE' | 'NEW' | 'USED' | 'EXPIRED' | 'REVOKED'; expiresAt?: string; generation?: number }> {
+export function getCurrentUploadTicket(orderNo: string): AxiosPromise<{ status: 'NONE' | 'NEW' | 'USED' | 'EXPIRED' | 'REVOKED'; expiresAt?: string; expiresAtEpochMs?: number; generation?: number }> {
   return storeRequest({ url: `${workbench}/orders/${encodeURIComponent(orderNo)}/upload-tickets/current`, method: 'get' });
 }
 
-export function createUploadTicket(orderNo: string): AxiosPromise<{ ticket: string; expiresAt: string; generation: number }> {
+export function createUploadTicket(orderNo: string): AxiosPromise<{ ticket: string; expiresAt: string; expiresAtEpochMs?: number; generation: number }> {
   return storeRequest({
     url: `${workbench}/orders/${encodeURIComponent(orderNo)}/upload-tickets`,
     method: 'post',
@@ -143,6 +181,18 @@ export function recoverStoreDelivery(orderNo: string, deliveryRequestId: string)
 
 export function getStoreEvidenceFileUrl(mallOrderNo: string, resourceRef: string): AxiosPromise<string> {
   return storeRequest<string>({ url: '/resource/store/workbench/files/url', method: 'get', params: { mallOrderNo, resourceRef } });
+}
+
+export function getStoreEvidenceAssets(orderNo: string): AxiosPromise<OrderEvidenceCatalog> {
+  return storeRequest<OrderEvidenceCatalog>({
+    url: `${workbench}/orders/${encodeURIComponent(orderNo)}/evidence-assets`,
+    method: 'get'
+  });
+}
+
+/** 携带门店会话读取订单影像内容，避免依赖 img 匿名请求被网关登录校验拦截。 */
+export async function fetchStoreEvidencePreview(url: string): Promise<Blob> {
+  return (await storeRequest<Blob>({ url, method: 'get', responseType: 'blob' })) as unknown as Blob;
 }
 
 export function exchangeUploadTicket(ticket: string): AxiosPromise<UploadSession> {

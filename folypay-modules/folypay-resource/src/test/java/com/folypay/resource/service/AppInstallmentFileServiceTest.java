@@ -5,7 +5,8 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.credit.api.RemoteCreditService;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
 import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
-import com.folypay.credit.api.domain.RemoteInstallmentSupplementVo;
+import com.folypay.mall.api.RemoteMallService;
+import com.folypay.mall.api.domain.RemoteInstallmentFileOwnershipVo;
 import com.folypay.resource.api.domain.RemoteInstallmentFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,14 +30,17 @@ import static org.mockito.Mockito.when;
 class AppInstallmentFileServiceTest {
 
     private RemoteCreditService remoteCreditService;
+    private RemoteMallService remoteMallService;
     private RemoteCreditJourneyVo journey;
     private CapturingFileService service;
 
     @BeforeEach
     void setUp() {
         remoteCreditService = Mockito.mock(RemoteCreditService.class);
+        remoteMallService = Mockito.mock(RemoteMallService.class);
         service = new CapturingFileService();
         ReflectionTestUtils.setField(service, "remoteCreditService", remoteCreditService);
+        ReflectionTestUtils.setField(service, "remoteMallService", remoteMallService);
         ReflectionTestUtils.setField(service, "encryptionKey", "0123456789abcdef");
         journey = new RemoteCreditJourneyVo();
         journey.setMallOrderNo("MO1");
@@ -85,6 +89,91 @@ class AppInstallmentFileServiceTest {
     }
 
     @Test
+    void pendingDraftOwnerUploadsIdentityDocumentsUnderMallCustomerNamespace() {
+        when(remoteCreditService.getInstallmentJourney("MO1", 100L)).thenReturn(null);
+        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+
+        RemoteInstallmentFile result = service.upload(new MockMultipartFile("file", png()), "MO1", 100L,
+            "DOCUMENT_FRONT", null);
+
+        assertTrue(result.getEvidenceResourceRef().startsWith("oss://credit/identity/100/MO1/"));
+        assertEquals(1, service.storeCalls);
+    }
+
+    @Test
+    void pendingDraftUploadRejectsOtherCustomerAndNonIdentityEvidence() {
+        when(remoteCreditService.getInstallmentJourney("MO1", 100L)).thenReturn(null);
+        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 200L));
+        assertThrows(ServiceException.class, () -> service.upload(new MockMultipartFile("file", png()), "MO1", 100L,
+            "DOCUMENT_FRONT", null));
+
+        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        assertThrows(ServiceException.class, () -> service.upload(new MockMultipartFile("file", png()), "MO1", 100L,
+            "SIGNATURE", null));
+        assertThrows(ServiceException.class, () -> service.upload(new MockMultipartFile("file", png()), "MO1", 100L,
+            "INCOME_DOCUMENT", null));
+        assertEquals(0, service.storeCalls);
+    }
+
+    @Test
+    void identityEvidenceReadAcceptsPendingDraftMallCustomerNamespace() {
+        when(remoteMallService.getInstallmentFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        ReflectionTestUtils.setField(service, "encryptionKey", "");
+        ServiceException allowed = assertThrows(ServiceException.class,
+            () -> service.readIdentityEvidence("oss://credit/identity/100/MO1/front.enc", 900L, "MO1"));
+        assertEquals("未配置客户影像加密密钥", allowed.getMessage());
+
+        ServiceException rejected = assertThrows(ServiceException.class,
+            () -> service.readIdentityEvidence("oss://credit/identity/200/MO1/front.enc", 900L, "MO1"));
+        assertEquals("身份证据引用不属于当前客户和订单", rejected.getMessage());
+    }
+
+    @Test
+    void uploadValidationDistinguishesSizeAndEvidenceType() {
+        ServiceException tooLarge = assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", "large.jpg", "image/jpeg", new byte[5 * 1024 * 1024 + 1]),
+            "MO1", 100L, "STAMP", null));
+        assertEquals("影像文件不能超过5MB", tooLarge.getMessage());
+
+        ServiceException invalidType = assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", png()), "MO1", 100L, "UNKNOWN", null));
+        assertEquals("证据类型不合法", invalidType.getMessage());
+        assertEquals(0, service.storeCalls);
+    }
+
+    @Test
+    void storeVehicleEvidenceUsesStoreNamespaceAndStoreEncryptionKey() {
+        ReflectionTestUtils.setField(service, "storeEncryptionKey", "fedcba9876543210");
+        when(remoteMallService.getStoreEvidenceFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        byte[] png = png();
+
+        RemoteInstallmentFile result = service.upload(
+            new MockMultipartFile("file", "stamp.png", "image/png", png), "MO1", 100L, "STAMP", null);
+
+        assertTrue(result.getEvidenceResourceRef().matches("oss://store/evidence/MO1/STAMP/[0-9a-f]{32}\\.enc"));
+        assertEquals("STAMP", result.getEvidenceType());
+        assertEquals(DigestUtil.sha256Hex(png), result.getEvidenceSha256());
+        assertTrue(service.storedKey.startsWith("store/evidence/MO1/STAMP/"));
+        assertNotEquals(DigestUtil.sha256Hex(png), DigestUtil.sha256Hex(service.stored));
+        Mockito.verify(remoteCreditService, Mockito.never()).getInstallmentJourney(Mockito.anyString(), Mockito.anyLong());
+        Mockito.verify(remoteMallService, Mockito.never()).getInstallmentFileOwnership(Mockito.anyString());
+    }
+
+    @Test
+    void storeVehicleEvidenceRejectsOtherCustomerAndMissingStoreKey() {
+        when(remoteMallService.getStoreEvidenceFileOwnership("MO1")).thenReturn(ownership("MO1", 200L));
+        assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", "stamp.png", "image/png", png()), "MO1", 100L, "STAMP", null));
+
+        when(remoteMallService.getStoreEvidenceFileOwnership("MO1")).thenReturn(ownership("MO1", 100L));
+        ReflectionTestUtils.setField(service, "storeEncryptionKey", "");
+        ServiceException missingKey = assertThrows(ServiceException.class, () -> service.upload(
+            new MockMultipartFile("file", "front.png", "image/png", png()), "MO1", 100L, "FRONT", null));
+        assertEquals("未配置门店影像加密密钥", missingKey.getMessage());
+        assertEquals(0, service.storeCalls);
+    }
+
+    @Test
     void crossCustomerOwnershipAndFakeImageAreRejectedBeforeStorage() {
         assertThrows(ServiceException.class,
             () -> service.upload(new MockMultipartFile("file", png()), "MO1", 200L, "DOCUMENT_FRONT", null));
@@ -119,6 +208,13 @@ class AppInstallmentFileServiceTest {
         assertThrows(ServiceException.class,
             () -> service.upload(new MockMultipartFile("file", png()), "MO1", 100L, "DOCUMENT_FRONT", null));
         assertEquals(0, service.storeCalls);
+    }
+
+    private static RemoteInstallmentFileOwnershipVo ownership(String orderNo, Long customerUserId) {
+        RemoteInstallmentFileOwnershipVo ownership = new RemoteInstallmentFileOwnershipVo();
+        ownership.setMallOrderNo(orderNo);
+        ownership.setCustomerUserId(customerUserId);
+        return ownership;
     }
 
     private static byte[] png() {

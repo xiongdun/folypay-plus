@@ -12,9 +12,11 @@ import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.mall.domain.bo.AppCreditBehaviorReportBo;
 import com.folypay.mall.domain.bo.AppCreditDeviceReportBo;
 import com.folypay.mall.domain.bo.AppInstallmentSubmitBo;
+import com.folypay.mall.store.service.StoreWorkbenchModels;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditConfirmBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditRenewBo;
 import com.folypay.mall.purchase.domain.bo.PurchaseCreditSignBo;
+import com.folypay.mall.purchase.domain.bo.PurchaseCreditSelectBo;
 import com.folypay.mall.purchase.service.PurchaseCreditJourneyService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -23,6 +25,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -79,6 +82,12 @@ public class AppPurchaseCreditController extends BaseController {
         return R.ok(creditJourneyService.confirmOffer(orderNo, bo));
     }
 
+    @PostMapping("/{orderNo}/offer/select")
+    public R<RemoteCreditActionVo> selectOffer(@PathVariable String orderNo,
+                                               @Validated @RequestBody PurchaseCreditSelectBo bo) {
+        return R.ok(creditJourneyService.selectOffer(orderNo, bo));
+    }
+
     @PostMapping("/{orderNo}/offer/renew")
     public R<RemoteCreditActionVo> renew(@PathVariable String orderNo,
                                          @Validated @RequestBody PurchaseCreditRenewBo bo) {
@@ -89,5 +98,17 @@ public class AppPurchaseCreditController extends BaseController {
     public R<RemoteCreditActionVo> sign(@PathVariable String orderNo,
                                         @Validated @RequestBody PurchaseCreditSignBo bo) {
         return R.ok(creditJourneyService.signOffer(orderNo, bo));
+    }
+
+    @GetMapping("/{orderNo}/vehicle-evidence")
+    public R<StoreWorkbenchModels.VehicleEvidenceResponse> vehicleEvidence(@PathVariable String orderNo) {
+        return R.ok(creditJourneyService.vehicleEvidence(orderNo));
+    }
+
+    @PutMapping("/{orderNo}/vehicle-evidence")
+    public R<StoreWorkbenchModels.VehicleEvidenceResponse> saveVehicleEvidence(
+        @PathVariable String orderNo,
+        @RequestBody StoreWorkbenchModels.VehicleEvidenceRequest request) {
+        return R.ok(creditJourneyService.saveVehicleEvidence(orderNo, request));
     }
 }

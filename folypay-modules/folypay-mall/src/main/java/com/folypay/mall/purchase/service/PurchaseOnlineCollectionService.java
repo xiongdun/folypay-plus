@@ -217,7 +217,9 @@ public class PurchaseOnlineCollectionService {
     private MallOrder requireOwnedFull(String orderNo, Long customerId) {
         MallOrder order = StringUtils.isBlank(orderNo) ? null
             : orderMapper.lambda().eq(MallOrder::getOrderNo, orderNo).one();
-        if (order == null || !customerId.equals(order.getUserId()) || order.getPurchaseProcessId() == null
+        boolean supportedSource = order != null && (order.getPurchaseProcessId() != null
+            || "STORE_ASSISTED".equals(order.getSource()));
+        if (order == null || !customerId.equals(order.getUserId()) || !supportedSource
             || !PayTypeEnum.FULL.getCode().equals(order.getPayType())
             || OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
             throw new ServiceException("全款订单不存在或已取消");

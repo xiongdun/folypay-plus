@@ -21,6 +21,8 @@ public class AppInstallmentJourneyVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String mallOrderNo;
+    /** 订单来源，STORE_ASSISTED 表示门店代客订单 */
+    private String source;
     /** 关联销售流程编号;非空时该订单应使用版本化授信或流程详情入口 */
     private String processNo;
     private String creditApplyNo;
@@ -34,6 +36,8 @@ public class AppInstallmentJourneyVo implements Serializable {
     /** AVAILABLE/DEGRADED/PURCHASE_FLOW;DEGRADED时currentStep为UNKNOWN */
     private String creditAvailability;
     private String currentStep;
+    /** 分期申请八阶段展示位置；不参与办理动作或路由，无法确认时为null。 */
+    private String progressStage;
     private List<String> allowedActions = new ArrayList<>();
     private List<String> requiredVerificationTypes = new ArrayList<>();
     private List<AppInstallmentSupplementVo> requiredSupplements = new ArrayList<>();

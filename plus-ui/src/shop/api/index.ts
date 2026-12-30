@@ -139,12 +139,35 @@ export function sendSmsCode(phoneNumber: string): AxiosPromise<void> {
   return shopRequest<void>({ url: '/resource/sms/code', method: 'get', params: { phoneNumber }, headers: { isToken: false } });
 }
 
-/** 商城客户注册(客户用户类型) */
-export function shopRegister(data: { username: string; password: string; userType: string; code?: string; uuid?: string }) {
+/** 商城客户注册(客户用户类型，手机号需通过短信验证码验证) */
+export function shopRegister(data: {
+  username?: string;
+  phoneNumber: string;
+  smsCode: string;
+  password: string;
+  userType: string;
+  code?: string;
+  uuid?: string;
+}) {
   return shopRequest({
     url: '/auth/register',
     method: 'post',
     data: { ...data, clientId: SHOP_CLIENT_ID, grantType: 'password' },
     headers: { isToken: false, isEncrypt: 'true', repeatSubmit: false }
+  });
+}
+
+/** 当前登录客户账号的手机号绑定状态（脱敏） */
+export function getMyPhoneBinding(): AxiosPromise<{ bound: boolean; maskedPhone: string }> {
+  return shopRequest<{ bound: boolean; maskedPhone: string }>({ url: '/auth/phone', method: 'get' });
+}
+
+/** 绑定或换绑当前登录客户账号手机号 */
+export function bindMyPhone(data: { phoneNumber: string; smsCode: string }): AxiosPromise<void> {
+  return shopRequest<void>({
+    url: '/auth/phone/bind',
+    method: 'post',
+    data,
+    headers: { isEncrypt: 'true', repeatSubmit: false }
   });
 }

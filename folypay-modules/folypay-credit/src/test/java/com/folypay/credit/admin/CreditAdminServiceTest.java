@@ -19,10 +19,14 @@ import com.folypay.credit.admin.service.CreditGrantAdminService;
 import com.folypay.credit.admin.service.CreditPayloadSummaryService;
 import com.folypay.credit.admin.service.CreditRemoteSummaryService;
 import com.folypay.credit.domain.CreditCustomerVerification;
+import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.bo.CreditCustomerBo;
 import com.folypay.credit.domain.vo.CreditApplyVo;
 import com.folypay.credit.domain.vo.CreditCustomerVerificationVo;
 import com.folypay.credit.domain.vo.CreditCustomerVo;
+import com.folypay.credit.domain.vo.CreditCustomerBankVo;
+import com.folypay.credit.domain.vo.CreditCustomerEmploymentVo;
+import com.folypay.credit.domain.vo.CreditCustomerFinanceVo;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditCustomerAddressMapper;
 import com.folypay.credit.mapper.CreditCustomerBankMapper;
@@ -167,6 +171,48 @@ class CreditAdminServiceTest {
         assertEquals("https://oss/secret-front", sensitive.getSnapshot().getIneFrontUrl());
         verify(mocks.accessLogService).record(eq("auditor"), eq("VIEW_SENSITIVE_CUSTOMER"), eq("CREDIT_CUSTOMER"),
             eq("1"), eq(true), anyString(), isNull());
+    }
+
+    @Test
+    void customerDetailProjectsIdentityChannelClabeAndFinanceIncomeForVersionedSnapshots() {
+        Mocks mocks = new Mocks();
+        CreditCustomerVo snapshot = new CreditCustomerVo();
+        snapshot.setId(2L);
+        snapshot.setApplyId(100L);
+        snapshot.setCustomerId(5L);
+        snapshot.setCustomerNo("");
+        snapshot.setRegisterChannel("");
+        snapshot.setClabe("");
+        when(mocks.customerMapper.selectAdminById(2L)).thenReturn(snapshot);
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(100L);
+        apply.setApplyChannel("MALL_H5");
+        CreditApplyMapper applyMapper = mock(CreditApplyMapper.class);
+        when(applyMapper.selectById(100L)).thenReturn(apply);
+        CreditCustomerBankVo bank = new CreditCustomerBankVo();
+        bank.setClabe("002115016003269411");
+        bank.setBankCode("002");
+        bank.setCustomerName("Juan Perez");
+        when(mocks.bankMapper.selectVoList(any())).thenReturn(List.of(bank));
+        CreditCustomerEmploymentVo employment = new CreditCustomerEmploymentVo();
+        employment.setOccupation("Ingeniero");
+        employment.setMonthlyIncome(BigDecimal.ZERO);
+        when(mocks.employmentMapper.selectVoList(any())).thenReturn(List.of(employment));
+        CreditCustomerFinanceVo income = new CreditCustomerFinanceVo();
+        income.setFinanceType("INCOME");
+        income.setAmount(new BigDecimal("12000"));
+        when(mocks.financeMapper.selectVoList(any())).thenReturn(List.of(income));
+        CreditCustomerAdminService service = mocks.service();
+        ReflectionTestUtils.setField(service, "applyMapper", applyMapper);
+
+        CreditCustomerAdminDetailVo detail = service.detail(2L);
+
+        assertEquals("C5", detail.getSnapshot().getCustomerNo());
+        assertEquals("MALL_H5", detail.getSnapshot().getRegisterChannel());
+        assertEquals("002115016003269411", detail.getSnapshot().getClabe());
+        assertEquals(0, new BigDecimal("12000").compareTo(detail.getEmployments().getFirst().getMonthlyIncome()));
+        assertEquals("Juan Perez", detail.getBanks().getFirst().getCustomerName());
+        assertEquals("002", detail.getBanks().getFirst().getBankCode());
     }
 
     @Test

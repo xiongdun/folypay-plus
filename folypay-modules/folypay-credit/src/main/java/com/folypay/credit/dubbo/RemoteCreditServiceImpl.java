@@ -34,7 +34,9 @@ import com.folypay.credit.api.domain.RemoteLoanContract;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSelectBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
+import com.folypay.credit.api.domain.RemoteOrderEvidenceAssetVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
@@ -74,6 +76,7 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     private final ILoanApplyService loanApplyService;
     private final IIdentityVerificationService identityVerificationService;
     private final IInstallmentJourneyService installmentJourneyService;
+    private final com.folypay.credit.service.impl.CreditOrderEvidenceService creditOrderEvidenceService;
     private final ICreditCustomerSignalService creditCustomerSignalService;
 
     @Autowired(required = false)
@@ -205,6 +208,11 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     }
 
     @Override
+    public RemoteCreditActionVo selectCreditOffer(RemoteCreditOfferSelectBo request) {
+        return requiredVersionedGrantService().selectOffer(request);
+    }
+
+    @Override
     public RemoteCreditActionVo signCreditOfferContract(RemoteCreditOfferSignBo request) {
         return requiredVersionedGrantService().signOfferContract(request);
     }
@@ -233,6 +241,11 @@ public class RemoteCreditServiceImpl implements RemoteCreditService {
     @Override
     public RemoteCreditJourneyVo getInstallmentJourney(String mallOrderNo, Long customerId) {
         return installmentJourneyService.getJourney(mallOrderNo, customerId);
+    }
+
+    @Override
+    public java.util.List<RemoteOrderEvidenceAssetVo> getOrderEvidenceAssets(String mallOrderNo) {
+        return creditOrderEvidenceService.getOrderEvidenceAssets(mallOrderNo);
     }
 
     @Override

@@ -17,6 +17,7 @@ const pages = [
   'loan/index.vue',
   'loan/detail.vue',
   'repayment/index.vue',
+  'repayment/detail.vue',
   'collection/index.vue',
   'collection/detail.vue',
   'audit/index.vue',
@@ -87,7 +88,8 @@ describe('credit 管理页面静态与交互契约', () => {
       expect(source, page).toContain('requestIds.get');
       expect(source, page).toContain('load()');
     }
-    expect(readPage('repayment/index.vue')).toContain('reloadAfterAction()');
+    expect(readPage('repayment/detail.vue')).toContain('reloadAfterAction()');
+    expect(readPage('repayment/detail.vue')).toContain('load()');
     expect(readPage('product/index.vue')).toContain('IdempotentRequestIds');
     expect(readPage('product/index.vue')).toContain('requestIds.get');
     expect(readPage('product/index.vue')).toContain('getCreditProduct');
@@ -100,6 +102,10 @@ describe('credit 管理页面静态与交互契约', () => {
     expect(customer).toContain("getCreditCustomerSensitive");
     expect(customer).toContain("v-hasPermi=\"['credit:customer:sensitive']\"");
     expect(customer).toContain('sensitiveVisible');
+    expect(customer).toContain('detail.snapshot.clabe || detail.banks[0]?.clabe');
+    expect(customer).toContain('effectiveMonthlyIncome(item)');
+    expect(customer).toContain("row.bankName || row.bankCode || '-'");
+    expect(customer).toContain('prop="customerName"');
     const intake = readPage('intake/detail.vue');
     expect(intake).toContain('getCreditIntakeRaw');
     expect(intake).toContain("v-hasPermi=\"['credit:intake:raw']\"");
@@ -108,13 +114,50 @@ describe('credit 管理页面静态与交互契约', () => {
     expect(audit).toContain("v-hasPermi=\"['credit:audit:evidence']\"");
   });
 
+  it('客户运营列表客户状态使用 customer_biz_status 字典展示中文标签', () => {
+    const customer = readPage('customer/index.vue');
+    expect(customer).toContain("useDict('customer_biz_status')");
+    expect(customer).toContain('<dict-tag :options="customer_biz_status" :value="row.bizStatus" />');
+  });
+
+  it('授信与进件运营列表的业务状态筛选项复用兜底状态并展示中文标签', () => {
+    for (const page of ['grant/index.vue', 'intake/index.vue']) {
+      const source = readPage(page);
+      expect(source, page).toContain('creditGrantBizStatusOptions');
+      expect(source, page).toContain('v-for="item in bizStatusOptions"');
+      expect(source, page).toContain('<credit-status-tag :value="row.bizStatus" />');
+    }
+  });
+
+  it('进件运营列表在客户ID后展示脱敏姓名', () => {
+    const intake = readPage('intake/index.vue');
+    const customerId = intake.indexOf('<el-table-column label="客户ID" prop="customerId"');
+    const customerName = intake.indexOf('<el-table-column label="姓名" prop="customerName"');
+    const productId = intake.indexOf('<el-table-column label="产品ID" prop="productId"');
+    expect(customerId).toBeGreaterThan(-1);
+    expect(customerName).toBeGreaterThan(customerId);
+    expect(customerName).toBeLessThan(productId);
+    expect(intake).toContain('prop="customerName" min-width="120" show-overflow-tooltip');
+  });
+
+  it('还款列表点击详情跳转独立详情页而非弹框', () => {
+    const index = readPage('repayment/index.vue');
+    expect(index).toContain("name: 'CreditRepayDetail', params: { repayApplyId: String(row.repayApplyId) }");
+    expect(index).not.toContain('<el-dialog');
+    expect(index).not.toContain('getCreditRepay');
+    const detail = readPage('repayment/detail.vue');
+    expect(detail).toContain('useRoute()');
+    expect(detail).toContain('getCreditRepay(String(route.params.repayApplyId))');
+    expect(detail).toContain('<el-page-header title="返回还款列表"');
+  });
+
   it('还款与借据详情展示本地入账错误摘要', () => {
     expect(readPage('loan/detail.vue')).toContain('row.postingError');
-    expect(readPage('repayment/index.vue')).toContain('row.postingError');
+    expect(readPage('repayment/detail.vue')).toContain('row.postingError');
   });
 
   it('还款详情支持未扣款申请作废、支付流水原交易恢复与按业务单号跳转查单', () => {
-    const page = readPage('repayment/index.vue');
+    const page = readPage('repayment/detail.vue');
     for (const token of [
       'cancelCreditRepay', '作废申请', 'canCancelApply', 'postingFailureMessage',
       'retryPaymentOrderPosting', 'recoverPaymentOrder', '重试本地联动', '查单恢复',
@@ -126,7 +169,7 @@ describe('credit 管理页面静态与交互契约', () => {
   });
 
   it('还款详情区分人工核对与实际入账核销成功', () => {
-    const page = readPage('repayment/index.vue');
+    const page = readPage('repayment/detail.vue');
     expect(page).toContain('manualReviewStatusLabel(row.manualReviewStatus)');
     expect(page).toContain('row.manualReviewReason');
     expect(page).toContain('row.postingError');
@@ -153,6 +196,7 @@ describe('credit 管理页面静态与交互契约', () => {
       ['grant', 'applyId'],
       ['line', 'lineId'],
       ['loan', 'loanApplyId'],
+      ['repayment', 'repayApplyId'],
       ['collection', 'loanContractId']
     ]) {
       expect(router).toContain(`path: '/credit/${path}/:${param}'`);

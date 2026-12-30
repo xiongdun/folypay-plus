@@ -17,7 +17,7 @@ public final class FoalModels {
     public record MasterData(String externalId, String payload, String externalUpdatedAt) {
     }
 
-    public record Store(String storeNo, String storeName, boolean enabled) {
+    public record Store(String storeNo, String storeName, boolean enabled, String address) {
     }
 
     public record Employee(String employeeNo, String employeeName, List<Store> stores,

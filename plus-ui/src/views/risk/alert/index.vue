@@ -62,7 +62,7 @@
                         />
                     </div></div
             ></template>
-            <el-table v-loading="loading" :data="alertList" border>
+            <el-table v-loading="loading" :data="alertList" border class="data-table">
                 <el-table-column label="预警编号" prop="alertNo" min-width="150" /><el-table-column
                     label="客户ID"
                     prop="customerId"
@@ -99,41 +99,61 @@
                         parseTime(scope.row.lastAlertTime || scope.row.createTime)
                     }}</template></el-table-column
                 >
-                <el-table-column label="操作" width="230" fixed="right"
+                <el-table-column
+                    label="操作"
+                    width="180"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
                     ><template #default="scope"
-                        ><el-button
-                            v-hasPermi="['risk:alert:query']"
-                            link
-                            type="primary"
-                            @click="handleView(scope.row as RiskAlertVO)"
-                            >处置与回执</el-button
-                        ><el-button
+                        ><el-tooltip content="处置与回执" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:alert:query']"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click="handleView(scope.row as RiskAlertVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.alertStatus !== 'CLOSED'"
-                            v-hasPermi="['risk:alert:action']"
-                            link
-                            type="primary"
-                            @click="openAction(scope.row as RiskAlertVO)"
-                            >发起处置</el-button
-                        ><el-button
+                            content="发起处置"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:alert:action']"
+                                link
+                                type="primary"
+                                icon="CirclePlus"
+                                @click="openAction(scope.row as RiskAlertVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.alertStatus !== 'CLOSED'"
-                            v-hasPermi="['risk:alert:edit']"
-                            link
-                            type="warning"
-                            @click="openStatus(scope.row as RiskAlertVO)"
-                            >升级/关闭</el-button
-                        ><el-button
+                            content="升级/关闭"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:alert:edit']"
+                                link
+                                type="warning"
+                                icon="SwitchButton"
+                                @click="openStatus(scope.row as RiskAlertVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.alertStatus !== 'CLOSED'"
-                            v-hasPermi="['risk:alert:close', 'risk:alert:closure']"
-                            link
-                            type="success"
-                            @click="openClosure(scope.row as RiskAlertVO)"
-                            >闭环处理</el-button
-                        ><el-button
-                            v-hasPermi="['risk:alert:query']"
-                            link
-                            @click="openClosureDetail(scope.row as RiskAlertVO)"
-                            >闭环轨迹</el-button
-                        ></template
+                            content="闭环处理"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:alert:close', 'risk:alert:closure']"
+                                link
+                                type="success"
+                                icon="CircleCheck"
+                                @click="openClosure(scope.row as RiskAlertVO)"
+                        /></el-tooltip>
+                        <el-tooltip content="闭环轨迹" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:alert:query']"
+                                link
+                                icon="Tickets"
+                                @click="openClosureDetail(scope.row as RiskAlertVO)"
+                        /></el-tooltip></template
                     ></el-table-column
                 >
             </el-table>
@@ -186,7 +206,7 @@
                     :closable="false"
                     class="mt-3 mb-3"
                 />
-                <el-table v-loading="actionsLoading" :data="actionList" border>
+                <el-table v-loading="actionsLoading" :data="actionList" border class="data-table">
                     <el-table-column type="expand"
                         ><template #default="scope"
                             ><el-descriptions :column="2" border class="p-3"
@@ -243,22 +263,32 @@
                         min-width="180"
                         show-overflow-tooltip
                     /><el-table-column label="尝试次数" prop="attemptNo" width="90" />
-                    <el-table-column label="操作" width="170" fixed="right"
+                    <el-table-column
+                        label="操作"
+                        width="95"
+                        fixed="right"
+                        align="center"
+                        class-name="small-padding fixed-width"
                         ><template #default="scope"
-                            ><el-button
+                            ><el-tooltip
                                 v-if="['FAILED', 'TIMEOUT'].includes(scope.row.actionStatus)"
-                                v-hasPermi="['risk:alert:retry']"
-                                link
-                                type="primary"
-                                @click="handleRetry(scope.row as RiskActionVO)"
-                                >同号重试</el-button
-                            ><el-button
-                                v-hasPermi="['risk:alert:reconcile']"
-                                link
-                                type="primary"
-                                @click="handleReconcile(scope.row as RiskActionVO)"
-                                >同号对账</el-button
-                            ></template
+                                content="同号重试"
+                                placement="top"
+                                ><el-button
+                                    v-hasPermi="['risk:alert:retry']"
+                                    link
+                                    type="primary"
+                                    icon="RefreshRight"
+                                    @click="handleRetry(scope.row as RiskActionVO)"
+                            /></el-tooltip>
+                            <el-tooltip content="同号对账" placement="top"
+                                ><el-button
+                                    v-hasPermi="['risk:alert:reconcile']"
+                                    link
+                                    type="primary"
+                                    icon="DocumentChecked"
+                                    @click="handleReconcile(scope.row as RiskActionVO)"
+                            /></el-tooltip></template
                         ></el-table-column
                     >
                 </el-table>

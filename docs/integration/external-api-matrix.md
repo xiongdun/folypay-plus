@@ -41,17 +41,18 @@
 - 目标归属：`folypay-mall` 的 `integration.foal` 包 + `script/config/nacos/folypay-mall.yml`；前缀 `mall.integration.foal.*`。`FOAL_ENABLED`、`FOAL_NEW_ORDERS_ENABLED` 默认关闭；`FOAL_CONFIG_VERSION` 标识成组发布/回滚，地址、普通/OAuth 凭证、全部路径、超时、回调密钥和时区分别由 `FOAL_*` 环境变量注入，无旧地址或凭证默认值。
 - 分类仍为 `OPTIONAL`：当前只有离线协议与故障验证，沙箱、生产、真实回调和配置回滚均待 `verify-migrated-business-environments` 验收，不得标为 `ACTIVE`。`FOAL_NEW_ORDERS_ENABLED=false` 只关闭新单，在途查单、Outbox 和对账继续；生产/ `production` 禁止 `FOAL_CREATE_ORDER_MOCK=true`，地址、凭证、路径或时区不完整时服务拒绝启动。
 - 普通/OAuth 出站签名原文为 `clientId|timestamp|nonce|METHOD|path|clientSecret`，HMAC-SHA256 密钥为对应 clientSecret；入站为 `channelCode LF apiKey LF timestamp LF nonce LF SHA256(rawBody)`。敏感请求/事件/Outbox 报文字段加密保存，日志仅记录操作、trace/request、attempt、耗时、结果和恢复类别，不记录密码、token、密钥、完整 VIN/手机号或报文。
+- 2026-12-28 代客下单扩展：门店车型目录读取已同步 FOAL 商品投影（不返回库存）；代客订单在客户认领后以原门店稳定请求号延迟创建 FOAL 单，客户姓名缺失时以规范化手机号作为 `userName` 占位值且不伪造姓名；提车核销时先用本次手工录入 VIN 调用车辆信息查询，通过后回写订单 VIN、锁定证据并沿用既有交车/用信链路。VIN OCR 未接入（当前手工输入/修改）。FOAL 占位建单策略、受控附件短时 URL 与真实沙箱/真机验收仍未完成，详见 `docs/integration/store-assisted-order.md`。
 
 | 操作 | 旧调用证据 | 目标实现、协议与恢复 | 离线验证 / 环境状态 |
 |---|---|---|---|
-| 商品列表同步 | `FoalCarHttpClient#getCarList`，`/v1/product/list` | `FoalMasterDataSyncService` + `foalMasterDataSyncJob`；分页/时间窗、多实例锁、外部映射、断点页与一致版本分离 | `FoalMasterDataSyncServiceTest` 覆盖部分页失败、重复同步、时点/非实时缓存；沙箱待验证 |
+| 商品列表同步 | `FoalCarHttpClient#getCarList`，`/v1/product/list` | `FoalMasterDataSyncService` + `foalMasterDataSyncJob`；分页/时间窗、多实例锁、外部映射、断点页与一致版本分离 | `FoalMasterDataSyncServiceTest` 覆盖部分页失败、重复同步、时点/非实时缓存；门店目录投影由 `StoreCatalogServiceTest` 覆盖（配置/配色/含税价/最低首付/快照时间，无库存；FOAL 关闭回退本地在售商品）；沙箱待验证 |
 | 门店列表同步 | `FoalCarHttpClient#getStoreList`，`/v1/store/list` | 同上；`STORE` 外部标识可映射内部门店，缓存只代表最后成功时点 | 同上；真实门店映射与沙箱待验证 |
 | 经销商列表同步 | `FoalCarHttpClient#getDistributorList`，`/v1/distributor/list` | 同上；保留 `DISTRIBUTOR` 分页和地区原始加密映射 | 同上；沙箱待验证 |
 | 员工登录 | `FoalCarHttpClient#staffLogin`，`/v1/foal/staff/login` | `FoalStoreChannelAdapter` 实现 `StoreChannelAdapter`，外部员工/门店须映射已启用内部 ID，token 不进入门店会话 | `FoalClientContractTest` 覆盖凭证失败、token 过期和脱敏日志；真实登录待沙箱 |
-| 创建订单 | `FoalCarHttpClient#createOrder`，路径取 `create-order-path` | `FoalChannelService`：本地下单事务内先保存原始请求事实，提交后才派发；超时或未派发请求由原 requestId 查单/派发，成功回包缺失或不匹配请求号时绝不记成功 | `FoalChannelServiceTest` 覆盖未派发悬挂恢复、重复请求、超时、成功本地失败和错单拒绝；真实沙箱待验证 |
+| 创建订单 | `FoalCarHttpClient#createOrder`，路径取 `create-order-path` | `FoalChannelService`：本地下单事务内先保存原始请求事实，提交后才派发；超时或未派发请求由原 requestId 查单/派发，成功回包缺失或不匹配请求号时绝不记成功 | `FoalChannelServiceTest` 覆盖未派发悬挂恢复、重复请求、超时、成功本地失败和错单拒绝；代客订单在认领事务内持久化请求事实后提交派发，原门店请求号恢复不重复建单（`StoreAssistedClaimServiceTest`、`StoreAssistedLifecycleH2Test`）；真实 FOAL 是否接受手机号占位 `userName`/延迟建单待沙箱确认 |
 | 查询订单 | `FoalCarHttpClient#queryOrder`，路径取 `query-order-path` | `foalChannelRecoveryJob` 有预算查单并逐条隔离异常；不重新创建订单、不扣库存、不直接触发授信 | `FoalChannelServiceTest` 覆盖原请求号查单和部分失败隔离；真实 `RequestId` 查询支持待沙箱确认 |
-| 确认交车 | `FoalCarHttpClient#deliverOrder`，`/v1/foal/order/delivery` | `FoalStoreChannelAdapter` 在本地交付事务内保存待派发请求，提交后使用同一 `deliveryRequestId`；先核对 FOAL 回包订单号、请求号和 VIN，取得确定成功才触发同一用信，未知只查单 | `FoalChannelServiceTest`、`StoreDeliveryOfflineFaultH2Test` 覆盖重复、超时、非终态查单恢复和事务后提交；真实交车待沙箱 |
-| 车辆信息查询 | `FoalCarHttpClient#getCarInfo`，`/v1/foal/finance/moto/{VIN}` | `FoalClient#vehicle` 在 `precheck` 和最终交付前核对 VIN、车型（订单 SKU 映射）与外部订单归属；不匹配不修改车辆信息 | `FoalChannelServiceTest`、`MallFoalDeliveryFactHandlerTest` 覆盖 VIN/车型/订单归属不匹配和证据锁定门禁；沙箱待验证 |
+| 确认交车 | `FoalCarHttpClient#deliverOrder`，`/v1/foal/order/delivery` | `FoalStoreChannelAdapter` 在本地交付事务内保存待派发请求，提交后使用同一 `deliveryRequestId`；先核对 FOAL 回包订单号、请求号和 VIN，取得确定成功才触发同一用信，未知只查单 | `FoalChannelServiceTest`、`StoreDeliveryOfflineFaultH2Test` 覆盖重复、超时、非终态查单恢复和事务后提交；代客订单在提车确认时写回手工 VIN 并锁定证据后沿用同一交付/用信链路（`StoreAssistedLifecycleH2Test`）；FOAL 证据附件只传受控引用，真实 FOAL 是否接受短时受控 URL 待沙箱确认 |
+| 车辆信息查询 | `FoalCarHttpClient#getCarInfo`，`/v1/foal/finance/moto/{VIN}` | `FoalClient#vehicle` 在 `precheck` 和最终交付前核对 VIN、车型（订单 SKU 映射）与外部订单归属；不匹配不修改车辆信息 | `FoalChannelServiceTest`、`MallFoalDeliveryFactHandlerTest` 覆盖 VIN/车型/订单归属不匹配和证据锁定门禁；代客提车按本次手输 VIN 校验，失败返回可区分错误并允许修改 VIN 后原请求号重试（`StorePickupServiceTest`、`StoreAssistedLifecycleH2Test`）；VIN OCR 未接入，当前为编辑输入；沙箱待验证 |
 | 车辆在线检测/控制 | `FoalCarHttpClient#ensureDeviceOnline`，`/v1/foal/finance/device/control` | 本变更未实现设备控制，不开放配置路径或回调 | 另行锁车变更；不得因交车适配存在而声明已迁移 |
 | 安全控制申请 | `FoalCarHttpClient#secureApply`，`/v1/foal/finance/device/control/secure/apply` | 未实现 | 另行锁车变更 |
 | 安全控制执行 | `FoalCarHttpClient#secureExecute`，`/v1/foal/finance/device/control/secure/execute` | 未实现 | 另行锁车变更 |
@@ -209,13 +210,14 @@
 - 新单只进入新系统，旧在贷订单只由旧系统处理。FOAL、Cashier/首付、放款、还款和监控通知优先使用新商户或独立回调地址；供应商仅支持单一地址时，由旧入口或专门路由层按订单号、商户号、请求流水或事件版本分流。
 - 回调归属不明时进入异常核对，不允许新旧系统同时核销。具体回调实现由后续业务变更交付，届时才可增加匿名白名单；白名单不替代供应商验签。
 - 回滚只关闭新功能并恢复上一组配置，不修改旧系统存量数据。生产可用必须具有独立凭证、限额、告警、回调隔离和回滚证据。
+- 代客订单迁移/回滚脚本、配置键与新 API 契约见 `docs/integration/store-assisted-order.md`；关闭 `MALL_STORE_ASSISTED_ORDER_ENABLED` 仅切回旧代客表单与旧直接单，不删除已生成认领、证据和交付记录。
 
 ### 后续变更入口
 
 | 后续变更主题 | 必须引用的矩阵分组 | 交付前新增证据 |
 |---|---|---|
 | 分期 H5 与 KYC | Kynect、YLJZ、Cashier、FOAL OAuth | 页面回跳、原生桥、授权、供应商契约和真机结果 |
-| 门店工作台与 FOAL 兼容 | FOAL 商品/门店/建单/查单/交车/OAuth/通知 | 门店会话、悬挂建单、交付幂等、FOAL 沙箱与对账 |
+| 门店工作台与 FOAL 兼容 | FOAL 商品/门店/建单/查单/交车/OAuth/通知 | 门店会话、悬挂建单、交付幂等、FOAL 沙箱与对账、代客订单手机号占位/延迟建单、提车 VIN 校验、FOAL 受控附件 URL、VIN OCR 与真实环境证据 |
 | 真实支付渠道 | 支付、首付、放款、还款、Cashier | 供应商选择、资金幂等、渠道查单、回调分流、沙箱和对账 |
 | 外部风控适配 | RiskEngine、Harvester、旧第三方风险数据 | 签名、变量映射、技术异常、数据授权和决策回放 |
 | 采集协议与监控通知 | Harvester、Siren、Len、动态任务 | 协议兼容、保留周期、告警脱敏、真实启用配置与多实例验证 |

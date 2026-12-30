@@ -13,6 +13,35 @@
         </button>
       </div>
 
+      <section v-if="pendingClaims.length || claimError || pendingClaimsFailed" class="orders__claims shop-card" aria-live="polite">
+        <h2>{{ t('shop.order.pendingClaimTitle') }}</h2>
+        <p class="orders__claim-hint">{{ t('shop.order.pendingClaimHint') }}</p>
+        <p v-if="claimError" class="orders__claim-error" role="alert">{{ claimError }}</p>
+        <p v-if="pendingClaimsFailed" class="orders__claim-error" role="alert">
+          {{ t('shop.order.pendingClaimLoadFailed') }}
+          <el-button class="shop-tap" size="small" link type="primary" @click="loadPendingClaims">
+            {{ t('shop.order.retry') }}
+          </el-button>
+        </p>
+        <article v-for="claim in pendingClaims" :key="claim.orderNo" class="orders__claim">
+          <div class="orders__claim-info">
+            <strong>{{ localizedGoods(claim) || claim.orderNo }}</strong>
+            <span>{{ t('shop.order.orderNo') }}: {{ claim.orderNo }}</span>
+            <span v-if="claim.storeName">{{ claim.storeName }}</span>
+            <span v-if="claim.totalAmount" class="shop-price">{{ formatPrice(claim.totalAmount) }}</span>
+          </div>
+          <el-button
+            class="shop-tap"
+            type="primary"
+            :loading="claimingOrderNo === claim.orderNo"
+            :disabled="!!claimingOrderNo"
+            @click="claimOrder(claim)"
+          >
+            {{ t('shop.order.claimPending') }}
+          </el-button>
+        </article>
+      </section>
+
       <div v-loading="loading" class="orders__list">
         <div v-for="order in orders" :key="order.orderId" class="orders__item shop-card" @click="goDetail(order)">
           <div class="orders__item-head">
@@ -50,9 +79,9 @@
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus/es';
 import { cancelOrder, getMyOrders } from '@/shop/api';
-import { getCollections } from '@/shop/purchase/api';
+import * as purchaseApi from '@/shop/purchase/api';
 import type { AppOrder } from '@/shop/api/types';
-import type { Collection } from '@/shop/purchase/types';
+import type { Collection, PendingAssistedOrder } from '@/shop/purchase/types';
 import { customerOrderStatus } from '@/shop/purchase/next-step';
 import { formatPrice } from '@/shop/utils/format';
 import { orderName } from '@/shop/utils/names';
@@ -62,7 +91,7 @@ import { useShopLabels } from '@/shop/composables/useShopLabels';
 /**
  * 我的订单:按状态筛选、分页加载、取消待付款订单;只显示登录客户本人的订单
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { orderStatusLabel } = useShopLabels();
 const router = useRouter();
 
@@ -79,6 +108,10 @@ const status = ref<string | undefined>();
 const pageNum = ref(1);
 const total = ref(0);
 const loading = ref(false);
+const pendingClaims = ref<PendingAssistedOrder[]>([]);
+const claimError = ref('');
+const pendingClaimsFailed = ref(false);
+const claimingOrderNo = ref('');
 const hasMore = computed(() => orders.value.length < total.value);
 const orderDisplayStatus = (order: AppOrder) =>
   customerOrderStatus(order, collectionsByOrder[order.orderNo] || []);
@@ -86,6 +119,59 @@ const orderDisplayStatus = (order: AppOrder) =>
 const goDetail = (order: AppOrder) => {
   router.push({ name: 'ShopOrderDetail', params: { orderId: order.orderId } });
 };
+
+function localizedGoods(claim: PendingAssistedOrder): string {
+  const lang = (locale.value || '').toLowerCase();
+  if (lang.startsWith('zh')) return claim.goodsNameZh || claim.goodsNameEs || claim.goodsNameEn || '';
+  if (lang.startsWith('en')) return claim.goodsNameEn || claim.goodsNameEs || claim.goodsNameZh || '';
+  return claim.goodsNameEs || claim.goodsNameZh || claim.goodsNameEn || '';
+}
+
+function claimRequestId(orderNo: string): string {
+  const key = `assisted-claim:${orderNo}`;
+  const existing = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : '';
+  if (existing) return existing;
+  const requestId = purchaseApi.purchaseRequestId('claim');
+  if (typeof localStorage !== 'undefined') localStorage.setItem(key, requestId);
+  return requestId;
+}
+
+function safeShopPath(path?: string): string | null {
+  return path && path.startsWith('/shop/') && !path.startsWith('//') && !path.includes('\\') ? path : null;
+}
+
+async function loadPendingClaims(): Promise<void> {
+  pendingClaimsFailed.value = false;
+  try {
+    pendingClaims.value = (await purchaseApi.getPendingAssistedOrders()).data || [];
+  } catch {
+    // 待认领读取失败不影响普通订单列表
+    pendingClaims.value = [];
+    pendingClaimsFailed.value = true;
+  }
+}
+
+async function claimOrder(item: PendingAssistedOrder): Promise<void> {
+  if (claimingOrderNo.value) return;
+  claimingOrderNo.value = item.orderNo;
+  claimError.value = '';
+  const key = `assisted-claim:${item.orderNo}`;
+  try {
+    const result = (await purchaseApi.claimAssistedOrder(item.orderNo, claimRequestId(item.orderNo))).data;
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
+    const target = safeShopPath(result.nextPath)
+      || (result.payType === 'FULL' ? `/shop/orders/${encodeURIComponent(item.orderNo)}` : `/shop/purchase/credit/${encodeURIComponent(item.orderNo)}`);
+    await router.push(target);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    claimError.value = /不存在|无权访问|not found|access/i.test(message)
+      ? t('shop.order.claimNotFound')
+      : t('shop.order.claimFailed');
+    await loadPendingClaims();
+  } finally {
+    claimingOrderNo.value = '';
+  }
+}
 
 const fetchPage = async (page: number) => {
   loading.value = true;
@@ -96,7 +182,7 @@ const fetchPage = async (page: number) => {
       .filter(order => order.payType === 'FULL' && order.status === 'UNPAID')
       .map(async order => {
         try {
-          collectionsByOrder[order.orderNo] = (await getCollections(order.orderNo)).data || [];
+          collectionsByOrder[order.orderNo] = (await purchaseApi.getCollections(order.orderNo)).data || [];
         } catch {
           collectionsByOrder[order.orderNo] = [];
         }
@@ -138,6 +224,7 @@ const handleCancel = async (order: AppOrder) => {
 
 onMounted(() => {
   fetchPage(1);
+  void loadPendingClaims();
 });
 </script>
 
@@ -148,6 +235,46 @@ onMounted(() => {
   &__title {
     margin: 0 0 12px;
     font-size: 22px;
+  }
+
+  &__claims {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 16px;
+    border-radius: 12px;
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+  }
+
+  &__claim-hint {
+    margin: 0;
+    color: var(--shop-color-text-sub);
+  }
+
+  &__claim {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--shop-color-border);
+    border-radius: 10px;
+
+    &-info {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+  }
+
+  &__claim-error {
+    margin: 0;
+    color: var(--shop-color-promo);
   }
 
   &__tabs {

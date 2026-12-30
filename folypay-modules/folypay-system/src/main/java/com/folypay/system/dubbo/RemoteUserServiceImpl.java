@@ -11,6 +11,7 @@ import com.folypay.common.core.enums.UserStatus;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.exception.user.UserException;
 import com.folypay.common.core.utils.MapstructUtils;
+import com.folypay.common.core.utils.PhoneNumberUtils;
 import com.folypay.common.core.utils.StreamUtils;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.core.utils.ThreadUtils;
@@ -65,6 +66,12 @@ public class RemoteUserServiceImpl implements RemoteUserService {
     @Override
     public LoginUser getUserInfo(String username) throws UserException {
         SysUserVo sysUser = userMapper.lambda().eq(SysUser::getUserName, username).voOne();
+        if (ObjectUtil.isNull(sysUser) && PhoneNumberUtils.isValid(username)) {
+            List<SysUserVo> byPhone = userMapper.lambda()
+                .in(SysUser::getPhoneNumber, PhoneNumberUtils.lookupCandidates(username))
+                .voList();
+            sysUser = byPhone.size() == 1 ? byPhone.get(0) : null;
+        }
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", username);
         }
@@ -106,7 +113,13 @@ public class RemoteUserServiceImpl implements RemoteUserService {
      */
     @Override
     public LoginUser getUserInfoByPhoneNumber(String phoneNumber) throws UserException {
-        SysUserVo sysUser = userMapper.lambda().eq(SysUser::getPhoneNumber, phoneNumber).voOne();
+        if (!PhoneNumberUtils.isValid(phoneNumber)) {
+            throw new UserException("user.not.exists", phoneNumber);
+        }
+        List<SysUserVo> byPhone = userMapper.lambda()
+            .in(SysUser::getPhoneNumber, PhoneNumberUtils.lookupCandidates(phoneNumber))
+            .voList();
+        SysUserVo sysUser = byPhone.size() == 1 ? byPhone.get(0) : null;
         if (ObjectUtil.isNull(sysUser)) {
             throw new UserException("user.not.exists", phoneNumber);
         }
@@ -191,6 +204,18 @@ public class RemoteUserServiceImpl implements RemoteUserService {
             throw new UserException("user.register.save.error", username);
         }
         return userService.registerUser(sysUserBo);
+    }
+
+    @Override
+    public Boolean bindUserPhone(Long userId, String phoneNumber) throws UserException, ServiceException {
+        if (userId == null) {
+            throw new UserException("user.not.exists", "");
+        }
+        SysUserVo user = userMapper.selectVoById(userId);
+        if (ObjectUtil.isNull(user)) {
+            throw new UserException("user.not.exists", "");
+        }
+        return userService.updateUserPhone(userId, phoneNumber) > 0;
     }
 
     /**

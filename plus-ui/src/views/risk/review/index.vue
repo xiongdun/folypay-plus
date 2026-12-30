@@ -41,7 +41,7 @@
                     </div>
                 </div>
             </template>
-            <el-table v-loading="loading" :data="reviewList" border>
+            <el-table v-loading="loading" :data="reviewList" border class="data-table">
                 <el-table-column label="任务编号" prop="taskNo" min-width="150" />
                 <el-table-column label="决策ID" prop="decisionId" width="100" />
                 <el-table-column label="业务单据ID" prop="bizId" width="110" />
@@ -73,83 +73,118 @@
                 <el-table-column label="截止时间" width="165">
                     <template #default="scope">{{ parseTime(scope.row.dueTime) }}</template>
                 </el-table-column>
-                <el-table-column label="操作" width="440" fixed="right">
+                <el-table-column
+                    label="操作"
+                    width="280"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
+                >
                     <template #default="scope">
-                        <el-button
-                            v-hasPermi="['risk:review:query']"
-                            link
-                            type="primary"
-                            @click="handleView(scope.row as RiskReviewTaskVO)"
-                        >
-                            依据
-                        </el-button>
-                        <el-button
+                        <el-tooltip content="依据" placement="top">
+                            <el-button
+                                v-hasPermi="['risk:review:query']"
+                                link
+                                type="primary"
+                                icon="Document"
+                                @click="handleView(scope.row as RiskReviewTaskVO)"
+                            />
+                        </el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.taskStatus === 'PENDING'"
-                            v-hasPermi="['risk:review:claim']"
-                            link
-                            type="primary"
-                            @click="handleClaim(scope.row as RiskReviewTaskVO)"
+                            content="领取"
+                            placement="top"
                         >
-                            领取
-                        </el-button>
-                        <el-button
+                            <el-button
+                                v-hasPermi="['risk:review:claim']"
+                                link
+                                type="primary"
+                                icon="User"
+                                @click="handleClaim(scope.row as RiskReviewTaskVO)"
+                            />
+                        </el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.taskStatus === 'PENDING'"
-                            v-hasPermi="['risk:review:assign']"
-                            link
-                            type="primary"
-                            @click="openAssign(scope.row as RiskReviewTaskVO)"
+                            content="分派"
+                            placement="top"
                         >
-                            分派
-                        </el-button>
-                        <el-button
+                            <el-button
+                                v-hasPermi="['risk:review:assign']"
+                                link
+                                type="primary"
+                                icon="Share"
+                                @click="openAssign(scope.row as RiskReviewTaskVO)"
+                            />
+                        </el-tooltip>
+                        <el-tooltip
                             v-if="['CLAIMED', 'IN_REVIEW', 'WAITING_SUPPLEMENT'].includes(scope.row.taskStatus)"
-                            v-hasPermi="['risk:review:submit']"
-                            link
-                            type="success"
-                            @click="openDecision(scope.row as RiskReviewTaskVO, 'REVIEW')"
+                            content="复审意见"
+                            placement="top"
                         >
-                            复审意见
-                        </el-button>
-                        <el-button
+                            <el-button
+                                v-hasPermi="['risk:review:submit']"
+                                link
+                                type="success"
+                                icon="EditPen"
+                                @click="openDecision(scope.row as RiskReviewTaskVO, 'REVIEW')"
+                            />
+                        </el-tooltip>
+                        <el-tooltip
                             v-if="
                                 ['CLAIMED', 'IN_REVIEW', 'PENDING_SECOND_REVIEW', 'WAITING_SUPPLEMENT'].includes(
                                     scope.row.taskStatus
                                 )
                             "
-                            v-hasPermi="['risk:review:supplement']"
-                            link
-                            type="primary"
-                            @click="openDecision(scope.row as RiskReviewTaskVO, 'REQUEST')"
+                            content="要求补件"
+                            placement="top"
                         >
-                            要求补件
-                        </el-button>
-                        <el-button
+                            <el-button
+                                v-hasPermi="['risk:review:supplement']"
+                                link
+                                type="primary"
+                                icon="DocumentAdd"
+                                @click="openDecision(scope.row as RiskReviewTaskVO, 'REQUEST')"
+                            />
+                        </el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.taskStatus === 'WAITING_SUPPLEMENT'"
-                            v-hasPermi="['risk:review:supplement']"
-                            link
-                            type="primary"
-                            @click="openDecision(scope.row as RiskReviewTaskVO, 'SUBMIT')"
+                            content="提交补件"
+                            placement="top"
                         >
-                            提交补件
-                        </el-button>
-                        <el-button
+                            <el-button
+                                v-hasPermi="['risk:review:supplement']"
+                                link
+                                type="primary"
+                                icon="Upload"
+                                @click="openDecision(scope.row as RiskReviewTaskVO, 'SUBMIT')"
+                            />
+                        </el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.taskStatus === 'PENDING_SECOND_REVIEW'"
-                            v-hasPermi="['risk:review:secondReview']"
-                            link
-                            type="warning"
-                            @click="openSecondReview(scope.row as RiskReviewTaskVO)"
+                            content="双人复核"
+                            placement="top"
                         >
-                            双人复核
-                        </el-button>
-                        <el-button
+                            <el-button
+                                v-hasPermi="['risk:review:secondReview']"
+                                link
+                                type="warning"
+                                icon="UserFilled"
+                                @click="openSecondReview(scope.row as RiskReviewTaskVO)"
+                            />
+                        </el-tooltip>
+                        <el-tooltip
                             v-if="['APPROVED', 'REJECTED'].includes(scope.row.taskStatus)"
-                            v-hasPermi="['risk:review:query']"
-                            link
-                            type="primary"
-                            @click="handleRecover(scope.row as RiskReviewTaskVO)"
+                            content="结果恢复"
+                            placement="top"
                         >
-                            结果恢复
-                        </el-button>
+                            <el-button
+                                v-hasPermi="['risk:review:query']"
+                                link
+                                type="primary"
+                                icon="RefreshLeft"
+                                @click="handleRecover(scope.row as RiskReviewTaskVO)"
+                            />
+                        </el-tooltip>
                     </template>
                 </el-table-column>
             </el-table>

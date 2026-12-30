@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmStoreDelivery, createStoreOrder, getDeliveryPrecheck, getStoreDelivery, getStoreEvidence, getStoreOrder, getStoreOrders, getStoreOverview, getStoreTimeline, recoverStoreDelivery } from '@/store/api';
+import { confirmStoreDelivery, createStoreOrder, getDeliveryPrecheck, getStoreAssistedResult, getStoreCollections, getStoreDelivery, getStoreEvidence, getStoreOrder, getStoreOrders, getStoreOverview, getStoreTimeline, recoverStoreDelivery, registerStoreOfflineCollection } from '@/store/api';
 import { useStoreSession } from '@/store/stores/session';
 import { useStoreWorkbench } from '@/store/stores/workbench';
 import { saveStoreSession } from '@/store/utils/storage';
@@ -8,7 +8,8 @@ import { MemoryStorage, order } from './testUtils';
 
 vi.mock('@/store/api', () => ({
   confirmStoreDelivery: vi.fn(), createStoreOrder: vi.fn(), getDeliveryPrecheck: vi.fn(), getStoreDelivery: vi.fn(), recoverStoreDelivery: vi.fn(),
-  getStoreEvidence: vi.fn(), getStoreOrder: vi.fn(), getStoreOrders: vi.fn(), getStoreOverview: vi.fn(), getStoreTimeline: vi.fn()
+  getStoreEvidence: vi.fn(), getStoreOrder: vi.fn(), getStoreOrders: vi.fn(), getStoreOverview: vi.fn(), getStoreTimeline: vi.fn(),
+  getStoreAssistedResult: vi.fn(), getStoreCollections: vi.fn(), registerStoreOfflineCollection: vi.fn()
 }));
 
 const createOrder = vi.mocked(createStoreOrder);
@@ -16,6 +17,9 @@ const precheck = vi.mocked(getDeliveryPrecheck);
 const confirm = vi.mocked(confirmStoreDelivery);
 const getDelivery = vi.mocked(getStoreDelivery);
 const recover = vi.mocked(recoverStoreDelivery);
+const getCollections = vi.mocked(getStoreCollections);
+const registerOffline = vi.mocked(registerStoreOfflineCollection);
+const getAssistedResult = vi.mocked(getStoreAssistedResult);
 const createCommand = { goodsId: 1, quantity: 1, customerName: 'Customer', customerPhone: '+5200000000', documentType: 'INE', documentNumber: 'DOC', downPayment: 100, installmentTerm: 12, vin: '1HGCM82633A004352' };
 
 function authenticate(): void {
@@ -269,4 +273,43 @@ describe('代客下单与交付恢复', () => {
     expect(store.order).toBeNull();
     expect(store.orders).toEqual([]);
   });
+  it('代客全款订单加载收款事实，登记线下收款复用请求号并在成功后刷新收款列表', async () => {
+    const store = useStoreWorkbench();
+    const summary = order({
+      orderNo: 'MP1', source: 'STORE_ASSISTED', payType: 'FULL', status: 'UNPAID', totalAmount: '12000',
+      purchaseProcessId: null, processNo: null
+    });
+    vi.mocked(getStoreOrder).mockResolvedValue({ data: summary } as any);
+    vi.mocked(getStoreTimeline).mockResolvedValue({ data: {
+      orderNo: 'MP1', currentStatus: 'UNPAID', currentStep: 'PENDING_PAYMENT', currentRank: 20,
+      entries: [
+        { code: 'PUSHED', label: '已推送', rank: 10, reached: true },
+        { code: 'PENDING_PAYMENT', label: '待付款', rank: 20, reached: true }
+      ]
+    } } as any);
+    vi.mocked(getStoreEvidence).mockResolvedValue({ data: order().evidence } as any);
+    precheck.mockResolvedValue({ data: { orderNo: 'MP1', canDeliver: false, missingItems: [], blockers: ['FULL_PAYMENT_NOT_CONFIRMED'], evidenceVersion: 1 } } as any);
+    getAssistedResult.mockResolvedValue({ data: { order: summary, claimUrl: '', appDownloadUrl: '' } } as any);
+    getCollections.mockResolvedValue({ data: [] } as any);
+    expect(await store.loadOrder('MP1')).toBe(true);
+    expect(getCollections).toHaveBeenCalledWith('MP1');
+    expect(store.collections).toEqual([]);
+    expect(store.precheck?.blockers).toContain('FULL_PAYMENT_NOT_CONFIRMED');
+
+    const command = { amount: 12000, currency: 'MXN', channel: 'CASH', evidenceRef: 'REC-1' };
+    registerOffline.mockRejectedValueOnce(new Error('timeout'));
+    await expect(store.registerOfflineCollection('MP1', command)).rejects.toThrow('timeout');
+    const firstRequestId = registerOffline.mock.calls[0][1].requestId;
+    expect(firstRequestId).toContain('collect-');
+    registerOffline.mockResolvedValueOnce({ data: { collectionId: 99, orderNo: 'MP1', status: 'WAIT_CONFIRM' } } as any);
+    getCollections.mockResolvedValue({ data: [{
+      collectionId: 99, orderNo: 'MP1', sourceType: 'OFFLINE', channel: 'CASH', amount: '12000', currency: 'MXN', status: 'WAIT_CONFIRM', evidenceRef: 'REC-1'
+    }] } as any);
+    expect(await store.registerOfflineCollection('MP1', command)).toBe(true);
+    expect(registerOffline.mock.calls[1][1]).toEqual({ ...command, requestId: firstRequestId });
+    expect(store.collections).toHaveLength(1);
+    expect(store.collections[0].status).toBe('WAIT_CONFIRM');
+    expect(localStorage.getItem('folypay.store.cache.collect:10:MP1')).toBeNull();
+  });
+
 });

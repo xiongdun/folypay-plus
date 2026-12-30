@@ -304,10 +304,10 @@ test('风控通过后确认方案页展示可读方案与还款计划并可确�
     if (path === `/mall/app/purchase-credit/${MP_ORDER}/state`) {
       data = confirmed
         ? { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'CONFIRMED', riskResult: 'PASS', riskFinal: true,
-            riskProcessStatus: 'SUCCESS', offerId: 21, offerStatus: 'CONFIRMED', contractId: 31, contractVersion: 1,
+            riskProcessStatus: 'SUCCESS', offerId: 21, offerVersion: 3, offerStatus: 'CONFIRMED', contractId: 31, contractVersion: 1,
             nextStep: 'SIGN', plan: offeredPlan() }
         : { applyNo: 'CA1', latestVersion: 3, latestVersionStatus: 'OFFERED', riskResult: 'PASS', riskFinal: true,
-            riskProcessStatus: 'SUCCESS', offerId: 21, offerStatus: 'ACTIVE', nextStep: 'CONFIRM', plan: offeredPlan() };
+            riskProcessStatus: 'SUCCESS', offerId: 21, offerVersion: 3, offerStatus: 'ACTIVE', nextStep: 'CONFIRM', plan: offeredPlan() };
     } else if (path === '/mall/app/purchase-process/P1/progress') {
       data = { processNo: 'P1', lifecycleStatus: 'ACTIVE', stage: 'IN_TRADE', nextAction: 'CONFIRM_OFFER', allowedActions: ['CONFIRM_OFFER'], creditNextStep: confirmed ? 'SIGN' : 'CONFIRM', orders: [] };
     } else if (path === `/mall/app/purchase-credit/${MP_ORDER}/offer/confirm`) {

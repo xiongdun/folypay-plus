@@ -42,20 +42,24 @@
         </credit-detail-section>
 
         <credit-detail-section title="额度调整双人复核" :empty="!detail.reviews.length" empty-text="暂无额度调整复核申请">
-          <el-table :data="detail.reviews" border size="small">
+          <el-table :data="detail.reviews" border size="small" class="data-table">
             <el-table-column label="复核ID" prop="reviewId" width="100" />
             <el-table-column label="状态" width="110"><template #default="{ row }"><credit-status-tag :value="row.status" /></template></el-table-column>
             <el-table-column label="申请人" prop="requestedBy" width="120" />
             <el-table-column label="申请原因" prop="reason" min-width="180" />
             <el-table-column label="目标总额度" min-width="130"><template #default="{ row }">{{ creditAmount(row.payload?.targetTotal) }}</template></el-table-column>
             <el-table-column label="复核人" prop="reviewedBy" width="120" />
-            <el-table-column label="复核/执行" width="200" fixed="right">
+            <el-table-column label="复核/执行" width="110" fixed="right" align="center">
               <template #default="{ row }">
                 <template v-if="row.status === 'PENDING'">
                   <el-alert v-if="row.requestedBy === userStore.name" type="warning" :closable="false" title="申请人不能复核自己的申请" />
                   <template v-else>
-                    <el-button v-hasPermi="['credit:grant:line:adjust:review']" link type="success" @click="decideReview(row as CreditAdminReviewVO, true)">批准并执行</el-button>
-                    <el-button v-hasPermi="['credit:grant:line:adjust:review']" link type="danger" @click="decideReview(row as CreditAdminReviewVO, false)">拒绝</el-button>
+                    <el-tooltip content="批准并执行" placement="top">
+                      <el-button v-hasPermi="['credit:grant:line:adjust:review']" link type="success" icon="CircleCheck" @click="decideReview(row as CreditAdminReviewVO, true)"></el-button>
+                    </el-tooltip>
+                    <el-tooltip content="拒绝" placement="top">
+                      <el-button v-hasPermi="['credit:grant:line:adjust:review']" link type="danger" icon="CircleClose" @click="decideReview(row as CreditAdminReviewVO, false)"></el-button>
+                    </el-tooltip>
                   </template>
                 </template>
                 <span v-else>{{ row.reviewNote || '-' }}</span>

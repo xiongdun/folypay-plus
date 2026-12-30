@@ -2,9 +2,54 @@
     <div class="p-2 page-shell risk-fraud-page">
         <el-tabs v-model="activeTab">
             <el-tab-pane label="反欺诈确认工作台" name="fraud">
-                <el-card shadow="hover">
+                <div class="search-wrap">
+                    <el-card
+                        shadow="hover"
+                        class="search-panel"
+                        :class="{ 'is-collapsed': !showDecisionSearch }"
+                    >
+                        <template #header>
+                            <div
+                                class="panel-heading search-panel-toggle"
+                                @click.stop="showDecisionSearch = !showDecisionSearch"
+                            >
+                                <h3>反欺诈确认筛选</h3>
+                            </div>
+                        </template>
+                        <el-form :model="decisionQuery" :inline="true" class="query-form">
+                            <el-form-item label="决策ID">
+                                <el-input v-model="decisionQuery.decisionId" clearable />
+                            </el-form-item>
+                            <el-form-item label="场景">
+                                <el-input v-model="decisionQuery.sceneCode" clearable />
+                            </el-form-item>
+                            <el-form-item label="风险结果">
+                                <el-select v-model="decisionQuery.riskResult" clearable>
+                                    <el-option label="通过" value="PASS" />
+                                    <el-option label="拒绝" value="REJECT" />
+                                    <el-option label="人工" value="MANUAL" />
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item>
+                                <el-button type="primary" icon="Search" @click="loadDecisions"
+                                    >查询</el-button
+                                >
+                            </el-form-item>
+                        </el-form>
+                    </el-card>
+                </div>
+                <el-card shadow="hover" class="table-panel">
                     <template #header>
-                        <div class="table-heading"><h3>欺诈案件确认与回流</h3></div>
+                        <div class="toolbar-shell">
+                            <div class="table-heading"><h3>欺诈案件确认与回流</h3></div>
+                            <div class="toolbar-actions">
+                                <right-toolbar
+                                    v-model:show-search="showDecisionSearch"
+                                    :search="false"
+                                    @query-table="loadDecisions"
+                                />
+                            </div>
+                        </div>
                     </template>
                     <el-alert
                         title="确认欺诈后由服务端写入观察/挑战名单、设备与关系事实及拒绝样本；前端不直接标记好客户。"
@@ -12,25 +57,7 @@
                         :closable="false"
                         class="mb-3"
                     />
-                    <el-form :model="decisionQuery" :inline="true" class="query-form">
-                        <el-form-item label="决策ID">
-                            <el-input v-model="decisionQuery.decisionId" clearable />
-                        </el-form-item>
-                        <el-form-item label="场景">
-                            <el-input v-model="decisionQuery.sceneCode" clearable />
-                        </el-form-item>
-                        <el-form-item label="风险结果">
-                            <el-select v-model="decisionQuery.riskResult" clearable>
-                                <el-option label="通过" value="PASS" />
-                                <el-option label="拒绝" value="REJECT" />
-                                <el-option label="人工" value="MANUAL" />
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item>
-                            <el-button type="primary" icon="Search" @click="loadDecisions">查询</el-button>
-                        </el-form-item>
-                    </el-form>
-                    <el-table v-loading="loading" :data="decisionList" border>
+                    <el-table v-loading="loading" :data="decisionList" border class="data-table">
                         <el-table-column label="决策ID" prop="decisionId" width="180" />
                         <el-table-column label="业务单号" prop="bizNo" min-width="150" />
                         <el-table-column label="场景" prop="sceneCode" width="120" />
@@ -41,21 +68,31 @@
                         </el-table-column>
                         <el-table-column label="结果" prop="riskResult" width="110" />
                         <el-table-column label="原因码" prop="reasonCodes" min-width="180" show-overflow-tooltip />
-                        <el-table-column label="操作" width="230" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="95"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button
-                                    v-hasPermi="['risk:fraud:query']"
-                                    link
-                                    type="primary"
-                                    @click="openConfirm(scope.row as RiskDecisionVO)"
-                                    >欺诈确认</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:fraud:evidence']"
-                                    link
-                                    @click="openDetail(scope.row as RiskDecisionVO)"
-                                    >查看证据</el-button
-                                >
+                                <el-tooltip content="欺诈确认" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:fraud:query']"
+                                        link
+                                        type="primary"
+                                        icon="Warning"
+                                        @click="openConfirm(scope.row as RiskDecisionVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="查看证据" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:fraud:evidence']"
+                                        link
+                                        icon="View"
+                                        @click="openDetail(scope.row as RiskDecisionVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -92,14 +129,22 @@
             </el-tab-pane>
 
             <el-tab-pane label="内部勾结预警" name="insider">
-                <el-card shadow="hover">
+                <el-card shadow="hover" class="table-panel">
                     <template #header>
                         <div class="toolbar-shell">
                             <div class="table-heading"><h3>门店与员工异常预警</h3></div>
-                            <el-button v-hasPermi="['risk:insider:list']" @click="loadInsider">刷新</el-button>
+                            <div class="toolbar-actions">
+                                <span v-hasPermi="['risk:insider:list']">
+                                    <right-toolbar
+                                        v-model:show-search="showInsiderSearch"
+                                        :search="false"
+                                        @query-table="loadInsider"
+                                    />
+                                </span>
+                            </div>
                         </div>
                     </template>
-                    <el-table v-loading="insiderLoading" :data="insiderAlerts" border>
+                    <el-table v-loading="insiderLoading" :data="insiderAlerts" border class="data-table">
                         <el-table-column label="预警编号" prop="alertNo" min-width="150" />
                         <el-table-column label="主体" min-width="150">
                             <template #default="scope">
@@ -112,29 +157,41 @@
                         <el-table-column label="集中度" prop="customerConcentrationRatio" width="100" />
                         <el-table-column label="状态" prop="alertStatus" width="110" />
                         <el-table-column label="复核状态" prop="reviewStatus" width="120" />
-                        <el-table-column label="操作" width="240" fixed="right">
+                        <el-table-column
+                            label="操作"
+                            width="125"
+                            fixed="right"
+                            align="center"
+                            class-name="small-padding fixed-width"
+                        >
                             <template #default="scope">
-                                <el-button
-                                    v-hasPermi="['risk:insider:query']"
-                                    link
-                                    type="primary"
-                                    @click="loadInsiderDetail(scope.row as RiskInsiderAlertVO)"
-                                    >详情</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:insider:review']"
-                                    link
-                                    type="warning"
-                                    @click="claimAlert(scope.row as RiskInsiderAlertVO)"
-                                    >认领</el-button
-                                >
-                                <el-button
-                                    v-hasPermi="['risk:insider:review']"
-                                    link
-                                    type="success"
-                                    @click="openInsiderReview(scope.row as RiskInsiderAlertVO)"
-                                    >复核</el-button
-                                >
+                                <el-tooltip content="详情" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:insider:query']"
+                                        link
+                                        type="primary"
+                                        icon="View"
+                                        @click="loadInsiderDetail(scope.row as RiskInsiderAlertVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="认领" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:insider:review']"
+                                        link
+                                        type="warning"
+                                        icon="User"
+                                        @click="claimAlert(scope.row as RiskInsiderAlertVO)"
+                                    />
+                                </el-tooltip>
+                                <el-tooltip content="复核" placement="top">
+                                    <el-button
+                                        v-hasPermi="['risk:insider:review']"
+                                        link
+                                        type="success"
+                                        icon="EditPen"
+                                        @click="openInsiderReview(scope.row as RiskInsiderAlertVO)"
+                                    />
+                                </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -254,9 +311,12 @@ import type {
     RiskInsiderAlertQuery,
     RiskInsiderAlertVO,
 } from "@/api/risk/fraud/types";
+import { useSearchToggle } from "@/hooks/form/useSearchToggle";
 import modal from "@/plugins/modal";
 import { maskSensitiveValue } from "@/views/risk/riskBusiness";
 
+const { showSearch: showDecisionSearch } = useSearchToggle();
+const { showSearch: showInsiderSearch } = useSearchToggle();
 const activeTab = ref("fraud");
 const loading = ref(false);
 const insiderLoading = ref(false);

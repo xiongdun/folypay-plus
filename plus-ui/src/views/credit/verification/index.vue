@@ -1,11 +1,17 @@
 <template>
   <div class="p-2 page-shell credit-verification-page">
-    <el-card shadow="hover">
-      <template #header>
-        <div class="toolbar-shell">
-          <h3>风险加验状态与结果</h3>
-          <div class="toolbar-actions">
-            <el-input v-model="query.customerId" placeholder="客户ID" clearable style="width: 150px" />
+    <div class="search-wrap">
+      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
+        <template #header>
+          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
+            <div><h3>筛选条件</h3></div>
+          </div>
+        </template>
+        <el-form inline class="query-form">
+          <el-form-item label="客户ID">
+            <el-input v-model="query.customerId" placeholder="客户ID" clearable @keyup.enter="handleQuery" />
+          </el-form-item>
+          <el-form-item label="状态">
             <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 160px">
               <el-option label="待发起" value="PENDING" />
               <el-option label="已发送" value="SENT" />
@@ -14,7 +20,20 @@
               <el-option label="已过期" value="EXPIRED" />
               <el-option label="待人工" value="MANUAL_REVIEW" />
             </el-select>
-            <el-button v-hasPermi="['credit:verification:list']" type="primary" @click="load">查询</el-button>
+          </el-form-item>
+          <el-form-item>
+            <el-button v-hasPermi="['credit:verification:list']" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </el-card>
+    </div>
+    <el-card shadow="hover" class="table-panel">
+      <template #header>
+        <div class="toolbar-shell">
+          <div class="table-heading"><h3>风险加验状态与结果</h3></div>
+          <div class="toolbar-actions">
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="load" />
           </div>
         </div>
       </template>
@@ -24,7 +43,7 @@
         :closable="false"
         class="mb-3"
       />
-      <el-table v-loading="loading" :data="stepUps" border>
+      <el-table v-loading="loading" :data="stepUps" border class="data-table">
         <el-table-column label="加验编号" prop="stepUpNo" min-width="160" />
         <el-table-column label="申请ID" prop="applyId" width="100" />
         <el-table-column label="客户ID" prop="customerId" width="100" />
@@ -38,11 +57,17 @@
         <el-table-column label="最早放款/过期" width="190">
           <template #default="{ row }">{{ row.earliestDisburseTime || '-' }} / {{ row.expireTime || '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="270" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-hasPermi="['credit:verification:query']" link type="primary" @click="openDetail(row as CreditRiskStepUpVO)">详情</el-button>
-            <el-button v-if="row.stepUpStatus === 'MANUAL_REVIEW' || row.stepUpStatus === 'SENT'" v-hasPermi="['credit:verification:review']" link type="warning" @click="openReview(row as CreditRiskStepUpVO)">人工复核</el-button>
-            <el-button v-if="!['PASSED','FAILED','EXPIRED','CANCELLED'].includes(String(row.stepUpStatus))" v-hasPermi="['credit:verification:cancel']" link type="danger" @click="cancel(row as CreditRiskStepUpVO)">取消</el-button>
+            <el-tooltip content="详情" placement="top">
+              <el-button v-hasPermi="['credit:verification:query']" link type="primary" icon="View" @click="openDetail(row as CreditRiskStepUpVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.stepUpStatus === 'MANUAL_REVIEW' || row.stepUpStatus === 'SENT'" content="人工复核" placement="top">
+              <el-button v-hasPermi="['credit:verification:review']" link type="warning" icon="Checked" @click="openReview(row as CreditRiskStepUpVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="!['PASSED','FAILED','EXPIRED','CANCELLED'].includes(String(row.stepUpStatus))" content="取消" placement="top">
+              <el-button v-hasPermi="['credit:verification:cancel']" link type="danger" icon="CircleClose" @click="cancel(row as CreditRiskStepUpVO)"></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -93,6 +118,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import modal from '@/plugins/modal';
+import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import {
   cancelCreditStepUp,
   getCreditApplyVerifications,
@@ -105,6 +131,7 @@ import type {
   CreditVerificationReviewForm
 } from '@/api/credit/verification/types';
 
+const { showSearch } = useSearchToggle();
 const loading = ref(false);
 const acting = ref(false);
 const query = ref<{ customerId?: string; status?: string }>({ customerId: '', status: '' });
@@ -122,6 +149,16 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+
+function handleQuery() {
+  void load();
+}
+
+function resetQuery() {
+  query.value.customerId = '';
+  query.value.status = '';
+  void load();
 }
 
 async function openDetail(row: CreditRiskStepUpVO) {

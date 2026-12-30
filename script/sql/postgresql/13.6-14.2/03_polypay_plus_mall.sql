@@ -24,6 +24,7 @@ DROP TABLE IF EXISTS "store_upload_ticket" CASCADE;
 DROP TABLE IF EXISTS "store_upload_session" CASCADE;
 DROP TABLE IF EXISTS "store_outbox" CASCADE;
 DROP TABLE IF EXISTS "store_order_request" CASCADE;
+DROP TABLE IF EXISTS "order_evidence_access_audit" CASCADE;
 DROP TABLE IF EXISTS "store_operation_audit" CASCADE;
 DROP TABLE IF EXISTS "store_evidence" CASCADE;
 DROP TABLE IF EXISTS "store_employee_store" CASCADE;
@@ -32,6 +33,7 @@ DROP TABLE IF EXISTS "store_delivery_request" CASCADE;
 DROP TABLE IF EXISTS "mall_store" CASCADE;
 DROP TABLE IF EXISTS "mall_promotion_goods" CASCADE;
 DROP TABLE IF EXISTS "mall_promotion" CASCADE;
+DROP TABLE IF EXISTS "mall_order_claim" CASCADE;
 DROP TABLE IF EXISTS "mall_order_item" CASCADE;
 DROP TABLE IF EXISTS "mall_order" CASCADE;
 DROP TABLE IF EXISTS "mall_member" CASCADE;
@@ -287,6 +289,7 @@ CREATE TABLE "mall_goods" (
   "goods_code" varchar(64) DEFAULT '',
   "brand" varchar(64) DEFAULT '',
   "model" varchar(128) DEFAULT '',
+  "min_down_payment" numeric(18,2) DEFAULT NULL,
   "name_es" varchar(128) DEFAULT '',
   "name_zh" varchar(128) DEFAULT '',
   "name_en" varchar(128) DEFAULT '',
@@ -454,7 +457,7 @@ CREATE TABLE "mall_order" (
   "order_id" bigint NOT NULL,
   "order_no" varchar(32) DEFAULT '',
   "pickup_code" varchar(16) DEFAULT '',
-  "user_id" bigint NOT NULL,
+  "user_id" bigint DEFAULT NULL,
   "store_id" bigint NOT NULL,
   "store_name_es" varchar(128) DEFAULT '',
   "store_name_zh" varchar(128) DEFAULT '',
@@ -506,6 +509,10 @@ CREATE TABLE "mall_order" (
   "employee_id" bigint DEFAULT NULL,
   "store_request_id" varchar(64) DEFAULT NULL,
   "vehicle_vin" varchar(17) DEFAULT NULL,
+  "claim_status" varchar(16) DEFAULT 'UNCLAIMED',
+  "contact_phone_hash" char(64) DEFAULT NULL,
+  "contact_phone_region" varchar(8) DEFAULT NULL,
+  "collection_source" varchar(16) DEFAULT NULL,
   PRIMARY KEY ("order_id")
 );
 COMMENT ON TABLE "mall_order" IS '订单表';
@@ -576,6 +583,27 @@ CREATE INDEX "idx_mall_order_store" ON "mall_order" ("store_id", "status");
 CREATE UNIQUE INDEX "uk_mall_order_store_request" ON "mall_order" ("store_id", "store_request_id");
 CREATE INDEX "idx_mall_order_user" ON "mall_order" ("user_id", "status");
 CREATE INDEX "idx_mall_order_store_employee" ON "mall_order" ("store_id", "employee_id", "status");
+CREATE INDEX "idx_mall_order_claim_phone" ON "mall_order" ("contact_phone_hash", "source", "status");
+CREATE INDEX "idx_mall_order_source_status" ON "mall_order" ("source", "store_id", "status");
+CREATE TABLE "mall_order_claim" (
+  "claim_id" bigint NOT NULL,
+  "order_id" bigint NOT NULL,
+  "store_id" bigint NOT NULL,
+  "phone_hash" char(64) NOT NULL,
+  "claimed_user_id" bigint NOT NULL,
+  "claim_request_id" varchar(64) NOT NULL,
+  "status" varchar(16) NOT NULL DEFAULT 'CLAIMED',
+  "create_dept" bigint DEFAULT NULL,
+  "create_by" bigint DEFAULT NULL,
+  "create_time" timestamp DEFAULT NULL,
+  "update_by" bigint DEFAULT NULL,
+  "update_time" timestamp DEFAULT NULL,
+  PRIMARY KEY ("claim_id")
+);
+COMMENT ON TABLE "mall_order_claim" IS '门店代客订单认领记录';
+CREATE UNIQUE INDEX "uk_mall_order_claim_order" ON "mall_order_claim" ("order_id");
+CREATE UNIQUE INDEX "uk_mall_order_claim_request" ON "mall_order_claim" ("claim_request_id");
+CREATE INDEX "idx_mall_order_claim_user" ON "mall_order_claim" ("claimed_user_id", "create_time");
 CREATE TABLE "mall_order_item" (
   "order_item_id" bigint NOT NULL,
   "order_id" bigint NOT NULL,
@@ -804,6 +832,7 @@ CREATE TABLE "store_evidence" (
   "vin" varchar(17) DEFAULT NULL,
   "emergency_contact_name" varchar(100) DEFAULT NULL,
   "emergency_contact_phone" varchar(32) DEFAULT NULL,
+  "emergency_contact_relationship" varchar(32) DEFAULT NULL,
   "authorization_confirmed" smallint NOT NULL DEFAULT 0,
   "images_json" text,
   "confirmation_token_hash" char(64) DEFAULT NULL,
@@ -841,6 +870,25 @@ COMMENT ON TABLE "store_operation_audit" IS '门店操作审计';
 CREATE INDEX "idx_store_audit_request" ON "store_operation_audit" ("request_id");
 CREATE INDEX "idx_store_audit_order" ON "store_operation_audit" ("order_id", "create_time");
 CREATE INDEX "idx_store_audit_employee" ON "store_operation_audit" ("employee_id", "store_id", "create_time");
+CREATE TABLE "order_evidence_access_audit" (
+  "audit_id" bigint NOT NULL,
+  "actor_type" varchar(16) NOT NULL,
+  "actor_id" bigint NOT NULL,
+  "store_id" bigint DEFAULT NULL,
+  "order_no" varchar(40) NOT NULL,
+  "category" varchar(32) DEFAULT NULL,
+  "evidence_code" varchar(32) DEFAULT NULL,
+  "action" varchar(16) NOT NULL,
+  "allowed" char(1) NOT NULL,
+  "reason" varchar(500) DEFAULT NULL,
+  "request_id" varchar(128) DEFAULT NULL,
+  "create_time" timestamp DEFAULT NULL,
+  PRIMARY KEY ("audit_id")
+);
+COMMENT ON TABLE "order_evidence_access_audit" IS '订单影像访问审计';
+COMMENT ON COLUMN "order_evidence_access_audit"."actor_type" IS '操作主体类型(STORE门店员工 ADMIN后台用户)';
+CREATE INDEX "idx_order_evidence_audit_order" ON "order_evidence_access_audit" ("order_no", "create_time");
+CREATE INDEX "idx_order_evidence_audit_actor" ON "order_evidence_access_audit" ("actor_type", "actor_id", "create_time");
 CREATE TABLE "store_order_request" (
   "request_pk" bigint NOT NULL,
   "request_id" varchar(64) NOT NULL,
@@ -970,16 +1018,16 @@ INSERT INTO "mall_goods" ("goods_id", "category_id", "goods_code", "brand", "mod
 INSERT INTO "mall_goods" ("goods_id", "category_id", "goods_code", "brand", "model", "name_es", "name_zh", "name_en", "description_es", "description_zh", "description_en", "price", "original_price", "currency", "stock_quantity", "warranty_months", "cover_oss_id", "image_oss_ids", "status", "is_hot", "sort_order", "del_flag") VALUES (910000000000005709, 910000000000005005, 'FOL-WP-LAV8KG', 'Whirlpool', '8MWTW2024WJM', 'Whirlpool Lavadora de carga frontal 8 kg', '惠而浦 8 公斤滚筒洗衣机', 'Whirlpool 8 kg Front Load Washing Machine', 'Lavadora de carga frontal Whirlpool de 8 kg con 16 ciclos de lavado y tecnologia 6th Sense.', '惠而浦8公斤滚筒洗衣机，提供16种洗涤程序，配备6th Sense智能感应技术。', 'Whirlpool 8 kg front-load washing machine with 16 wash cycles and 6th Sense technology.', 16999, 18999, 'MXN', 8, 24, 10, '10', 'ON_SHELF', '0', 100, '0');
 
 -- mall_store (10 realistic rows)
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006500, 'FolyPay Centro Historico', 'FolyPay 历史中心店', 'FolyPay Centro Historico', '+525555010101', '+525555010101', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Ciudad de Mexico', 'Cuauhtemoc', 'Centro Historico', 'Calle 5 de Febrero', '205', '', '06000', 'Frente a Plaza de la Tecnologia', 19.4319000, -99.1326000, 16.00, '1', 'ENABLE', 10, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006501, 'FolyPay Polanco', 'FolyPay 波兰科店', 'FolyPay Polanco', '+525555010102', '+525555010102', 'Lun-Sab 11:00-21:00; Dom 12:00-19:00', 'Ciudad de Mexico', 'Miguel Hidalgo', 'Polanco', 'Av. Presidente Masaryk', '315', '', '11560', 'Cerca de Parque Lincoln', 19.4315000, -99.1965000, 16.00, '1', 'ENABLE', 20, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006502, 'FolyPay Santa Fe', 'FolyPay 圣塔菲店', 'FolyPay Santa Fe', '+525555010103', '+525555010103', 'Lun-Dom 10:00-21:00', 'Ciudad de Mexico', 'Alvaro Obregon', 'Santa Fe', 'Av. Prolongacion Paseo de la Reforma', '400', '', '01219', 'Centro Comercial Santa Fe', 19.3664000, -99.2617000, 16.00, '1', 'ENABLE', 30, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006503, 'FolyPay Guadalajara Chapalita', 'FolyPay 瓜达拉哈拉查帕利塔店', 'FolyPay Guadalajara Chapalita', '+523333010104', '+523333010104', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Jalisco', 'Guadalajara', 'Chapalita', 'Av. Jose Guadalupe Gallo', '1200', '', '45040', 'A una cuadra de Glorieta Chapalita', 20.6744000, -103.3995000, 16.00, '1', 'ENABLE', 40, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006504, 'FolyPay Monterrey Valle', 'FolyPay 蒙特雷瓦列店', 'FolyPay Monterrey Valle', '+528181010105', '+528181010105', 'Lun-Sab 11:00-21:00; Dom 12:00-19:00', 'Nuevo Leon', 'San Pedro Garza Garcia', 'Valle Oriente', 'Av. Manuel Gomez Morin', '350', '', '66260', 'Junto a Fashion Drive', 25.6450000, -100.3150000, 16.00, '1', 'ENABLE', 50, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006505, 'FolyPay Puebla Angelopolis', 'FolyPay 普埃布拉安赫洛波利斯店', 'FolyPay Puebla Angelopolis', '+522222010106', '+522222010106', 'Lun-Dom 11:00-20:00', 'Puebla', 'San Andres Cholula', 'Reserva Territorial Atlixcayotl', 'Blvd. del Nino Poblano', '2900', '', '72810', 'Zona Angelopolis', 19.0200000, -98.2450000, 16.00, '1', 'ENABLE', 60, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006506, 'FolyPay Queretaro Juriquilla', 'FolyPay 克雷塔罗胡里基利亚店', 'FolyPay Queretaro Juriquilla', '+524421010107', '+524421010107', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Queretaro', 'Queretaro', 'Juriquilla', 'Blvd. Universidades', '560', '', '76226', 'Frente a Plaza Juriquilla', 20.6900000, -100.4500000, 16.00, '1', 'ENABLE', 70, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006507, 'FolyPay Merida Altabrisa', 'FolyPay 梅里达阿尔塔布里萨店', 'FolyPay Merida Altabrisa', '+529991010108', '+529991010108', 'Lun-Sab 10:00-21:00; Dom 12:00-19:00', 'Yucatan', 'Merida', 'Altabrisa', 'Calle 7', '310', '', '97130', 'Zona Altabrisa', 21.0100000, -89.5900000, 16.00, '1', 'ENABLE', 80, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006508, 'FolyPay Tijuana Rio', 'FolyPay 蒂华纳河区店', 'FolyPay Tijuana Rio', '+526641010109', '+526641010109', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Baja California', 'Tijuana', 'Zona Rio', 'Paseo de los Heroes', '10550', '', '22010', 'Zona Rio', 32.5220000, -117.0200000, 16.00, '1', 'ENABLE', 90, '0');
-INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006509, 'FolyPay Cancun Puerto Cancun', 'FolyPay 坎昆坎昆港店', 'FolyPay Cancun Puerto Cancun', '+529981010110', '+529981010110', 'Lun-Dom 11:00-21:00', 'Quintana Roo', 'Benito Juarez', 'Puerto Cancun', 'Blvd. Kukulcan', '2.5', 'Km', '77500', 'Puerto Cancun Town Center', 21.1560000, -86.8040000, 16.00, '1', 'ENABLE', 100, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006500, 'FoalPay Centro Historico', 'FoalPay 历史中心店', 'FoalPay Centro Historico', '+525555010101', '+525555010101', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Ciudad de Mexico', 'Cuauhtemoc', 'Centro Historico', 'Calle 5 de Febrero', '205', '', '06000', 'Frente a Plaza de la Tecnologia', 19.4319000, -99.1326000, 16.00, '1', 'ENABLE', 10, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006501, 'FoalPay Polanco', 'FoalPay 波兰科店', 'FoalPay Polanco', '+525555010102', '+525555010102', 'Lun-Sab 11:00-21:00; Dom 12:00-19:00', 'Ciudad de Mexico', 'Miguel Hidalgo', 'Polanco', 'Av. Presidente Masaryk', '315', '', '11560', 'Cerca de Parque Lincoln', 19.4315000, -99.1965000, 16.00, '1', 'ENABLE', 20, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006502, 'FoalPay Santa Fe', 'FoalPay 圣塔菲店', 'FoalPay Santa Fe', '+525555010103', '+525555010103', 'Lun-Dom 10:00-21:00', 'Ciudad de Mexico', 'Alvaro Obregon', 'Santa Fe', 'Av. Prolongacion Paseo de la Reforma', '400', '', '01219', 'Centro Comercial Santa Fe', 19.3664000, -99.2617000, 16.00, '1', 'ENABLE', 30, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006503, 'FoalPay Guadalajara Chapalita', 'FoalPay 瓜达拉哈拉查帕利塔店', 'FoalPay Guadalajara Chapalita', '+523333010104', '+523333010104', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Jalisco', 'Guadalajara', 'Chapalita', 'Av. Jose Guadalupe Gallo', '1200', '', '45040', 'A una cuadra de Glorieta Chapalita', 20.6744000, -103.3995000, 16.00, '1', 'ENABLE', 40, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006504, 'FoalPay Monterrey Valle', 'FoalPay 蒙特雷瓦列店', 'FoalPay Monterrey Valle', '+528181010105', '+528181010105', 'Lun-Sab 11:00-21:00; Dom 12:00-19:00', 'Nuevo Leon', 'San Pedro Garza Garcia', 'Valle Oriente', 'Av. Manuel Gomez Morin', '350', '', '66260', 'Junto a Fashion Drive', 25.6450000, -100.3150000, 16.00, '1', 'ENABLE', 50, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006505, 'FoalPay Puebla Angelopolis', 'FoalPay 普埃布拉安赫洛波利斯店', 'FoalPay Puebla Angelopolis', '+522222010106', '+522222010106', 'Lun-Dom 11:00-20:00', 'Puebla', 'San Andres Cholula', 'Reserva Territorial Atlixcayotl', 'Blvd. del Nino Poblano', '2900', '', '72810', 'Zona Angelopolis', 19.0200000, -98.2450000, 16.00, '1', 'ENABLE', 60, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006506, 'FoalPay Queretaro Juriquilla', 'FoalPay 克雷塔罗胡里基利亚店', 'FoalPay Queretaro Juriquilla', '+524421010107', '+524421010107', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Queretaro', 'Queretaro', 'Juriquilla', 'Blvd. Universidades', '560', '', '76226', 'Frente a Plaza Juriquilla', 20.6900000, -100.4500000, 16.00, '1', 'ENABLE', 70, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006507, 'FoalPay Merida Altabrisa', 'FoalPay 梅里达阿尔塔布里萨店', 'FoalPay Merida Altabrisa', '+529991010108', '+529991010108', 'Lun-Sab 10:00-21:00; Dom 12:00-19:00', 'Yucatan', 'Merida', 'Altabrisa', 'Calle 7', '310', '', '97130', 'Zona Altabrisa', 21.0100000, -89.5900000, 16.00, '1', 'ENABLE', 80, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006508, 'FoalPay Tijuana Rio', 'FoalPay 蒂华纳河区店', 'FoalPay Tijuana Rio', '+526641010109', '+526641010109', 'Lun-Sab 10:00-20:00; Dom 11:00-18:00', 'Baja California', 'Tijuana', 'Zona Rio', 'Paseo de los Heroes', '10550', '', '22010', 'Zona Rio', 32.5220000, -117.0200000, 16.00, '1', 'ENABLE', 90, '0');
+INSERT INTO "mall_store" ("store_id", "name_es", "name_zh", "name_en", "phone", "whatsapp", "business_hours", "state", "municipality", "colonia", "street", "num_exterior", "num_interior", "postal_code", "address_reference", "latitude", "longitude", "iva_rate", "support_pickup", "status", "sort_order", "del_flag") VALUES (910000000000006509, 'FoalPay Cancun Puerto Cancun', 'FoalPay 坎昆坎昆港店', 'FoalPay Cancun Puerto Cancun', '+529981010110', '+529981010110', 'Lun-Dom 11:00-21:00', 'Quintana Roo', 'Benito Juarez', 'Puerto Cancun', 'Blvd. Kukulcan', '2.5', 'Km', '77500', 'Puerto Cancun Town Center', 21.1560000, -86.8040000, 16.00, '1', 'ENABLE', 100, '0');
 
 -- Local demo staff for the Centro Historico showroom; change the password before any shared use.
 INSERT INTO "store_employee" ("employee_id", "username", "password_hash", "employee_name", "status", "channel") VALUES (910000000000006700, 'mariana.centro', '$2a$10$5ug1ds2yI/OvT.MN.Lp2nu5xKDua5V1mU522sDSHKPsL6igM2RxvG', 'Mariana Lopez Vargas', 'ENABLE', 'INTERNAL');

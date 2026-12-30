@@ -67,7 +67,6 @@ public class MallGoodsServiceImpl implements IMallGoodsService {
             .eqIfPresent(MallGoods::getCategoryId, bo.getCategoryId())
             .eqIfText(MallGoods::getStatus, bo.getStatus())
             .eqIfText(MallGoods::getIsHot, bo.getIsHot())
-            .orderByAsc(MallGoods::getSortOrder)
             .orderByDesc(MallGoods::getGoodsId)
             .build();
     }

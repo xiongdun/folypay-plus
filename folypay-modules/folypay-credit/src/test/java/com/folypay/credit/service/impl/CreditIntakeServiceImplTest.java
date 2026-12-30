@@ -353,6 +353,14 @@ class CreditIntakeServiceImplTest {
         when(customerWrapper.one()).thenReturn(existing);
         RemoteApplyMessage message = buildMessage();
         message.getCustomerInfo().setCustomerName("Juan Perez Updated");
+        EmploymentInfo employment = new EmploymentInfo();
+        employment.setEmploymentType("formal");
+        employment.setOccupation("Ingeniero");
+        message.setEmployments(List.of(employment));
+        FinanceInfo income = new FinanceInfo();
+        income.setFinanceType("INCOME");
+        income.setAmount(new BigDecimal("12000"));
+        message.setFinances(List.of(income));
 
         service.saveVersionedProfile(message, formalApply("APPLYING"), false);
 
@@ -365,6 +373,12 @@ class CreditIntakeServiceImplTest {
         assertEquals("VERIFIED", saved.getKycLevel());
         assertEquals(completedTime, saved.getKycCompletedTime());
         assertEquals("Juan Perez Updated", saved.getCustomerName());
+        assertEquals("C100", saved.getCustomerNo());
+        assertEquals("App", saved.getRegisterChannel());
+        ArgumentCaptor<CreditCustomerEmployment> employmentCaptor =
+            ArgumentCaptor.forClass(CreditCustomerEmployment.class);
+        verify(employmentMapper).insert(employmentCaptor.capture());
+        assertEquals(0, new BigDecimal("12000").compareTo(employmentCaptor.getValue().getMonthlyIncome()));
         verify(customerMapper, never()).insert(any(CreditCustomer.class));
     }
 

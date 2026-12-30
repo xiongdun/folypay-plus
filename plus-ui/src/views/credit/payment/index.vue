@@ -4,7 +4,9 @@
       <template #header>
         <div class="panel-heading">
           <h3>支付运营与对账监控</h3>
-          <el-button type="primary" :loading="monitoringLoading" @click="loadMonitoring">刷新监控</el-button>
+          <el-tooltip content="刷新监控" placement="top">
+            <el-button circle icon="Refresh" :loading="monitoringLoading" @click="loadMonitoring"></el-button>
+          </el-tooltip>
         </div>
       </template>
       <el-alert
@@ -26,31 +28,43 @@
 
     <el-tabs v-model="activeTab" class="payment-tabs" @tab-change="handleTabChange">
       <el-tab-pane label="支付订单" name="orders">
+        <div class="search-wrap">
+          <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearchOrders }">
+            <template #header>
+              <div class="panel-heading search-panel-toggle" @click.stop="showSearchOrders = !showSearchOrders">
+                <div><h3>筛选条件</h3></div>
+              </div>
+            </template>
+            <el-form :inline="true" :model="orderQuery" class="query-form">
+              <el-form-item label="业务类型">
+                <el-select v-model="orderQuery.paymentType" clearable placeholder="全部" style="width: 150px">
+                  <el-option v-for="item in PAYMENT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="渠道状态">
+                <el-select v-model="orderQuery.status" clearable placeholder="全部" style="width: 170px">
+                  <el-option v-for="item in PAYMENT_STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="业务单号">
+                <el-input v-model="orderQuery.businessNo" clearable placeholder="订单号 / 借据号" @keyup.enter="handleOrderQuery" />
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" icon="Search" @click="handleOrderQuery">搜索</el-button>
+                <el-button icon="Refresh" @click="resetOrderQuery">重置</el-button>
+              </el-form-item>
+            </el-form>
+          </el-card>
+        </div>
         <el-card shadow="hover" class="table-panel">
           <template #header>
-            <div class="panel-heading">
-              <h3>支付订单</h3>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>支付订单</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar v-model:show-search="showSearchOrders" :search="false" @query-table="loadOrders" />
+              </div>
             </div>
           </template>
-          <el-form :inline="true" :model="orderQuery" class="query-form">
-            <el-form-item label="业务类型">
-              <el-select v-model="orderQuery.paymentType" clearable placeholder="全部" style="width: 150px">
-                <el-option v-for="item in PAYMENT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="渠道状态">
-              <el-select v-model="orderQuery.status" clearable placeholder="全部" style="width: 170px">
-                <el-option v-for="item in PAYMENT_STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="业务单号">
-              <el-input v-model="orderQuery.businessNo" clearable placeholder="订单号 / 借据号" @keyup.enter="handleOrderQuery" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="handleOrderQuery">搜索</el-button>
-              <el-button @click="resetOrderQuery">重置</el-button>
-            </el-form-item>
-          </el-form>
           <div class="quick-views">
             <el-radio-group v-model="orderView">
               <el-radio-button value="ALL">全部</el-radio-button>
@@ -60,7 +74,7 @@
             </el-radio-group>
             <span class="quick-views__hint">状态视图基于当前页查询结果筛选</span>
           </div>
-          <el-table v-loading="ordersLoading" :data="filteredOrders" border>
+          <el-table v-loading="ordersLoading" :data="filteredOrders" border class="data-table">
             <el-table-column label="支付单号" prop="paymentNo" min-width="170" />
             <el-table-column label="业务类型" width="95">
               <template #default="scope">{{ paymentTypeLabel(scope.row.paymentType) }}</template>
@@ -94,30 +108,30 @@
             <el-table-column label="受理时间" width="170">
               <template #default="scope">{{ formatDateTime(scope.row.acceptedTime) || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="460" fixed="right">
+            <el-table-column label="操作" width="195" fixed="right" align="center">
               <template #default="scope">
-                <el-button v-hasPermi="['credit:payment:order:query']" link type="primary" @click="openOrderDetail(scope.row as CreditPaymentOrderVO)">
-                  详情
-                </el-button>
-                <el-button v-hasPermi="['credit:payment:order:recover']" link type="warning" @click="handleRecoverOrder(scope.row as CreditPaymentOrderVO)">
-                  查单恢复
-                </el-button>
-                <el-button v-hasPermi="['credit:payment:order:instruction']" link type="primary" @click="handleRefreshInstruction(scope.row as CreditPaymentOrderVO)">
-                  刷新支付指令
-                </el-button>
-                <el-button v-hasPermi="['credit:payment:order:retry-posting']" link type="primary" @click="handleRetryPosting(scope.row as CreditPaymentOrderVO)">
-                  重试本地联动
-                </el-button>
-                <el-button
-                  v-if="canManualReviewPayment(scope.row as CreditPaymentOrderVO)"
-                  v-hasPermi="['credit:payment:recon:review']"
-                  link
-                  type="warning"
-                  :loading="manualReviewActing"
-                  @click="handleManualReview(scope.row as CreditPaymentOrderVO)"
-                >
-                  人工核对解除阻塞
-                </el-button>
+                <el-tooltip content="详情" placement="top">
+                  <el-button v-hasPermi="['credit:payment:order:query']" link type="primary" icon="View" @click="openOrderDetail(scope.row as CreditPaymentOrderVO)"></el-button>
+                </el-tooltip>
+                <el-tooltip content="查单恢复" placement="top">
+                  <el-button v-hasPermi="['credit:payment:order:recover']" link type="warning" icon="Search" @click="handleRecoverOrder(scope.row as CreditPaymentOrderVO)"></el-button>
+                </el-tooltip>
+                <el-tooltip content="刷新支付指令" placement="top">
+                  <el-button v-hasPermi="['credit:payment:order:instruction']" link type="primary" icon="Refresh" @click="handleRefreshInstruction(scope.row as CreditPaymentOrderVO)"></el-button>
+                </el-tooltip>
+                <el-tooltip content="重试本地联动" placement="top">
+                  <el-button v-hasPermi="['credit:payment:order:retry-posting']" link type="primary" icon="RefreshRight" @click="handleRetryPosting(scope.row as CreditPaymentOrderVO)"></el-button>
+                </el-tooltip>
+                <el-tooltip v-if="canManualReviewPayment(scope.row as CreditPaymentOrderVO)" content="人工核对解除阻塞" placement="top">
+                  <el-button
+                    v-hasPermi="['credit:payment:recon:review']"
+                    link
+                    type="warning"
+                    icon="Unlock"
+                    :loading="manualReviewActing"
+                    @click="handleManualReview(scope.row as CreditPaymentOrderVO)"
+                  ></el-button>
+                </el-tooltip>
               </template>
             </el-table-column>
           </el-table>
@@ -135,12 +149,18 @@
         </el-card>
       </el-tab-pane>
 
+      <el-tab-pane v-if="auth.hasPermiOr(['mall:collection:order:list'])" label="商城全款收款" name="mall" lazy>
+        <MallCollectionOpsPanel />
+      </el-tab-pane>
+
       <el-tab-pane label="人工SLA队列" name="manual">
         <el-card shadow="hover" class="table-panel">
           <template #header>
-            <div class="panel-heading">
-              <h3>超 SLA / 人工处理队列</h3>
-              <el-button :loading="manualLoading" @click="loadManualQueue">刷新队列</el-button>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>超 SLA / 人工处理队列</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar :search="false" @query-table="loadManualQueue" />
+              </div>
             </div>
           </template>
           <el-alert
@@ -149,7 +169,7 @@
             show-icon
             title="进入人工队列的交易可能处于处理中、结果未知或本地联动失败状态。请使用“查单恢复”或“重试本地联动”，不存在直接改为成功的操作。"
           />
-          <el-table v-loading="manualLoading" :data="manualQueue" border>
+          <el-table v-loading="manualLoading" :data="manualQueue" border class="data-table">
             <el-table-column label="支付单号" prop="paymentNo" min-width="170" />
             <el-table-column label="业务类型" width="95">
               <template #default="scope">{{ paymentTypeLabel(scope.row.paymentType) }}</template>
@@ -173,32 +193,33 @@
               </template>
             </el-table-column>
             <el-table-column label="恢复次数" prop="recoveryCount" width="95" />
-            <el-table-column label="操作" width="340" fixed="right">
+            <el-table-column label="操作" width="175" fixed="right" align="center">
               <template #default="scope">
-                <el-button v-hasPermi="['credit:payment:order:query']" link type="primary" @click="openOrderDetail(scope.row as CreditPaymentOrderVO)">
-                  详情
-                </el-button>
-                <el-button v-hasPermi="['credit:payment:order:recover']" link type="warning" @click="handleRecoverOrder(scope.row as CreditPaymentOrderVO)">
-                  查单恢复
-                </el-button>
-                <el-button
-                  v-hasPermi="['credit:payment:order:retry-posting']"
-                  link
-                  type="primary"
-                  @click="handleRetryPosting(scope.row as CreditPaymentOrderVO)"
-                >
-                  重试联动
-                </el-button>
-                <el-button
-                  v-if="canManualReviewPayment(scope.row as CreditPaymentOrderVO)"
-                  v-hasPermi="['credit:payment:recon:review']"
-                  link
-                  type="warning"
-                  :loading="manualReviewActing"
-                  @click="handleManualReview(scope.row as CreditPaymentOrderVO)"
-                >
-                  人工核对解除阻塞
-                </el-button>
+                <el-tooltip content="详情" placement="top">
+                  <el-button v-hasPermi="['credit:payment:order:query']" link type="primary" icon="View" @click="openOrderDetail(scope.row as CreditPaymentOrderVO)"></el-button>
+                </el-tooltip>
+                <el-tooltip content="查单恢复" placement="top">
+                  <el-button v-hasPermi="['credit:payment:order:recover']" link type="warning" icon="Search" @click="handleRecoverOrder(scope.row as CreditPaymentOrderVO)"></el-button>
+                </el-tooltip>
+                <el-tooltip content="重试联动" placement="top">
+                  <el-button
+                    v-hasPermi="['credit:payment:order:retry-posting']"
+                    link
+                    type="primary"
+                    icon="RefreshRight"
+                    @click="handleRetryPosting(scope.row as CreditPaymentOrderVO)"
+                  ></el-button>
+                </el-tooltip>
+                <el-tooltip v-if="canManualReviewPayment(scope.row as CreditPaymentOrderVO)" content="人工核对解除阻塞" placement="top">
+                  <el-button
+                    v-hasPermi="['credit:payment:recon:review']"
+                    link
+                    type="warning"
+                    icon="Unlock"
+                    :loading="manualReviewActing"
+                    @click="handleManualReview(scope.row as CreditPaymentOrderVO)"
+                  ></el-button>
+                </el-tooltip>
               </template>
             </el-table-column>
           </el-table>
@@ -206,53 +227,73 @@
       </el-tab-pane>
 
       <el-tab-pane label="对账差异" name="recon">
-        <el-card shadow="hover" class="recon-panel">
-          <template #header>
-            <div class="panel-heading">
-              <h3>发起每日对账</h3>
-            </div>
-          </template>
-          <el-form :inline="true" :model="reconForm" class="query-form">
-            <el-form-item label="渠道">
-              <el-select v-model="reconForm.channel" style="width: 130px">
-                <el-option v-for="item in CHANNEL_OPTIONS" :key="item" :label="item" :value="item" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="商户号">
-              <el-input v-model="reconForm.merchantId" clearable placeholder="渠道商户号" />
-            </el-form-item>
-            <el-form-item label="业务日期">
-              <el-date-picker v-model="reconForm.businessDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
-            </el-form-item>
-            <el-form-item label="时区">
-              <el-input v-model="reconForm.timezone" clearable placeholder="America/Mexico_City" />
-            </el-form-item>
-            <el-form-item label="业务类型">
-              <el-select v-model="reconForm.paymentType" clearable placeholder="全部" style="width: 130px">
-                <el-option v-for="item in PAYMENT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button v-hasPermi="['credit:payment:recon:run']" type="primary" :loading="reconRunning" @click="submitRecon">
-                发起对账
-              </el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
+        <div class="search-wrap">
+          <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearchRecon }">
+            <template #header>
+              <div class="panel-heading search-panel-toggle" @click.stop="showSearchRecon = !showSearchRecon">
+                <div><h3>发起每日对账</h3></div>
+              </div>
+            </template>
+            <el-form :inline="true" :model="reconForm" class="query-form">
+              <el-form-item label="渠道">
+                <el-select v-model="reconForm.channel" style="width: 130px">
+                  <el-option v-for="item in CHANNEL_OPTIONS" :key="item" :label="item" :value="item" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="商户号">
+                <el-input v-model="reconForm.merchantId" clearable placeholder="渠道商户号" />
+              </el-form-item>
+              <el-form-item label="业务日期">
+                <el-date-picker v-model="reconForm.businessDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
+              </el-form-item>
+              <el-form-item label="时区">
+                <el-input v-model="reconForm.timezone" clearable placeholder="America/Mexico_City" />
+              </el-form-item>
+              <el-form-item label="业务类型">
+                <el-select v-model="reconForm.paymentType" clearable placeholder="全部" style="width: 130px">
+                  <el-option v-for="item in PAYMENT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item>
+                <el-button v-hasPermi="['credit:payment:recon:run']" type="primary" :loading="reconRunning" @click="submitRecon">
+                  发起对账
+                </el-button>
+              </el-form-item>
+            </el-form>
+          </el-card>
+        </div>
+
+        <div class="search-wrap">
+          <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearchBatch }">
+            <template #header>
+              <div class="panel-heading search-panel-toggle" @click.stop="showSearchBatch = !showSearchBatch">
+                <div><h3>筛选条件</h3></div>
+              </div>
+            </template>
+            <el-form inline class="query-form">
+              <el-form-item label="批次状态">
+                <el-select v-model="batchQuery.status" clearable placeholder="全部" style="width: 150px">
+                  <el-option v-for="item in BATCH_STATUS_OPTIONS" :key="item" :label="item" :value="item" />
+                </el-select>
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" icon="Search" :loading="batchesLoading" @click="handleBatchQuery">搜索</el-button>
+                <el-button icon="Refresh" @click="resetBatchQuery">重置</el-button>
+              </el-form-item>
+            </el-form>
+          </el-card>
+        </div>
 
         <el-card shadow="hover" class="table-panel">
           <template #header>
-            <div class="panel-heading">
-              <h3>对账批次</h3>
-              <div class="toolbar-inline">
-                <el-select v-model="batchQuery.status" clearable placeholder="批次状态" style="width: 150px">
-                  <el-option v-for="item in BATCH_STATUS_OPTIONS" :key="item" :label="item" :value="item" />
-                </el-select>
-                <el-button :loading="batchesLoading" @click="loadBatches">查询批次</el-button>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>对账批次</h3></div>
+              <div class="toolbar-actions">
+                <right-toolbar v-model:show-search="showSearchBatch" :search="false" @query-table="loadBatches" />
               </div>
             </div>
           </template>
-          <el-table v-loading="batchesLoading" :data="batches" border>
+          <el-table v-loading="batchesLoading" :data="batches" border class="data-table">
             <el-table-column label="批次号" prop="batchNo" min-width="170" />
             <el-table-column label="渠道" prop="channel" width="90" />
             <el-table-column label="业务日期" prop="businessDate" width="115" />
@@ -268,9 +309,11 @@
             <el-table-column label="差异/未解决" width="115">
               <template #default="scope">{{ scope.row.diffCount ?? '-' }} / {{ scope.row.unresolvedCount ?? '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="120" fixed="right">
+            <el-table-column label="操作" width="80" fixed="right" align="center">
               <template #default="scope">
-                <el-button link type="primary" @click="selectBatch(scope.row as CreditPaymentReconBatchVO)">查看差异</el-button>
+                <el-tooltip content="查看差异" placement="top">
+                  <el-button link type="primary" icon="View" @click="selectBatch(scope.row as CreditPaymentReconBatchVO)"></el-button>
+                </el-tooltip>
               </template>
             </el-table-column>
           </el-table>
@@ -287,20 +330,38 @@
           />
         </el-card>
 
-        <el-card shadow="hover" class="table-panel">
-          <template #header>
-            <div class="panel-heading">
-              <h3>对账差异 <span v-if="selectedBatch">· 批次 {{ selectedBatch.batchNo || selectedBatch.batchId }}</span></h3>
-              <div class="toolbar-inline">
-                <el-select v-model="diffStatusFilter" clearable placeholder="差异状态" style="width: 170px">
+        <div class="search-wrap">
+          <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearchDiff }">
+            <template #header>
+              <div class="panel-heading search-panel-toggle" @click.stop="showSearchDiff = !showSearchDiff">
+                <div><h3>筛选条件</h3></div>
+              </div>
+            </template>
+            <el-form inline class="query-form">
+              <el-form-item label="差异状态">
+                <el-select v-model="diffStatusFilter" clearable placeholder="全部" style="width: 170px">
                   <el-option v-for="item in RECON_DIFF_STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
                 </el-select>
-                <el-button :loading="diffsLoading" @click="loadDiffs">查询差异</el-button>
-                <el-button v-if="selectedBatch" @click="clearSelectedBatch">查看全部差异</el-button>
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" icon="Search" :loading="diffsLoading" @click="loadDiffs">搜索</el-button>
+                <el-button icon="Refresh" @click="resetDiffQuery">重置</el-button>
+              </el-form-item>
+            </el-form>
+          </el-card>
+        </div>
+
+        <el-card shadow="hover" class="table-panel">
+          <template #header>
+            <div class="toolbar-shell">
+              <div class="table-heading"><h3>对账差异 <span v-if="selectedBatch">· 批次 {{ selectedBatch.batchNo || selectedBatch.batchId }}</span></h3></div>
+              <div class="toolbar-actions">
+                <el-button v-if="selectedBatch" icon="RefreshLeft" @click="clearSelectedBatch">查看全部差异</el-button>
+                <right-toolbar v-model:show-search="showSearchDiff" :search="false" @query-table="loadDiffs" />
               </div>
             </div>
           </template>
-          <el-table v-loading="diffsLoading" :data="diffs" border>
+          <el-table v-loading="diffsLoading" :data="diffs" border class="data-table">
             <el-table-column label="差异ID" prop="diffId" width="85" />
             <el-table-column label="差异类型" width="130">
               <template #default="scope">{{ reconDiffTypeLabel(scope.row.diffType) }}</template>
@@ -323,9 +384,11 @@
             <el-table-column label="申请人 / 批准人" min-width="150">
               <template #default="scope">{{ scope.row.requestedBy || '-' }} / {{ scope.row.approvedBy || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="110" fixed="right">
+            <el-table-column label="操作" width="80" fixed="right" align="center">
               <template #default="scope">
-                <el-button link type="primary" @click="openDiff(scope.row as CreditPaymentReconDiffVO)">查看/处理</el-button>
+                <el-tooltip content="查看/处理" placement="top">
+                  <el-button link type="primary" icon="EditPen" @click="openDiff(scope.row as CreditPaymentReconDiffVO)"></el-button>
+                </el-tooltip>
               </template>
             </el-table-column>
           </el-table>
@@ -556,6 +619,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import modal from '@/plugins/modal';
 import auth from '@/plugins/auth';
 import { useUserStore } from '@/store/modules/user';
+import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import {
   getPaymentOrder,
   getPaymentOrderMonitoring,
@@ -612,6 +676,7 @@ import {
 } from './paymentBusiness';
 import type { PaymentOrderQuickView } from './paymentBusiness';
 import { formatDateTime, formatPrice } from '@/shop/utils/format';
+import MallCollectionOpsPanel from './components/MallCollectionOpsPanel.vue';
 
 const CHANNEL_OPTIONS = ['SPEI', 'OXXO', 'CARD', 'PAY_PAGE'];
 const BATCH_STATUS_OPTIONS = ['RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED'];
@@ -619,7 +684,11 @@ const userStore = useUserStore();
 const route = useRoute();
 const requestIds = new IdempotentRequestIds();
 
-const activeTab = ref<'orders' | 'manual' | 'recon'>('orders');
+const activeTab = ref<'orders' | 'mall' | 'manual' | 'recon'>('orders');
+const { showSearch: showSearchOrders } = useSearchToggle();
+const { showSearch: showSearchRecon } = useSearchToggle();
+const { showSearch: showSearchBatch } = useSearchToggle();
+const { showSearch: showSearchDiff } = useSearchToggle();
 const monitoring = ref<CreditPaymentMonitoring>();
 const monitoringLoading = ref(false);
 
@@ -953,6 +1022,17 @@ async function loadBatches() {
   }
 }
 
+function handleBatchQuery() {
+  batchQuery.pageNum = 1;
+  void loadBatches();
+}
+
+function resetBatchQuery() {
+  batchQuery.status = undefined;
+  batchQuery.pageNum = 1;
+  void loadBatches();
+}
+
 function selectBatch(batch: CreditPaymentReconBatchVO) {
   selectedBatch.value = batch;
   diffStatusFilter.value = undefined;
@@ -978,6 +1058,11 @@ async function loadDiffs() {
   } finally {
     diffsLoading.value = false;
   }
+}
+
+function resetDiffQuery() {
+  diffStatusFilter.value = undefined;
+  void loadDiffs();
 }
 
 function applyDiffResult(updated?: CreditPaymentReconDiffVO) {
@@ -1084,17 +1169,15 @@ onMounted(() => {
     activeTab.value = 'recon';
     void loadBatches();
     void loadDiffs();
+  } else if (auth.hasPermiOr(['mall:collection:order:list'])) {
+    activeTab.value = 'mall';
   }
 });
 </script>
 
 <style lang="scss" scoped>
 .credit-payment-page {
-  .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  h3 { margin: 0; font-size: 16px; }
-  .toolbar-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .query-form { margin-bottom: 6px; }
-  .monitor-panel { margin-bottom: 12px; }
+  .search-wrap { margin-bottom: 12px !important; }
   .monitor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
   .monitor-card { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; }
   .monitor-card__label { color: var(--el-text-color-secondary); font-size: 13px; }

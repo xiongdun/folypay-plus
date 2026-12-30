@@ -13,6 +13,7 @@ import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
 import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
 import com.folypay.credit.api.domain.RemoteIdentityOcrFieldVo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
@@ -97,6 +98,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
     private static final String DEGRADED = "DEGRADED";
     private static final String PURCHASE_FLOW = "PURCHASE_FLOW";
     private static final String UNKNOWN = "UNKNOWN";
+    private static final String PROGRESS_RESULT = "RESULT";
 
     private final AppInstallmentOrderAccess orderAccess;
     private final MallInstallmentSubmissionMapper submissionMapper;
@@ -121,6 +123,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             AppInstallmentListItemVo vo = new AppInstallmentListItemVo();
             vo.setMallOrderNo(order.getOrderNo());
             vo.setProcessNo(order.getPurchaseProcessId() == null ? null : processNos.get(order.getPurchaseProcessId()));
+            vo.setSource(order.getSource());
             vo.setCreditApplyNo(order.getCreditApplyNo());
             vo.setLoanRequestId(order.getLoanRequestId());
             vo.setBillNo(order.getBillNo());
@@ -147,7 +150,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         }
         MallInstallmentSubmission submission = latestSubmission(order);
         AppInstallmentJourneyVo vo = baseProjection(order, submission);
-        if (order.getPurchaseProcessId() != null) {
+        if (order.getPurchaseProcessId() != null || isStoreAssisted(order)) {
             vo.setCreditAvailability(PURCHASE_FLOW);
             if (OrderStatusEnum.REPAYING.getCode().equals(order.getStatus())) {
                 vo.setCurrentStep(InstallmentJourneyStepEnum.REPAYMENT.name());
@@ -166,6 +169,7 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
             } else {
                 vo.setAllowedActions(List.of());
             }
+            vo.setProgressStage(purchaseProgressStage(order));
             return vo;
         }
         RemoteCreditJourneyVo credit;
@@ -203,7 +207,60 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         vo.setSignedTime(credit.getSignedTime());
         vo.setVersion(Math.max(vo.getVersion(), credit.getVersion() != null ? credit.getVersion().longValue() : 0L));
         applyCurrentStep(vo, order, submission, credit);
+        vo.setProgressStage(legacyProgressStage(vo.getCurrentStep()));
         return vo;
+    }
+
+    /** 购买流程的展示阶段只读取当前订单和版本化授信导航，不改变订单办理动作。 */
+    private String purchaseProgressStage(MallOrder order) {
+        String orderStatus = order.getStatus();
+        if (OrderStatusEnum.DISBURSING.getCode().equals(orderStatus)
+            || OrderStatusEnum.LOAN_REJECTED.getCode().equals(orderStatus)) {
+            return InstallmentJourneyStepEnum.DELIVERY.name();
+        }
+        if (OrderStatusEnum.REPAYING.getCode().equals(orderStatus)
+            || OrderStatusEnum.COMPLETED.getCode().equals(orderStatus)) {
+            return PROGRESS_RESULT;
+        }
+        RemoteCreditGrantStateVo state;
+        try {
+            state = mallCreditService.getCreditGrantState(order.getOrderNo(), order.getUserId());
+        } catch (RuntimeException exception) {
+            log.warn("版本化授信状态暂不可用,orderNo={},reason={}", order.getOrderNo(),
+                exception.getClass().getSimpleName());
+            return null;
+        }
+        if (state == null) {
+            return null;
+        }
+        return switch (StringUtils.blankToDefault(state.getNextStep(), UNKNOWN)) {
+            case "FILL_DRAFT", "SUBMIT" -> InstallmentJourneyStepEnum.DRAFT.name();
+            case "IDENTITY" -> InstallmentJourneyStepEnum.IDENTITY.name();
+            case "RISK", "REJECTED" -> InstallmentJourneyStepEnum.RISK.name();
+            case "CONFIRM", "OFFER_UNAVAILABLE" -> InstallmentJourneyStepEnum.PLAN.name();
+            case "SIGN", "DOWNLOAD_CONTRACT" -> InstallmentJourneyStepEnum.CONTRACT.name();
+            case "DOWN_PAYMENT" -> InstallmentJourneyStepEnum.DOWN_PAYMENT.name();
+            case "DELIVERY" -> InstallmentJourneyStepEnum.DELIVERY.name();
+            default -> null;
+        };
+    }
+
+    /** 普通分期旅程按办理进度投影到主流程八阶段，放款与还款仍保留原办理步骤。 */
+    private String legacyProgressStage(String currentStep) {
+        if (currentStep == null) {
+            return null;
+        }
+        return switch (currentStep) {
+            case "DRAFT", "SUBMITTING" -> InstallmentJourneyStepEnum.DRAFT.name();
+            case "IDENTITY" -> InstallmentJourneyStepEnum.IDENTITY.name();
+            case "RISK", "SUPPLEMENT" -> InstallmentJourneyStepEnum.RISK.name();
+            case "PLAN" -> InstallmentJourneyStepEnum.PLAN.name();
+            case "CONTRACT" -> InstallmentJourneyStepEnum.CONTRACT.name();
+            case "DOWN_PAYMENT" -> InstallmentJourneyStepEnum.DOWN_PAYMENT.name();
+            case "DELIVERY", "DISBURSEMENT" -> InstallmentJourneyStepEnum.DELIVERY.name();
+            case "REPAYMENT", "COMPLETED" -> PROGRESS_RESULT;
+            default -> null;
+        };
     }
 
     @Override
@@ -245,17 +302,24 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         return verifiedIdentityResult(order, creditCustomerId, result);
     }
 
-    /** 版本化申请的身份接口使用 credit 内部客户ID；旧旅程继续使用原商城客户ID。 */
+    /** 版本化申请（含门店代客订单）的身份接口使用 credit 内部客户ID；旧旅程继续使用原商城客户ID。 */
     private Long creditCustomerId(MallOrder order, Long customerId) {
-        if (order.getPurchaseProcessId() == null) {
+        if (order.getPurchaseProcessId() == null && StringUtils.isBlank(order.getCreditApplyNo())) {
             return customerId;
         }
         com.folypay.credit.api.domain.RemoteCreditGrantStateVo state =
             mallCreditService.getCreditGrantState(order.getOrderNo(), customerId);
-        if (state == null || state.getCreditCustomerId() == null) {
+        if (state != null) {
+            if (state.getCreditCustomerId() == null || !customerId.equals(state.getCustomerUserId())
+                || !order.getOrderNo().equals(state.getMallOrderNo())) {
+                throw new ServiceException("授信申请客户归属不匹配");
+            }
+            return state.getCreditCustomerId();
+        }
+        if (order.getPurchaseProcessId() != null) {
             throw new ServiceException("版本化授信申请尚未就绪");
         }
-        return state.getCreditCustomerId();
+        return customerId;
     }
 
     @Override
@@ -427,7 +491,12 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         if (StringUtils.isNotBlank(remote.getDownloadUrl())) {
             validateTemporaryUrl(remote.getDownloadUrl(), remote.getExpireTime());
         }
-        if (StringUtils.isBlank(remote.getContentResourceRef()) && StringUtils.isBlank(remote.getDownloadUrl())) {
+        if (StringUtils.isNotBlank(remote.getContentSha256())
+            && !remote.getContentSha256().matches("[a-fA-F0-9]{64}")) {
+            throw new ServiceException("合同正文摘要格式无效");
+        }
+        if (StringUtils.isBlank(remote.getContentResourceRef()) && StringUtils.isBlank(remote.getDownloadUrl())
+            && StringUtils.isBlank(remote.getHtmlContent())) {
             throw new ServiceException("合同内容不存在");
         }
         AppContractContentVo vo = new AppContractContentVo();
@@ -436,6 +505,8 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         vo.setContentResourceRef(remote.getContentResourceRef());
         vo.setDownloadUrl(remote.getDownloadUrl());
         vo.setExpireTime(remote.getExpireTime());
+        vo.setHtmlContent(remote.getHtmlContent());
+        vo.setContentSha256(remote.getContentSha256());
         return vo;
     }
 
@@ -621,9 +692,14 @@ public class AppInstallmentJourneyServiceImpl implements IAppInstallmentJourneyS
         return value == null ? null : value.trim().toUpperCase(Locale.ROOT);
     }
 
+    private boolean isStoreAssisted(MallOrder order) {
+        return order != null && "STORE_ASSISTED".equals(order.getSource());
+    }
+
     private AppInstallmentJourneyVo baseProjection(MallOrder order, MallInstallmentSubmission submission) {
         AppInstallmentJourneyVo vo = new AppInstallmentJourneyVo();
         vo.setMallOrderNo(order.getOrderNo());
+        vo.setSource(order.getSource());
         if (order.getPurchaseProcessId() != null) {
             MallPurchaseProcess process = processMapper.selectById(order.getPurchaseProcessId());
             if (process != null) {

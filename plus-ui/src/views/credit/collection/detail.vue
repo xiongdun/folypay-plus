@@ -36,7 +36,7 @@
         </credit-detail-section>
 
         <credit-detail-section title="催收时间线（仅追加）" :empty="!detail.records.length" empty-text="暂无催收记录">
-          <el-table :data="detail.records" border size="small">
+          <el-table :data="detail.records" border size="small" class="data-table">
             <el-table-column label="时间" prop="createTime" width="170" />
             <el-table-column label="方式" width="90"><template #default="{ row }"><dict-tag :options="collection_type" :value="row.collectionType" /></template></el-table-column>
             <el-table-column label="结果" prop="collectionResult" min-width="120" /><el-table-column label="内容" prop="content" min-width="220" show-overflow-tooltip />
@@ -44,9 +44,11 @@
             <el-table-column label="渠道发送结果" width="170"><template #default="{ row }">{{ row.deliveryStatus === 'MANUAL_REGISTERED' ? '未调用真实渠道' : creditStatusLabel(row.deliveryStatus) }}</template></el-table-column>
             <el-table-column label="承诺还款" prop="promiseDate" width="170" /><el-table-column label="下次跟进" prop="nextFollowTime" width="170" />
             <el-table-column label="操作人" prop="collector" width="105" />
-            <el-table-column label="受控附件" width="110" fixed="right">
+            <el-table-column label="受控附件" width="90" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button v-if="row.attachmentUrl" v-hasPermi="['credit:collection:attachment']" link type="warning" @click="openAttachment(row.recordId)">查看附件</el-button>
+                <el-tooltip v-if="row.attachmentUrl" content="查看附件" placement="top">
+                  <el-button v-hasPermi="['credit:collection:attachment']" link type="warning" icon="Paperclip" @click="openAttachment(row.recordId)"></el-button>
+                </el-tooltip>
                 <span v-else>-</span>
               </template>
             </el-table-column>
@@ -54,7 +56,7 @@
         </credit-detail-section>
 
         <credit-detail-section title="还款承诺跟踪" :empty="!promises.length" empty-text="暂无还款承诺">
-          <el-table :data="promises" border size="small">
+          <el-table :data="promises" border size="small" class="data-table">
             <el-table-column label="承诺编号" prop="promiseNo" width="170" />
             <el-table-column label="承诺日期" prop="promiseDate" width="130" />
             <el-table-column label="金额" prop="promiseAmount" width="110" />
@@ -64,10 +66,14 @@
             <el-table-column label="兑现/违约时间" width="180">
               <template #default="{ row }">{{ row.keptTime || row.brokenTime || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="210" fixed="right">
+            <el-table-column label="操作" width="110" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button v-if="row.promiseStatus === 'ACTIVE'" v-hasPermi="['credit:collection:promise']" link type="success" @click="markKept(row as CreditCollectionPromiseVO)">登记兑现</el-button>
-                <el-button v-if="row.promiseStatus === 'ACTIVE'" v-hasPermi="['credit:collection:promise']" link type="danger" @click="cancelPromise(row as CreditCollectionPromiseVO)">取消</el-button>
+                <el-tooltip v-if="row.promiseStatus === 'ACTIVE'" content="登记兑现" placement="top">
+                  <el-button v-hasPermi="['credit:collection:promise']" link type="success" icon="CircleCheck" @click="markKept(row as CreditCollectionPromiseVO)"></el-button>
+                </el-tooltip>
+                <el-tooltip v-if="row.promiseStatus === 'ACTIVE'" content="取消" placement="top">
+                  <el-button v-hasPermi="['credit:collection:promise']" link type="danger" icon="CircleClose" @click="cancelPromise(row as CreditCollectionPromiseVO)"></el-button>
+                </el-tooltip>
               </template>
             </el-table-column>
           </el-table>

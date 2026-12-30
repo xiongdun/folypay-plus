@@ -56,7 +56,7 @@ public class RiskYDefServiceImpl extends ServiceImpl<RiskYDefMapper, RiskYDef> i
             .eqIfText(RiskYDef::getYCode, bo.getYCode())
             .eqIfText(RiskYDef::getVersionNo, bo.getVersionNo())
             .eqIfText(RiskYDef::getYStatus, bo.getYStatus())
-            .orderByAsc(RiskYDef::getYDefId).build();
+            .orderByDesc(RiskYDef::getYDefId).build();
     }
 
     @Override

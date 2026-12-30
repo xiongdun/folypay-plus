@@ -16,47 +16,73 @@
           <p v-if="localError" class="store-error" role="alert">{{ localError }}</p>
           <p v-if="restored" class="store-success" role="status">{{ t('storeWorkbench.upload.restored') }}</p>
 
-          <section v-if="step === 0" aria-labelledby="vehicle-step">
-            <h2 id="vehicle-step">{{ t('storeWorkbench.upload.stepVehicle') }}</h2>
-            <el-form label-position="top" @submit.prevent="saveVehicle">
-              <el-form-item :label="t('storeWorkbench.evidence.vin')" required :error="vinError">
-                <el-input v-model="store.draft.vin" maxlength="17" show-word-limit autocomplete="off" @input="store.draft.vin = normalizeVin(store.draft.vin); vinError = ''" />
+          <section v-if="step === 0" aria-labelledby="vin-step">
+            <h2 id="vin-step">{{ t('storeWorkbench.upload.stepVin') }}</h2>
+            <p class="store-muted">{{ t('storeWorkbench.upload.vinHint') }}</p>
+            <el-form label-position="top" @submit.prevent="saveVin">
+              <el-form-item :label="t('storeWorkbench.evidence.vin')" :error="vinError">
+                <el-input v-model="store.draft.vin" maxlength="17" show-word-limit autocomplete="off" @input="onVinInput" />
               </el-form-item>
-              <el-button type="primary" native-type="submit" class="store-tap" :loading="store.busy">{{ t('storeWorkbench.action.save') }}</el-button>
+              <div class="store-actions upload-actions">
+                <el-button type="primary" native-type="submit" class="store-tap" :loading="store.busy">{{ t('storeWorkbench.action.save') }}</el-button>
+                <el-button class="store-tap" plain :disabled="store.busy" @click="skipVin">{{ t('storeWorkbench.upload.skipVin') }}</el-button>
+              </div>
             </el-form>
           </section>
 
           <section v-else-if="step === 1" aria-labelledby="photos-step">
             <h2 id="photos-step">{{ t('storeWorkbench.upload.stepPhotos') }}</h2>
+            <p class="store-muted">{{ t('storeWorkbench.upload.photosHint') }}</p>
             <div class="store-photo-grid">
-              <div v-for="code in imageCodes" :key="code" class="store-upload-photo">
-                <label :for="`evidence-${code}`">{{ t(`storeWorkbench.evidence.${code}`) }}</label>
+              <div v-for="code in imageCodes" :key="code" class="store-upload-photo" :data-photo="code">
+                <label :for="`evidence-${code}`">
+                  {{ t(`storeWorkbench.evidence.${code}`) }}
+                  <el-tag v-if="isRequiredImage(code)" size="small" type="danger">{{ t('storeWorkbench.upload.required') }}</el-tag>
+                  <el-tag v-else size="small" type="info">{{ t('storeWorkbench.upload.optional') }}</el-tag>
+                </label>
                 <input :id="`evidence-${code}`" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment" :disabled="store.busy" @change="event => handleImage(event, code)" />
                 <el-button class="store-tap" plain :loading="uploadingCode === code" :disabled="store.busy" @click="chooseImage(code)">{{ t('storeWorkbench.action.upload') }}</el-button>
                 <img v-if="store.imageUrls[code]" :src="store.imageUrls[code]" :alt="t(`storeWorkbench.evidence.${code}`)" />
                 <span v-else-if="store.draft.images[code]" class="store-success">{{ t('storeWorkbench.evidence.uploaded') }}</span>
               </div>
             </div>
-            <div class="store-actions upload-actions"><el-button class="store-tap" @click="step = 0">{{ t('storeWorkbench.action.previous') }}</el-button><el-button type="primary" class="store-tap" :loading="store.busy" @click="savePhotos">{{ t('storeWorkbench.action.save') }}</el-button></div>
-          </section>
-
-          <section v-else-if="step === 2" aria-labelledby="contact-step">
-            <h2 id="contact-step">{{ t('storeWorkbench.upload.stepContact') }}</h2>
-            <el-form label-position="top" @submit.prevent="saveContact">
-              <el-form-item :label="t('storeWorkbench.evidence.contactName')" required><el-input v-model="store.draft.emergencyContactName" autocomplete="off" /></el-form-item>
-              <el-form-item :label="t('storeWorkbench.evidence.contactPhone')" required><el-input v-model="store.draft.emergencyContactPhone" autocomplete="off" /></el-form-item>
-              <el-form-item><el-checkbox v-model="store.draft.authorizationConfirmed" class="upload-consent">{{ t('storeWorkbench.evidence.authorization') }}</el-checkbox></el-form-item>
-              <div class="store-actions"><el-button class="store-tap" @click="step = 1">{{ t('storeWorkbench.action.previous') }}</el-button><el-button type="primary" native-type="submit" class="store-tap" :loading="store.busy">{{ t('storeWorkbench.action.save') }}</el-button></div>
-            </el-form>
+            <div class="store-actions upload-actions">
+              <el-button class="store-tap" @click="step = 0">{{ t('storeWorkbench.action.previous') }}</el-button>
+              <el-button type="primary" class="store-tap" :loading="store.busy" @click="savePhotos">{{ t('storeWorkbench.action.next') }}</el-button>
+            </div>
           </section>
 
           <section v-else aria-labelledby="review-step">
             <h2 id="review-step">{{ t('storeWorkbench.upload.stepReview') }}</h2>
-            <p><strong>VIN:</strong> {{ store.draft.vin }}</p>
-            <p><strong>{{ t('storeWorkbench.evidence.contactName') }}:</strong> {{ store.draft.emergencyContactName }}</p>
-            <div v-if="missingItems.length" class="store-error"><strong>{{ t('storeWorkbench.delivery.missing') }}</strong><ul><li v-for="item in missingItems" :key="item">{{ codeLabel('missing', item) }}</li></ul></div>
-            <p v-else class="store-success">{{ t('storeWorkbench.upload.completed') }}</p>
-            <div class="store-actions"><el-button class="store-tap" @click="step = 2">{{ t('storeWorkbench.action.previous') }}</el-button><el-button class="store-tap" :loading="store.busy" @click="restore">{{ t('storeWorkbench.action.refresh') }}</el-button></div>
+            <p class="store-muted">{{ t('storeWorkbench.upload.reviewHint') }}</p>
+            <el-form label-position="top" @submit.prevent="saveContact">
+              <el-form-item :label="t('storeWorkbench.evidence.vin')" :error="vinError">
+                <el-input v-model="store.draft.vin" maxlength="17" show-word-limit autocomplete="off" @input="onVinInput" />
+                <p class="store-muted upload-hint">{{ t('storeWorkbench.upload.vinEditHint') }}</p>
+              </el-form-item>
+              <h3>{{ t('storeWorkbench.upload.emergencyTitle') }}</h3>
+              <div class="store-form-grid">
+                <el-form-item :label="t('storeWorkbench.evidence.contactName')">
+                  <el-input v-model="store.draft.emergencyContactName" autocomplete="off" />
+                </el-form-item>
+                <el-form-item :label="t('storeWorkbench.evidence.contactPhone')">
+                  <el-input v-model="store.draft.emergencyContactPhone" inputmode="tel" autocomplete="off" />
+                </el-form-item>
+                <el-form-item :label="t('storeWorkbench.evidence.contactRelationship')">
+                  <el-input v-model="store.draft.emergencyContactRelationship" autocomplete="off" />
+                </el-form-item>
+              </div>
+              <div v-if="missingItems.length" class="store-error">
+                <strong>{{ t('storeWorkbench.delivery.missing') }}</strong>
+                <ul><li v-for="item in missingItems" :key="item">{{ codeLabel('missing', item) }}</li></ul>
+              </div>
+              <p v-else class="store-success">{{ t('storeWorkbench.upload.completed') }}</p>
+              <div class="store-actions upload-actions">
+                <el-button class="store-tap" @click="step = 1">{{ t('storeWorkbench.action.previous') }}</el-button>
+                <el-button type="primary" native-type="submit" class="store-tap" :loading="store.busy">{{ t('storeWorkbench.action.save') }}</el-button>
+                <el-button class="store-tap" :loading="store.busy" @click="restore">{{ t('storeWorkbench.action.refresh') }}</el-button>
+              </div>
+            </el-form>
           </section>
         </template>
         <div v-else v-loading="store.busy" class="upload-unavailable">
@@ -74,7 +100,7 @@ import StoreLanguageSwitch from '@/store/components/StoreLanguageSwitch.vue';
 import type { EvidenceImageCode } from '@/store/api/types';
 import { applyStoreLanguage } from '@/store/locale';
 import { useStoreUpload } from '@/store/stores/upload';
-import { evidenceMissingItems, isValidVin, normalizeVin } from '@/store/utils/evidence';
+import { evidenceMissingItems, isValidVin, normalizeVin, REQUIRED_EVIDENCE_IMAGES } from '@/store/utils/evidence';
 import { useStoreLabels } from '@/store/composables/useStoreLabels';
 import { prepareInstallmentImage } from '@/shop/installment/media';
 import '@/store/styles/theme.scss';
@@ -90,7 +116,7 @@ const restored = ref(false);
 const uploadingCode = ref<EvidenceImageCode | ''>('');
 const ticket = computed(() => typeof route.query.ticket === 'string' ? route.query.ticket.trim() : '');
 const imageCodes: EvidenceImageCode[] = ['VIN', 'STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT'];
-const stepLabels = ['storeWorkbench.upload.stepVehicle', 'storeWorkbench.upload.stepPhotos', 'storeWorkbench.upload.stepContact', 'storeWorkbench.upload.stepReview'];
+const stepLabels = ['storeWorkbench.upload.stepVin', 'storeWorkbench.upload.stepPhotos', 'storeWorkbench.upload.stepReview'];
 const missingItems = computed(() => evidenceMissingItems(store.draft));
 const errorMessage = computed(() => {
   const messages: Record<string, string> = {
@@ -106,6 +132,15 @@ const unavailableMessage = computed(() => {
   if (store.errorCode || ticket.value) return t('storeWorkbench.upload.exchangeFailed');
   return t('storeWorkbench.upload.noSession');
 });
+
+function isRequiredImage(code: EvidenceImageCode): boolean {
+  return REQUIRED_EVIDENCE_IMAGES.includes(code);
+}
+function onVinInput(): void {
+  store.draft.vin = normalizeVin(store.draft.vin);
+  vinError.value = '';
+  localError.value = '';
+}
 
 async function initialize(): Promise<void> {
   localError.value = '';
@@ -132,8 +167,12 @@ async function restore(): Promise<void> {
   restored.value = await store.restore(true);
 }
 
-async function saveVehicle(): Promise<void> {
+async function saveVin(): Promise<void> {
   store.draft.vin = normalizeVin(store.draft.vin);
+  if (!store.draft.vin.trim()) {
+    step.value = 1;
+    return;
+  }
   if (!isValidVin(store.draft.vin)) {
     vinError.value = t('storeWorkbench.evidence.invalidVin');
     return;
@@ -141,17 +180,39 @@ async function saveVehicle(): Promise<void> {
   if (await store.save()) step.value = 1;
 }
 
+function skipVin(): void {
+  store.draft.vin = '';
+  vinError.value = '';
+  localError.value = '';
+  step.value = 1;
+}
+
 async function savePhotos(): Promise<void> {
+  const missingPhotos = REQUIRED_EVIDENCE_IMAGES.filter(code => !store.draft.images[code]);
+  if (missingPhotos.length) {
+    localError.value = `${t('storeWorkbench.upload.photosIncomplete')}: ${missingPhotos.map(code => codeLabel('missing', code)).join('、')}`;
+    return;
+  }
+  if (store.draft.vin.trim() && !isValidVin(store.draft.vin)) {
+    step.value = 0;
+    vinError.value = t('storeWorkbench.evidence.invalidVin');
+    return;
+  }
+  localError.value = '';
   if (await store.save()) step.value = 2;
 }
 
 async function saveContact(): Promise<void> {
-  if (!store.draft.emergencyContactName.trim() || !store.draft.emergencyContactPhone.trim() || !store.draft.authorizationConfirmed) {
-    localError.value = t('storeWorkbench.evidence.incomplete');
+  store.draft.vin = normalizeVin(store.draft.vin);
+  if (store.draft.vin.trim() && !isValidVin(store.draft.vin)) {
+    vinError.value = t('storeWorkbench.evidence.invalidVin');
     return;
   }
+  vinError.value = '';
   localError.value = '';
-  if (await store.save()) step.value = 3;
+  if (await store.save()) {
+    if (!missingItems.value.length) step.value = 2;
+  }
 }
 
 function chooseImage(code: EvidenceImageCode): void {
@@ -191,7 +252,7 @@ onMounted(() => {
   applyStoreLanguage();
   void initialize();
   expiryTimer = setInterval(() => {
-    if (store.uploadSession && Date.parse(store.expiresAt) <= Date.now()) store.expire();
+    if (store.uploadSession && store.expiresAtEpochMs <= Date.now()) store.expire();
   }, 1000);
   window.addEventListener('pageshow', onPageShow);
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -207,7 +268,9 @@ onBeforeUnmount(() => {
 .upload-container { max-width: 920px; }
 .upload-actions { margin-top: 16px; }
 .upload-unavailable { min-height: 220px; }
+.upload-hint { margin: 4px 0 0; font-size: 12px; }
 .upload-consent { align-items: flex-start; height: auto; min-height: 44px; white-space: normal; }
 .upload-consent :deep(.el-checkbox__label) { white-space: normal; line-height: 1.5; }
+.store-upload-photo label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 480px) { .upload-container { padding-inline: 10px; } }
 </style>

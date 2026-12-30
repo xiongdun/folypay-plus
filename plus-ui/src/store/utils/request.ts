@@ -10,6 +10,7 @@ export interface StoreRequestConfig {
   params?: object;
   data?: unknown;
   headers?: Record<string, unknown>;
+  responseType?: 'blob' | 'arraybuffer';
 }
 
 /** 门店请求只携带门店会话，不允许全局拦截器附加后台或客户 Token。 */

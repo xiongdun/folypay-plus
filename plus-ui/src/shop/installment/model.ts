@@ -10,12 +10,13 @@ import type {
   InstallmentApplicationData,
   InstallmentDocument,
   InstallmentDraftSection,
+  InstallmentProgressStage,
   InstallmentStep,
   InstallmentSubmitPayload
 } from './types';
 
-/** 主流程展示顺序；SUPPLEMENT 与终态由服务端投影单独映射。 */
-export const INSTALLMENT_STEPS: InstallmentStep[] = ['DRAFT', 'IDENTITY', 'RISK', 'PLAN', 'CONTRACT', 'DOWN_PAYMENT', 'DELIVERY'];
+/** 主流程展示顺序；结果节点汇总最终审批、放款与还款信息。 */
+export const INSTALLMENT_STEPS: InstallmentProgressStage[] = ['DRAFT', 'IDENTITY', 'RISK', 'PLAN', 'CONTRACT', 'DOWN_PAYMENT', 'DELIVERY', 'RESULT'];
 
 export function createEmptyApplication(lang = 'es'): InstallmentApplicationData {
   return {
@@ -65,6 +66,25 @@ function draftList<T extends object>(value: unknown, fallback: T[]): T[] {
   return rows.length ? rows : fallback;
 }
 
+/** 后端 BigDecimal 按字符串下发，恢复草稿时还原为表单数值类型。 */
+function optionalNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function normalizeFinances(rows: FinanceInfo[]): FinanceInfo[] {
+  return rows.map(row => ({
+    ...row,
+    amount: optionalNumber(row.amount),
+    balance: optionalNumber(row.balance),
+    remainingTerm: optionalNumber(row.remainingTerm)
+  }));
+}
+
 /** 合并整份服务端草稿与空表单默认值，兼容历史草稿缺失的字段；未知或损坏内容不覆盖空表单。 */
 export function restoreInstallmentApplication(value: unknown, lang = 'es'): InstallmentApplicationData {
   const base = createEmptyApplication(lang);
@@ -82,7 +102,7 @@ export function restoreInstallmentApplication(value: unknown, lang = 'es'): Inst
     employments: draftList(data.employments, base.employments),
     banks: draftList(data.banks, base.banks),
     contacts: draftList(data.contacts, base.contacts),
-    finances: draftList(data.finances, base.finances),
+    finances: normalizeFinances(draftList(data.finances, base.finances)),
     documents: draftDocuments(data.documents),
     consents
   };
@@ -100,7 +120,7 @@ export function applyDraftSection(application: InstallmentApplicationData, secti
     next.addresses = data.addresses as AddressInfo[];
   } else if (section === 'EMPLOYMENT') {
     if (Array.isArray(data.employments)) next.employments = data.employments as EmploymentInfo[];
-    if (Array.isArray(data.finances)) next.finances = data.finances as FinanceInfo[];
+    if (Array.isArray(data.finances)) next.finances = normalizeFinances(data.finances as FinanceInfo[]);
   } else if (section === 'CONTACTS' && Array.isArray(data.contacts)) {
     next.contacts = data.contacts as ContactInfo[];
   } else if (section === 'BANK' && Array.isArray(data.banks)) {
@@ -134,6 +154,13 @@ export function buildSubmitPayload(application: InstallmentApplicationData, requ
   clone.customerInfo.curp = clone.customerInfo.curp.trim().toUpperCase();
   clone.customerInfo.rfc = clone.customerInfo.rfc.trim().toUpperCase();
   clone.customerInfo.ine = clone.customerInfo.ine.trim().toUpperCase();
+  const financeIncome = clone.finances
+    .filter(item => item.financeType === 'INCOME' && Number(item.amount) > 0)
+    .reduce((total, item) => total + Number(item.amount), 0);
+  clone.employments = clone.employments.map(item => ({
+    ...item,
+    monthlyIncome: Number(item.monthlyIncome) > 0 ? Number(item.monthlyIncome) : financeIncome || item.monthlyIncome
+  }));
   clone.contacts = clone.contacts.map(item => ({ ...item, mobile: normalizeMexicanPhone(item.mobile) }));
   clone.banks = clone.banks.map(item => ({ ...item, clabe: item.clabe.replace(/\s/g, '') }));
   return {

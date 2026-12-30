@@ -15,7 +15,9 @@ describe('证据完整性与草稿恢复', () => {
     const incomplete = evidence();
     delete incomplete.images.LEFT;
     incomplete.authorizationConfirmed = false;
-    expect(evidenceMissingItems(incomplete)).toEqual(['LEFT', 'EMERGENCY_AUTHORIZATION']);
+    incomplete.emergencyContactName = '';
+    expect(evidenceMissingItems(incomplete)).toEqual(['LEFT']);
+    expect(evidenceMissingItems(incomplete, { requireVin: true, requireEmergency: true })).toEqual(['LEFT', 'EMERGENCY_NAME']);
     expect(toEvidenceSaveCommand(complete)).toMatchObject({ orderNo: 'ORDER-1', expectedVersion: 1, authorizationConfirmed: true });
   });
 
@@ -62,6 +64,23 @@ describe('一次性 ticket 全状态', () => {
     expect(ticketCountdown(base.expiresAt, now)).toBe(300);
     expect(ticketCountdown('2026-12-19T11:00:00Z', now)).toBe(0);
   });
+  it('支持服务端绝对过期时间戳，跨时区不被本地时间解析误判过期', () => {
+    const expiresAtEpochMs = Date.parse('2026-12-28T10:45:00Z');
+    const active = {
+      status: 'NEW' as const,
+      expiresAt: '2026-12-28 04:45:00',
+      expiresAtEpochMs,
+      ticket: 'raw-ticket',
+      usedAt: undefined,
+      revokedAt: undefined
+    };
+    const now = Date.parse('2026-12-28T10:40:00Z');
+    expect(ticketAvailability(active, now)).toBe('AVAILABLE');
+    expect(ticketShowsQr(active, now)).toBe(true);
+    expect(ticketCountdown(active.expiresAt, now, active.expiresAtEpochMs)).toBe(300);
+    expect(ticketAvailability(active, Date.parse('2026-12-28T10:46:00Z'))).toBe('EXPIRED');
+  });
+
   it('刷新后没有原始 ticket 时不展示可扫码，USED 后仍继续轮询证据', () => {
     const active = { ...base, status: 'NEW' as const };
     expect(ticketShowsQr({ ...active, ticket: '' }, now)).toBe(false);

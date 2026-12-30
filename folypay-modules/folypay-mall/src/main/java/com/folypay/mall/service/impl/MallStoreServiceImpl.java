@@ -68,8 +68,7 @@ public class MallStoreServiceImpl implements IMallStoreService {
             .eqIfText(MallStore::getState, bo.getState())
             .eqIfText(MallStore::getMunicipality, bo.getMunicipality())
             .eqIfText(MallStore::getPostalCode, bo.getPostalCode())
-            .orderByAsc(MallStore::getSortOrder)
-            .orderByAsc(MallStore::getStoreId)
+            .orderByDesc(MallStore::getStoreId)
             .build();
     }
 

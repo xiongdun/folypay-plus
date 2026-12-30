@@ -73,7 +73,8 @@ public class SysUserBo implements Serializable {
     /**
      * 手机号码
      */
-    @Pattern(regexp = RegexConstants.MOBILE, message = "手机号格式不正确")
+    @Pattern(regexp = RegexConstants.PHONE_NUMBER, message = "手机号格式不正确")
+    @Size(max = 20, message = "手机号长度不能超过{max}个字符")
     private String phoneNumber;
 
     /**

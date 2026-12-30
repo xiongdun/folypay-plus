@@ -35,7 +35,16 @@ public class StoreWorkbenchController {
     private final StoreEvidenceService evidenceService;
     private final StoreDeliveryService deliveryService;
     private final com.folypay.mall.store.service.StoreAccessService accessService;
+    private final com.folypay.mall.store.service.StoreCatalogService catalogService;
+    private final com.folypay.mall.store.service.StorePickupService pickupService;
     private final com.folypay.mall.store.service.StoreAuditService auditService;
+    private final com.folypay.mall.purchase.service.PurchaseCollectionService collectionService;
+    private final com.folypay.mall.evidence.service.OrderEvidenceService orderEvidenceService;
+
+    @GetMapping("/catalog")
+    public R<StoreWorkbenchModels.CatalogResponse> catalog() {
+        return R.ok(catalogService.catalog());
+    }
 
     @GetMapping("/overview")
     public R<StoreWorkbenchModels.Overview> overview() {
@@ -64,9 +73,26 @@ public class StoreWorkbenchController {
         return R.ok(orderService.getOrder(orderNo));
     }
 
+    @GetMapping("/orders/{orderNo}/result")
+    public R<StoreWorkbenchModels.AssistedResultResponse> result(@PathVariable String orderNo) {
+        return R.ok(orderService.assistedResult(orderNo));
+    }
+
+    @PostMapping("/orders/{orderNo}/pickup")
+    public R<StoreWorkbenchModels.DeliveryResponse> pickup(@PathVariable String orderNo,
+                                                           @RequestBody StoreWorkbenchModels.PickupRequest request) {
+        return R.ok(pickupService.confirmPickup(orderNo, request));
+    }
+
     @GetMapping("/orders/{orderNo}/timeline")
     public R<StoreWorkbenchModels.TimelineResponse> timeline(@PathVariable String orderNo) {
         return R.ok(orderService.timeline(orderNo));
+    }
+
+    /** 当前门店订单的全款收款事实，用于代客订单详情与提车门禁核对。 */
+    @GetMapping("/orders/{orderNo}/collections")
+    public R<List<com.folypay.mall.purchase.domain.vo.CollectionVo>> collections(@PathVariable String orderNo) {
+        return R.ok(collectionService.listForStore(orderNo));
     }
 
     @GetMapping("/orders/{orderNo}/upload-tickets/current")
@@ -105,6 +131,13 @@ public class StoreWorkbenchController {
     @GetMapping("/orders/{orderNo}/delivery/precheck")
     public R<StoreWorkbenchModels.PrecheckResponse> precheck(@PathVariable String orderNo) {
         return R.ok(evidenceService.precheck(orderNo));
+    }
+
+    /** 订单影像证据分类目录，仅允许查看当前门店订单并记录访问日志。 */
+    @GetMapping("/orders/{orderNo}/evidence-assets")
+    public R<com.folypay.mall.evidence.domain.vo.OrderEvidenceCatalogVo> evidenceAssets(
+        @PathVariable String orderNo) {
+        return R.ok(orderEvidenceService.storeCatalog(orderNo));
     }
 
     @PostMapping("/orders/{orderNo}/delivery")

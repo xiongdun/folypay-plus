@@ -47,6 +47,11 @@ public class MallGoods extends BaseEntity {
     private String model;
 
     /**
+     * 最低首付金额(含税)
+     */
+    private BigDecimal minDownPayment;
+
+    /**
      * 西班牙语商品名
      */
     private String nameEs;

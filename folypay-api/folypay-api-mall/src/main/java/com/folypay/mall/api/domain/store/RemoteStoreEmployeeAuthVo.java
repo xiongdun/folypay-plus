@@ -22,5 +22,7 @@ public class RemoteStoreEmployeeAuthVo implements Serializable {
         private static final long serialVersionUID = 1L;
         private Long storeId;
         private String storeName;
+        /** 门店地址展示文本。 */
+        private String address;
     }
 }

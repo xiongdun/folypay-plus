@@ -1,11 +1,11 @@
 <template>
-  <label class="upload-tile" :class="{ 'is-uploaded': uploaded, 'is-busy': busy }">
+  <label class="upload-tile" :class="{ 'is-uploaded': uploaded, 'is-busy': busy, 'is-disabled': disabled }">
     <input
       class="upload-tile__input"
       type="file"
       :accept="accept"
       :aria-label="label"
-      :disabled="busy"
+      :disabled="busy || disabled"
       @change="onChange"
     />
     <span class="upload-tile__media" aria-hidden="true">
@@ -42,12 +42,14 @@ const props = withDefaults(defineProps<{
   busy?: boolean;
   preview?: string;
   fileName?: string;
+  disabled?: boolean;
 }>(), {
   accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
   uploaded: false,
   busy: false,
   preview: '',
-  fileName: ''
+  fileName: '',
+  disabled: false
 });
 const emit = defineEmits<{ select: [file: File] }>();
 const { t } = useI18n();
@@ -202,10 +204,15 @@ function onChange(event: Event) {
     cursor: progress;
     opacity: 0.75;
   }
+
+  &.is-disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .upload-tile:not(.is-busy):hover {
+  .upload-tile:not(.is-busy):not(.is-disabled):hover {
     background-color: var(--el-color-primary-light-9);
     border-color: var(--shop-color-brand);
   }

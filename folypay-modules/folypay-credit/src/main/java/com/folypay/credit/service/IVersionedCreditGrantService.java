@@ -10,6 +10,7 @@ import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSelectBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentBo;
 import com.folypay.credit.core.RiskResult;
@@ -38,6 +39,8 @@ public interface IVersionedCreditGrantService {
     RemoteCreditActionVo confirmOffer(RemoteCreditOfferConfirmBo request);
 
     RemoteCreditActionVo renewOffer(RemoteCreditOfferRenewBo request);
+
+    RemoteCreditActionVo selectOffer(RemoteCreditOfferSelectBo request);
 
     RemoteCreditActionVo signOfferContract(RemoteCreditOfferSignBo request);
 

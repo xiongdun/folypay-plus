@@ -19,6 +19,7 @@ import com.folypay.credit.api.domain.apply.CustomerBasicInfo;
 import com.folypay.credit.api.domain.apply.DeviceInfo;
 import com.folypay.credit.api.domain.apply.DocumentInfo;
 import com.folypay.credit.api.domain.apply.EmploymentInfo;
+import com.folypay.credit.api.domain.apply.FinanceInfo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
 import com.folypay.credit.domain.CreditApply;
@@ -394,6 +395,12 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         if (StringUtils.isNotBlank(current.getBizStatus())) {
             customer.setBizStatus(current.getBizStatus());
         }
+        if (StringUtils.isNotBlank(current.getCustomerNo())) {
+            customer.setCustomerNo(current.getCustomerNo());
+        }
+        if (StringUtils.isBlank(customer.getRegisterChannel())) {
+            customer.setRegisterChannel(current.getRegisterChannel());
+        }
         customer.setKycLevel(current.getKycLevel());
         customer.setKycCompletedTime(current.getKycCompletedTime());
         return customer;
@@ -406,6 +413,8 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
         customer.setId(IdWorker.getId());
         customer.setApplyId(applyId);
         customer.setCustomerId(customerId);
+        customer.setCustomerNo("C" + customerId);
+        customer.setRegisterChannel(StringUtils.blankToDefault(message.getHeader().getChannel(), "MALL"));
         customer.setCustomerName(basic.getCustomerName());
         customer.setCurp(basic.getCurp());
         customer.setRfc(basic.getRfc());
@@ -429,6 +438,10 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
             return;
         }
         CustomerBasicInfo basic = message.getCustomerInfo();
+        BigDecimal financeIncome = message.getFinances() == null ? BigDecimal.ZERO
+            : message.getFinances().stream()
+                .filter(item -> item != null && "INCOME".equalsIgnoreCase(item.getFinanceType()))
+                .map(FinanceInfo::getAmount).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
         for (EmploymentInfo item : list) {
             CreditCustomerEmployment entity = new CreditCustomerEmployment();
             entity.setApplyId(applyId);
@@ -441,7 +454,8 @@ public class CreditIntakeServiceImpl implements ICreditIntakeService {
             entity.setEmployerRfc(item.getEmployerRfc());
             entity.setOccupation(item.getOccupation());
             entity.setIndustry(item.getIndustry());
-            entity.setMonthlyIncome(item.getMonthlyIncome());
+            entity.setMonthlyIncome(item.getMonthlyIncome() != null && item.getMonthlyIncome().signum() > 0
+                ? item.getMonthlyIncome() : financeIncome);
             entity.setIncomeProofType(item.getIncomeProofType());
             entity.setSeniorityMonths(item.getSeniorityMonths());
             entity.setPayFrequency(item.getPayFrequency());

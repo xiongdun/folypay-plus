@@ -12,6 +12,7 @@ import com.folypay.credit.admin.domain.vo.CreditCustomerListItemVo;
 import com.folypay.credit.admin.domain.vo.CreditCustomerSensitiveVo;
 import com.folypay.credit.admin.support.CreditAdminActor;
 import com.folypay.credit.domain.CreditCustomer;
+import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditCustomerAddress;
 import com.folypay.credit.domain.CreditCustomerBank;
 import com.folypay.credit.domain.CreditCustomerBuro;
@@ -25,6 +26,9 @@ import com.folypay.credit.domain.CreditCustomerGuarantor;
 import com.folypay.credit.domain.CreditCustomerVerification;
 import com.folypay.credit.domain.bo.CreditCustomerBo;
 import com.folypay.credit.domain.vo.CreditCustomerVo;
+import com.folypay.credit.domain.vo.CreditCustomerBankVo;
+import com.folypay.credit.domain.vo.CreditCustomerEmploymentVo;
+import com.folypay.credit.domain.vo.CreditCustomerFinanceVo;
 import com.folypay.credit.domain.vo.CreditCustomerVerificationVo;
 import com.folypay.credit.domain.vo.CustomerInfoVo;
 import com.folypay.credit.mapper.CreditCustomerAddressMapper;
@@ -38,11 +42,14 @@ import com.folypay.credit.mapper.CreditCustomerEmploymentMapper;
 import com.folypay.credit.mapper.CreditCustomerFinanceMapper;
 import com.folypay.credit.mapper.CreditCustomerGuarantorMapper;
 import com.folypay.credit.mapper.CreditCustomerMapper;
+import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditCustomerVerificationMapper;
 import com.folypay.credit.mapper.CustomerInfoMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -68,6 +75,9 @@ public class CreditCustomerAdminService {
     private final CreditCustomerDeviceMapper deviceMapper;
     private final CreditAdminPermissionService permissionService;
     private final CreditAdminAccessLogService accessLogService;
+
+    @Autowired(required = false)
+    private CreditApplyMapper applyMapper;
 
     public PageResult<CreditCustomerListItemVo> page(CreditCustomerBo bo, PageQuery pageQuery) {
         boolean sensitiveSearch = StringUtils.isNotBlank(bo.getCustomerName())
@@ -106,14 +116,36 @@ public class CreditCustomerAdminService {
         snapshot.setSelfieUrl(null);
         Long applyId = snapshot.getApplyId();
         CreditCustomerAdminDetailVo vo = new CreditCustomerAdminDetailVo();
+        enrichSnapshotIdentity(snapshot);
         vo.setMaster(customerInfoMapper.selectVoById(snapshot.getCustomerId()));
-        vo.setSnapshot(snapshot);
         vo.setAddresses(addressMapper.selectVoList(QueryBuilder.lambda(CreditCustomerAddress.class)
             .eq(CreditCustomerAddress::getApplyId, applyId).orderByAsc(CreditCustomerAddress::getId).build()));
-        vo.setEmployments(employmentMapper.selectVoList(QueryBuilder.lambda(CreditCustomerEmployment.class)
-            .eq(CreditCustomerEmployment::getApplyId, applyId).orderByAsc(CreditCustomerEmployment::getId).build()));
-        vo.setBanks(bankMapper.selectVoList(QueryBuilder.lambda(CreditCustomerBank.class)
-            .eq(CreditCustomerBank::getApplyId, applyId).orderByAsc(CreditCustomerBank::getId).build()));
+        List<CreditCustomerEmploymentVo> employments = employmentMapper.selectVoList(
+            QueryBuilder.lambda(CreditCustomerEmployment.class)
+                .eq(CreditCustomerEmployment::getApplyId, applyId)
+                .orderByAsc(CreditCustomerEmployment::getId).build());
+        List<CreditCustomerBankVo> banks = bankMapper.selectVoList(QueryBuilder.lambda(CreditCustomerBank.class)
+            .eq(CreditCustomerBank::getApplyId, applyId).orderByAsc(CreditCustomerBank::getId).build());
+        List<CreditCustomerFinanceVo> finances = financeMapper.selectVoList(
+            QueryBuilder.lambda(CreditCustomerFinance.class)
+                .eq(CreditCustomerFinance::getApplyId, applyId)
+                .orderByAsc(CreditCustomerFinance::getId).build());
+        BigDecimal financeIncome = finances.stream()
+            .filter(item -> "INCOME".equalsIgnoreCase(item.getFinanceType()) && item.getAmount() != null)
+            .map(CreditCustomerFinanceVo::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        employments.forEach(item -> {
+            if ((item.getMonthlyIncome() == null || item.getMonthlyIncome().signum() <= 0)
+                && financeIncome.signum() > 0) {
+                item.setMonthlyIncome(financeIncome);
+            }
+        });
+        if (StringUtils.isBlank(snapshot.getClabe()) && !banks.isEmpty()) {
+            snapshot.setClabe(banks.getFirst().getClabe());
+        }
+        vo.setSnapshot(snapshot);
+        vo.setEmployments(employments);
+        vo.setBanks(banks);
+        vo.setFinances(finances);
         vo.setContacts(contactMapper.selectVoList(QueryBuilder.lambda(CreditCustomerContact.class)
             .eq(CreditCustomerContact::getApplyId, applyId).orderByAsc(CreditCustomerContact::getId).build()));
         vo.setGuarantors(guarantorMapper.selectVoList(QueryBuilder.lambda(CreditCustomerGuarantor.class)
@@ -126,8 +158,6 @@ public class CreditCustomerAdminService {
                 .orderByAsc(CreditCustomerVerification::getId).build());
         verifications.forEach(item -> item.setRawResponse(null));
         vo.setVerifications(verifications);
-        vo.setFinances(financeMapper.selectVoList(QueryBuilder.lambda(CreditCustomerFinance.class)
-            .eq(CreditCustomerFinance::getApplyId, applyId).orderByAsc(CreditCustomerFinance::getId).build()));
         vo.setBuros(buroMapper.selectVoList(QueryBuilder.lambda(CreditCustomerBuro.class)
             .eq(CreditCustomerBuro::getApplyId, applyId).orderByAsc(CreditCustomerBuro::getId).build()));
         vo.setDocuments(documentMapper.selectVoList(QueryBuilder.lambda(CreditCustomerDocument.class)
@@ -164,6 +194,7 @@ public class CreditCustomerAdminService {
     }
 
     private CreditCustomerListItemVo toListItem(CreditCustomerVo source) {
+        enrichSnapshotIdentity(source);
         CreditCustomerListItemVo vo = new CreditCustomerListItemVo();
         vo.setId(source.getId());
         vo.setApplyId(source.getApplyId());
@@ -178,5 +209,17 @@ public class CreditCustomerAdminService {
         vo.setKycLevel(source.getKycLevel());
         vo.setCreateTime(source.getCreateTime());
         return vo;
+    }
+
+    private void enrichSnapshotIdentity(CreditCustomerVo snapshot) {
+        if (StringUtils.isBlank(snapshot.getCustomerNo()) && snapshot.getCustomerId() != null) {
+            snapshot.setCustomerNo("C" + snapshot.getCustomerId());
+        }
+        if (StringUtils.isBlank(snapshot.getRegisterChannel()) && snapshot.getApplyId() != null && applyMapper != null) {
+            CreditApply apply = applyMapper.selectById(snapshot.getApplyId());
+            if (apply != null) {
+                snapshot.setRegisterChannel(StringUtils.blankToDefault(apply.getApplyChannel(), "MALL"));
+            }
+        }
     }
 }

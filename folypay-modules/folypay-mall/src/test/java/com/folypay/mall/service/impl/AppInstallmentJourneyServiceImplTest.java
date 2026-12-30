@@ -12,6 +12,7 @@ import com.folypay.credit.api.domain.RemoteCreditBehaviorReceiptVo;
 import com.folypay.credit.api.domain.RemoteCreditBehaviorReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportBo;
 import com.folypay.credit.api.domain.RemoteCreditDeviceReportResult;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationBo;
 import com.folypay.credit.api.domain.RemoteIdentityVerificationVo;
@@ -215,7 +216,37 @@ class AppInstallmentJourneyServiceImplTest {
         AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
 
         assertEquals("DRAFT", result.getCurrentStep());
+        assertEquals("DRAFT", result.getProgressStage());
         assertEquals(List.of("SAVE_DRAFT", "SUBMIT_PROFILE"), result.getAllowedActions());
+    }
+
+    @Test
+    void legacyJourneyProjectsDisplayStagesWithoutChangingActionSteps() {
+        MallOrder order = order(OrderStatusEnum.PENDING_CREDIT.getCode());
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        when(submissionMapper.selectList(any())).thenReturn(List.of(submission("ACCEPTED")));
+        Map<String, String> expected = Map.of(
+            "IDENTITY", "IDENTITY",
+            "SUPPLEMENT", "RISK",
+            "PLAN", "PLAN",
+            "CONTRACT", "CONTRACT",
+            "DOWN_PAYMENT", "DOWN_PAYMENT",
+            "DELIVERY", "DELIVERY",
+            "DISBURSEMENT", "DELIVERY");
+
+        expected.forEach((currentStep, progressStage) -> {
+            when(mallCreditService.queryInstallmentJourney(order, 7L)).thenReturn(credit(currentStep));
+
+            AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+            assertEquals(currentStep, result.getCurrentStep());
+            assertEquals(progressStage, result.getProgressStage());
+        });
+
+        when(mallCreditService.queryInstallmentJourney(order, 7L)).thenReturn(credit("REPAYMENT"));
+        AppInstallmentJourneyVo terminal = journeyService.getJourney("MO1");
+        assertEquals("REPAYMENT", terminal.getCurrentStep());
+        assertEquals("RESULT", terminal.getProgressStage());
     }
 
     @Test
@@ -335,6 +366,38 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("MO1", captor.getValue().getMallOrderNo());
         assertEquals("VR1", result.getVerificationRequestId());
         assertEquals("PROCESSING", result.getStatus());
+    }
+
+    @Test
+    void assistedVersionedIdentityUsesCreditCustomerIdFromGrantState() {
+        MallOrder order = order(OrderStatusEnum.PENDING_CREDIT.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+        state.setCustomerUserId(7L);
+        state.setMallOrderNo("MO1");
+        state.setCreditCustomerId(900L);
+        when(mallCreditService.getCreditGrantState("MO1", 7L)).thenReturn(state);
+        AppIdentityVerificationStartBo bo = new AppIdentityVerificationStartBo();
+        bo.setVerificationRequestId("VR1");
+        bo.setVerificationType("OCR");
+        bo.setEvidenceResourceRef("oss://credit/identity/100/MO1/front.enc");
+        bo.setEvidenceSha256("a".repeat(64));
+        bo.setDocumentHash("b".repeat(64));
+        when(mallCreditService.startIdentityVerification(any())).thenAnswer(invocation -> {
+            RemoteIdentityVerificationBo request = invocation.getArgument(0);
+            RemoteIdentityVerificationVo result = identity(request.getVerificationRequestId(),
+                request.getMallOrderNo(), request.getCreditApplyNo());
+            result.setCustomerId(request.getCustomerId());
+            return result;
+        });
+
+        journeyService.startIdentity("MO1", bo);
+
+        ArgumentCaptor<RemoteIdentityVerificationBo> captor = ArgumentCaptor.forClass(RemoteIdentityVerificationBo.class);
+        verify(mallCreditService).startIdentityVerification(captor.capture());
+        assertEquals(900L, captor.getValue().getCustomerId());
     }
 
     @Test
@@ -810,9 +873,125 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("P1", result.getProcessNo());
         assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
         assertEquals("UNKNOWN", result.getCurrentStep());
+        assertNull(result.getProgressStage());
         assertTrue(result.getAllowedActions().isEmpty());
         assertEquals("NOT_STARTED", result.getDownPaymentStatus());
         verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void storeAssistedRepayingJourneyUsesPurchaseFlowWithoutLegacyCredit() {
+        MallOrder order = order(OrderStatusEnum.REPAYING.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("STORE_ASSISTED", result.getSource());
+        assertNull(result.getProcessNo());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("REPAYMENT", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
+        assertTrue(result.getAllowedActions().containsAll(List.of(
+            "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
+        verify(orderService).reconcileSettlement(order);
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void storeAssistedCompletedJourneyExposesRepaymentViewOnly() {
+        MallOrder order = order(OrderStatusEnum.COMPLETED.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        order.setBillNo("BILL-1");
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("STORE_ASSISTED", result.getSource());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("COMPLETED", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
+        assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
+        assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void storeAssistedPreRepaymentJourneyDoesNotFallBackToLegacyCredit() {
+        MallOrder order = order(OrderStatusEnum.DISBURSING.getCode());
+        order.setSource("STORE_ASSISTED");
+        order.setPurchaseProcessId(null);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("STORE_ASSISTED", result.getSource());
+        assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
+        assertEquals("UNKNOWN", result.getCurrentStep());
+        assertEquals("DELIVERY", result.getProgressStage());
+        assertTrue(result.getAllowedActions().isEmpty());
+        verify(mallCreditService, never()).queryInstallmentJourney(any(), any());
+    }
+
+    @Test
+    void purchaseJourneyProjectsVersionedCreditStepsToInstallmentStages() {
+        MallOrder order = order(OrderStatusEnum.PENDING_CREDIT.getCode());
+        order.setPurchaseProcessId(99L);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        Map<String, String> expected = Map.ofEntries(
+            Map.entry("FILL_DRAFT", "DRAFT"),
+            Map.entry("SUBMIT", "DRAFT"),
+            Map.entry("IDENTITY", "IDENTITY"),
+            Map.entry("RISK", "RISK"),
+            Map.entry("REJECTED", "RISK"),
+            Map.entry("CONFIRM", "PLAN"),
+            Map.entry("OFFER_UNAVAILABLE", "PLAN"),
+            Map.entry("SIGN", "CONTRACT"),
+            Map.entry("DOWNLOAD_CONTRACT", "CONTRACT"),
+            Map.entry("DOWN_PAYMENT", "DOWN_PAYMENT"),
+            Map.entry("DELIVERY", "DELIVERY"));
+
+        expected.forEach((nextStep, progressStage) -> {
+            RemoteCreditGrantStateVo state = new RemoteCreditGrantStateVo();
+            state.setNextStep(nextStep);
+            when(mallCreditService.getCreditGrantState("MO1", 7L)).thenReturn(state);
+
+            AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+            assertEquals("UNKNOWN", result.getCurrentStep());
+            assertEquals(progressStage, result.getProgressStage());
+        });
+    }
+
+    @Test
+    void purchaseJourneyKeepsWaitingLoanAndLoanExceptionInDeliveryStage() {
+        for (String status : List.of(OrderStatusEnum.DISBURSING.getCode(), OrderStatusEnum.LOAN_REJECTED.getCode())) {
+            MallOrder order = order(status);
+            order.setSource("STORE_ASSISTED");
+            when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+
+            AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+            assertEquals("DELIVERY", result.getProgressStage());
+            assertEquals("UNKNOWN", result.getCurrentStep());
+        }
+        verify(mallCreditService, never()).getCreditGrantState(anyString(), any());
+    }
+
+    @Test
+    void purchaseJourneyDoesNotFabricateStageWhenVersionedCreditStateIsUnavailable() {
+        MallOrder order = order(OrderStatusEnum.PENDING_CREDIT.getCode());
+        order.setPurchaseProcessId(99L);
+        when(orderAccess.requireOwnedInstallment("MO1", 7L)).thenReturn(order);
+        when(mallCreditService.getCreditGrantState("MO1", 7L)).thenThrow(new IllegalStateException("timeout"));
+
+        AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
+
+        assertEquals("UNKNOWN", result.getCurrentStep());
+        assertNull(result.getProgressStage());
     }
 
     @Test
@@ -831,6 +1010,7 @@ class AppInstallmentJourneyServiceImplTest {
         assertEquals("P1", result.getProcessNo());
         assertEquals("PURCHASE_FLOW", result.getCreditAvailability());
         assertEquals("REPAYMENT", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
         assertTrue(result.getAllowedActions().containsAll(List.of(
             "VIEW_REPAYMENT", "START_REPAYMENT", "QUERY_PAYMENT", "RECOVER_PAYMENT")));
         verify(orderService).reconcileSettlement(order);
@@ -868,6 +1048,7 @@ class AppInstallmentJourneyServiceImplTest {
         AppInstallmentJourneyVo result = journeyService.getJourney("MO1");
 
         assertEquals("COMPLETED", result.getCurrentStep());
+        assertEquals("RESULT", result.getProgressStage());
         assertTrue(result.getAllowedActions().contains("VIEW_REPAYMENT"));
         assertFalse(result.getAllowedActions().contains("START_REPAYMENT"));
     }

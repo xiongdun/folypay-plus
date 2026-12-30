@@ -1,8 +1,9 @@
 import type { StoreOrderSummary } from '@/store/api/types';
 
-export type StoreOrderSource = 'FLOW' | 'LEGACY_CASH' | 'LEGACY_INSTALLMENT';
+export type StoreOrderSource = 'FLOW' | 'LEGACY_CASH' | 'LEGACY_INSTALLMENT' | 'ASSISTED';
 
-export function orderSource(order: Pick<StoreOrderSummary, 'purchaseProcessId' | 'payType'>): StoreOrderSource {
+export function orderSource(order: Pick<StoreOrderSummary, 'purchaseProcessId' | 'payType' | 'source'>): StoreOrderSource {
+  if (order.source === 'STORE_ASSISTED') return 'ASSISTED';
   if (order.purchaseProcessId !== null && order.purchaseProcessId !== undefined) return 'FLOW';
   return order.payType === 'INSTALLMENT' ? 'LEGACY_INSTALLMENT' : 'LEGACY_CASH';
 }

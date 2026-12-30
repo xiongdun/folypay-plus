@@ -24,6 +24,7 @@ import com.folypay.common.core.exception.user.CaptchaException;
 import com.folypay.common.core.exception.user.CaptchaExpireException;
 import com.folypay.common.core.exception.user.UserException;
 import com.folypay.common.core.utils.MessageUtils;
+import com.folypay.common.core.utils.PhoneNumberUtils;
 import com.folypay.common.core.utils.SpringUtils;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.log.event.LoginInfoEvent;
@@ -36,6 +37,7 @@ import com.folypay.system.api.domain.bo.RemoteUserBo;
 import com.folypay.system.api.domain.vo.RemoteSocialVo;
 import com.folypay.system.api.model.LoginUser;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -62,6 +64,10 @@ public class SysLoginService {
     private UserPasswordProperties userPasswordProperties;
     @Autowired
     private final CaptchaProperties captchaProperties;
+
+    /** 开发联调固定验证码；生产必须配置 OFF，恢复发送后一次性校验。 */
+    @Value("${sms.dev-fixed-code:1234}")
+    private String devFixedCode = "1234";
 
     /**
      * 绑定第三方用户
@@ -132,7 +138,8 @@ public class SysLoginService {
      * @since 2026/12/12
      */
     public void register(RegisterBody registerBody) {
-        String username = registerBody.getUsername();
+        PhoneNumberUtils.PhoneIdentity phone = PhoneNumberUtils.normalize(registerBody.getPhoneNumber());
+        String username = resolveRegisterUsername(registerBody.getUsername(), phone);
         String password = registerBody.getPassword();
         // 校验用户类型是否存在
         String userType = UserType.getUserType(registerBody.getUserType()).getUserType();
@@ -142,11 +149,13 @@ public class SysLoginService {
         if (captchaEnabled) {
             validateCaptcha(username, registerBody.getCode(), registerBody.getUuid());
         }
+        validateSmsCode(phone.normalized(), registerBody.getSmsCode());
 
         // 注册用户信息
         RemoteUserBo remoteUserBo = new RemoteUserBo();
         remoteUserBo.setUserName(username);
         remoteUserBo.setNickName(username);
+        remoteUserBo.setPhoneNumber(phone.normalized());
         remoteUserBo.setPassword(BCrypt.hashpw(password));
         remoteUserBo.setUserType(userType);
 
@@ -155,6 +164,56 @@ public class SysLoginService {
             throw new UserException("user.register.error");
         }
         recordLoginInfo(username, Constants.REGISTER, MessageUtils.message("user.register.success"));
+    }
+
+    private String resolveRegisterUsername(String rawUsername, PhoneNumberUtils.PhoneIdentity phone) {
+        if (StringUtils.isBlank(rawUsername)) {
+            return phone.normalized();
+        }
+        String trimmed = rawUsername.trim();
+        return PhoneNumberUtils.isValid(trimmed) ? PhoneNumberUtils.normalize(trimmed).normalized() : trimmed;
+    }
+
+    /**
+     * 校验并消费短信验证码，键使用规范化手机号。
+     */
+    public void validateSmsCode(String phoneNumber, String smsCode) {
+        String normalized = PhoneNumberUtils.normalize(phoneNumber).normalized();
+        String verifyKey = GlobalConstants.CAPTCHA_CODE_KEY + normalized;
+        boolean useDevCode = devFixedCode != null && !devFixedCode.isBlank()
+            && !"OFF".equalsIgnoreCase(devFixedCode.trim());
+        if (useDevCode && StringUtils.equals(devFixedCode.trim(), smsCode)) {
+            // 开发环境允许不先发送短信直接使用固定码；若已发送则顺带消费。
+            RedisUtils.deleteObject(verifyKey);
+            return;
+        }
+        String code = RedisUtils.getCacheObject(verifyKey);
+        if (code == null) {
+            throw new CaptchaExpireException();
+        }
+        if (!StringUtils.equals(code, smsCode)) {
+            throw new CaptchaException();
+        }
+        RedisUtils.deleteObject(verifyKey);
+    }
+
+    /**
+     * 绑定或换绑当前客户账号手机号。
+     */
+    public void bindPhone(Long userId, String phoneNumber, String smsCode) {
+        if (userId == null) {
+            throw new ServiceException("请先登录");
+        }
+        String normalized = PhoneNumberUtils.normalize(phoneNumber).normalized();
+        validateSmsCode(normalized, smsCode);
+        boolean bound = Boolean.TRUE.equals(remoteUserService.bindUserPhone(userId, normalized));
+        if (!bound) {
+            throw new ServiceException("绑定手机号失败");
+        }
+    }
+
+    public String selectBoundPhone(Long userId) {
+        return userId == null ? null : remoteUserService.selectPhonenumberById(userId);
     }
 
     /**

@@ -307,7 +307,8 @@ class PurchaseOrderAndCollectionH2Test {
         var storeOrders = new com.folypay.mall.store.service.StoreOrderService(accessService, null, orderMapper,
             processMapper, context.getBean(MallOrderItemMapper.class), context.getBean(MallCollectionOrderMapper.class),
             context.getBean(com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper.class),
-            context.getBean(MallOrderServiceImpl.class), null, null,
+            context.getBean(MallOrderServiceImpl.class), null,
+            Mockito.mock(com.folypay.mall.store.service.StoreAuditService.class),
             new com.folypay.mall.store.service.StoreWorkbenchProperties(), List.of());
         var summary = storeOrders.getOrder(order.getOrderNo());
         assertEquals(process.getProcessNo(), summary.getProcessNo());
@@ -649,6 +650,144 @@ class PurchaseOrderAndCollectionH2Test {
     }
 
     @Test
+    void assistedFullOrderOnlinePaymentIsOwnerScopedAndRecoversUnknown() {
+        MallOrder assisted = seedAssistedFullOrder(7001L, "MS-ASSISTED-ONLINE-1", CUSTOMER);
+        var create = new com.folypay.mall.purchase.domain.bo.OnlineCollectionCreateBo();
+        create.setRequestId("ASSISTED-ONLINE-1");
+        create.setChannel("CARD");
+        CollectionVo attempt = onlineCollectionService.create(assisted.getOrderNo(), create);
+        assertEquals("WAIT_PAY", attempt.getStatus());
+        assertEquals("MALL_MOCK", attempt.getProvider());
+        CollectionVo success = onlineCollectionService.mockSuccess(assisted.getOrderNo(), attempt.getCollectionId());
+        assertEquals("SUCCESS", success.getStatus());
+        assertEquals(1, count("mall_collection_order where order_no='MS-ASSISTED-ONLINE-1' and status='SUCCESS'"));
+
+        doReturn(CUSTOMER + 1).when(onlineCollectionService).currentUserId();
+        create.setRequestId("ASSISTED-ONLINE-2");
+        assertThrows(ServiceException.class, () -> onlineCollectionService.create(assisted.getOrderNo(), create));
+        doReturn(CUSTOMER).when(onlineCollectionService).currentUserId();
+
+        MallOrder unclaimed = seedAssistedFullOrder(7002L, "MS-ASSISTED-ONLINE-2", null);
+        create.setRequestId("ASSISTED-ONLINE-3");
+        assertThrows(ServiceException.class, () -> onlineCollectionService.create(unclaimed.getOrderNo(), create));
+        assertEquals(1, count("mall_collection_order"));
+    }
+
+    @Test
+    void storeRegistersOfflineCollectionForAssistedFullOrderAndCancelGateHolds() {
+        MallOrder assisted = seedAssistedFullOrder(7003L, "MS-ASSISTED-OFFLINE-1", CUSTOMER);
+        OfflineCollectionRegisterBo register = new OfflineCollectionRegisterBo();
+        register.setRequestId("ASSISTED-OFFLINE-1");
+        register.setChannel("CASH");
+        register.setAmount(new BigDecimal("12000.00"));
+        register.setCurrency("MXN");
+        register.setEvidenceRef("receipt://store/301/assisted-cash");
+        when(accessService.require("store:collection:offline"))
+            .thenReturn(new StoreSession(EMPLOYEE, 999L, Set.of("*")));
+        assertThrows(ServiceException.class, () -> collectionService.registerOffline(assisted.getOrderNo(), register));
+        when(accessService.require("store:collection:offline"))
+            .thenReturn(new StoreSession(EMPLOYEE, STORE, Set.of("*")));
+        CollectionVo pending = collectionService.registerOffline(assisted.getOrderNo(), register);
+        assertEquals("WAIT_CONFIRM", pending.getStatus());
+
+        try (org.mockito.MockedStatic<com.folypay.common.satoken.utils.LoginHelper> login =
+                 org.mockito.Mockito.mockStatic(com.folypay.common.satoken.utils.LoginHelper.class)) {
+            login.when(com.folypay.common.satoken.utils.LoginHelper::getUserId).thenReturn(CUSTOMER);
+            assertThrows(ServiceException.class, () -> context.getBean(MallOrderServiceImpl.class).cancelByCustomer(7003L));
+        }
+        assertEquals("UNPAID", orderMapper.selectById(7003L).getStatus());
+
+        recordSuccess(assisted, pending, "ASSISTED-CONFIRM-1");
+        try (org.mockito.MockedStatic<com.folypay.common.satoken.utils.LoginHelper> login =
+                 org.mockito.Mockito.mockStatic(com.folypay.common.satoken.utils.LoginHelper.class)) {
+            login.when(com.folypay.common.satoken.utils.LoginHelper::getUserId).thenReturn(CUSTOMER);
+            assertThrows(ServiceException.class, () -> context.getBean(MallOrderServiceImpl.class).cancelByCustomer(7003L));
+        }
+        assertEquals("UNPAID", orderMapper.selectById(7003L).getStatus());
+
+        MallOrder plain = seedAssistedFullOrder(7004L, "MS-ASSISTED-PLAIN-1", CUSTOMER);
+        try (org.mockito.MockedStatic<com.folypay.common.satoken.utils.LoginHelper> login =
+                 org.mockito.Mockito.mockStatic(com.folypay.common.satoken.utils.LoginHelper.class)) {
+            login.when(com.folypay.common.satoken.utils.LoginHelper::getUserId).thenReturn(CUSTOMER);
+            assertTrue(context.getBean(MallOrderServiceImpl.class).cancelByCustomer(plain.getOrderId()));
+        }
+        assertEquals("CANCELLED", orderMapper.selectById(plain.getOrderId()).getStatus());
+    }
+
+    private MallOrder seedAssistedFullOrder(Long orderId, String orderNo, Long userId) {
+        MallOrder order = new MallOrder();
+        order.setOrderId(orderId);
+        order.setOrderNo(orderNo);
+        order.setPickupCode("654321");
+        order.setUserId(userId);
+        order.setStoreId(STORE);
+        order.setStoreNameEs("Sucursal Centro");
+        order.setStoreNameZh("中心店");
+        order.setStoreNameEn("Center");
+        order.setContactName("Ana");
+        order.setContactPhone("+525512345678");
+        order.setTotalAmount(new BigDecimal("12000.00"));
+        order.setIvaRate(new BigDecimal("16.00"));
+        order.setIvaAmount(new BigDecimal("1655.17"));
+        order.setSubtotalAmount(new BigDecimal("10344.83"));
+        order.setCurrency("MXN");
+        order.setInvoiceRequired("0");
+        order.setPayType("FULL");
+        order.setStatus("UNPAID");
+        order.setSource("STORE_ASSISTED");
+        order.setCollectionSource("OFFLINE");
+        order.setClaimStatus("CLAIMED");
+        order.setDelFlag("0");
+        order.setCreateTime(MallTime.now());
+        orderMapper.insert(order);
+        return order;
+    }
+
+    private void recordSuccess(MallOrder order, CollectionVo pending, String requestId) {
+        CollectionVo success = collectionService.decideCollection(order.getOrderNo(), pending.getCollectionId(),
+            decision(requestId, true, null));
+        assertEquals("SUCCESS", success.getStatus());
+    }
+
+    @Test
+    void storeReadsOwnOrderCollectionsAndRejectsOtherStore() {
+        MallOrder assisted = seedAssistedFullOrder(7005L, "MS-ASSISTED-STORE-READ", CUSTOMER);
+        OfflineCollectionRegisterBo register = new OfflineCollectionRegisterBo();
+        register.setRequestId("STORE-READ-OFFLINE-1");
+        register.setChannel("CASH");
+        register.setAmount(new BigDecimal("12000.00"));
+        register.setCurrency("MXN");
+        register.setEvidenceRef("receipt://store/301/read");
+        when(accessService.require("store:collection:offline"))
+            .thenReturn(new StoreSession(EMPLOYEE, STORE, Set.of("*")));
+        CollectionVo pending = collectionService.registerOffline(assisted.getOrderNo(), register);
+        collectionService.decideCollection(assisted.getOrderNo(), pending.getCollectionId(),
+            decision("STORE-READ-CONFIRM", true, null));
+        var online = new com.folypay.mall.purchase.domain.bo.OnlineCollectionCreateBo();
+        online.setRequestId("STORE-READ-ONLINE-1");
+        online.setChannel("CARD");
+        MallOrder onlineOrder = seedAssistedFullOrder(7006L, "MS-ASSISTED-STORE-ONLINE", CUSTOMER);
+        CollectionVo onlineAttempt = onlineCollectionService.create(onlineOrder.getOrderNo(), online);
+        onlineCollectionService.mockSuccess(onlineOrder.getOrderNo(), onlineAttempt.getCollectionId());
+
+        when(accessService.require("store:order:list"))
+            .thenReturn(new StoreSession(EMPLOYEE, STORE, Set.of("*")));
+        List<CollectionVo> offlineRows = collectionService.listForStore(assisted.getOrderNo());
+        assertEquals(1, offlineRows.size());
+        assertEquals("OFFLINE", offlineRows.getFirst().getSourceType());
+        assertEquals("SUCCESS", offlineRows.getFirst().getStatus());
+        List<CollectionVo> onlineRows = collectionService.listForStore(onlineOrder.getOrderNo());
+        assertEquals(1, onlineRows.size());
+        assertEquals("ONLINE", onlineRows.getFirst().getSourceType());
+        assertEquals("SUCCESS", onlineRows.getFirst().getStatus());
+        assertNotNull(onlineRows.getFirst().getPaidAt());
+
+        when(accessService.require("store:order:list"))
+            .thenReturn(new StoreSession(EMPLOYEE, 999L, Set.of("*")));
+        assertThrows(ServiceException.class, () -> collectionService.listForStore(assisted.getOrderNo()));
+    }
+
+    @Test
     void mockOnlinePaymentUsesSameSuccessConstraintWithoutCreditPayment() {
         PurchaseProcessVo process = arrivedProcess();
         PurchaseOrderVo order = orderService.create(process.getProcessNo(), orderBo("ORDER-1", "FULL"));
@@ -846,7 +985,8 @@ class PurchaseOrderAndCollectionH2Test {
             Mockito.mock(com.folypay.mall.store.mapper.StoreOutboxMapper.class),
             orderMapper, Mockito.mock(MallOrderServiceImpl.class),
             Mockito.mock(com.folypay.mall.store.service.StoreAuditService.class), List.of(),
-            Mockito.mock(com.folypay.mall.integration.foal.service.FoalOutboxService.class));
+            Mockito.mock(com.folypay.mall.integration.foal.service.FoalOutboxService.class),
+            new com.folypay.mall.store.service.StoreWorkbenchProperties());
         assertThrows(ServiceException.class, () -> legacyService.confirm(order.getOrderNo(), null));
         assertEquals("UNPAID", orderMapper.selectById(order.getOrderId()).getStatus());
         assertEquals(0, count("mall_order_delivery"));

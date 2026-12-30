@@ -60,7 +60,7 @@
         <el-table-column label="应付总额" prop="totalAmount" width="110" align="right" />
         <el-table-column label="支付方式" prop="payType" width="110" align="center">
           <template #default="scope">
-            <dict-tag :options="mall_pay_type" :value="scope.row.payType" />
+            <dict-tag :options="payTypeOptions" :value="scope.row.payType" />
           </template>
         </el-table-column>
         <el-table-column label="分期信息" min-width="170" align="center">
@@ -84,49 +84,55 @@
             <span>{{ parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="310" fixed="right">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="130" fixed="right">
           <template #default="scope">
-            <el-button link type="primary" icon="View" @click="handleView(scope.row as OrderVO)" v-hasPermi="['mall:order:query']">详情</el-button>
-            <el-button
-              v-if="scope.row.status === 'UNPAID'"
-              link
-              type="success"
-              icon="Check"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'complete'"
-              :disabled="actionOrderId !== null"
-              @click="handleComplete(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:complete']"
-            >完成</el-button>
-            <el-button
-              v-if="scope.row.status === 'CREDIT_APPROVED'"
-              link
-              type="success"
-              icon="Box"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'deliver'"
-              :disabled="actionOrderId !== null"
-              @click="handleDeliver(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:complete']"
-            >交付</el-button>
-            <el-button
-              v-if="scope.row.status === 'DISBURSING'"
-              link
-              type="warning"
-              icon="Refresh"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'reconcile'"
-              :disabled="actionOrderId !== null"
-              @click="handleReconcile(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:complete']"
-            >对账</el-button>
-            <el-button
-              v-if="canCancel(scope.row as OrderVO)"
-              link
-              type="danger"
-              icon="Close"
-              :loading="actionOrderId === scope.row.orderId && actionName === 'cancel'"
-              :disabled="actionOrderId !== null"
-              @click="handleCancel(scope.row as OrderVO)"
-              v-hasPermi="['mall:order:cancel']"
-            >取消</el-button>
+            <el-tooltip content="详情" placement="top">
+              <el-button link type="primary" icon="View" @click="handleView(scope.row as OrderVO)" v-hasPermi="['mall:order:query']"></el-button>
+            </el-tooltip>
+            <el-tooltip content="完成" placement="top" v-if="scope.row.status === 'UNPAID'">
+              <el-button
+                link
+                type="success"
+                icon="Check"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'complete'"
+                :disabled="actionOrderId !== null"
+                @click="handleComplete(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:complete']"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="交付" placement="top" v-if="scope.row.status === 'CREDIT_APPROVED'">
+              <el-button
+                link
+                type="success"
+                icon="Box"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'deliver'"
+                :disabled="actionOrderId !== null"
+                @click="handleDeliver(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:complete']"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="对账" placement="top" v-if="scope.row.status === 'DISBURSING'">
+              <el-button
+                link
+                type="warning"
+                icon="Refresh"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'reconcile'"
+                :disabled="actionOrderId !== null"
+                @click="handleReconcile(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:complete']"
+              ></el-button>
+            </el-tooltip>
+            <el-tooltip content="取消" placement="top" v-if="canCancel(scope.row as OrderVO)">
+              <el-button
+                link
+                type="danger"
+                icon="Close"
+                :loading="actionOrderId === scope.row.orderId && actionName === 'cancel'"
+                :disabled="actionOrderId !== null"
+                @click="handleCancel(scope.row as OrderVO)"
+                v-hasPermi="['mall:order:cancel']"
+              ></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -134,67 +140,11 @@
       <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="getList" />
     </el-card>
 
-    <!-- 订单详情对话框 -->
-    <el-dialog title="订单详情" v-model="detailVisible" width="720px" append-to-body>
-      <el-descriptions v-if="detail" :column="2" border>
-        <el-descriptions-item label="订单编号">{{ detail.orderNo }}</el-descriptions-item>
-        <el-descriptions-item label="取货码">
-          <span class="pickup-code">{{ detail.pickupCode }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="订单状态">
-          <dict-tag :options="mall_order_status" :value="detail.status" />
-        </el-descriptions-item>
-        <el-descriptions-item label="支付方式">
-          <dict-tag :options="mall_pay_type" :value="detail.payType" />
-        </el-descriptions-item>
-        <template v-if="detail.payType === 'INSTALLMENT'">
-          <el-descriptions-item label="首付金额">{{ detail.downPayment }} {{ detail.currency }}</el-descriptions-item>
-          <el-descriptions-item label="分期金额">{{ detail.installmentAmount }} {{ detail.currency }}</el-descriptions-item>
-          <el-descriptions-item label="分期期数">{{ detail.installmentTerm }}</el-descriptions-item>
-          <el-descriptions-item label="授信申请号">{{ detail.creditApplyNo || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="授信合同号">{{ detail.creditContractNo || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="用信请求号">{{ detail.loanRequestId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="借据编号">{{ detail.billNo || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="用信结果说明">{{ detail.loanResultMessage || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="交付时间">{{ detail.deliverTime ? parseTime(detail.deliverTime) : '-' }}</el-descriptions-item>
-          <el-descriptions-item label="还款开始时间">{{ detail.repayStartTime ? parseTime(detail.repayStartTime) : '-' }}</el-descriptions-item>
-          <el-descriptions-item label="信贷关闭请求">{{ detail.creditCancelRequestId || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="信贷关闭状态">{{ detail.creditCancelStatus || '-' }}</el-descriptions-item>
-        </template>
-        <el-descriptions-item label="自提门店">{{ detail.storeNameZh || detail.storeNameEs }}</el-descriptions-item>
-        <el-descriptions-item label="下单时间">{{ parseTime(detail.createTime) }}</el-descriptions-item>
-        <el-descriptions-item label="联系人">{{ detail.contactName }}</el-descriptions-item>
-        <el-descriptions-item label="联系电话">{{ detail.contactPhone }}</el-descriptions-item>
-        <el-descriptions-item label="税前金额">{{ detail.subtotalAmount }} {{ detail.currency }}</el-descriptions-item>
-        <el-descriptions-item label="增值税">{{ detail.ivaAmount }} {{ detail.currency }} ({{ detail.ivaRate }}%)</el-descriptions-item>
-        <el-descriptions-item label="应付总额">
-          <b>{{ detail.totalAmount }} {{ detail.currency }}</b>
-        </el-descriptions-item>
-        <el-descriptions-item label="客户留言">{{ detail.userRemark || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="是否需要发票">{{ detail.invoiceRequired === '1' ? '是' : '否' }}</el-descriptions-item>
-        <el-descriptions-item label="发票税号">{{ detail.invoiceRfc || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="发票购方名称">{{ detail.invoiceName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="税务身份">{{ detail.invoiceTaxRegime || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="税务地址邮编">{{ detail.invoicePostalCode || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="完成时间">{{ detail.finishTime ? parseTime(detail.finishTime) : '-' }}</el-descriptions-item>
-        <el-descriptions-item label="取消时间">{{ detail.cancelTime ? parseTime(detail.cancelTime) : '-' }}</el-descriptions-item>
-        <el-descriptions-item label="取消方">{{ detail.cancelBy || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="取消原因">{{ detail.cancelReason || '-' }}</el-descriptions-item>
-      </el-descriptions>
-      <el-table v-if="detail" :data="detail.items" border class="data-table" style="margin-top: 12px">
-        <el-table-column label="商品" min-width="200">
-          <template #default="scope">{{ scope.row.goodsNameZh || scope.row.goodsNameEs }}</template>
-        </el-table-column>
-        <el-table-column label="单价(含税)" prop="price" width="120" align="right" />
-        <el-table-column label="数量" prop="quantity" width="80" align="center" />
-        <el-table-column label="小计" prop="subtotalAmount" width="120" align="right" />
-      </el-table>
-    </el-dialog>
   </div>
 </template>
 
 <script setup name="MallOrder" lang="ts">
-import { cancelOrder, completeOrder, deliverOrder, getOrder, listOrder, reconcileOrder } from '@/api/mall/order';
+import { cancelOrder, completeOrder, deliverOrder, listOrder, reconcileOrder } from '@/api/mall/order';
 import { OrderItemVO, OrderQuery, OrderVO } from '@/api/mall/order/types';
 import { listStore } from '@/api/mall/store';
 import { StoreVO } from '@/api/mall/store/types';
@@ -204,13 +154,14 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import modal from '@/plugins/modal';
+import { mallPayTypeOptions } from './payType';
 
 const { mall_order_status, mall_pay_type } = toRefs<any>(useDict('mall_order_status', 'mall_pay_type'));
+const payTypeOptions = computed(() => mallPayTypeOptions(mall_pay_type.value));
 
+const router = useRouter();
 const orderList = ref<OrderVO[]>([]);
 const storeOptions = ref<StoreVO[]>([]);
-const detailVisible = ref(false);
-const detail = ref<OrderVO>();
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();
 const total = ref(0);
@@ -267,10 +218,8 @@ const { resetQuery } = useSearchReset({
 });
 
 /** 查看订单详情 */
-const handleView = async (row: OrderVO) => {
-  const res = await getOrder(row.orderId);
-  detail.value = res.data;
-  detailVisible.value = true;
+const handleView = (row: OrderVO) => {
+  void router.push({ name: 'MallOrderDetail', params: { orderId: String(row.orderId) } });
 };
 
 /** 订单完成:客户已到店付款取货 */
@@ -341,11 +290,3 @@ onMounted(() => {
   getList();
 });
 </script>
-
-<style lang="scss" scoped>
-.pickup-code {
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 2px;
-}
-</style>

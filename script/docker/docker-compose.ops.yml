@@ -1,0 +1,11 @@
+services:
+  folypay-mcp-db:
+    environment:
+      MCP_OPS_ENABLED: "true"
+      MCP_OPS_LOG_ROOT: /host/folypay
+      MCP_OPS_REPO_DIR: ${MCP_OPS_REPO_DIR:-/workspace/folypay-plus}
+    volumes:
+      # 运维工具需要访问宿主机 Docker、只读日志目录和测试机代码目录
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /folypay:/host/folypay:ro
+      - ${MCP_OPS_REPO_HOST_DIR:?set MCP_OPS_REPO_HOST_DIR to the test server repository path}:${MCP_OPS_REPO_DIR:-/workspace/folypay-plus}

@@ -33,6 +33,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -70,6 +71,12 @@ class AppOrderServiceImplTest {
 
     @Mock
     private LambdaCrudChainWrapper<MallOrder, MallOrderVo> orderWrapper;
+
+    @Mock
+    private com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
+
+    @Mock
+    private com.folypay.mall.purchase.mapper.MallOrderDeliveryMapper orderDeliveryMapper;
 
     @InjectMocks
     @Spy
@@ -271,6 +278,52 @@ class AppOrderServiceImplTest {
     }
 
     @Test
+    void queryMyByIdProjectsFullPayStageFromServerFacts() {
+        org.springframework.test.util.ReflectionTestUtils.setField(appOrderService, "collectionOrderMapper",
+            collectionOrderMapper);
+        org.springframework.test.util.ReflectionTestUtils.setField(appOrderService, "orderDeliveryMapper",
+            orderDeliveryMapper);
+        lenient().doReturn(7L).when(appOrderService).currentUserId();
+        MallOrderVo mine = new MallOrderVo();
+        mine.setOrderId(1L);
+        mine.setUserId(7L);
+        mine.setPayType("FULL");
+        mine.setStatus(OrderStatusEnum.UNPAID.getCode());
+        when(orderService.queryById(1L)).thenReturn(mine);
+        when(orderDeliveryMapper.selectList(any())).thenReturn(List.of());
+
+        when(collectionOrderMapper.selectList(any())).thenReturn(List.of());
+        assertEquals("PENDING_PAYMENT", appOrderService.queryMyById(1L).getFullPayStage());
+
+        com.folypay.mall.purchase.domain.MallCollectionOrder pending =
+            new com.folypay.mall.purchase.domain.MallCollectionOrder();
+        pending.setOrderId(1L);
+        pending.setStatus("WAIT_CONFIRM");
+        when(collectionOrderMapper.selectList(any())).thenReturn(List.of(pending));
+        assertEquals("PAYMENT_CONFIRM", appOrderService.queryMyById(1L).getFullPayStage());
+
+        com.folypay.mall.purchase.domain.MallCollectionOrder paid =
+            new com.folypay.mall.purchase.domain.MallCollectionOrder();
+        paid.setOrderId(1L);
+        paid.setStatus("SUCCESS");
+        when(collectionOrderMapper.selectList(any())).thenReturn(List.of(paid));
+        assertEquals("DELIVERY", appOrderService.queryMyById(1L).getFullPayStage());
+
+        com.folypay.mall.purchase.domain.MallOrderDelivery confirmed =
+            new com.folypay.mall.purchase.domain.MallOrderDelivery();
+        confirmed.setOrderId(1L);
+        confirmed.setStatus("CONFIRMED");
+        when(orderDeliveryMapper.selectList(any())).thenReturn(List.of(confirmed));
+        assertEquals("COMPLETED", appOrderService.queryMyById(1L).getFullPayStage());
+
+        mine.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        assertNull(appOrderService.queryMyById(1L).getFullPayStage());
+
+        mine.setPayType("INSTALLMENT");
+        assertNull(appOrderService.queryMyById(1L).getFullPayStage());
+    }
+
+    @Test
     void testCancel_DelegatesToCustomerCancel() {
         when(orderService.cancelByCustomer(1L)).thenReturn(true);
 
@@ -360,6 +413,96 @@ class AppOrderServiceImplTest {
         assertTrue(ex.getMessage().contains("首付"));
         verify(orderMapper, never()).insert(any(MallOrder.class));
         verify(mallCreditService, never()).applyInstallmentCredit(any(), any(), any());
+    }
+
+    @Test
+    void testCreateAssistedForStore_FullPaymentPersistsAnonymousAssistedOrderWithoutCredit() {
+        lenient().doReturn("123456").when(appOrderService).generatePickupCode();
+        when(storeMapper.selectVoById(3L)).thenReturn(store(EnableStatusEnum.ENABLE.getCode(), "1", null));
+        when(goodsMapper.selectVoById(1L)).thenReturn(goods(1L, GoodsStatusEnum.ON_SHELF.getCode(), "1160.00"));
+        when(orderMapper.selectCount(any())).thenReturn(0L);
+        when(orderService.deductStock(1L, 1)).thenReturn(true);
+        AppOrderCreateBo bo = assistedBo("OFFLINE");
+
+        Long orderId = appOrderService.createAssistedForStore(bo, 10L, "REQ-ASSISTED-1", false);
+
+        ArgumentCaptor<MallOrder> captor = ArgumentCaptor.forClass(MallOrder.class);
+        verify(orderMapper).insert(captor.capture());
+        MallOrder order = captor.getValue();
+        assertEquals(orderId, order.getOrderId());
+        assertNull(order.getUserId());
+        assertEquals("", order.getContactName());
+        assertEquals("+525512345678", order.getContactPhone());
+        assertEquals(64, order.getContactPhoneHash().length());
+        assertEquals("52", order.getContactPhoneRegion());
+        assertEquals("STORE_ASSISTED", order.getSource());
+        assertEquals(PayTypeEnum.FULL.getCode(), order.getPayType());
+        assertEquals(OrderStatusEnum.UNPAID.getCode(), order.getStatus());
+        assertEquals("OFFLINE", order.getCollectionSource());
+        assertEquals(0, BigDecimal.ZERO.compareTo(order.getDownPayment()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(order.getInstallmentAmount()));
+        assertEquals(0, order.getInstallmentTerm());
+        assertNull(order.getVehicleVin());
+        assertEquals("UNCLAIMED", order.getClaimStatus());
+        assertEquals(10L, order.getEmployeeId());
+        assertEquals("REQ-ASSISTED-1", order.getStoreRequestId());
+        verify(orderService).deductStock(1L, 1);
+        verify(mallCreditService, never()).applyInstallmentCredit(any(), any(), any());
+    }
+
+    @Test
+    void testCreateAssistedForStore_InstallmentUsesPendingCreditWithoutLegacyCreditSubmission() {
+        installmentProperties.getJourney().setEnabled(true);
+        lenient().doReturn("123456").when(appOrderService).generatePickupCode();
+        when(storeMapper.selectVoById(3L)).thenReturn(store(EnableStatusEnum.ENABLE.getCode(), "1", null));
+        when(goodsMapper.selectVoById(1L)).thenReturn(goods(1L, GoodsStatusEnum.ON_SHELF.getCode(), "1160.00"));
+        when(orderMapper.selectCount(any())).thenReturn(0L);
+        when(orderService.deductStock(1L, 1)).thenReturn(true);
+
+        appOrderService.createAssistedForStore(assistedBo("OFFLINE"), 10L, "REQ-ASSISTED-2", true);
+
+        ArgumentCaptor<MallOrder> captor = ArgumentCaptor.forClass(MallOrder.class);
+        verify(orderMapper).insert(captor.capture());
+        assertEquals(PayTypeEnum.INSTALLMENT.getCode(), captor.getValue().getPayType());
+        assertEquals(OrderStatusEnum.PENDING_CREDIT.getCode(), captor.getValue().getStatus());
+        assertNull(captor.getValue().getCollectionSource());
+        assertEquals(0, captor.getValue().getInstallmentTerm());
+        verify(mallCreditService, never()).applyInstallmentCredit(any(), any(), any());
+    }
+
+    @Test
+    void testCreateAssistedForStore_RejectsSamePhoneInFlightOrderBeforeStock() {
+        when(orderMapper.selectCount(any())).thenReturn(1L);
+
+        ServiceException error = assertThrows(ServiceException.class,
+            () -> appOrderService.createAssistedForStore(assistedBo("OFFLINE"), 10L, "REQ-ASSISTED-3", false));
+
+        assertEquals("该手机号已有在途代客订单，请先完成或取消后再下单", error.getMessage());
+        verify(orderService, never()).deductStock(any(), anyInt());
+        verify(orderMapper, never()).insert(any(MallOrder.class));
+    }
+
+    @Test
+    void testCreateAssistedForStore_InstallmentRejectedWhenJourneyDisabled() {
+        installmentProperties.getJourney().setEnabled(false);
+        ServiceException error = assertThrows(ServiceException.class,
+            () -> appOrderService.createAssistedForStore(assistedBo("OFFLINE"), 10L, "REQ-ASSISTED-4", true));
+        assertEquals("分期新单暂未开放", error.getMessage());
+        verify(orderMapper, never()).selectCount(any());
+        verify(orderMapper, never()).insert(any(MallOrder.class));
+    }
+
+    private AppOrderCreateBo assistedBo(String collectionSource) {
+        AppOrderCreateBo bo = new AppOrderCreateBo();
+        bo.setStoreId(3L);
+        bo.setContactPhone("55 1234 5678");
+        bo.setContactName("");
+        bo.setCollectionSource(collectionSource);
+        AppOrderCreateBo.Item item = new AppOrderCreateBo.Item();
+        item.setGoodsId(1L);
+        item.setQuantity(1);
+        bo.setItems(List.of(item));
+        return bo;
     }
 
 }

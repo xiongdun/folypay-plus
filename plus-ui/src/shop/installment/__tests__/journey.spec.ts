@@ -131,6 +131,27 @@ describe('流程订单在 H5 分期入口的分流', () => {
     expect(purchaseFlowTargetOf(makeJourney({ processNo: null, currentStep: 'REPAYMENT' }))).toBeNull();
   });
 
+  it('代客订单进入还款或结清后进入借据与还款页，放款前旧旅程回到代客授信页', () => {
+    for (const orderStatus of ['REPAYING', 'COMPLETED']) {
+      expect(installmentEntryDestination({
+        mallOrderNo: 'MS1', source: 'STORE_ASSISTED', processNo: null, orderStatus
+      })).toBe('repayment');
+      expect(installmentEntryTarget({
+        mallOrderNo: 'MS1', source: 'STORE_ASSISTED', processNo: null, orderStatus
+      })).toEqual({ name: 'ShopInstallmentEntry', params: { orderNo: 'MS1' } });
+      expect(purchaseFlowTargetOf(makeJourney({
+        source: 'STORE_ASSISTED', processNo: null, orderStatus,
+        currentStep: orderStatus === 'COMPLETED' ? 'COMPLETED' : 'REPAYMENT'
+      }))).toBeNull();
+    }
+    expect(installmentEntryDestination({
+      mallOrderNo: 'MS1', source: 'STORE_ASSISTED', processNo: null, orderStatus: 'DISBURSING'
+    })).toBe('credit');
+    expect(purchaseFlowTargetOf(makeJourney({
+      source: 'STORE_ASSISTED', processNo: null, orderStatus: 'DISBURSING', currentStep: 'UNKNOWN'
+    }))).toEqual({ name: 'ShopPurchaseCreditAssisted', params: { orderNo: 'ORDER-1' } });
+  });
+
   it('列表与旧旅程页面共用分流函数,还款页不自动跳回流程页', () => {
     const list = read('../views/list.vue');
     expect(list).toContain('router.push(installmentEntryTarget(item))');

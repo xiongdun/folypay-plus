@@ -68,6 +68,15 @@ public interface RemoteUserService {
     Boolean registerUserInfo(RemoteUserBo remoteUserBo) throws UserException, ServiceException;
 
     /**
+     * 绑定或换绑用户手机号（按规范化手机号校验唯一）
+     *
+     * @param userId      用户ID
+     * @param phoneNumber 手机号
+     * @return 结果
+     */
+    Boolean bindUserPhone(Long userId, String phoneNumber) throws UserException, ServiceException;
+
+    /**
      * 通过userId查询用户账户
      *
      * @param userId 用户id

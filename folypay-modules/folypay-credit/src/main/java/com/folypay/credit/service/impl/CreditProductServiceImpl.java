@@ -84,7 +84,7 @@ public class CreditProductServiceImpl extends ServiceImpl<CreditProductMapper, C
             .eqIfText(CreditProduct::getProductType, bo.getProductType())
             .eqIfText(CreditProduct::getBizStatus, bo.getBizStatus())
             .betweenParams(CreditProduct::getCreateTime, params, "beginTime", "endTime")
-            .orderByAsc(CreditProduct::getProductId)
+            .orderByDesc(CreditProduct::getProductId)
             .build();
     }
 

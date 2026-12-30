@@ -17,7 +17,7 @@ export const purchaseEs = {
     refundStatus: { REGISTERED: 'Registrado', PROCESSING: 'En proceso', SUCCESS: 'Reembolso exitoso', FAILED: 'Reembolso fallido', CANCELLED: 'Anulado', UNKNOWN: 'Resultado desconocido' },
     channel: { CASH: 'Efectivo', EXTERNAL_POS: 'Terminal POS de la sucursal', CARD: 'Tarjeta bancaria', SPEI: 'Transferencia SPEI', OXXO: 'Efectivo OXXO', PAY_PAGE: 'Página de pago' },
     creditNextStep: {
-      IDENTITY: 'Verificación de identidad', SUBMIT: 'Completa y envía la solicitud', RISK: 'Esperando evaluación de riesgo', CONFIRM: 'Confirma la oferta de crédito', SIGN: 'Firma el contrato',
+      IDENTITY: 'Verificación de identidad', FILL_DRAFT: 'Completa tus datos personales', SUBMIT: 'Completa y envía la solicitud', RISK: 'Esperando evaluación de riesgo', CONFIRM: 'Confirma la oferta de crédito', SIGN: 'Firma el contrato',
       DOWNLOAD_CONTRACT: 'Descargar el contrato', DOWN_PAYMENT: 'Pagar el enganche', DELIVERY: 'Esperando entrega en sucursal', OFFER_UNAVAILABLE: 'Oferta no disponible', REJECTED: 'Rechazado', UNKNOWN: 'Resultado desconocido'
     },
     loanStatus: {
@@ -28,17 +28,59 @@ export const purchaseEs = {
     versionStatus: { DRAFT: 'Borrador', FROZEN: 'Congelada', OFFERED: 'Oferta disponible', CONFIRMED: 'Oferta confirmada', SIGNED: 'Firmada', REJECTED: 'Rechazada', BLOCKED: 'Bloqueada', SUPERSEDED: 'Reemplazada' }
   },
   credit: {
-    title: 'Solicitud de crédito a plazos',
+    title: 'Solicitud de crédito',
+    notFound: 'No encontramos este pedido o no tienes acceso',
+    notFoundHint: 'Inicia sesión con el mismo celular usado en la tienda y vuelve a abrir el enlace de invitación.',
+    selectPlan: {
+      title: 'Elige enganche y plazo',
+      hint: 'La evaluación fue aprobada. Elige el enganche y el plazo para generar tu plan definitivo antes de confirmarlo.',
+      goodsPrice: 'Precio del vehículo',
+      minDownPayment: 'Enganche mínimo',
+      financedAmount: 'Monto a financiar',
+      downPayment: 'Enganche',
+      term: 'Plazo (meses)',
+      submit: 'Generar plan',
+      required: 'Debes elegir enganche y plazo antes de confirmar el plan.',
+      downPaymentRequired: 'El enganche debe ser mayor que 0',
+      downPaymentInvalid: 'El enganche debe ser al menos {min}',
+      downPaymentTooHigh: 'El enganche debe ser menor al precio del vehículo',
+      applyAmountInvalid: 'El monto a financiar debe estar entre {min} y {max}',
+      termInvalid: 'El plazo debe estar entre {min} y {max} meses',
+      selected: 'Plan generado. Revísalo y confírmalo.',
+      failed: 'No se pudo generar el plan: {message}'
+    },
     sectionDocsAuths: 'Documentos y autorizaciones',
     consent: 'He leído y acepto la autorización de crédito y el tratamiento de mis datos personales',
     behaviorConsent: 'Autorizo la recopilación de eventos de comportamiento de esta solicitud para la evaluación de riesgo',
     identityHint: 'Sube primero el documento por ambos lados. OCR usa el frente del documento; la prueba de vida y la comparación facial se envían con la evidencia controlada capturada por la app.',
+    identityFlow: {
+      documentTitle: 'Subir identificación', documentHint: 'Sube el frente y reverso de tu INE o documento de identidad.', documentsRequired: 'Completa primero ambas caras del documento.',
+      ocrTitle: 'Reconocer documento', ocrHint: 'Revisa los datos extraídos antes de continuar.', runOcr: 'Iniciar reconocimiento', ocrRequired: 'Completa el reconocimiento del documento.', ocrPassed: 'Documento reconocido correctamente',
+      livenessTitle: 'Prueba de vida', livenessHint: 'Coloca tu rostro dentro del marco y sigue la animación de captura.', startLiveness: 'Iniciar prueba de vida', livenessRequired: 'Completa primero la prueba de vida.', livenessPassed: 'Prueba de vida aprobada',
+      faceTitle: 'Comparación facial', faceHint: 'Compararemos tu rostro con la fotografía del documento.', startFaceMatch: 'Iniciar comparación facial', faceMatched: 'Identidad confirmada correctamente',
+      livenessDialogTitle: 'Captura de prueba de vida', captureReady: 'Listo para capturar', capturing: 'Capturando y verificando…', captureHint: 'Mantén el rostro centrado, con buena luz y sin cubrir ojos ni rostro.', captureAction: 'Capturar y verificar',
+      faceDialogTitle: 'Comparación de identidad', idPhoto: 'Foto del documento', liveFace: 'Rostro capturado', readyCompare: 'Listo para comparar', comparing: 'Comparando rasgos faciales…', compareHint: 'Confirma que el rostro capturado corresponde a la identidad del documento.', compareAction: 'Comparar rostro',
+      externalPending: 'Continúa la verificación en la ventana externa y vuelve a consultar el estado.', fields: { documentType: 'Tipo de documento', documentNumber: 'Número de documento' }
+    },
+    identityConfirm: {
+      title: 'Verificación de identidad completada',
+      hint: 'Confirma para enviar formalmente esta solicitud e iniciar la evaluación de riesgo.',
+      action: 'Confirmar y enviar solicitud'
+    },
     runOcr: 'Ejecutar OCR',
     submitLiveness: 'Enviar verificación de vida',
     submitFaceMatch: 'Enviar comparación facial',
     confirmVersion: 'Confirmar esta versión de la oferta',
     contractMeta: 'Contrato {id}, versión {version}.',
     signExpires: 'Fecha límite para firmar',
+    contractReader: {
+      title: 'Contrato de crédito al consumo a plazos',
+      hint: 'Desliza y lee el contrato hasta el final para habilitar la carga de tu firma.',
+      completed: 'Lectura completada. Ya puedes cargar tu firma.',
+      uploadLocked: 'Primero lee el contrato completo',
+      signLocked: 'Completa la lectura del contrato antes de firmar',
+      loadFailed: 'No se pudo cargar el contrato. Actualiza e inténtalo de nuevo.'
+    },
     signWithEvidence: 'Firmar con la evidencia de firma cargada',
     recoverPayment: 'Consultar el resultado del pago original',
     waiting: 'En espera',
@@ -72,6 +114,16 @@ export const purchaseEs = {
     paymentStartFailed: 'No se pudo iniciar el enganche: {message}',
     recoverFailed: 'No se pudo consultar; inténtalo de nuevo más tarde',
     back: 'Volver al proceso',
+    vehicleEvidence: {
+      title: 'Fotos del vehículo',
+      hint: 'Sube la foto del grabado y las cuatro vistas (frente, parte trasera, lado izquierdo y lado derecho) para que la sucursal pueda entregar el vehículo.',
+      types: { STAMP: 'Foto del grabado', FRONT: 'Foto del frente', REAR: 'Foto de la parte trasera', LEFT: 'Foto del lado izquierdo', RIGHT: 'Foto del lado derecho' },
+      missing: 'Faltan fotos obligatorias: {items}',
+      complete: 'Las fotos obligatorias del vehículo están completas.',
+      uploaded: 'Foto guardada, la sucursal ya puede verla.',
+      uploadFailed: 'No se pudo subir o guardar la foto: {message}',
+      loadFailed: 'No se pudieron cargar las fotos: {message}'
+    },
     offer: {
       approvalResult: 'Resultado de evaluación',
       title: 'Crédito aprobado',
@@ -183,7 +235,7 @@ export const purchaseEn = {
     refundStatus: { REGISTERED: 'Registered', PROCESSING: 'Processing', SUCCESS: 'Refund successful', FAILED: 'Refund failed', CANCELLED: 'Cancelled', UNKNOWN: 'Result unknown' },
     channel: { CASH: 'Cash', EXTERNAL_POS: 'Store POS', CARD: 'Bank card', SPEI: 'SPEI transfer', OXXO: 'OXXO cash', PAY_PAGE: 'Payment page' },
     creditNextStep: {
-      IDENTITY: 'Identity verification', SUBMIT: 'Complete and submit the application', RISK: 'Awaiting risk assessment', CONFIRM: 'Confirm credit offer', SIGN: 'Sign the contract',
+      IDENTITY: 'Identity verification', FILL_DRAFT: 'Complete your personal profile', SUBMIT: 'Complete and submit the application', RISK: 'Awaiting risk assessment', CONFIRM: 'Confirm credit offer', SIGN: 'Sign the contract',
       DOWNLOAD_CONTRACT: 'Download the contract', DOWN_PAYMENT: 'Pay the down payment', DELIVERY: 'Waiting for store delivery', OFFER_UNAVAILABLE: 'Offer unavailable', REJECTED: 'Rejected', UNKNOWN: 'Result unknown'
     },
     loanStatus: {
@@ -194,17 +246,59 @@ export const purchaseEn = {
     versionStatus: { DRAFT: 'Draft', FROZEN: 'Frozen', OFFERED: 'Offer available', CONFIRMED: 'Offer confirmed', SIGNED: 'Signed', REJECTED: 'Rejected', BLOCKED: 'Blocked', SUPERSEDED: 'Superseded' }
   },
   credit: {
-    title: 'Installment credit application',
+    title: 'Credit application',
+    notFound: 'This order was not found or you do not have access',
+    notFoundHint: 'Sign in with the same mobile used in the store and open the invitation link again.',
+    selectPlan: {
+      title: 'Choose down payment and term',
+      hint: 'Your assessment passed. Choose the down payment and term to generate your final plan before confirming.',
+      goodsPrice: 'Vehicle price',
+      minDownPayment: 'Minimum down payment',
+      financedAmount: 'Amount to finance',
+      downPayment: 'Down payment',
+      term: 'Term (months)',
+      submit: 'Generate plan',
+      required: 'Choose down payment and term before confirming the plan.',
+      downPaymentRequired: 'Down payment must be greater than 0',
+      downPaymentInvalid: 'Down payment must be at least {min}',
+      downPaymentTooHigh: 'Down payment must be less than the vehicle price',
+      applyAmountInvalid: 'Financed amount must be between {min} and {max}',
+      termInvalid: 'Term must be between {min} and {max} months',
+      selected: 'Plan generated. Review and confirm it.',
+      failed: 'Could not generate the plan: {message}'
+    },
     sectionDocsAuths: 'Documents and authorizations',
     consent: 'I have read and agree to the credit and personal data processing authorization',
     behaviorConsent: 'I authorize collecting behavior events from this application for risk assessment',
     identityHint: 'Upload both sides of your ID first. OCR uses the front of the ID; liveness and face match are submitted with the controlled evidence returned by native capture.',
+    identityFlow: {
+      documentTitle: 'Upload identification', documentHint: 'Upload the front and back of your ID document.', documentsRequired: 'Upload both sides of the document first.',
+      ocrTitle: 'Recognize document', ocrHint: 'Review the extracted information before continuing.', runOcr: 'Start recognition', ocrRequired: 'Complete document recognition first.', ocrPassed: 'Document recognized successfully',
+      livenessTitle: 'Liveness check', livenessHint: 'Place your face inside the frame and follow the capture animation.', startLiveness: 'Start liveness check', livenessRequired: 'Complete the liveness check first.', livenessPassed: 'Liveness check passed',
+      faceTitle: 'Face comparison', faceHint: 'We will compare your face with the photo on your ID.', startFaceMatch: 'Start face comparison', faceMatched: 'Identity confirmed successfully',
+      livenessDialogTitle: 'Liveness capture', captureReady: 'Ready to capture', capturing: 'Capturing and verifying…', captureHint: 'Keep your face centered in good light and do not cover your eyes or face.', captureAction: 'Capture and verify',
+      faceDialogTitle: 'Identity comparison', idPhoto: 'Document photo', liveFace: 'Captured face', readyCompare: 'Ready to compare', comparing: 'Comparing facial features…', compareHint: 'Confirm that the captured face matches the identity document.', compareAction: 'Compare face',
+      externalPending: 'Continue verification in the external window, then refresh this status.', fields: { documentType: 'Document type', documentNumber: 'Document number' }
+    },
+    identityConfirm: {
+      title: 'Identity verification complete',
+      hint: 'Confirm to formally submit this application and begin the risk assessment.',
+      action: 'Confirm and submit application'
+    },
     runOcr: 'Run OCR',
     submitLiveness: 'Submit liveness verification',
     submitFaceMatch: 'Submit face match verification',
     confirmVersion: 'Confirm this offer version',
     contractMeta: 'Contract number {id}, version {version}.',
     signExpires: 'Signing deadline',
+    contractReader: {
+      title: 'Mexican consumer installment credit agreement',
+      hint: 'Scroll through and read the entire agreement to enable signature upload.',
+      completed: 'Reading completed. You can now upload your signature.',
+      uploadLocked: 'Read the full agreement first',
+      signLocked: 'Complete the agreement reading before signing',
+      loadFailed: 'The agreement could not be loaded. Refresh and try again.'
+    },
     signWithEvidence: 'Sign with the uploaded signing evidence',
     recoverPayment: 'Check the original payment result',
     waiting: 'Waiting for processing',
@@ -238,6 +332,16 @@ export const purchaseEn = {
     paymentStartFailed: 'Could not start the down payment: {message}',
     recoverFailed: 'Could not check the payment; please try again later',
     back: 'Back to process',
+    vehicleEvidence: {
+      title: 'Vehicle photos',
+      hint: 'Upload the stamp photo and the four exterior views (front, rear, left and right) so the store can hand over the vehicle.',
+      types: { STAMP: 'Stamp photo', FRONT: 'Front photo', REAR: 'Rear photo', LEFT: 'Left side photo', RIGHT: 'Right side photo' },
+      missing: 'Required photos missing: {items}',
+      complete: 'Required vehicle photos are complete.',
+      uploaded: 'Photo saved and visible to the store.',
+      uploadFailed: 'Could not upload or save the photo: {message}',
+      loadFailed: 'Could not load vehicle photos: {message}'
+    },
     offer: {
       approvalResult: 'Assessment result',
       title: 'Credit approved',
@@ -349,7 +453,7 @@ export const purchaseZh = {
     refundStatus: { REGISTERED: '已登记', PROCESSING: '处理中', SUCCESS: '退款成功', FAILED: '退款失败', CANCELLED: '已作废', UNKNOWN: '结果未知' },
     channel: { CASH: '现金', EXTERNAL_POS: '门店 POS', CARD: '银行卡', SPEI: 'SPEI 转账', OXXO: 'OXXO 现金', PAY_PAGE: '支付页面' },
     creditNextStep: {
-      IDENTITY: '身份验证', SUBMIT: '填写并提交资料', RISK: '等待风险评估', CONFIRM: '确认授信方案', SIGN: '签署合同',
+      IDENTITY: '身份验证', FILL_DRAFT: '填写个人资料', SUBMIT: '填写并提交资料', RISK: '等待风险评估', CONFIRM: '确认授信方案', SIGN: '签署合同',
       DOWNLOAD_CONTRACT: '下载合同', DOWN_PAYMENT: '支付首付', DELIVERY: '等待门店交付', OFFER_UNAVAILABLE: '方案不可用', REJECTED: '已拒绝', UNKNOWN: '结果未知'
     },
     loanStatus: {
@@ -361,16 +465,58 @@ export const purchaseZh = {
   },
   credit: {
     title: '分期授信申请',
+    notFound: '订单不存在或无权访问',
+    notFoundHint: '请使用门店下单手机号匹配的账号登录后重新打开办理链接。',
+    selectPlan: {
+      title: '选择首付与期数',
+      hint: '风控审核通过后，请选择首付金额与分期期数，生成最终方案后再确认。',
+      goodsPrice: '车价',
+      minDownPayment: '最低首付',
+      financedAmount: '分期金额',
+      downPayment: '首付金额',
+      term: '分期期数（月）',
+      submit: '生成方案',
+      required: '请先选择首付与期数方案，再确认授信方案。',
+      downPaymentRequired: '首付金额必须大于0',
+      downPaymentInvalid: '首付金额不能低于 {min}',
+      downPaymentTooHigh: '首付金额不能大于或等于车价',
+      applyAmountInvalid: '分期金额须在 {min} 至 {max} 之间',
+      termInvalid: '期数须在 {min} 至 {max} 个月之间',
+      selected: '已生成方案，请核对后确认。',
+      failed: '生成方案失败：{message}'
+    },
     sectionDocsAuths: '证件与授权',
     consent: '我已阅读并同意授信及个人信息处理授权',
     behaviorConsent: '授权采集本申请的行为事件用于风险评估',
     identityHint: '请先上传正反面证件。OCR 使用证件正面；活体和人脸按原生采集返回的受控证据提交。',
+    identityFlow: {
+      documentTitle: '上传身份证件', documentHint: '请上传证件正面和反面，确保边缘完整、文字清晰。', documentsRequired: '请先完成证件正反面上传',
+      ocrTitle: 'OCR 识别', ocrHint: '确认识别出的证件信息后继续。', runOcr: '开始 OCR 识别', ocrRequired: '请先完成 OCR 识别', ocrPassed: '证件识别成功',
+      livenessTitle: '活体检测', livenessHint: '请将面部置于采集框内，按提示完成活体采集。', startLiveness: '开始活体检测', livenessRequired: '请先完成活体检测', livenessPassed: '活体检测通过',
+      faceTitle: '人证比对', faceHint: '将现场人脸与证件照片进行一致性比对。', startFaceMatch: '开始人证比对', faceMatched: '人证核验通过',
+      livenessDialogTitle: '活体采集', captureReady: '准备采集', capturing: '正在采集并核验…', captureHint: '请保持面部居中、光线充足，不要遮挡眼睛和面部。', captureAction: '开始采集并核验',
+      faceDialogTitle: '人证比对', idPhoto: '证件照片', liveFace: '现场人脸', readyCompare: '准备比对', comparing: '正在比对面部特征…', compareHint: '请确认现场人脸与证件照片为同一人。', compareAction: '开始比对',
+      externalPending: '请在弹出的外部页面完成核验，返回后刷新状态。', fields: { documentType: '证件类型', documentNumber: '证件号码' }
+    },
+    identityConfirm: {
+      title: '核身已完成',
+      hint: '请确认提交，系统将正式提交本次申请并进入风险评估。',
+      action: '确认并提交申请'
+    },
     runOcr: '执行 OCR',
     submitLiveness: '提交活体核验',
     submitFaceMatch: '提交人证核验',
     confirmVersion: '确认此方案版本',
     contractMeta: '合同编号 {id}，版本 {version}。',
     signExpires: '签署截止时间',
+    contractReader: {
+      title: '墨西哥分期消费合同',
+      hint: '请向下滚动并阅读完整合同，读到底后才能上传签名。',
+      completed: '合同已阅读完成，现在可以上传签名。',
+      uploadLocked: '请先完整阅读合同',
+      signLocked: '请先完整阅读合同再签署',
+      loadFailed: '合同加载失败，请刷新后重试。'
+    },
     signWithEvidence: '使用上传的签署证据签署',
     recoverPayment: '查询原支付结果',
     waiting: '等待处理',
@@ -404,6 +550,16 @@ export const purchaseZh = {
     paymentStartFailed: '发起首付失败：{message}',
     recoverFailed: '查询失败，请稍后重试',
     back: '返回流程',
+    vehicleEvidence: {
+      title: '车辆照片上传',
+      hint: '请上传车辆钢印照片以及车头、车尾、左侧、右侧四个角度的照片，门店提车时需核验这些必传照片。',
+      types: { STAMP: '钢印照片', FRONT: '车头照片', REAR: '车尾照片', LEFT: '左侧照片', RIGHT: '右侧照片' },
+      missing: '还缺少必传照片：{items}',
+      complete: '必传车辆照片已全部上传。',
+      uploaded: '照片已保存，门店端可以查看。',
+      uploadFailed: '照片上传或保存失败：{message}',
+      loadFailed: '加载车辆照片失败：{message}'
+    },
     offer: {
       approvalResult: '审批结果',
       title: '授信审批通过',

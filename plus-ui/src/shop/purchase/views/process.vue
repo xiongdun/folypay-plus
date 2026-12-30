@@ -99,6 +99,7 @@ import { formatPrice } from '@/shop/utils/format';
 import { useShopLabels } from '@/shop/composables/useShopLabels';
 import * as api from '../api';
 import { customerNextStep, customerOrderStatus } from '../next-step';
+import { recoverOnlineCollection, startOnlineCollection } from '../full-pay';
 import type { Collection, CreditGrantState, Delivery, PurchaseOrder, PurchaseProcess, PurchaseProgress, Refund, VisitPass } from '../types';
 
 const { t } = useI18n();
@@ -184,20 +185,10 @@ async function startOnline(orderNo: string) {
   }
   payingOrderNo.value = orderNo;
   try {
-    const activeStatuses = ['CREATED', 'WAIT_PAY', 'PROCESSING', 'UNKNOWN', 'RECOVERING'];
-    let collection = (state.collections[orderNo] || []).find(
-      item => item.sourceType === 'ONLINE' && activeStatuses.includes(item.status)
-    );
-    if (!collection) {
-      collection = (await api.createOnlineCollection(orderNo, {
-        requestId: api.purchaseRequestId('online'),
-        channel: 'CARD'
-      })).data;
-    }
-    if (collection.provider === 'MALL_MOCK' && collection.status !== 'SUCCESS') {
-      await api.mockOnlineCollectionSuccess(orderNo, collection.collectionId);
+    const result = await startOnlineCollection(orderNo, state.collections[orderNo] || []);
+    if (result.mockCompleted) {
       ElMessage.success(t('shop.purchase.onlinePaymentSuccess'));
-    } else if (collection.status === 'WAIT_PAY') {
+    } else if (result.collection.status === 'WAIT_PAY') {
       ElMessage.info(t('shop.purchase.followProvider'));
     }
     await load();
@@ -221,13 +212,15 @@ async function retryLoan(order: PurchaseOrder) {
   }
 }
 async function recoverOnline(orderNo: string, item: Collection) {
-  if (item.provider === 'MALL_MOCK' && item.status !== 'SUCCESS') {
-    await api.mockOnlineCollectionSuccess(orderNo, item.collectionId);
-    ElMessage.success(t('shop.purchase.onlinePaymentSuccess'));
-  } else {
-    await api.recoverOnlineCollection(orderNo, item.collectionId);
+  try {
+    const result = await recoverOnlineCollection(orderNo, item);
+    if (result.mockCompleted) {
+      ElMessage.success(t('shop.purchase.onlinePaymentSuccess'));
+    }
+    await load();
+  } catch {
+    ElMessage.error(t('shop.purchase.operationFailed'));
   }
-  await load();
 }
 async function recoverRefund(orderNo: string, item: Refund) {
   await api.recoverOnlineRefund(orderNo, item.refundId);

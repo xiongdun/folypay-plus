@@ -57,7 +57,7 @@ public class RiskModelServiceImpl extends ServiceImpl<RiskModelMapper, RiskModel
             .likeIfText(RiskModel::getModelName, bo.getModelName())
             .eqIfText(RiskModel::getSceneCode, bo.getSceneCode())
             .eqIfText(RiskModel::getModelStatus, bo.getModelStatus())
-            .orderByAsc(RiskModel::getModelId).build();
+            .orderByDesc(RiskModel::getModelId).build();
     }
 
     @Override

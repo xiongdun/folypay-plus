@@ -11,11 +11,16 @@ import {
 } from "@/api/risk/decision";
 import {
     confirmAlert,
+    createRiskAction,
     getAlertClosure,
     listAlert,
+    locateAlert,
+    handleAlert,
     reconcileRiskAction,
+    recoverAlert,
     reviewAlert,
     retryRiskAction,
+    updateAlertStatus,
 } from "@/api/risk/alert";
 import { confirmFraud, listInsiderAlerts, reviewInsiderAlert } from "@/api/risk/fraud";
 import { listInstitutionDimHistory, evaluateListMonitor, explainListEntry } from "@/api/risk/blacklist";
@@ -52,6 +57,17 @@ import { getVariableImpact, listVariable, publishVariableVersion } from "@/api/r
 const expectRequest = (url: string, method: string) => {
     expect(requestMock).toHaveBeenLastCalledWith(expect.objectContaining({ url, method }));
     expect(url.replace(/^\/risk/, "")).not.toContain("/risk/");
+};
+
+const expectEncryptedRequest = (url: string, method: string) => {
+    expectRequest(url, method);
+    expect(requestMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+            url,
+            method,
+            headers: expect.objectContaining({ isEncrypt: "true", repeatSubmit: false }),
+        }),
+    );
 };
 
 describe("risk API StripPrefix=1 路由契约", () => {
@@ -107,9 +123,9 @@ describe("risk API StripPrefix=1 路由契约", () => {
         await listAlert({ pageNum: 1, pageSize: 10 });
         expectRequest("/risk/alert/list", "get");
         await retryRiskAction("ACT-1");
-        expectRequest("/risk/alert/action/ACT-1/retry", "post");
+        expectEncryptedRequest("/risk/alert/action/ACT-1/retry", "post");
         await reconcileRiskAction("ACT-1");
-        expectRequest("/risk/alert/action/ACT-1/reconcile", "post");
+        expectEncryptedRequest("/risk/alert/action/ACT-1/reconcile", "post");
         await listRiskEntry({ pageNum: 1, pageSize: 10 });
         expectRequest("/risk/list/list", "get");
         await addRiskEntry({} as never);
@@ -121,11 +137,24 @@ describe("risk API StripPrefix=1 路由契约", () => {
 describe("risk 增强能力路由契约", () => {
     beforeEach(() => requestMock.mockClear());
 
+    it("风险预警状态与处置写接口开启请求加密", async () => {
+        await updateAlertStatus(9, { status: "ESCALATED", reason: "升级" });
+        expectEncryptedRequest("/risk/alert/9/status", "put");
+        await createRiskAction(9, { actionType: "MANUAL_CHECK", reason: "核查", requestPayload: "{}" });
+        expectEncryptedRequest("/risk/alert/9/action", "post");
+    });
+
     it("告警闭环、反欺诈与内部勾结路径映射", async () => {
         await confirmAlert(9, { category: "FRAUD" });
-        expectRequest("/risk/alert/9/closure/confirm", "post");
+        expectEncryptedRequest("/risk/alert/9/closure/confirm", "post");
+        await locateAlert(9, { reason: "原因" });
+        expectEncryptedRequest("/risk/alert/9/closure/locate", "post");
+        await handleAlert(9, { action: "处理" });
+        expectEncryptedRequest("/risk/alert/9/closure/handle", "post");
+        await recoverAlert(9, { result: "已恢复" });
+        expectEncryptedRequest("/risk/alert/9/closure/recover", "post");
         await reviewAlert(9, { conclusion: "ok" });
-        expectRequest("/risk/alert/9/closure/review", "post");
+        expectEncryptedRequest("/risk/alert/9/closure/review", "post");
         await getAlertClosure(9);
         expectRequest("/risk/alert/9/closure", "get");
         await confirmFraud({ decisionId: 1, confirmationSource: "MANUAL", reasonCode: "F", reason: "r" });

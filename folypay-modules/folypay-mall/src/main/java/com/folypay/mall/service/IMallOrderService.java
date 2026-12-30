@@ -68,6 +68,10 @@ public interface IMallOrderService {
     /** 按信贷侧借据状态对账还款中订单的结清事实；成功时同步修正传入订单对象。 */
     boolean reconcileSettlement(com.folypay.mall.domain.MallOrder order);
 
+    /** 版本化授信合同生效后回填合同并推进待授信订单到已授信；不改写其他状态。 */
+    boolean syncVersionedCreditApproval(com.folypay.mall.domain.MallOrder order,
+                                        com.folypay.credit.api.domain.RemoteCreditGrantStateVo state);
+
     /** 首付回写滞后时按信贷侧支付事实对账并补齐商城订单首付状态。 */
     void reconcileDownPayment(com.folypay.mall.domain.MallOrder order);
 

@@ -3,7 +3,10 @@ package com.folypay.common.social;
 import cn.hutool.extra.spring.SpringUtil;
 import me.zhyd.oauth.config.AuthConfig;
 import me.zhyd.oauth.exception.AuthException;
+import me.zhyd.oauth.request.AuthAppleRequest;
+import me.zhyd.oauth.request.AuthFacebookRequest;
 import me.zhyd.oauth.request.AuthGithubRequest;
+import me.zhyd.oauth.request.AuthGoogleRequest;
 import me.zhyd.oauth.request.AuthMicrosoftRequest;
 import me.zhyd.oauth.request.AuthRequest;
 import me.zhyd.oauth.request.AuthStackOverflowRequest;
@@ -88,6 +91,31 @@ class SocialUtilsTest {
         assertEquals("agent-id", requestConfig(SocialUtils.getAuthRequest("wechat_enterprise", properties)).getAgentId());
         assertInstanceOf(AuthWeChatEnterpriseQrcodeV2Request.class,
             SocialUtils.getAuthRequest("wechat_enterprise", properties));
+    }
+
+    /**
+     * 验证 Facebook、Google 与 Apple 配置映射为对应请求类型，并保留 Apple 专用配置。
+     */
+    @Test
+    @DisplayName("构造 Facebook、Google 与 Apple 授权请求")
+    void shouldBuildOverseasSocialRequests() throws Exception {
+        SocialLoginConfigProperties facebook = config();
+        SocialLoginConfigProperties google = config();
+        SocialLoginConfigProperties apple = config();
+        apple.setKid("key-id");
+        apple.setTeamId("team-id");
+        SocialProperties properties = new SocialProperties();
+        properties.setType(Map.of(
+            "facebook", facebook,
+            "google", google,
+            "apple", apple));
+
+        assertInstanceOf(AuthFacebookRequest.class, SocialUtils.getAuthRequest("facebook", properties));
+        assertInstanceOf(AuthGoogleRequest.class, SocialUtils.getAuthRequest("google", properties));
+        AuthRequest appleRequest = SocialUtils.getAuthRequest("apple", properties);
+        assertInstanceOf(AuthAppleRequest.class, appleRequest);
+        assertEquals("key-id", requestConfig(appleRequest).getKid());
+        assertEquals("team-id", requestConfig(appleRequest).getTeamId());
     }
 
     /**

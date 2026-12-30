@@ -1,5 +1,6 @@
 import type { OrderQuery, OrderVO } from '@/api/mall/order/types';
 import type { PageResult } from '@/api/types';
+import type { OrderEvidenceCatalog } from '@/types/orderEvidence';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
 
@@ -22,6 +23,27 @@ export const getOrder = (orderId: string | number): AxiosPromise<OrderVO> => {
     url: '/mall/order/' + orderId,
     method: 'get'
   });
+};
+
+/**
+ * 查询订单证据影像目录(需 mall:order:evidence:query 权限)
+ */
+export const getOrderEvidenceAssets = (orderId: string | number): AxiosPromise<OrderEvidenceCatalog> => {
+  return request({
+    url: '/mall/order/' + orderId + '/evidence-assets',
+    method: 'get'
+  });
+};
+
+/**
+ * 携带后台会话读取订单影像内容，避免 img 匿名请求被网关登录校验拦截。
+ */
+export const fetchOrderEvidencePreview = (url: string): Promise<Blob> => {
+  return request({
+    url,
+    method: 'get',
+    responseType: 'blob'
+  }) as unknown as Promise<Blob>;
 };
 
 /**

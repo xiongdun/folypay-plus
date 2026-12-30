@@ -86,6 +86,8 @@
 .store-success { color: var(--store-success); }
 .store-error { color: var(--store-danger); overflow-wrap: anywhere; }
 .store-full { width: 100%; }
+.catalog-select-popper { max-width: calc(100vw - 24px); }
+.catalog-select-popper .el-select-dropdown__item { height: auto; min-height: 44px; padding-block: 6px; white-space: normal; }
 .store-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .store-order-card {

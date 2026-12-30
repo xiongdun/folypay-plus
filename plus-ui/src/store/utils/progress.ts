@@ -50,11 +50,13 @@ export function projectStoreOrder(summary: StoreOrderSummary, timeline: StoreTim
     ...summary,
     currentStep: timeline.currentStep || progressStep(timeline.currentStatus || summary.status),
     version: timeline.currentRank,
+    timelineEntries: timeline.entries || [],
     timeline: timeline.entries.filter(entry => entry.reached).map(entry => ({
       eventId: entry.code,
       step: progressStep(entry.code),
       status: entry.code,
       occurredAt: entry.occurredAt || '',
+      occurredAtEpochMs: entry.occurredAtEpochMs,
       version: entry.rank,
       reached: entry.reached,
       description: entry.label
@@ -79,7 +81,13 @@ export function mergeTimeline(current: StoreTimelineItem[], incoming: StoreTimel
     const previous = events.get(event.eventId);
     if (!previous || event.version >= previous.version) events.set(event.eventId, event);
   });
-  return [...events.values()].toSorted((left, right) => left.occurredAt.localeCompare(right.occurredAt) || left.version - right.version);
+  return [...events.values()].toSorted((left, right) => {
+    if (Number.isFinite(left.occurredAtEpochMs) && Number.isFinite(right.occurredAtEpochMs)
+      && left.occurredAtEpochMs !== right.occurredAtEpochMs) {
+      return (left.occurredAtEpochMs as number) - (right.occurredAtEpochMs as number);
+    }
+    return left.occurredAt.localeCompare(right.occurredAt) || left.version - right.version;
+  });
 }
 
 export function isDeliveryProcessing(status?: string): boolean {

@@ -10,6 +10,7 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.mall.core.MallTime;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.store.domain.StoreEvidence;
 import com.folypay.mall.store.mapper.StoreEvidenceMapper;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class StoreEvidenceService {
     private final StoreAuditService auditService;
     private final JsonMapper jsonMapper;
     private final java.util.List<StoreChannelAdapter> channelAdapters;
+    private final com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
 
     public StoreWorkbenchModels.EvidenceResponse getEvidence(String orderNo) {
         StoreSession session = accessService.require("store:evidence:list");
@@ -67,6 +69,52 @@ public class StoreEvidenceService {
         return toResponse(order, evidenceMapper.findLatest(order.getOrderId()));
     }
 
+    /** 客户本人在 H5 上传车辆照片，沿用不可变证据版本与受控存储引用校验。 */
+    @Transactional(rollbackFor = Exception.class)
+    public StoreWorkbenchModels.VehicleEvidenceResponse saveCustomerVehicleEvidence(
+        MallOrder order, StoreWorkbenchModels.VehicleEvidenceRequest request) {
+        if (request == null || request.getExpectedVersion() == null || request.getImages() == null
+            || request.getImages().values().stream().allMatch(StringUtils::isBlank)) {
+            throw new ServiceException("请选择要上传的车辆照片");
+        }
+        StoreWorkbenchModels.EvidenceRequest evidenceRequest = new StoreWorkbenchModels.EvidenceRequest();
+        evidenceRequest.setExpectedVersion(request.getExpectedVersion());
+        evidenceRequest.setImages(request.getImages());
+        boolean assisted = isAssisted(order);
+        if (!assisted) {
+            if (StringUtils.isBlank(order.getVehicleVin())) {
+                throw new ServiceException("订单车辆VIN尚未确认，暂不能保存车辆照片");
+            }
+            evidenceRequest.setVin(order.getVehicleVin());
+        }
+        StoreEvidence saved = save(order, evidenceRequest, false);
+        auditService.record(new StoreSession(null, order.getStoreId(), Set.of()), order.getOrderId(), null,
+            "EVIDENCE_SAVE_CUSTOMER", saved.getVersion(),
+            saved.getPreviousVersion() == null ? null : "DRAFT", saved.getStatus(), null,
+            "customer vehicle photo upload");
+        return toVehicleEvidenceResponse(order, saved);
+    }
+
+    public StoreWorkbenchModels.VehicleEvidenceResponse getCustomerVehicleEvidence(MallOrder order) {
+        return toVehicleEvidenceResponse(order, evidenceMapper.findLatest(order.getOrderId()));
+    }
+
+    private StoreWorkbenchModels.VehicleEvidenceResponse toVehicleEvidenceResponse(MallOrder order,
+                                                                                   StoreEvidence evidence) {
+        Map<String, String> images = evidence == null ? Map.of() : images(evidence);
+        List<String> missing = new ArrayList<>(properties.getRequiredImages());
+        if (properties.isVinImageRequired()) {
+            missing.add("VIN");
+        }
+        missing.removeIf(type -> StringUtils.isNotBlank(images.get(type)));
+        StoreWorkbenchModels.VehicleEvidenceResponse response = new StoreWorkbenchModels.VehicleEvidenceResponse();
+        response.setOrderNo(order.getOrderNo());
+        response.setVersion(evidence == null ? 0 : evidence.getVersion());
+        response.setImages(images);
+        response.setMissingItems(missing);
+        return response;
+    }
+
     public StoreEvidence requireVersion(Long orderId, Integer version) {
         StoreEvidence evidence = evidenceMapper.selectOne(com.folypay.common.mybatis.core.query.QueryBuilder
             .lambda(StoreEvidence.class).eq(true, StoreEvidence::getOrderId, orderId)
@@ -87,30 +135,39 @@ public class StoreEvidenceService {
         StoreSession session = accessService.require("store:delivery:create");
         MallOrder order = orderService.requireOrder(orderNo, session.storeId());
         StoreEvidence evidence = evidenceMapper.findLatest(order.getOrderId());
+        boolean assisted = isAssisted(order);
+        boolean fullAssisted = assisted && PayTypeEnum.FULL.getCode().equals(order.getPayType());
         List<String> missing = new ArrayList<>();
         List<String> blockers = new ArrayList<>();
-        if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
-            blockers.add("ORDER_NOT_CREDIT_APPROVED");
-        }
-        if (StringUtils.isBlank(order.getCreditContractNo())) {
-            blockers.add("CREDIT_CONTRACT_NOT_SIGNED");
-        }
-        if (order.getDownPayment() == null || order.getDownPayment().signum() <= 0) {
-            blockers.add("DOWN_PAYMENT_NOT_CONFIRMED");
+        if (PayTypeEnum.FULL.getCode().equals(order.getPayType())) {
+            if (!hasSuccessfulCollection(order)) {
+                blockers.add("FULL_PAYMENT_NOT_CONFIRMED");
+            }
+        } else if (!fullAssisted) {
+            if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())) {
+                blockers.add("ORDER_NOT_CREDIT_APPROVED");
+            }
+            if (StringUtils.isBlank(order.getCreditContractNo())) {
+                blockers.add("CREDIT_CONTRACT_NOT_SIGNED");
+            }
+            if (order.getDownPayment() == null || order.getDownPayment().signum() <= 0) {
+                blockers.add("DOWN_PAYMENT_NOT_CONFIRMED");
+            }
         }
         if (evidence == null) {
             missing.add("EVIDENCE_DRAFT");
         } else {
-            if (StringUtils.isBlank(evidence.getVin()) || !evidence.getVin().equalsIgnoreCase(order.getVehicleVin())) {
+            if (StringUtils.isBlank(evidence.getVin())) {
+                missing.add(assisted ? "VIN" : "VIN_MISMATCH");
+            } else if (!evidence.getVin().matches("[A-HJ-NPR-Z0-9]{17}")) {
+                missing.add("VIN_INVALID");
+            } else if (!assisted && !evidence.getVin().equalsIgnoreCase(order.getVehicleVin())) {
                 missing.add("VIN_MISMATCH");
             }
             Map<String, String> images = images(evidence);
             List<String> required = new ArrayList<>(properties.getRequiredImages());
             if (properties.isVinImageRequired()) required.add("VIN");
             required.stream().filter(type -> StringUtils.isBlank(images.get(type))).forEach(missing::add);
-            if (StringUtils.isBlank(evidence.getEmergencyContactName())
-                || StringUtils.isBlank(evidence.getEmergencyContactPhone())) missing.add("EMERGENCY_CONTACT");
-            if (!Boolean.TRUE.equals(evidence.getAuthorizationConfirmed())) missing.add("CUSTOMER_AUTHORIZATION");
             if (missing.isEmpty()) {
                 try {
                     validateVehicle(order, evidence);
@@ -135,22 +192,40 @@ public class StoreEvidenceService {
 
     /** 最终确认时再次执行与 precheck 相同的硬门禁，绕过页面不能直接交付。 */
     public void assertDeliverable(MallOrder order, StoreEvidence evidence) {
-        if (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())
+        boolean assisted = isAssisted(order);
+        boolean fullAssisted = assisted && PayTypeEnum.FULL.getCode().equals(order.getPayType());
+        if (!fullAssisted && (!OrderStatusEnum.CREDIT_APPROVED.getCode().equals(order.getStatus())
             || StringUtils.isBlank(order.getCreditContractNo()) || order.getDownPayment() == null
-            || order.getDownPayment().signum() <= 0) {
+            || order.getDownPayment().signum() <= 0)) {
             throw new ServiceException("订单授信、合同或首付状态不满足交付条件");
+        }
+        if (fullAssisted && OrderStatusEnum.CANCELLED.getCode().equals(order.getStatus())) {
+            throw new ServiceException("订单已取消，不能交付");
+        }
+        if (PayTypeEnum.FULL.getCode().equals(order.getPayType()) && !hasSuccessfulCollection(order)) {
+            throw new ServiceException("全款尚未确认收款成功，不能交付");
         }
         Map<String, String> images = images(evidence);
         List<String> required = new ArrayList<>(properties.getRequiredImages());
         if (properties.isVinImageRequired()) required.add("VIN");
         boolean imagesComplete = required.stream().allMatch(type -> StringUtils.isNotBlank(images.get(type)));
-        if (StringUtils.isBlank(evidence.getVin()) || !evidence.getVin().equalsIgnoreCase(order.getVehicleVin())
-            || !imagesComplete || StringUtils.isBlank(evidence.getEmergencyContactName())
-            || StringUtils.isBlank(evidence.getEmergencyContactPhone())
-            || !Boolean.TRUE.equals(evidence.getAuthorizationConfirmed())) {
-            throw new ServiceException("车辆、紧急联系人、授权或必需影像不完整");
+        boolean vinInvalid = StringUtils.isBlank(evidence.getVin())
+            || !evidence.getVin().matches("[A-HJ-NPR-Z0-9]{17}")
+            || (!assisted && !evidence.getVin().equalsIgnoreCase(order.getVehicleVin()))
+            || (assisted && StringUtils.isNotBlank(order.getVehicleVin())
+                && !evidence.getVin().equalsIgnoreCase(order.getVehicleVin()));
+        if (vinInvalid || !imagesComplete) {
+            throw new ServiceException("车辆或必需影像不完整");
         }
         validateVehicle(order, evidence);
+    }
+
+    private boolean hasSuccessfulCollection(MallOrder order) {
+        return collectionOrderMapper.selectCount(com.folypay.common.mybatis.core.query.QueryBuilder
+            .lambda(com.folypay.mall.purchase.domain.MallCollectionOrder.class)
+            .eq(true, com.folypay.mall.purchase.domain.MallCollectionOrder::getOrderId, order.getOrderId())
+            .eq(true, com.folypay.mall.purchase.domain.MallCollectionOrder::getStatus, "SUCCESS")
+            .build()) > 0;
     }
 
     private StoreEvidence save(MallOrder order, StoreWorkbenchModels.EvidenceRequest request, boolean correction) {
@@ -176,16 +251,29 @@ public class StoreEvidenceService {
         next.setVersion(currentVersion + 1);
         next.setPreviousVersion(currentVersion == 0 ? null : currentVersion);
         next.setStatus(locked ? "CORRECTION" : "DRAFT");
+        boolean assisted = isAssisted(order);
         next.setVin(choose(request.getVin(), current == null ? null : current.getVin()));
         if (next.getVin() != null) next.setVin(next.getVin().toUpperCase());
-        if (StringUtils.isBlank(next.getVin()) || !next.getVin().matches("[A-HJ-NPR-Z0-9]{17}")
-            || !next.getVin().equalsIgnoreCase(order.getVehicleVin())) {
+        if (StringUtils.isNotBlank(next.getVin())) {
+            if (!next.getVin().matches("[A-HJ-NPR-Z0-9]{17}")) {
+                throw new ServiceException("VIN必须为17位有效车辆识别码");
+            }
+            if (!assisted && !next.getVin().equalsIgnoreCase(order.getVehicleVin())) {
+                throw new ServiceException("VIN必须为17位且与订单车辆一致");
+            }
+            if (assisted && StringUtils.isNotBlank(order.getVehicleVin())
+                && !next.getVin().equalsIgnoreCase(order.getVehicleVin())) {
+                throw new ServiceException("VIN与订单已确认车辆不一致");
+            }
+        } else if (!assisted) {
             throw new ServiceException("VIN必须为17位且与订单车辆一致");
         }
         next.setEmergencyContactName(choose(request.getEmergencyContactName(),
             current == null ? null : current.getEmergencyContactName()));
         next.setEmergencyContactPhone(choose(request.getEmergencyContactPhone(),
             current == null ? null : current.getEmergencyContactPhone()));
+        next.setEmergencyContactRelationship(choose(request.getEmergencyContactRelationship(),
+            current == null ? null : current.getEmergencyContactRelationship()));
         next.setAuthorizationConfirmed(request.getAuthorizationConfirmed() != null ? request.getAuthorizationConfirmed()
             : current != null && Boolean.TRUE.equals(current.getAuthorizationConfirmed()));
         Map<String, String> merged = current == null ? new LinkedHashMap<>() : new LinkedHashMap<>(images(current));
@@ -208,7 +296,9 @@ public class StoreEvidenceService {
 
     private boolean hasChanges(StoreWorkbenchModels.EvidenceRequest request) {
         return StringUtils.isNotBlank(request.getVin()) || StringUtils.isNotBlank(request.getEmergencyContactName())
-            || StringUtils.isNotBlank(request.getEmergencyContactPhone()) || request.getAuthorizationConfirmed() != null
+            || StringUtils.isNotBlank(request.getEmergencyContactPhone())
+            || StringUtils.isNotBlank(request.getEmergencyContactRelationship())
+            || request.getAuthorizationConfirmed() != null
             || request.getImages() != null && request.getImages().values().stream().anyMatch(StringUtils::isNotBlank);
     }
 
@@ -221,6 +311,7 @@ public class StoreEvidenceService {
         response.setVin(evidence == null ? null : evidence.getVin());
         response.setEmergencyContactName(evidence == null ? null : evidence.getEmergencyContactName());
         response.setEmergencyContactPhone(evidence == null ? null : evidence.getEmergencyContactPhone());
+        response.setEmergencyContactRelationship(evidence == null ? null : evidence.getEmergencyContactRelationship());
         response.setAuthorizationConfirmed(evidence != null && Boolean.TRUE.equals(evidence.getAuthorizationConfirmed()));
         response.setImages(evidence == null ? Map.of() : images(evidence));
         response.setCorrectionReason(evidence == null ? null : evidence.getCorrectionReason());
@@ -235,6 +326,10 @@ public class StoreEvidenceService {
 
     private String choose(String incoming, String existing) {
         return StringUtils.isNotBlank(incoming) ? incoming.trim() : existing;
+    }
+
+    private boolean isAssisted(MallOrder order) {
+        return order != null && "STORE_ASSISTED".equals(order.getSource());
     }
 
     private void validateVehicle(MallOrder order, StoreEvidence evidence) {

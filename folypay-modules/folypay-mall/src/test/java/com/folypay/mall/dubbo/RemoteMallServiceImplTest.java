@@ -5,11 +5,13 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.conditions.update.LambdaUpdateChainWrapper;
 import com.folypay.common.mybatis.core.mapper.LambdaCrudChainWrapper;
 import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
+import com.folypay.mall.api.domain.RemoteInstallmentFileOwnershipVo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
 import com.folypay.mall.domain.MallOrder;
 import com.folypay.mall.domain.vo.MallOrderVo;
 import com.folypay.mall.enums.OrderStatusEnum;
+import com.folypay.mall.enums.PayTypeEnum;
 import com.folypay.mall.mapper.MallOrderMapper;
 import com.folypay.mall.service.IMallOrderService;
 import com.folypay.mall.integration.foal.service.FoalOutboxService;
@@ -137,6 +139,80 @@ class RemoteMallServiceImplTest {
 
         verify(orderService).applyLoanSettled(result);
         verifyNoInteractions(orderMapper);
+    }
+
+    @Test
+    void installmentFileOwnershipReturnsClaimedInstallmentOrderOwner() {
+        MallOrder order = new MallOrder();
+        order.setOrderNo("MO1");
+        order.setUserId(100L);
+        order.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        order.setStatus(OrderStatusEnum.PENDING_CREDIT.getCode());
+        when(orderMapper.lambda()).thenReturn(orderQuery);
+        when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
+        when(orderQuery.one()).thenReturn(order);
+
+        RemoteInstallmentFileOwnershipVo result = service.getInstallmentFileOwnership("MO1");
+
+        org.junit.jupiter.api.Assertions.assertNotNull(result);
+        org.junit.jupiter.api.Assertions.assertEquals("MO1", result.getMallOrderNo());
+        org.junit.jupiter.api.Assertions.assertEquals(100L, result.getCustomerUserId());
+    }
+
+    @Test
+    void installmentFileOwnershipRejectsUnclaimedNonInstallmentOrCancelledOrders() {
+        when(orderMapper.lambda()).thenReturn(orderQuery);
+        when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
+        when(orderQuery.one()).thenReturn(null);
+        org.junit.jupiter.api.Assertions.assertNull(service.getInstallmentFileOwnership("MO1"));
+
+        MallOrder cancelled = new MallOrder();
+        cancelled.setOrderNo("MO1");
+        cancelled.setUserId(100L);
+        cancelled.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        cancelled.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        when(orderQuery.one()).thenReturn(cancelled);
+        org.junit.jupiter.api.Assertions.assertNull(service.getInstallmentFileOwnership("MO1"));
+
+        MallOrder full = new MallOrder();
+        full.setOrderNo("MO1");
+        full.setUserId(100L);
+        full.setPayType(PayTypeEnum.FULL.getCode());
+        full.setStatus(OrderStatusEnum.PENDING_CREDIT.getCode());
+        when(orderQuery.one()).thenReturn(full);
+        org.junit.jupiter.api.Assertions.assertNull(service.getInstallmentFileOwnership("MO1"));
+
+        MallOrder unclaimed = new MallOrder();
+        unclaimed.setOrderNo("MO1");
+        unclaimed.setPayType(PayTypeEnum.INSTALLMENT.getCode());
+        unclaimed.setStatus(OrderStatusEnum.PENDING_CREDIT.getCode());
+        when(orderQuery.one()).thenReturn(unclaimed);
+        org.junit.jupiter.api.Assertions.assertNull(service.getInstallmentFileOwnership("MO1"));
+    }
+
+    @Test
+    void storeEvidenceOwnershipAllowsFullPaymentOrderAndRejectsCancelledUnclaimed() {
+        MallOrder full = new MallOrder();
+        full.setOrderNo("MO1");
+        full.setUserId(100L);
+        full.setPayType(PayTypeEnum.FULL.getCode());
+        full.setStatus(OrderStatusEnum.UNPAID.getCode());
+        when(orderMapper.lambda()).thenReturn(orderQuery);
+        when(orderQuery.eq(any(), any())).thenReturn(orderQuery);
+        when(orderQuery.one()).thenReturn(full);
+
+        org.junit.jupiter.api.Assertions.assertNull(service.getInstallmentFileOwnership("MO1"));
+        RemoteInstallmentFileOwnershipVo result = service.getStoreEvidenceFileOwnership("MO1");
+        org.junit.jupiter.api.Assertions.assertNotNull(result);
+        org.junit.jupiter.api.Assertions.assertEquals("MO1", result.getMallOrderNo());
+        org.junit.jupiter.api.Assertions.assertEquals(100L, result.getCustomerUserId());
+
+        full.setStatus(OrderStatusEnum.CANCELLED.getCode());
+        org.junit.jupiter.api.Assertions.assertNull(service.getStoreEvidenceFileOwnership("MO1"));
+
+        full.setStatus(OrderStatusEnum.UNPAID.getCode());
+        full.setUserId(null);
+        org.junit.jupiter.api.Assertions.assertNull(service.getStoreEvidenceFileOwnership("MO1"));
     }
 
     @Test

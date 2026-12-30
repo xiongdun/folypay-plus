@@ -1,13 +1,30 @@
 <template>
   <div class="p-2 page-shell credit-product-risk-page">
-    <el-card shadow="hover">
+    <div class="search-wrap">
+      <el-card shadow="hover" class="search-panel" :class="{ 'is-collapsed': !showSearch }">
+        <template #header>
+          <div class="panel-heading search-panel-toggle" @click.stop="showSearch = !showSearch">
+            <div><h3>筛选条件</h3></div>
+          </div>
+        </template>
+        <el-form inline class="query-form">
+          <el-form-item label="产品ID">
+            <el-input v-model="query.productId" placeholder="产品ID" clearable @keyup.enter="handleQuery" />
+          </el-form-item>
+          <el-form-item>
+            <el-button v-hasPermi="['credit:product-risk:list']" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </el-card>
+    </div>
+    <el-card shadow="hover" class="table-panel">
       <template #header>
         <div class="toolbar-shell">
-          <h3>产品风险配置版本</h3>
+          <div class="table-heading"><h3>产品风险配置版本</h3></div>
           <div class="toolbar-actions">
-            <el-input v-model="query.productId" placeholder="产品ID" clearable style="width: 150px" />
-            <el-button v-hasPermi="['credit:product-risk:list']" @click="load">刷新</el-button>
-            <el-button v-hasPermi="['credit:product-risk:add']" type="primary" @click="openCreate">新增配置版本</el-button>
+            <el-button v-hasPermi="['credit:product-risk:add']" type="primary" plain icon="Plus" @click="openCreate">新增配置版本</el-button>
+            <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="load" />
           </div>
         </div>
       </template>
@@ -17,7 +34,7 @@
         :closable="false"
         class="mb-3"
       />
-      <el-table v-loading="loading" :data="list" border>
+      <el-table v-loading="loading" :data="list" border class="data-table">
         <el-table-column label="版本" prop="versionNo" width="80" />
         <el-table-column label="产品ID" prop="productId" width="100" />
         <el-table-column label="状态" prop="configStatus" width="120" />
@@ -34,13 +51,23 @@
         <el-table-column label="自动生效" prop="autoEffectiveFlag" width="100" />
         <el-table-column label="生效时间" prop="effectiveTime" width="170" />
         <el-table-column label="变更摘要" prop="changeSummary" min-width="180" show-overflow-tooltip />
-        <el-table-column label="操作" width="360" fixed="right">
+        <el-table-column label="操作" width="195" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-hasPermi="['credit:product-risk:edit']" link type="primary" @click="openEdit(row as CreditProductRiskConfigVO)">编辑草稿</el-button>
-            <el-button v-if="row.configStatus === 'DRAFT' || row.configStatus === 'REJECTED'" v-hasPermi="['credit:product-risk:edit']" link type="warning" @click="submitRow(row as CreditProductRiskConfigVO)">提交审批</el-button>
-            <el-button v-if="row.configStatus === 'PENDING_APPROVAL'" v-hasPermi="['credit:product-risk:approve']" link type="success" @click="approveRow(row as CreditProductRiskConfigVO)">审批通过</el-button>
-            <el-button v-if="row.configStatus === 'PENDING_APPROVAL'" v-hasPermi="['credit:product-risk:approve']" link type="danger" @click="rejectRow(row as CreditProductRiskConfigVO)">拒绝</el-button>
-            <el-button v-if="row.configStatus === 'ACTIVE'" v-hasPermi="['credit:product-risk:edit', 'credit:product-risk:activate']" link type="warning" @click="rollbackRow(row as CreditProductRiskConfigVO)">回滚</el-button>
+            <el-tooltip content="编辑草稿" placement="top">
+              <el-button v-hasPermi="['credit:product-risk:edit']" link type="primary" icon="Edit" @click="openEdit(row as CreditProductRiskConfigVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.configStatus === 'DRAFT' || row.configStatus === 'REJECTED'" content="提交审批" placement="top">
+              <el-button v-hasPermi="['credit:product-risk:edit']" link type="warning" icon="Upload" @click="submitRow(row as CreditProductRiskConfigVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.configStatus === 'PENDING_APPROVAL'" content="审批通过" placement="top">
+              <el-button v-hasPermi="['credit:product-risk:approve']" link type="success" icon="CircleCheck" @click="approveRow(row as CreditProductRiskConfigVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.configStatus === 'PENDING_APPROVAL'" content="拒绝" placement="top">
+              <el-button v-hasPermi="['credit:product-risk:approve']" link type="danger" icon="CircleClose" @click="rejectRow(row as CreditProductRiskConfigVO)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="row.configStatus === 'ACTIVE'" content="回滚" placement="top">
+              <el-button v-hasPermi="['credit:product-risk:edit', 'credit:product-risk:activate']" link type="warning" icon="RefreshLeft" @click="rollbackRow(row as CreditProductRiskConfigVO)"></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -79,6 +106,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import modal from '@/plugins/modal';
+import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import {
   approveCreditProductRiskConfig,
   createCreditProductRiskConfig,
@@ -90,6 +118,7 @@ import {
 } from '@/api/credit/product-risk';
 import type { CreditProductRiskConfigForm, CreditProductRiskConfigVO } from '@/api/credit/product-risk/types';
 
+const { showSearch } = useSearchToggle();
 const loading = ref(false);
 const acting = ref(false);
 const query = ref<{ productId?: string }>({ productId: '' });
@@ -124,6 +153,15 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+
+function handleQuery() {
+  void load();
+}
+
+function resetQuery() {
+  query.value.productId = '';
+  void load();
 }
 
 function openCreate() {

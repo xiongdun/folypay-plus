@@ -187,6 +187,15 @@ public interface ISysUserService {
     int updateUserProfile(SysUserBo user);
 
     /**
+     * 修改用户手机号（内部按规范化手机号校验唯一并保存）
+     *
+     * @param userId      用户ID
+     * @param phoneNumber 手机号
+     * @return 更新行数
+     */
+    int updateUserPhone(Long userId, String phoneNumber);
+
+    /**
      * 重置用户密码
      *
      * @param userId   用户ID

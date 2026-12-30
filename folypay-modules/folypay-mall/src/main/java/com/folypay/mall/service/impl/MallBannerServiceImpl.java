@@ -54,7 +54,7 @@ public class MallBannerServiceImpl implements IMallBannerService {
      */
     @Override
     public PageResult<MallBannerVo> queryPageList(MallBannerBo bo, PageQuery pageQuery) {
-        Page<MallBannerVo> result = bannerMapper.selectVoPage(pageQuery.build(), buildQueryWrapper(bo));
+        Page<MallBannerVo> result = bannerMapper.selectVoPage(pageQuery.build(), buildAdminQueryWrapper(bo));
         return PageResult.build(result.getRecords(), result.getTotal());
     }
 
@@ -75,6 +75,14 @@ public class MallBannerServiceImpl implements IMallBannerService {
             .likeIfText(MallBanner::getTitleEs, bo.getTitleEs())
             .eqIfText(MallBanner::getStatus, bo.getStatus())
             .orderByAsc(MallBanner::getSortOrder)
+            .orderByDesc(MallBanner::getBannerId)
+            .build();
+    }
+
+    private LambdaQueryWrapper<MallBanner> buildAdminQueryWrapper(MallBannerBo bo) {
+        return QueryBuilder.lambda(MallBanner.class)
+            .likeIfText(MallBanner::getTitleEs, bo.getTitleEs())
+            .eqIfText(MallBanner::getStatus, bo.getStatus())
             .orderByDesc(MallBanner::getBannerId)
             .build();
     }

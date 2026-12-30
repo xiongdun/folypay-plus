@@ -3,11 +3,16 @@ import { isPlanAmountConsistent } from '@/shop/installment/presentation';
 import {
   canConfirmCreditOffer,
   creditOfferUnavailableReason,
+  creditPageStage,
   creditResultKind,
+  creditTermOptions,
   creditSupplementItemKey,
   isCreditOfferExpired,
+  isCreditIdentityConfirmation,
   normalizeCreditDateTime,
-  normalizeCreditPlan
+  normalizeCreditPlan,
+  preferredCreditTerm,
+  type CreditPageStage
 } from '../purchase/credit-presentation';
 import { purchaseEn, purchaseEs, purchaseZh } from '../purchase/i18n';
 
@@ -41,6 +46,48 @@ function rawPlan(overrides: Record<string, unknown> = {}) {
 }
 
 describe('purchase credit presentation', () => {
+  it('keeps an identity-verified draft in the identity stage across refresh states', () => {
+    type PageState = Parameters<typeof creditPageStage>[0];
+    const cases: Array<[PageState, CreditPageStage]> = [
+      [undefined, 'WAIT'],
+      [{ nextStep: 'FILL_DRAFT', latestVersion: 2, latestVersionStatus: 'DRAFT' }, 'FORM'],
+      [{ nextStep: 'IDENTITY', latestVersion: 2, latestVersionStatus: 'DRAFT', profileSaved: false }, 'FORM'],
+      [{ nextStep: 'IDENTITY', latestVersion: 2, latestVersionStatus: 'DRAFT', profileSaved: true }, 'IDENTITY'],
+      [{ nextStep: 'SUBMIT', latestVersion: 2, latestVersionStatus: 'DRAFT', profileSaved: true }, 'IDENTITY'],
+      [{ nextStep: 'CONFIRM', latestVersion: 2, latestVersionStatus: 'FROZEN' }, 'CONFIRM'],
+      [{ nextStep: 'SIGN', latestVersion: 2, latestVersionStatus: 'FROZEN' }, 'SIGN'],
+      [{ nextStep: 'DOWN_PAYMENT', latestVersion: 2, latestVersionStatus: 'FROZEN' }, 'PAY'],
+      [{ nextStep: 'DELIVERY', latestVersion: 2, latestVersionStatus: 'FROZEN' }, 'DELIVERY'],
+      [{ nextStep: 'RISK', latestVersion: 2, latestVersionStatus: 'FROZEN' }, 'RESULT']
+    ];
+
+    for (const [state, expected] of cases) {
+      expect(creditPageStage(state)).toBe(expected);
+    }
+    expect(creditPageStage({ nextStep: 'SUBMIT', latestVersionStatus: 'DRAFT' })).toBe('WAIT');
+    expect(creditPageStage({ nextStep: 'UNKNOWN', latestVersion: 2, latestVersionStatus: 'DRAFT' })).toBe('FORM');
+  });
+
+  it('only allows formal confirmation for a server-approved submit draft', () => {
+    expect(isCreditIdentityConfirmation({ nextStep: 'SUBMIT', latestVersion: 2, latestVersionStatus: 'DRAFT' })).toBe(true);
+    expect(isCreditIdentityConfirmation({ nextStep: 'IDENTITY', latestVersion: 2, latestVersionStatus: 'DRAFT' })).toBe(false);
+    expect(isCreditIdentityConfirmation({ nextStep: 'SUBMIT', latestVersion: 2, latestVersionStatus: 'FROZEN' })).toBe(false);
+    expect(isCreditIdentityConfirmation({ nextStep: 'SUBMIT', latestVersionStatus: 'DRAFT' })).toBe(false);
+    expect(isCreditIdentityConfirmation(null)).toBe(false);
+  });
+
+  it('walks from saved profile through identity confirmation to risk without returning to the form', () => {
+    const draft = { latestVersion: 2, latestVersionStatus: 'DRAFT', profileSaved: true };
+    expect(creditPageStage({ nextStep: 'FILL_DRAFT', profileSaved: false })).toBe('FORM');
+    expect(creditPageStage({ ...draft, nextStep: 'IDENTITY' })).toBe('IDENTITY');
+    const verified = { ...draft, nextStep: 'SUBMIT' };
+    expect(creditPageStage(verified)).toBe('IDENTITY');
+    expect(isCreditIdentityConfirmation(verified)).toBe(true);
+    expect(creditPageStage({ ...verified })).toBe('IDENTITY');
+    expect(isCreditIdentityConfirmation({ ...verified })).toBe(true);
+    expect(creditPageStage({ latestVersion: 2, latestVersionStatus: 'FROZEN', nextStep: 'RISK', profileSaved: true })).toBe('RESULT');
+  });
+
   it('normalizes backend decimal strings into renderable plan numbers', () => {
     const plan = normalizeCreditPlan(rawPlan());
 
@@ -113,8 +160,27 @@ describe('purchase credit presentation', () => {
     expect(normalizeCreditDateTime(undefined)).toBe('');
   });
 
+  it('limits term dropdown options to fixed tiers inside the server approved range', () => {
+    expect(creditTermOptions(1, 36)).toEqual([3, 6, 9, 12, 24, 36]);
+    expect(creditTermOptions(1, 12)).toEqual([3, 6, 9, 12]);
+    expect(creditTermOptions(6, 24)).toEqual([6, 9, 12, 24]);
+    expect(creditTermOptions(12, 12)).toEqual([12]);
+    expect(creditTermOptions(1, 2)).toEqual([]);
+    expect(creditTermOptions(12, 6)).toEqual([]);
+    expect(preferredCreditTerm(12, [3, 6, 9, 12, 24, 36])).toBe(12);
+    expect(preferredCreditTerm(18, [3, 6, 9, 12, 24, 36])).toBe(12);
+    expect(preferredCreditTerm(5, [6, 9, 12])).toBe(6);
+  });
+
   it.each([purchaseEs, purchaseEn, purchaseZh])('provides offer and result copy in every locale', messages => {
     expect(messages.credit.back.length).toBeGreaterThan(0);
+    expect(messages.credit.identityConfirm.title.length).toBeGreaterThan(0);
+    expect(messages.credit.identityConfirm.hint.length).toBeGreaterThan(0);
+    expect(messages.credit.identityConfirm.action.length).toBeGreaterThan(0);
+    expect(messages.credit.vehicleEvidence.title.length).toBeGreaterThan(0);
+    for (const code of ['STAMP', 'FRONT', 'REAR', 'LEFT', 'RIGHT'] as const) {
+      expect(messages.credit.vehicleEvidence.types[code].length).toBeGreaterThan(0);
+    }
     expect(messages.credit.offer.title.length).toBeGreaterThan(0);
     for (const key of ['processing', 'manual', 'supplement', 'rejected', 'technicalFailure', 'blocked', 'unknown'] as const) {
       expect(messages.credit.result[key].title.length).toBeGreaterThan(0);

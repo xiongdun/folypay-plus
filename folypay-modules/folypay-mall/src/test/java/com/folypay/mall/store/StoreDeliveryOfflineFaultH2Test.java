@@ -184,6 +184,27 @@ class StoreDeliveryOfflineFaultH2Test {
         verify(mallOrderService, times(1)).deliver(1L);
     }
 
+    @Test
+    void auditJoinsCallerTransactionWhileIndependentFailureAuditSurvivesRollback() {
+        StoreAuditService auditService = context.getBean(StoreAuditService.class);
+        PlatformTransactionManager transactionManager = context.getBean(PlatformTransactionManager.class);
+        org.springframework.transaction.support.TransactionTemplate template =
+            new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+
+        assertThrows(IllegalStateException.class, () -> template.executeWithoutResult(status -> {
+            auditService.record(new StoreSession(10L, 2L, Set.of("store:*")), 1L, "REQ-1",
+                "ORDER_VIEW_SENSITIVE", null, null, "PENDING_CREDIT", null, "view full customer contact");
+            auditService.recordIndependent(new StoreSession(null, 2L, Set.of()), 1L, null,
+                "VIN_VALIDATE_FAIL", null, null, "FAILED", null, "FOAL_VEHICLE_VERIFICATION_FAILED");
+            throw new IllegalStateException("rollback caller transaction");
+        }));
+
+        List<StoreOperationAudit> audits = auditMapper.selectList(QueryBuilder.lambda(StoreOperationAudit.class)
+            .eq(StoreOperationAudit::getOrderId, 1L).build());
+        assertEquals(1, audits.size());
+        assertEquals("VIN_VALIDATE_FAIL", audits.getFirst().getAction());
+    }
+
     private void seed(String source) {
         MallOrder order = new MallOrder();
         order.setOrderId(1L);
@@ -308,7 +329,6 @@ class StoreDeliveryOfflineFaultH2Test {
             return factory.getObject();
         }
         @Bean MallPurchaseProcessMapper purchaseProcessMapper() { return Mockito.mock(MallPurchaseProcessMapper.class); }
-        @Bean MallOrderItemMapper orderItemMapper() { return Mockito.mock(MallOrderItemMapper.class); }
         @Bean MallCollectionOrderMapper collectionMapper() { return Mockito.mock(MallCollectionOrderMapper.class); }
         @Bean MallOrderDeliveryMapper purchaseDeliveryMapper() { return Mockito.mock(MallOrderDeliveryMapper.class); }
         @Bean StoreOrderService orderService(DataSource ds, StoreAccessService access, StoreOrderRequestMapper requests,
@@ -326,17 +346,20 @@ class StoreDeliveryOfflineFaultH2Test {
         @Bean StoreEvidenceService evidenceService(StoreAccessService access, StoreOrderService orders,
                                                     StoreEvidenceMapper evidence, StoreWorkbenchProperties props,
                                                     StoreAuditService audits, JsonMapper json,
-                                                    ControllableChannelAdapter adapter) {
-            return new StoreEvidenceService(access, orders, evidence, props, audits, json, List.of(adapter));
+                                                    ControllableChannelAdapter adapter,
+                                                    MallCollectionOrderMapper collectionMapper) {
+            return new StoreEvidenceService(access, orders, evidence, props, audits, json,
+                List.of(adapter), collectionMapper);
         }
         @Bean StoreDeliveryService deliveryService(DataSource ds, StoreAccessService access, StoreOrderService orders,
                                                     StoreEvidenceService evidence, StoreEvidenceMapper evidenceMapper,
                                                     StoreDeliveryRequestMapper deliveries, StoreOutboxMapper outbox,
                                                     MallOrderMapper ordersMapper, IMallOrderService mall,
                                                     StoreAuditService audits, ControllableChannelAdapter adapter,
-                                                    FoalOutboxService foalOutbox, PlatformTransactionManager tx) {
+                                                    FoalOutboxService foalOutbox, PlatformTransactionManager tx,
+                                                    StoreWorkbenchProperties props) {
             StoreDeliveryService service = new StoreDeliveryService(access, orders, evidence, evidenceMapper, deliveries,
-                outbox, ordersMapper, mall, audits, List.of(adapter), foalOutbox);
+                outbox, ordersMapper, mall, audits, List.of(adapter), foalOutbox, props);
             org.springframework.test.util.ReflectionTestUtils.setField(service, "transactionManager", tx);
             return service;
         }

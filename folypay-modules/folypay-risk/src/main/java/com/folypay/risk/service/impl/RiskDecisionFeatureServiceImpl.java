@@ -52,7 +52,7 @@ public class RiskDecisionFeatureServiceImpl extends ServiceImpl<RiskDecisionFeat
             .eqIfText(RiskDecisionFeature::getSourceType, bo.getSourceType())
             .eqIfText(RiskDecisionFeature::getQualityStatus, bo.getQualityStatus())
             .eqIfText(RiskDecisionFeature::getMissingReason, bo.getMissingReason())
-            .orderByAsc(RiskDecisionFeature::getFeatureId)
+            .orderByDesc(RiskDecisionFeature::getFeatureId)
             .build();
     }
 

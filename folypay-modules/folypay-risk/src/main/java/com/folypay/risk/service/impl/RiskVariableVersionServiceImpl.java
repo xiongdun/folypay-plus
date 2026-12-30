@@ -83,7 +83,7 @@ public class RiskVariableVersionServiceImpl extends ServiceImpl<RiskVariableVers
             .eqIfText(RiskVariableVersion::getVersionNo, bo.getVersionNo())
             .eqIfText(RiskVariableVersion::getSourceType, bo.getSourceType())
             .eqIfText(RiskVariableVersion::getVersionStatus, bo.getVersionStatus())
-            .orderByAsc(RiskVariableVersion::getVariableVersionId)
+            .orderByDesc(RiskVariableVersion::getVariableVersionId)
             .build();
     }
 

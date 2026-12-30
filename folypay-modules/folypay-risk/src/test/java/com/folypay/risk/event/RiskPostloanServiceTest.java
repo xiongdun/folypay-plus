@@ -88,6 +88,22 @@ class RiskPostloanServiceTest {
         verify(effectService, times(2)).record(any());
     }
 
+    @Test
+    void shouldAppendHistoryWhenExistingAlertHistoryIsNull() {
+        RiskAlert existing = new RiskAlert();
+        existing.setAlertId(8L);
+        existing.setAlertNo("AL8");
+        existing.setAlertLevel("LOW");
+        existing.setAlertStatus("OPEN");
+        when(alertMapper.selectOne(any())).thenReturn(existing);
+
+        RiskAlert escalated = service.evaluate(event("E5", "COLLECTION_RESULT",
+            Map.of("collectionResult", "LOST_CONTACT")), behavior("Y", "700"));
+
+        assertNotNull(escalated.getLevelHistory());
+        assertTrue(escalated.getStatusHistory().contains("E5"));
+    }
+
     private RiskEvent event(String id, String type, Map<String, Object> snapshot) {
         RemoteRiskEventBo payload = new RemoteRiskEventBo();
         payload.setEventId(id);

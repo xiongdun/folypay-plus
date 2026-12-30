@@ -129,6 +129,11 @@ public class MallOrderVo implements Serializable {
     private String payType;
 
     /**
+     * 订单来源
+     */
+    private String source;
+
+    /**
      * 首付金额(分期)
      */
     private BigDecimal downPayment;
@@ -174,6 +179,11 @@ public class MallOrderVo implements Serializable {
      * 订单状态
      */
     private String status;
+
+    /**
+     * 全款订单客户展示阶段：PENDING_PAYMENT/PAYMENT_CONFIRM/DELIVERY/COMPLETED；非全款或已取消为空
+     */
+    private String fullPayStage;
 
     /**
      * 完成时间

@@ -8,6 +8,7 @@ import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.credit.api.domain.RemoteCreditActionVo;
+import com.folypay.credit.api.domain.RemoteCreditGrantStateVo;
 import com.folypay.credit.api.domain.RemoteInstallmentPaymentVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
@@ -55,6 +56,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
 
     @Autowired(required = false)
     private com.folypay.mall.purchase.service.PurchaseProcessLifecycleService purchaseProcessLifecycleService;
+
+    @Autowired(required = false)
+    private com.folypay.mall.purchase.mapper.MallCollectionOrderMapper collectionOrderMapper;
 
     /**
      * 取消方:后台
@@ -424,6 +428,55 @@ public class MallOrderServiceImpl implements IMallOrderService {
         }
     }
 
+    @Override
+    public boolean syncVersionedCreditApproval(MallOrder order, RemoteCreditGrantStateVo state) {
+        if (order == null || state == null || !Boolean.TRUE.equals(state.getContractEffective())
+            || StringUtils.isBlank(state.getContractNo())) {
+            return false;
+        }
+        boolean advance = OrderStatusEnum.PENDING_CREDIT.getCode().equals(order.getStatus());
+        boolean contractChanged = !Objects.equals(order.getCreditContractNo(), state.getContractNo());
+        boolean applyChanged = StringUtils.isNotBlank(state.getApplyNo())
+            && !Objects.equals(order.getCreditApplyNo(), state.getApplyNo());
+        if (!advance && !contractChanged && !applyChanged) {
+            return false;
+        }
+        var update = com.baomidou.mybatisplus.core.toolkit.Wrappers.<MallOrder>lambdaUpdate()
+            .eq(MallOrder::getOrderId, order.getOrderId());
+        if (contractChanged) {
+            update.set(MallOrder::getCreditContractNo, state.getContractNo());
+        }
+        if (applyChanged) {
+            update.set(MallOrder::getCreditApplyNo, state.getApplyNo());
+        }
+        if (advance) {
+            update.set(MallOrder::getStatus, OrderStatusEnum.CREDIT_APPROVED.getCode())
+                .eq(MallOrder::getStatus, OrderStatusEnum.PENDING_CREDIT.getCode());
+        }
+        int updated = orderMapper.update(null, update);
+        if (updated != 1) {
+            if (advance) {
+                MallOrder current = orderMapper.selectById(order.getOrderId());
+                if (current != null && OrderStatusEnum.CREDIT_APPROVED.getCode().equals(current.getStatus())) {
+                    order.setStatus(current.getStatus());
+                    order.setCreditContractNo(current.getCreditContractNo());
+                    order.setCreditApplyNo(current.getCreditApplyNo());
+                }
+            }
+            return false;
+        }
+        if (contractChanged) {
+            order.setCreditContractNo(state.getContractNo());
+        }
+        if (applyChanged) {
+            order.setCreditApplyNo(state.getApplyNo());
+        }
+        if (advance) {
+            order.setStatus(OrderStatusEnum.CREDIT_APPROVED.getCode());
+        }
+        return true;
+    }
+
     private boolean applyLoanSettled(MallOrder order, String billNo, LocalDateTime settledTime) {
         if (order == null || StringUtils.isBlank(billNo)) {
             return false;
@@ -590,6 +643,9 @@ public class MallOrderServiceImpl implements IMallOrderService {
             registerCreditCancel(order);
             return true;
         }
+        if (hasBlockingCollection(order)) {
+            throw new ServiceException("订单存在处理中或已成功收款，不能直接取消");
+        }
         List<String> cancellableStatuses = List.of(
             OrderStatusEnum.UNPAID.getCode(),
             OrderStatusEnum.PENDING_CREDIT.getCode(),
@@ -628,6 +684,17 @@ public class MallOrderServiceImpl implements IMallOrderService {
         restoreStock(orderId);
         registerCreditCancel(order);
         return true;
+    }
+
+    private boolean hasBlockingCollection(MallOrder order) {
+        if (collectionOrderMapper == null || !"FULL".equals(order.getPayType())) {
+            return false;
+        }
+        return collectionOrderMapper.lambda()
+            .eq(com.folypay.mall.purchase.domain.MallCollectionOrder::getOrderId, order.getOrderId())
+            .in(com.folypay.mall.purchase.domain.MallCollectionOrder::getStatus,
+                List.of("WAIT_CONFIRM", "CREATED", "WAIT_PAY", "PROCESSING", "UNKNOWN", "RECOVERING", "SUCCESS"))
+            .count() > 0;
     }
 
     private void registerCreditCancel(MallOrder order) {

@@ -50,6 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -156,6 +157,8 @@ class VersionedCreditGrantDispositionTest {
     @DisplayName("延迟放款保持前置状态、记录最早放款时间并延长方案有效期")
     void shouldPersistDelayedStateAndEarliestDisburseTime() {
         LocalDateTime earliest = LocalDateTime.now().plusDays(3).withNano(0);
+        LocalDateTime earliestInOfferZone = LocalDateTime.ofInstant(
+            earliest.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.of("America/Mexico_City"));
         Fixture fixture = execute(risk("DELAY", new BigDecimal("4000"), 12, null, earliest), config);
 
         assertAll(
@@ -165,7 +168,7 @@ class VersionedCreditGrantDispositionTest {
             () -> assertEquals("DELAY", fixture.offer.getDispositionCode()),
             () -> assertEquals(earliest, fixture.offer.getEarliestDisburseTime()),
             () -> assertNotNull(fixture.offer.getValidUntil()),
-            () -> assertTrue(fixture.offer.getValidUntil().isAfter(earliest)),
+            () -> assertTrue(fixture.offer.getValidUntil().isAfter(earliestInOfferZone)),
             () -> assertNull(fixture.version.getFrozenRequestId() == null ? null : null)
         );
     }
@@ -270,6 +273,8 @@ class VersionedCreditGrantDispositionTest {
         request.setContractVersion(2);
         request.setEvidenceResourceRef("oss://evidence/sign");
         request.setEvidenceSha256("a".repeat(64));
+        request.setContractReadConfirmed(true);
+        request.setContractContentSha256("b".repeat(64));
 
         ServiceException error = assertThrows(ServiceException.class, () -> service.signOfferContract(request));
 

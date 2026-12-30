@@ -67,8 +67,7 @@ public class MallCategoryServiceImpl implements IMallCategoryService {
             .eqIfPresent(MallCategory::getParentId, bo.getParentId())
             .eqIfText(MallCategory::getStatus, bo.getStatus())
             .orderByAsc(MallCategory::getParentId)
-            .orderByAsc(MallCategory::getSortOrder)
-            .orderByAsc(MallCategory::getCategoryId)
+            .orderByDesc(MallCategory::getCategoryId)
             .build();
     }
 

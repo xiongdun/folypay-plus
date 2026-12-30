@@ -50,6 +50,7 @@
                         <el-button
                             v-hasPermi="['risk:variable:add']"
                             type="primary"
+                            plain
                             icon="Plus"
                             @click="handleAdd"
                             >登记变量</el-button
@@ -64,6 +65,7 @@
                 v-loading="loading"
                 :data="variableList"
                 border
+                class="data-table"
                 highlight-current-row
                 row-key="variableId"
                 @row-click="selectVariable"
@@ -85,27 +87,37 @@
                 <el-table-column label="当前版本" prop="currentVersion" width="100" />
                 <el-table-column label="密级" prop="sensitiveLevel" width="100" />
                 <el-table-column label="状态" prop="variableStatus" width="100" />
-                <el-table-column label="操作" width="270" fixed="right"
+                <el-table-column
+                    label="操作"
+                    width="125"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
                     ><template #default="scope"
-                        ><el-button
-                            v-hasPermi="['risk:variable:edit']"
-                            link
-                            type="primary"
-                            @click.stop="handleEdit(scope.row as RiskVariableVO)"
-                            >编辑</el-button
-                        ><el-button
-                            v-hasPermi="['risk:variable:add']"
-                            link
-                            type="primary"
-                            @click.stop="handleAddVersion(scope.row as RiskVariableVO)"
-                            >新口径版本</el-button
-                        ><el-button
-                            v-hasPermi="['risk:variable:query']"
-                            link
-                            type="primary"
-                            @click.stop="handleImpact(scope.row as RiskVariableVO)"
-                            >下游影响</el-button
-                        ></template
+                        ><el-tooltip content="编辑" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:variable:edit']"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click.stop="handleEdit(scope.row as RiskVariableVO)"
+                        /></el-tooltip>
+                        <el-tooltip content="新口径版本" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:variable:add']"
+                                link
+                                type="primary"
+                                icon="Plus"
+                                @click.stop="handleAddVersion(scope.row as RiskVariableVO)"
+                        /></el-tooltip>
+                        <el-tooltip content="下游影响" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:variable:query']"
+                                link
+                                type="primary"
+                                icon="Connection"
+                                @click.stop="handleImpact(scope.row as RiskVariableVO)"
+                        /></el-tooltip></template
                     ></el-table-column
                 >
             </el-table>
@@ -128,6 +140,7 @@
                     <el-button
                         v-hasPermi="['risk:variable:add']"
                         type="primary"
+                        plain
                         icon="Plus"
                         @click="handleAddVersion(selectedVariable)"
                         >创建计算口径版本</el-button
@@ -140,7 +153,7 @@
                 :closable="false"
                 class="mb-3"
             />
-            <el-table v-loading="historyLoading" :data="versionList" border>
+            <el-table v-loading="historyLoading" :data="versionList" border class="data-table">
                 <el-table-column type="expand"
                     ><template #default="scope"
                         ><el-descriptions :column="2" border class="p-3"
@@ -181,23 +194,35 @@
                 <el-table-column label="空值率护栏" prop="nullRateThreshold" width="110" />
                 <el-table-column label="新鲜度(ms)" prop="freshnessThresholdMs" width="110" />
                 <el-table-column label="漂移护栏" prop="driftThreshold" width="100" />
-                <el-table-column label="操作" width="160" fixed="right"
+                <el-table-column
+                    label="操作"
+                    width="95"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
                     ><template #default="scope"
-                        ><el-button
+                        ><el-tooltip
                             v-if="scope.row.versionStatus === 'DRAFT'"
-                            v-hasPermi="['risk:variable:edit']"
-                            link
-                            type="primary"
-                            @click="handleEditVersion(scope.row as RiskVariableVersionVO)"
-                            >编辑</el-button
-                        ><el-button
+                            content="编辑"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:variable:edit']"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click="handleEditVersion(scope.row as RiskVariableVersionVO)"
+                        /></el-tooltip>
+                        <el-tooltip
                             v-if="scope.row.versionStatus !== 'PUBLISHED'"
-                            v-hasPermi="['risk:variable:publish']"
-                            link
-                            type="success"
-                            @click="handlePublish(scope.row as RiskVariableVersionVO)"
-                            >校验并发布</el-button
-                        ></template
+                            content="校验并发布"
+                            placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:variable:publish']"
+                                link
+                                type="success"
+                                icon="CircleCheck"
+                                @click="handlePublish(scope.row as RiskVariableVersionVO)"
+                        /></el-tooltip></template
                     ></el-table-column
                 >
             </el-table>

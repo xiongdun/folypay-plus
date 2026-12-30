@@ -4,7 +4,7 @@
       <el-input v-model="userForm.nickName" maxlength="30" />
     </el-form-item>
     <el-form-item label="手机号码" prop="phoneNumber">
-      <el-input v-model="userForm.phoneNumber" maxlength="11" />
+      <el-input v-model="userForm.phoneNumber" placeholder="请输入手机号码（支持墨西哥及国际号码）" maxlength="20" />
     </el-form-item>
     <el-form-item label="邮箱" prop="email">
       <el-input v-model="userForm.email" maxlength="50" />
@@ -54,7 +54,7 @@ const rule: ElFormRules = {
       trigger: 'blur'
     },
     {
-      pattern: /^1[3456789][0-9]\d{8}$/,
+      pattern: /^\s*\+?[0-9][0-9\s()\-]{8,18}[0-9]\s*$/,
       message: '请输入正确的手机号码',
       trigger: 'blur'
     }

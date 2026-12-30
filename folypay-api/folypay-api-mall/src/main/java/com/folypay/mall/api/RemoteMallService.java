@@ -4,6 +4,7 @@ import com.folypay.mall.api.domain.RemoteInstallmentCreditResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentDownPaymentResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanResultBo;
 import com.folypay.mall.api.domain.RemoteInstallmentLoanSettledBo;
+import com.folypay.mall.api.domain.RemoteInstallmentFileOwnershipVo;
 import com.folypay.mall.api.domain.RemoteInstallmentOrderSummaryVo;
 
 /**
@@ -63,6 +64,27 @@ public interface RemoteMallService {
      */
     default RemoteInstallmentOrderSummaryVo getInstallmentOrderSummary(String orderNo) {
         throw new UnsupportedOperationException("Installment order summary is not implemented");
+    }
+
+    /**
+     * 查询可上传客户影像的分期订单归属；订单不存在、非分期、已取消或未绑定客户时返回 null。
+     * 授信草稿尚未建立时由 resource 按返回的商城客户ID临时归属，草稿建立后由 credit 旅程继续校验。
+     *
+     * @param orderNo 商城订单号
+     * @return 仅含订单号与商城客户ID的归属信息
+     */
+    default RemoteInstallmentFileOwnershipVo getInstallmentFileOwnership(String orderNo) {
+        throw new UnsupportedOperationException("Installment file ownership is not implemented");
+    }
+
+    /**
+     * 查询可上传门店交付车辆影像的订单归属；分期或全款订单已绑定客户且未取消时返回归属信息。
+     *
+     * @param orderNo 商城订单号
+     * @return 仅含订单号与商城客户ID的归属信息，不满足条件时返回 null
+     */
+    default RemoteInstallmentFileOwnershipVo getStoreEvidenceFileOwnership(String orderNo) {
+        throw new UnsupportedOperationException("Store evidence file ownership is not implemented");
     }
 
 }

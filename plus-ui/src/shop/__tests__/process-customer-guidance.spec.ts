@@ -88,10 +88,12 @@ describe('客户流程订单取货码与下一步提示', () => {
   it('线上全款Mock支付复用已有尝试并调用本地成功入账', () => {
     const filename = fileURLToPath(new URL('../purchase/views/process.vue', import.meta.url));
     const source = readFileSync(filename, 'utf8');
-    expect(source).toContain('api.mockOnlineCollectionSuccess(orderNo, collection.collectionId)');
-    expect(source).toContain("collection.provider === 'MALL_MOCK'");
-    expect(source).toContain("item.provider === 'MALL_MOCK'");
-    expect(source).toContain('activeStatuses');
+    const helper = readFileSync(fileURLToPath(new URL('../purchase/full-pay.ts', import.meta.url)), 'utf8');
+    expect(source).toContain('startOnlineCollection');
+    expect(source).toContain('recoverOnlineCollection');
+    expect(helper).toContain('mockOnlineCollectionSuccess(orderNo, collection.collectionId)');
+    expect(helper).toContain("collection.provider === 'MALL_MOCK'");
+    expect(helper).toContain('ACTIVE_ONLINE_STATUSES');
   });
 
   it('三语均包含取货码与下一步提示文案', () => {

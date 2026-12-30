@@ -49,6 +49,7 @@ describe('versioned purchase credit draft', () => {
     const form = createEmptyApplication('es');
     form.customerInfo.mobile = '55 1234 5678';
     form.contacts[0].mobile = '55 8765 4321';
+    form.finances[0].amount = 12000;
     form.documents = [{
       docType: 'INE_FRONT',
       fileUrl: 'oss://credit/identity/customer-1/front.png',
@@ -58,6 +59,7 @@ describe('versioned purchase credit draft', () => {
     const payload = buildSubmitPayload(form, 'SUBMIT-1');
     expect(payload.customerInfo.mobile).toBe('+525512345678');
     expect(payload.contacts[0].mobile).toBe('+525587654321');
+    expect(payload.employments[0].monthlyIncome).toBe(12000);
     expect(payload.documents[0]).toMatchObject({
       evidenceSha256: 'sha-evidence',
       documentHash: 'sha-document'

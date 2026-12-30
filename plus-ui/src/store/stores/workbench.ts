@@ -2,15 +2,20 @@ import { defineStore } from 'pinia';
 import { computed, onScopeDispose, ref } from 'vue';
 import {
   confirmStoreDelivery,
+  confirmStorePickup,
   createStoreOrder,
   getDeliveryPrecheck,
+  getStoreAssistedResult,
+  getStoreCatalog,
+  getStoreCollections,
   getStoreDelivery,
   getStoreEvidence,
   getStoreOrder,
   getStoreOrders,
   getStoreOverview,
   getStoreTimeline,
-  recoverStoreDelivery
+  recoverStoreDelivery,
+  registerStoreOfflineCollection
 } from '@/store/api';
 import type {
   DeliveryCheck,
@@ -19,7 +24,11 @@ import type {
   StoreOrderCommand,
   StoreOrderQuery,
   StoreOrderSummary,
-  StoreOverview
+  StoreOverview,
+  StoreCatalogResponse,
+  StoreAssistedResult,
+  StoreCollection,
+  StorePickupCommand
 } from '@/store/api/types';
 import { STORE_CACHE_PREFIX } from '@/store/constants';
 import { canRequestDelivery, mergeDelivery, type DeliveryConfirmation } from '@/store/utils/delivery';
@@ -53,6 +62,10 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
   const total = ref(0);
   const overview = ref<StoreOverview | null>(null);
   const order = ref<StoreOrder | null>(null);
+  const catalog = ref<StoreCatalogResponse | null>(null);
+  const assistedResult = ref<StoreAssistedResult | null>(null);
+  const collections = ref<StoreCollection[]>([]);
+  const pickupResult = ref<StoreDelivery | null>(null);
   const precheck = ref<DeliveryCheck | null>(null);
   const confirmation = ref<DeliveryConfirmation>('IDLE');
   const confirmationOpen = ref(false);
@@ -110,6 +123,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     if (order.value && order.value.orderNo !== orderNo) {
       order.value = null;
       precheck.value = null;
+      collections.value = [];
       deliveryMissing.value = false;
     }
     const sequence = ++orderSequence;
@@ -125,13 +139,17 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
         errorCode.value = 'FORBIDDEN';
         return false;
       }
-      const legacyInstallment = orderResponse.data.purchaseProcessId == null && orderResponse.data.payType === 'INSTALLMENT';
+      const assisted = orderResponse.data.source === 'STORE_ASSISTED';
+      const legacyInstallment = !assisted && orderResponse.data.purchaseProcessId == null && orderResponse.data.payType === 'INSTALLMENT';
       let evidenceResponse: Awaited<ReturnType<typeof getStoreEvidence>> | undefined;
       let precheckResponse: Awaited<ReturnType<typeof getDeliveryPrecheck>> | undefined;
-      if (legacyInstallment) {
-        [evidenceResponse, precheckResponse] = await Promise.all([
+      let collectionsResponse: Awaited<ReturnType<typeof getStoreCollections>> | undefined;
+      const assistedFull = assisted && orderResponse.data.payType === 'FULL';
+      if (legacyInstallment || assisted) {
+        [evidenceResponse, precheckResponse, collectionsResponse] = await Promise.all([
           getStoreEvidence(orderNo),
-          getDeliveryPrecheck(orderNo)
+          getDeliveryPrecheck(orderNo),
+          assistedFull ? getStoreCollections(orderNo) : Promise.resolve(undefined)
         ]);
         if (sequence !== orderSequence) return false;
       }
@@ -147,7 +165,7 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
       if (sequence !== orderSequence) return false;
       const incoming = {
         ...projectStoreOrder(orderResponse.data, timelineResponse.data),
-        ...(legacyInstallment
+        ...(legacyInstallment || assisted
           ? {
               evidence: evidenceResponse ? normalizeEvidenceDraft(evidenceResponse.data) : undefined,
               deliveryCheck: precheckResponse?.data,
@@ -156,11 +174,95 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
           : { evidence: undefined, deliveryCheck: undefined, delivery: undefined })
       };
       order.value = mergeServerProgress(order.value, incoming);
-      precheck.value = legacyInstallment ? precheckResponse?.data ?? null : null;
+      precheck.value = legacyInstallment || assisted ? precheckResponse?.data ?? null : null;
+      collections.value = assistedFull && sequence === orderSequence && Array.isArray(collectionsResponse?.data) ? collectionsResponse.data : [];
       deliveryMissing.value = false;
+      if (assisted && orderResponse.data.status !== 'COMPLETED') {
+        try {
+          const result = await getStoreAssistedResult(orderNo);
+          if (sequence === orderSequence && result.data.order?.orderNo === orderNo) {
+            assistedResult.value = result.data;
+          }
+        } catch {
+          // 结果页链接读取失败不阻塞详情，复制链接按钮按需重试。
+          assistedResult.value = null;
+        }
+      } else if (!assisted) {
+        assistedResult.value = null;
+      }
       return true;
     } finally {
       if (!silent) pending.value -= 1;
+    }
+  }
+
+  async function loadCatalog(): Promise<StoreCatalogResponse | null> {
+    const storeId = session.currentStore?.storeId;
+    if (storeId === undefined) return null;
+    pending.value += 1;
+    try {
+      const response = await getStoreCatalog();
+      if (contextMatches(storeId)) catalog.value = response.data;
+      return response.data;
+    } finally {
+      pending.value -= 1;
+    }
+  }
+
+  async function loadAssistedResult(orderNo: string): Promise<StoreAssistedResult | null> {
+    const storeId = session.currentStore?.storeId;
+    if (storeId === undefined) return null;
+    pending.value += 1;
+    try {
+      const response = await getStoreAssistedResult(orderNo);
+      if (contextMatches(storeId) && response.data.order?.orderNo === orderNo) {
+        assistedResult.value = response.data;
+        return response.data;
+      }
+      return null;
+    } finally {
+      pending.value -= 1;
+    }
+  }
+
+  async function registerOfflineCollection(
+    orderNo: string,
+    command: { amount: number; currency: string; channel: string; evidenceRef: string }
+  ): Promise<boolean> {
+    const storeId = session.currentStore?.storeId;
+    if (storeId === undefined) throw new Error('INVALID_STORE_SESSION');
+    const cacheKey = `${STORE_CACHE_PREFIX}collect:${storeId}:${orderNo}`;
+    let requestId = typeof localStorage !== 'undefined' ? localStorage.getItem(cacheKey) || '' : '';
+    if (!requestId) {
+      requestId = createStoreRequestId('collect');
+      if (typeof localStorage !== 'undefined') localStorage.setItem(cacheKey, requestId);
+    }
+    pending.value += 1;
+    try {
+      const registered = await registerStoreOfflineCollection(orderNo, { ...command, requestId });
+      if (registered?.data?.orderNo && registered.data.orderNo !== orderNo) {
+        throw new Error('INVALID_COLLECTION_RECEIPT');
+      }
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(cacheKey);
+      const response = await getStoreCollections(orderNo);
+      if (contextMatches(storeId) && order.value?.orderNo === orderNo) collections.value = Array.isArray(response.data) ? response.data : [];
+      return true;
+    } finally {
+      pending.value -= 1;
+    }
+  }
+
+  async function submitPickup(orderNo: string, command: StorePickupCommand): Promise<StoreDelivery> {
+    const storeId = session.currentStore?.storeId;
+    if (storeId === undefined) throw new Error('INVALID_STORE_SESSION');
+    pending.value += 1;
+    try {
+      const response = await confirmStorePickup(orderNo, command);
+      if (!contextMatches(storeId) || response.data.orderNo !== orderNo) throw new Error('INVALID_DELIVERY_RECEIPT');
+      pickupResult.value = response.data;
+      return response.data;
+    } finally {
+      pending.value -= 1;
     }
   }
 
@@ -298,6 +400,10 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     total.value = 0;
     overview.value = null;
     order.value = null;
+    catalog.value = null;
+    assistedResult.value = null;
+    collections.value = [];
+    pickupResult.value = null;
     precheck.value = null;
     createRequest = undefined;
     createRequestKey = '';
@@ -316,6 +422,10 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     total,
     overview,
     order,
+    catalog,
+    assistedResult,
+    collections,
+    pickupResult,
     precheck,
     confirmation,
     confirmationOpen,
@@ -327,6 +437,10 @@ export const useStoreWorkbench = defineStore('store-workbench-data', () => {
     loadOverview,
     loadOrders,
     loadOrder,
+    loadCatalog,
+    loadAssistedResult,
+    registerOfflineCollection,
+    submitPickup,
     createAssistedOrder,
     resetOrderDraft,
     prepareDelivery,

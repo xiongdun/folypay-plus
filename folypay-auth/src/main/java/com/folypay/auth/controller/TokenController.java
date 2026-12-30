@@ -1,5 +1,6 @@
 package com.folypay.auth.controller;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.util.ObjectUtil;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,7 @@ import me.zhyd.oauth.request.AuthRequest;
 import me.zhyd.oauth.utils.AuthStateUtils;
 import org.apache.dubbo.config.annotation.DubboReference;
 import com.folypay.auth.domain.vo.LoginVo;
+import com.folypay.auth.form.PhoneBindBody;
 import com.folypay.auth.form.RegisterBody;
 import com.folypay.auth.form.SocialLoginBody;
 import com.folypay.auth.service.IAuthStrategy;
@@ -32,6 +34,7 @@ import com.folypay.system.api.RemoteClientService;
 import com.folypay.system.api.RemoteConfigService;
 import com.folypay.system.api.RemoteSocialService;
 import com.folypay.system.api.domain.vo.RemoteClientVo;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
@@ -181,9 +184,43 @@ public class TokenController {
         if (!remoteConfigService.selectRegisterEnabled()) {
             return R.fail("当前系统没有开启注册功能！");
         }
+        ValidatorUtils.validate(registerBody);
         // 用户注册
         sysLoginService.register(registerBody);
         return R.ok();
+    }
+
+    /**
+     * 当前账号手机号绑定状态（脱敏展示）
+     */
+    @SaCheckLogin
+    @GetMapping("/phone")
+    public R<PhoneBindingVo> phoneStatus() {
+        String phone = sysLoginService.selectBoundPhone(LoginHelper.getUserId());
+        boolean bound = StringUtils.isNotBlank(phone);
+        return R.ok(new PhoneBindingVo(bound, bound ? maskPhone(phone) : ""));
+    }
+
+    /**
+     * 绑定或换绑当前账号手机号
+     */
+    @SaCheckLogin
+    @ApiEncrypt
+    @PostMapping("/phone/bind")
+    public R<Void> bindPhone(@Validated @RequestBody PhoneBindBody body) {
+        sysLoginService.bindPhone(LoginHelper.getUserId(), body.getPhoneNumber(), body.getSmsCode());
+        return R.ok();
+    }
+
+    private static String maskPhone(String phone) {
+        String trimmed = phone.trim();
+        if (trimmed.length() <= 4) {
+            return "****";
+        }
+        return "****" + trimmed.substring(trimmed.length() - 4);
+    }
+
+    public record PhoneBindingVo(boolean bound, String maskedPhone) {
     }
 
 }

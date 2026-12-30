@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  creditActionAvailable, creditAmount, creditPercent, creditStatusLabel, creditStatusTone, remoteSummaryNotice
+  creditActionAvailable, creditAmount, creditGrantBizStatusOptions, creditPercent, creditStatusLabel, creditStatusTone, remoteSummaryNotice
 } from '../creditBusiness';
 import { useCreditList } from '../useCreditList';
 import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
@@ -34,10 +34,36 @@ describe('credit 共享状态与脱敏展示', () => {
     expect(creditStatusTone('REJECT')).toBe('danger');
     expect(creditStatusLabel('TECHNICAL_FAILURE')).toBe('技术失败');
     expect(creditStatusTone('TECHNICAL_FAILURE')).toBe('danger');
+    expect(creditStatusLabel('POTENTIAL')).toBe('潜在');
+    expect(creditStatusLabel('BLACKLIST')).toBe('黑名单');
+    expect(creditStatusLabel('NORMAL')).toBe('正常');
     expect(creditStatusTone('SUCCESS')).toBe('success');
     expect(creditStatusTone('UNAVAILABLE')).toBe('danger');
+    expect(creditStatusLabel('APPROVED_PENDING')).toBe('已核准待接受');
+    expect(creditStatusLabel('PENDING_SIGN')).toBe('待签署');
+    expect(creditStatusLabel('PENDING_STEP_UP')).toBe('待加验');
+    expect(creditStatusLabel('DOWN_PAYMENT_PENDING')).toBe('首付调整核准');
+    expect(creditStatusTone('APPROVED_PENDING')).toBe('warning');
+    expect(creditStatusTone('PENDING_SIGN')).toBe('warning');
     expect(creditAmount(1000, 'MXN')).toContain('1,000.00');
     expect(creditPercent(0.165)).toBe('16.50%');
+  });
+
+  it('授信业务状态筛选项在旧字典缺失时补齐新流程状态，完整字典不重复', () => {
+    const oldDict = [
+      { value: 'APPLYING', label: '申请中', elTagType: 'primary', elTagClass: '' },
+      { value: 'REJECTED', label: '已拒绝', elTagType: 'danger', elTagClass: '' },
+      { value: 'EFFECTIVE', label: '已生效', elTagType: 'success', elTagClass: '' },
+      { value: 'EXPIRED', label: '已到期', elTagType: 'warning', elTagClass: '' },
+      { value: 'INVALID', label: '已失效', elTagType: 'info', elTagClass: '' }
+    ];
+    const merged = creditGrantBizStatusOptions(oldDict);
+    expect(merged).toHaveLength(13);
+    expect(merged.find(option => option.value === 'APPROVED_PENDING')).toMatchObject({ label: '已核准待接受', elTagType: 'warning' });
+    expect(merged.find(option => option.value === 'PENDING_SIGN')).toMatchObject({ label: '待签署', elTagType: 'warning' });
+    expect(merged.filter(option => option.value === 'APPLYING')).toHaveLength(1);
+    expect(creditGrantBizStatusOptions(merged)).toBe(merged);
+    expect(creditGrantBizStatusOptions(undefined)).toHaveLength(13);
   });
 
   it('跨服务不可用返回局部降级文案，不伪造风险/商城数据', () => {

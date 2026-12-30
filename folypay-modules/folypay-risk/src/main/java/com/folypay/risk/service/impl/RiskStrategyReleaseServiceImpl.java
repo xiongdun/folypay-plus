@@ -122,7 +122,7 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
             .eqIfText(RiskStrategyRelease::getReleaseStatus, bo.getReleaseStatus())
             .eqIfText(RiskStrategyRelease::getApprovalStatus, bo.getApprovalStatus())
             .orderByDesc(RiskStrategyRelease::getCreateTime)
-            .orderByAsc(RiskStrategyRelease::getReleaseId)
+            .orderByDesc(RiskStrategyRelease::getReleaseId)
             .build();
     }
 

@@ -101,6 +101,11 @@ public class AppOrderCreateBo implements Serializable {
     private String userRemark;
 
     /**
+     * 全款收款来源(OFFLINE/ONLINE)
+     */
+    private String collectionSource;
+
+    /**
      * 购买的商品及数量
      */
     @Valid

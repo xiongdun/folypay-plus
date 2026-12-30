@@ -60,6 +60,7 @@
                         <el-button
                             v-hasPermi="['risk:list:add']"
                             type="primary"
+                            plain
                             icon="Plus"
                             @click="handleAdd"
                             >新增名单</el-button
@@ -76,7 +77,7 @@
                 :closable="false"
                 class="mb-3"
             />
-            <el-table v-loading="loading" :data="entryList" border>
+            <el-table v-loading="loading" :data="entryList" border class="data-table">
                 <el-table-column label="名单类型" width="110"
                     ><template #default="scope"
                         ><dict-tag
@@ -115,21 +116,29 @@
                         parseTime(scope.row.expireTime)
                     }}</template></el-table-column
                 ><el-table-column label="状态" prop="entryStatus" width="100" />
-                <el-table-column label="操作" width="150" fixed="right"
+                <el-table-column
+                    label="操作"
+                    width="95"
+                    fixed="right"
+                    align="center"
+                    class-name="small-padding fixed-width"
                     ><template #default="scope"
-                        ><el-button
-                            v-hasPermi="['risk:list:edit']"
-                            link
-                            type="primary"
-                            @click="handleEdit(scope.row as RiskListEntryVO)"
-                            >编辑</el-button
-                        ><el-button
-                            v-hasPermi="['risk:list:remove']"
-                            link
-                            type="danger"
-                            @click="handleDelete(scope.row as RiskListEntryVO)"
-                            >删除</el-button
-                        ></template
+                        ><el-tooltip content="编辑" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:list:edit']"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click="handleEdit(scope.row as RiskListEntryVO)"
+                        /></el-tooltip>
+                        <el-tooltip content="删除" placement="top"
+                            ><el-button
+                                v-hasPermi="['risk:list:remove']"
+                                link
+                                type="danger"
+                                icon="Delete"
+                                @click="handleDelete(scope.row as RiskListEntryVO)"
+                        /></el-tooltip></template
                     ></el-table-column
                 >
             </el-table>

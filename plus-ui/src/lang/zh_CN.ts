@@ -4,6 +4,23 @@ export default {
     dashboard: '首页',
     document: '项目文档'
   },
+  authBrand: {
+    pill: 'FoalPay 业务后台',
+    appTitle: 'FoalPay后台管理系统',
+    title: '商城与消费分期运营管理平台',
+    description: '覆盖商品订单、门店员工、授信审批、支付还款、贷后催收与风险决策等核心业务。',
+    highlights: {
+      mall: '商城运营',
+      store: '门店管理',
+      credit: '信贷全流程',
+      risk: '风险管控'
+    },
+    stats: {
+      mall: { value: '商城与门店', label: '商品、促销、订单与门店员工' },
+      credit: { value: '信贷管理', label: '授信、额度、用信、还款与催收' },
+      risk: { value: '风险管控', label: '决策、策略、模型、名单与预警' }
+    }
+  },
   // 登录页面国际化
   login: {
     username: '用户名',
@@ -13,6 +30,9 @@ export default {
     code: '验证码',
     rememberPassword: '记住我',
     switchRegisterPage: '立即注册',
+    eyebrow: '工作台登录',
+    subtitle: '使用当前账号体系登录到业务工作台。',
+    thirdPartyLogin: '第三方登录',
     rule: {
       username: {
         required: '请输入您的账号'
@@ -25,11 +45,9 @@ export default {
       }
     },
     social: {
-      wechat: '微信登录',
-      maxkey: 'MaxKey登录',
-      topiam: 'TopIam登录',
-      gitee: 'Gitee登录',
-      github: 'Github登录'
+      facebook: 'Facebook登录',
+      google: 'Google登录',
+      apple: 'Apple登录'
     }
   },
   // 注册页面国际化
@@ -40,8 +58,12 @@ export default {
     register: '注 册',
     registering: '注 册 中...',
     registerSuccess: '恭喜你，您的账号 {username} 注册成功！',
+    alertTitle: '系统提示',
     code: '验证码',
     switchLoginPage: '使用已有账户登录',
+    eyebrow: '工作台注册',
+    subtitle: '创建新的业务工作台账号，接入当前系统权限与登录体系。',
+    tip: '注册后将返回登录页继续完成认证',
     rule: {
       username: {
         required: '请输入您的账号',

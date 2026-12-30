@@ -51,7 +51,7 @@ public class RiskDecisionRuleHitServiceImpl extends ServiceImpl<RiskDecisionRule
             .eqIfPresent(RiskDecisionRuleHit::getNodeRecordId, bo.getNodeRecordId())
             .eqIfText(RiskDecisionRuleHit::getRuleCode, bo.getRuleCode())
             .eqIfText(RiskDecisionRuleHit::getHitResult, bo.getHitResult())
-            .orderByAsc(RiskDecisionRuleHit::getRuleHitId)
+            .orderByDesc(RiskDecisionRuleHit::getRuleHitId)
             .build();
     }
 

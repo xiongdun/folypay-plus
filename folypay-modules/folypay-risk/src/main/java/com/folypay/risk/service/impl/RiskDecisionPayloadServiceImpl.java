@@ -50,7 +50,7 @@ public class RiskDecisionPayloadServiceImpl extends ServiceImpl<RiskDecisionPayl
             .eqIfPresent(RiskDecisionPayload::getDecisionId, bo.getDecisionId())
             .eqIfText(RiskDecisionPayload::getPayloadType, bo.getPayloadType())
             .eqIfText(RiskDecisionPayload::getSensitiveLevel, bo.getSensitiveLevel())
-            .orderByAsc(RiskDecisionPayload::getPayloadId)
+            .orderByDesc(RiskDecisionPayload::getPayloadId)
             .build();
     }
 

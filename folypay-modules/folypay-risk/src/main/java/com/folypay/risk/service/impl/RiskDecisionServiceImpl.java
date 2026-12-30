@@ -70,7 +70,7 @@ public class RiskDecisionServiceImpl extends ServiceImpl<RiskDecisionMapper, Ris
             .eqIfText(RiskDecision::getFinalFlag, bo.getFinalFlag())
             .eq(RiskDecision::getArchiveStatus, "ONLINE")
             .betweenParams(RiskDecision::getCreateTime, params, "beginTime", "endTime")
-            .orderByAsc(RiskDecision::getDecisionId)
+            .orderByDesc(RiskDecision::getDecisionId)
             .build();
     }
 

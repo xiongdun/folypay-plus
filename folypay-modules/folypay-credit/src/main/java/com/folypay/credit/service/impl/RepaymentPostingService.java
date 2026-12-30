@@ -14,6 +14,7 @@ import com.folypay.credit.enums.LoanContractStatusEnum;
 import com.folypay.credit.enums.ProcessStatusEnum;
 import com.folypay.credit.liteflow.CreditFlowChainExecutor;
 import com.folypay.credit.liteflow.CreditFlowContext;
+import com.folypay.credit.mapper.CreditProductMapper;
 import com.folypay.credit.mapper.LoanContractMapper;
 import com.folypay.credit.mapper.RepayApplyMapper;
 import com.folypay.credit.mapper.RepayRecordMapper;
@@ -50,6 +51,7 @@ public class RepaymentPostingService {
     private final RepayScheduleMapper scheduleMapper;
     private final RepayRecordMapper recordMapper;
     private final LoanContractMapper loanContractMapper;
+    private final CreditProductMapper productMapper;
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
     private final ICreditOutboxEventService outboxEventService;
@@ -130,6 +132,9 @@ public class RepaymentPostingService {
         flowContext.setRepayApply(apply);
         flowContext.setRepaySchedules(schedules);
         flowContext.setLoanContract(contract);
+        if (contract != null && contract.getProductId() != null) {
+            flowContext.setProduct(productMapper.selectById(contract.getProductId()));
+        }
         flowChainExecutor.execute(CreditFlowChainExecutor.REPAY_CHAIN, flowContext);
         if (!(flowContext.getResult() instanceof WriteOffResult result)) {
             throw new ServiceException("还款链未生成有效核销结果");

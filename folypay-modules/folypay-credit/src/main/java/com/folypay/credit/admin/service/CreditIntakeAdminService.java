@@ -15,6 +15,7 @@ import com.folypay.credit.admin.domain.vo.CreditIntakeRecoveryVo;
 import com.folypay.credit.domain.CreditApply;
 import com.folypay.credit.domain.CreditApplyPayload;
 import com.folypay.credit.domain.CreditCustomerConsent;
+import com.folypay.credit.domain.CreditCustomer;
 import com.folypay.credit.domain.CreditOutboxEvent;
 import com.folypay.credit.domain.FlowNodeLog;
 import com.folypay.credit.domain.bo.CreditApplyBo;
@@ -27,6 +28,7 @@ import com.folypay.credit.enums.ProcessStatusEnum;
 import com.folypay.credit.mapper.CreditApplyMapper;
 import com.folypay.credit.mapper.CreditApplyPayloadMapper;
 import com.folypay.credit.mapper.CreditCustomerConsentMapper;
+import com.folypay.credit.mapper.CreditCustomerMapper;
 import com.folypay.credit.mapper.CreditOutboxEventMapper;
 import com.folypay.credit.mapper.FlowNodeLogMapper;
 import com.folypay.credit.service.impl.CreditOutboxEventServiceImpl;
@@ -47,6 +49,7 @@ import java.util.Map;
 public class CreditIntakeAdminService {
 
     private final CreditApplyMapper applyMapper;
+    private final CreditCustomerMapper customerMapper;
     private final CreditApplyPayloadMapper payloadMapper;
     private final CreditCustomerConsentMapper consentMapper;
     private final FlowNodeLogMapper flowNodeLogMapper;
@@ -73,7 +76,21 @@ public class CreditIntakeAdminService {
                 .betweenParams(CreditApply::getCreateTime, params, "beginTime", "endTime")
                 .orderByDesc(CreditApply::getApplyId)
                 .build());
+        enrichCustomerNames(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
+    }
+
+    private void enrichCustomerNames(List<CreditApplyVo> records) {
+        List<Long> applyIds = records.stream().map(CreditApplyVo::getApplyId)
+            .filter(java.util.Objects::nonNull).distinct().toList();
+        if (applyIds.isEmpty()) {
+            return;
+        }
+        Map<Long, String> names = new java.util.HashMap<>();
+        customerMapper.selectAdminList(QueryBuilder.lambda(CreditCustomer.class)
+                .in(CreditCustomer::getApplyId, applyIds).orderByDesc(CreditCustomer::getId).build())
+            .forEach(customer -> names.putIfAbsent(customer.getApplyId(), customer.getCustomerName()));
+        records.forEach(record -> record.setCustomerName(names.get(record.getApplyId())));
     }
 
     public CreditIntakeDetailVo detail(Long applyId) {

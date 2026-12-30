@@ -225,26 +225,29 @@ class PurchaseProcessH2IntegrationTest {
         int workers = 8;
         ExecutorService pool = Executors.newFixedThreadPool(workers);
         CountDownLatch start = new CountDownLatch(1);
-        List<Future<Boolean>> results = new ArrayList<>();
+        List<Future<String>> results = new ArrayList<>();
         for (int i = 0; i < workers; i++) {
             results.add(pool.submit(() -> {
                 start.await();
                 try {
-                    service.create(createBo("REQ-CONCURRENT-CREATE"));
-                    return true;
+                    return service.create(createBo("REQ-CONCURRENT-CREATE")).getProcessNo();
                 } catch (RuntimeException exception) {
-                    return false;
+                    return null;
                 }
             }));
         }
         start.countDown();
-        int success = 0;
-        for (Future<Boolean> result : results) {
-            if (result.get()) success++;
+        java.util.Set<String> winners = new java.util.HashSet<>();
+        for (Future<String> result : results) {
+            String processNo = result.get();
+            if (processNo != null) winners.add(processNo);
         }
         pool.shutdown();
-        assertEquals(1, success);
         assertEquals(1, count("mall_purchase_process where create_request_id='REQ-CONCURRENT-CREATE'"));
+        String stored = jdbc.queryForObject(
+            "select process_no from mall_purchase_process where create_request_id='REQ-CONCURRENT-CREATE'", String.class);
+        assertEquals(1, winners.size());
+        assertTrue(winners.contains(stored));
     }
 
     @Test

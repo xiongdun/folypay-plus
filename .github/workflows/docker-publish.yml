@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       services:
-        description: "只构建指定服务（逗号或空格分隔），留空构建全部 14 个 compose 后端服务"
+        description: "只构建指定服务（逗号或空格分隔），留空构建全部 15 个 compose 后端服务"
         required: false
         type: string
       tag:
@@ -83,6 +83,6 @@ jobs:
             echo
             echo "- 镜像前缀: \`${CUSTOM_IMAGE_PREFIX:-ghcr.io/${GITHUB_REPOSITORY_OWNER,,}}\`"
             echo "- 镜像标签: \`${INPUT_TAG:-sha-${GITHUB_SHA::12}}\`"
-            echo "- 服务: \`${INPUT_SERVICES:-全部 14 个 compose 后端服务}\`"
+            echo "- 服务: \`${INPUT_SERVICES:-全部 15 个 compose 后端服务}\`"
             echo "- 结果: ${{ job.status }}"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -25,35 +25,23 @@
         <p>点击下方平台完成账号绑定。</p>
       </div>
       <div class="user-bind">
-        <a class="third-app" href="#" title="使用 微信 账号授权登录" @click="authUrl('wechat')">
+        <a class="third-app" href="#" title="使用 Facebook 账号授权登录" @click="authUrl('facebook')">
           <div class="third-app__icon">
-            <svg-icon icon-class="wechat" />
+            <svg-icon icon-class="facebook" />
           </div>
-          <span class="app-name">微信</span>
+          <span class="app-name">Facebook</span>
         </a>
-        <a class="third-app" href="#" title="使用 MaxKey 账号授权登录" @click="authUrl('maxkey')">
+        <a class="third-app" href="#" title="使用 Google 账号授权登录" @click="authUrl('google')">
           <div class="third-app__icon">
-            <svg-icon icon-class="maxkey" />
+            <svg-icon icon-class="google" />
           </div>
-          <span class="app-name">MaxKey</span>
+          <span class="app-name">Google</span>
         </a>
-        <a class="third-app" href="#" title="使用 TopIam 账号授权登录" @click="authUrl('topiam')">
+        <a class="third-app" href="#" title="使用 Apple 账号授权登录" @click="authUrl('apple')">
           <div class="third-app__icon">
-            <svg-icon icon-class="topiam" />
+            <svg-icon icon-class="apple" />
           </div>
-          <span class="app-name">TopIam</span>
-        </a>
-        <a class="third-app" href="#" title="使用 Gitee 账号授权登录" @click="authUrl('gitee')">
-          <div class="third-app__icon">
-            <svg-icon icon-class="gitee" />
-          </div>
-          <span class="app-name">Gitee</span>
-        </a>
-        <a class="third-app" href="#" title="使用 GitHub 账号授权登录" @click="authUrl('github')">
-          <div class="third-app__icon">
-            <svg-icon icon-class="github" />
-          </div>
-          <span class="app-name">GitHub</span>
+          <span class="app-name">Apple</span>
         </a>
       </div>
     </div>

@@ -9,6 +9,8 @@ import com.folypay.common.oss.factory.OssFactory;
 import com.folypay.common.oss.model.Options;
 import com.folypay.credit.api.RemoteCreditService;
 import com.folypay.credit.api.domain.RemoteCreditJourneyVo;
+import com.folypay.mall.api.RemoteMallService;
+import com.folypay.mall.api.domain.RemoteInstallmentFileOwnershipVo;
 import com.folypay.resource.api.domain.RemoteInstallmentFile;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +33,8 @@ public class AppInstallmentFileService {
         "INCOME_DOCUMENT", "IDENTITY_DOCUMENT", "ADDRESS_DOCUMENT", "EMPLOYMENT_DOCUMENT", "OTHER_SUPPLEMENT");
     private static final Set<String> SUPPLEMENT_TYPES = Set.of(
         "INCOME_DOCUMENT", "IDENTITY_DOCUMENT", "ADDRESS_DOCUMENT", "EMPLOYMENT_DOCUMENT", "OTHER_SUPPLEMENT");
+    private static final Set<String> PENDING_DRAFT_TYPES = Set.of("DOCUMENT_FRONT", "DOCUMENT_BACK");
+    private static final Set<String> STORE_EVIDENCE_TYPES = Set.of("STAMP", "FRONT", "REAR", "LEFT", "RIGHT");
     private static final Map<String, String> AREA_BY_TYPE = Map.of(
         "SIGNATURE", "contract",
         "INCOME_DOCUMENT", "supplement",
@@ -42,24 +46,50 @@ public class AppInstallmentFileService {
     @DubboReference
     private RemoteCreditService remoteCreditService;
 
+    @DubboReference
+    private RemoteMallService remoteMallService;
+
     @Value("${resource.installment-file.encryption-key:}")
     private String encryptionKey;
+
+    @Value("${resource.store-file.encryption-key:}")
+    private String storeEncryptionKey;
 
     /** 上传加密影像并返回受控引用，不保存或返回永久URL。 */
     public RemoteInstallmentFile upload(MultipartFile file, String mallOrderNo, Long customerId,
                                         String evidenceType, String documentHash) {
-        if (file == null || file.isEmpty() || file.getSize() > MAX_SIZE || StringUtils.isBlank(mallOrderNo)
-            || customerId == null || !TYPES.contains(evidenceType)) {
-            throw new ServiceException("影像文件、订单归属元数据或证据类型不合法");
+        if (file == null || file.isEmpty()) {
+            throw new ServiceException("影像文件不能为空");
+        }
+        if (file.getSize() > MAX_SIZE) {
+            throw new ServiceException("影像文件不能超过5MB");
+        }
+        if (StringUtils.isBlank(mallOrderNo)) {
+            throw new ServiceException("订单编号不能为空");
+        }
+        if (customerId == null) {
+            throw new ServiceException("客户登录状态无效");
+        }
+        if (!(TYPES.contains(evidenceType) || STORE_EVIDENCE_TYPES.contains(evidenceType))) {
+            throw new ServiceException("证据类型不合法");
+        }
+        if (STORE_EVIDENCE_TYPES.contains(evidenceType)) {
+            return uploadStoreEvidence(file, mallOrderNo, customerId, evidenceType);
         }
         RemoteCreditJourneyVo journey = remoteCreditService.getInstallmentJourney(mallOrderNo, customerId);
-        if (journey == null || !customerId.equals(journey.getCustomerId())
-            || !mallOrderNo.equals(journey.getMallOrderNo())) {
-            throw new ServiceException("商城订单或客户归属不匹配");
-        }
-        if (SUPPLEMENT_TYPES.contains(evidenceType)
-            && (journey.getRequiredSupplements() == null || journey.getRequiredSupplements().isEmpty())) {
-            throw new ServiceException("当前订单没有待提交的风险补件");
+        Long storageCustomerId;
+        if (journey == null) {
+            storageCustomerId = pendingDraftOwnerId(mallOrderNo, customerId, evidenceType);
+        } else {
+            if (!customerId.equals(journey.getCustomerId())
+                || !mallOrderNo.equals(journey.getMallOrderNo())) {
+                throw new ServiceException("商城订单或客户归属不匹配");
+            }
+            if (SUPPLEMENT_TYPES.contains(evidenceType)
+                && (journey.getRequiredSupplements() == null || journey.getRequiredSupplements().isEmpty())) {
+                throw new ServiceException("当前订单没有待提交的风险补件");
+            }
+            storageCustomerId = journey.getCreditCustomerId() != null ? journey.getCreditCustomerId() : customerId;
         }
         byte[] content;
         try {
@@ -74,7 +104,6 @@ public class AppInstallmentFileService {
             throw new ServiceException("未配置客户影像加密密钥");
         }
         String evidenceSha256 = DigestUtil.sha256Hex(content);
-        Long storageCustomerId = journey.getCreditCustomerId() != null ? journey.getCreditCustomerId() : customerId;
         String actualDocumentHash = StringUtils.isNotBlank(documentHash) ? documentHash
             : DigestUtil.sha256Hex(mallOrderNo + "|" + storageCustomerId + "|" + evidenceSha256);
         if (!actualDocumentHash.matches("(?i)[0-9a-f]{64}")) {
@@ -98,9 +127,7 @@ public class AppInstallmentFileService {
         if (customerId == null || StringUtils.isBlank(mallOrderNo) || StringUtils.isBlank(resourceRef)) {
             throw new ServiceException("身份证据归属信息不完整");
         }
-        String expectedPrefix = "oss://credit/identity/" + customerId + "/" + mallOrderNo + "/";
-        if (!resourceRef.startsWith(expectedPrefix) || resourceRef.contains("..")
-            || !resourceRef.matches("oss://credit/identity/[A-Za-z0-9/_\\-.]+")) {
+        if (!isOwnedIdentityReference(resourceRef, customerId, mallOrderNo)) {
             throw new ServiceException("身份证据引用不属于当前客户和订单");
         }
         if (StringUtils.isBlank(encryptionKey)) {
@@ -144,13 +171,81 @@ public class AppInstallmentFileService {
         OssFactory.instance().upload(key, encrypted, Options.builder().setContentType("application/octet-stream"));
     }
 
-    private byte[] encrypt(byte[] content) {
+    private RemoteInstallmentFile uploadStoreEvidence(MultipartFile file, String mallOrderNo, Long customerId,
+                                                      String evidenceType) {
+        RemoteInstallmentFileOwnershipVo ownership = remoteMallService.getStoreEvidenceFileOwnership(mallOrderNo);
+        if (ownership == null || !mallOrderNo.equals(ownership.getMallOrderNo())
+            || !customerId.equals(ownership.getCustomerUserId())) {
+            throw new ServiceException("商城订单或客户归属不匹配");
+        }
+        byte[] content;
+        try {
+            content = file.getBytes();
+        } catch (Exception exception) {
+            throw new ServiceException("影像读取失败");
+        }
+        if (!isImage(content)) {
+            throw new ServiceException("仅支持真实JPEG或PNG影像");
+        }
+        if (StringUtils.isBlank(storeEncryptionKey)) {
+            throw new ServiceException("未配置门店影像加密密钥");
+        }
+        String evidenceSha256 = DigestUtil.sha256Hex(content);
+        String key = "store/evidence/" + mallOrderNo + "/" + evidenceType + "/"
+            + IdUtil.fastSimpleUUID() + ".enc";
+        store(key, encrypt(content, storeEncryptionKey));
+        RemoteInstallmentFile result = new RemoteInstallmentFile();
+        result.setEvidenceResourceRef("oss://" + key);
+        result.setEvidenceSha256(evidenceSha256);
+        result.setDocumentHash(DigestUtil.sha256Hex(mallOrderNo + "|" + customerId + "|" + evidenceSha256));
+        result.setEvidenceType(evidenceType);
+        result.setSize(file.getSize());
+        return result;
+    }
+
+    private byte[] encrypt(byte[] content, String key) {
         try {
             String base64 = Base64.getEncoder().encodeToString(content);
-            return EncryptUtils.encryptByAesHex(base64, encryptionKey).getBytes(StandardCharsets.UTF_8);
+            return EncryptUtils.encryptByAesHex(base64, key).getBytes(StandardCharsets.UTF_8);
         } catch (RuntimeException exception) {
             throw new ServiceException("客户影像加密配置或处理失败");
         }
+    }
+
+    private byte[] encrypt(byte[] content) {
+        return encrypt(content, encryptionKey);
+    }
+
+    /** 授信草稿建立前由订单本人上传证件影像，存储归属使用商城客户ID，草稿建立后仍可按订单归属读取。 */
+    private Long pendingDraftOwnerId(String mallOrderNo, Long customerId, String evidenceType) {
+        RemoteInstallmentFileOwnershipVo ownership = remoteMallService.getInstallmentFileOwnership(mallOrderNo);
+        if (ownership == null || !mallOrderNo.equals(ownership.getMallOrderNo())
+            || !customerId.equals(ownership.getCustomerUserId())) {
+            throw new ServiceException("商城订单或客户归属不匹配");
+        }
+        if (SUPPLEMENT_TYPES.contains(evidenceType)) {
+            throw new ServiceException("当前订单没有待提交的风险补件");
+        }
+        if (!PENDING_DRAFT_TYPES.contains(evidenceType)) {
+            throw new ServiceException("授信草稿尚未建立，请先保存草稿");
+        }
+        return ownership.getCustomerUserId();
+    }
+
+    private boolean isOwnedIdentityReference(String resourceRef, Long customerId, String mallOrderNo) {
+        if (resourceRef.startsWith("oss://credit/identity/" + customerId + "/" + mallOrderNo + "/")) {
+            return true;
+        }
+        RemoteInstallmentFileOwnershipVo ownership;
+        try {
+            ownership = remoteMallService.getInstallmentFileOwnership(mallOrderNo);
+        } catch (RuntimeException exception) {
+            return false;
+        }
+        return ownership != null && ownership.getCustomerUserId() != null
+            && mallOrderNo.equals(ownership.getMallOrderNo())
+            && resourceRef.startsWith("oss://credit/identity/" + ownership.getCustomerUserId()
+            + "/" + mallOrderNo + "/");
     }
 
     private boolean isImage(byte[] content) {

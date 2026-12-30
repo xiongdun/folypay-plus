@@ -9,6 +9,7 @@ import {
   getLoginContext,
   getStoreEmployee,
   getStoreToken,
+  saveLastStoreId,
   saveLoginContext,
   saveStoreSession
 } from '@/store/utils/storage';
@@ -67,6 +68,7 @@ export const useStoreSession = defineStore('store-workbench-session', () => {
       }
       const nextEmployee = { employeeId: response.data.employeeId, employeeName: context.employee.employeeName };
       saveStoreSession({ accessToken: response.data.accessToken, employee: nextEmployee, store });
+      saveLastStoreId(nextEmployee.employeeId, store.storeId);
       token.value = response.data.accessToken;
       employee.value = nextEmployee;
       currentStore.value = store;

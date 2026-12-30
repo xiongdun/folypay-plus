@@ -54,6 +54,7 @@ export interface CreditApplyVO extends BaseEntity {
   applyId: CreditId;
   applyNo?: string;
   customerId?: CreditId;
+  customerName?: string;
   productId?: CreditId;
   applyAmount?: number;
   currency?: string;

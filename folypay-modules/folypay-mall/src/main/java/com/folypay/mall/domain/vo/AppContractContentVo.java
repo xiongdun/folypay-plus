@@ -16,4 +16,6 @@ public class AppContractContentVo implements Serializable {
     private String contentResourceRef;
     private String downloadUrl;
     private LocalDateTime expireTime;
+    private String htmlContent;
+    private String contentSha256;
 }

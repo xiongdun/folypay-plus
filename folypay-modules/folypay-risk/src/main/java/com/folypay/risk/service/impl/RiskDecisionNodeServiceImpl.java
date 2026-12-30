@@ -51,7 +51,7 @@ public class RiskDecisionNodeServiceImpl extends ServiceImpl<RiskDecisionNodeMap
             .eqIfPresent(RiskDecisionNode::getAttemptNo, bo.getAttemptNo())
             .eqIfText(RiskDecisionNode::getNodeId, bo.getNodeId())
             .eqIfText(RiskDecisionNode::getNodeStatus, bo.getNodeStatus())
-            .orderByAsc(RiskDecisionNode::getNodeRecordId)
+            .orderByDesc(RiskDecisionNode::getNodeRecordId)
             .build();
     }
 

@@ -134,7 +134,15 @@ class ResourceIntegrationConfigTest {
     void installmentUploadUsesExternalizedEncryptionAndControlledCustomerEndpoint() throws Exception {
         String yaml = readProjectFile("script/config/nacos/folypay-resource.yml");
         assertTrue(yaml.contains("encryption-key: ${RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY:}"));
+        assertTrue(yaml.contains("encryption-key: ${RESOURCE_STORE_FILE_ENCRYPT_KEY:}"));
         assertFalse(yaml.contains("RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY:change"));
+
+        String compose = readProjectFile("script/docker/docker-compose.yml");
+        String release = readProjectFile("script/docker/release.sh");
+        for (String key : new String[]{"RESOURCE_INSTALLMENT_FILE_ENCRYPT_KEY", "RESOURCE_STORE_FILE_ENCRYPT_KEY"}) {
+            assertTrue(compose.contains(key + ": ${" + key + ":-}"), "compose 未透传: " + key);
+            assertTrue(release.contains(key), "release.sh 未透传: " + key);
+        }
 
         String controller = readProjectFile(
             "folypay-modules/folypay-resource/src/main/java/com/folypay/resource/controller/AppInstallmentFileController.java");

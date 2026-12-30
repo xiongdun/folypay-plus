@@ -28,10 +28,12 @@ import com.folypay.credit.api.domain.RemoteInstallmentSupplementSubmitBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferConfirmBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferRenewBo;
 import com.folypay.credit.api.domain.RemoteCreditOfferSignBo;
+import com.folypay.credit.api.domain.RemoteCreditOfferSelectBo;
 import com.folypay.credit.api.domain.RemoteCreditVersionVo;
 import com.folypay.credit.api.domain.RemoteLoanApplyBo;
 import com.folypay.credit.api.domain.RemoteLoanApplyVo;
 import com.folypay.credit.api.domain.RemoteLoanContract;
+import com.folypay.credit.api.domain.RemoteOrderEvidenceAssetVo;
 import com.folypay.credit.api.domain.RemoteRepayPlanVo;
 import com.folypay.credit.api.domain.apply.RemoteApplyMessage;
 import com.folypay.credit.api.domain.apply.RemoteApplyResult;
@@ -202,6 +204,16 @@ public interface RemoteCreditService {
     }
 
     /**
+     * 客户在风控最终通过后选择首付与期数，生成递增版本的新核准方案并替换未确认旧方案。
+     *
+     * @param request 客户归属、申请、首付与期数
+     * @return 新方案版本回执
+     */
+    default RemoteCreditActionVo selectCreditOffer(RemoteCreditOfferSelectBo request) throws ServiceException {
+        throw new UnsupportedOperationException("Credit offer selection is not implemented");
+    }
+
+    /**
      * 客户本人签署已确认方案对应合同；签署成功后合同生效并激活额度。
      *
      * @param request 客户归属、方案版本、合同版本和受控签署证据
@@ -315,6 +327,11 @@ public interface RemoteCreditService {
     /** 外部返回或刷新后按原支付单查单恢复，不重发资金请求。 */
     default RemoteInstallmentPaymentVo recoverInstallmentPayment(String mallOrderNo, Long customerId, String paymentNo) {
         throw new UnsupportedOperationException("Installment payment recovery is not implemented");
+    }
+
+    /** 只读返回订单关联的证件照、活体/人脸与签名证据摘要，模拟占位与缺失项标记为不可用。 */
+    default java.util.List<RemoteOrderEvidenceAssetVo> getOrderEvidenceAssets(String mallOrderNo) {
+        throw new UnsupportedOperationException("Order evidence assets is not implemented");
     }
 
     /** 查询同一客户订单下全部首付/还款支付状态，按最新优先。 */

@@ -49,7 +49,7 @@ public class RiskOutboxEventServiceImpl extends ServiceImpl<RiskOutboxEventMappe
             .eqIfText(RiskOutboxEvent::getEventId, bo.getEventId())
             .eqIfText(RiskOutboxEvent::getEventType, bo.getEventType())
             .eqIfText(RiskOutboxEvent::getPublishStatus, bo.getPublishStatus())
-            .orderByAsc(RiskOutboxEvent::getOutboxId)
+            .orderByDesc(RiskOutboxEvent::getOutboxId)
             .build();
     }
 
