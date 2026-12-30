@@ -151,6 +151,9 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "matureSampleLabels",
             "applyRejectInference",
             "snapshotHash",
+            "businessDefinition",
+            "goodDefinition",
+            "badDefinition",
             "risk:sample:list",
             "risk:sample:label",
         ])
@@ -194,6 +197,9 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "deployModelVersion",
             "independentFlag",
             "artifactHash",
+            "trainingStartTime",
+            "trainingEndTime",
+            "ML_SERVICE",
             "retireModelVersion",
             "risk:model:deploy",
         ])

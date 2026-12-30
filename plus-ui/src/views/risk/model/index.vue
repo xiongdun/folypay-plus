@@ -361,10 +361,10 @@
                 ><el-form-item label="算法类型" prop="algorithmType"
                     ><el-select v-model="modelForm.algorithmType"
                         ><el-option label="配置化评分卡" value="SCORECARD" /><el-option
-                            label="测试执行器"
-                            value="TEST" /><el-option
                             label="PMML"
-                            value="PMML" /></el-select></el-form-item
+                            value="PMML" /><el-option
+                            label="远程模型服务"
+                            value="ML_SERVICE" /></el-select></el-form-item
                 ><el-form-item label="负责人ID"
                     ><el-input v-model="modelForm.ownerId" type="number" :min="1" /></el-form-item
                 ><el-form-item label="模型用途" prop="modelPurpose"
@@ -454,7 +454,21 @@
                         v-model="versionForm.trainingScope"
                         type="textarea"
                         :rows="2" /></el-form-item
-                ><el-form-item label="训练样本数"
+                ><el-row :gutter="16"
+                    ><el-col :span="12"
+                        ><el-form-item label="训练开始时间" prop="trainingStartTime"
+                            ><el-date-picker
+                                v-model="versionForm.trainingStartTime"
+                                type="datetime"
+                                value-format="YYYY-MM-DD HH:mm:ss" /></el-form-item></el-col
+                    ><el-col :span="12"
+                        ><el-form-item label="训练结束时间" prop="trainingEndTime"
+                            ><el-date-picker
+                                v-model="versionForm.trainingEndTime"
+                                type="datetime"
+                                value-format="YYYY-MM-DD HH:mm:ss" /></el-form-item></el-col
+                ></el-row>
+                <el-form-item label="训练样本数"
                     ><el-input-number
                         v-model="versionForm.trainingSampleCount"
                         :min="0" /></el-form-item
@@ -712,6 +726,8 @@ const initialVersion: RiskModelVersionForm = {
     engineVersion: "engine-1.0",
     configJson: "{}",
     developerId: "",
+    trainingStartTime: "",
+    trainingEndTime: "",
 };
 const versionForm = ref<RiskModelVersionForm>({ ...initialVersion });
 const {
@@ -738,6 +754,8 @@ const versionRules = {
     engineVersion: [{ required: true, message: "引擎版本不能为空", trigger: "blur" }],
     configJson: [{ required: true, message: "制品内容不能为空", trigger: "blur" }],
     developerId: [{ required: true, message: "开发负责人不能为空", trigger: "blur" }],
+    trainingStartTime: [{ required: true, message: "训练开始时间不能为空", trigger: "change" }],
+    trainingEndTime: [{ required: true, message: "训练结束时间不能为空", trigger: "change" }],
 };
 const validationVisible = ref(false);
 const validationStatusFields = [

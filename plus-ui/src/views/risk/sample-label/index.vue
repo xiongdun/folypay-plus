@@ -270,7 +270,10 @@
                     <el-col :span="12"><el-form-item label="观察期(天)"><el-input-number v-model="yDefForm.observationDays" :min="0" /></el-form-item></el-col>
                     <el-col :span="12"><el-form-item label="表现期(天)"><el-input-number v-model="yDefForm.performanceDays" :min="1" /></el-form-item></el-col>
                 </el-row>
+                <el-form-item label="业务定义" required><el-input v-model="yDefForm.businessDefinition" type="textarea" :rows="2" /></el-form-item>
                 <el-form-item label="定义 JSON" required><el-input v-model="yDefForm.definitionJson" type="textarea" :rows="4" class="code-input" /></el-form-item>
+                <el-form-item label="好客户定义" required><el-input v-model="yDefForm.goodDefinition" type="textarea" :rows="2" /></el-form-item>
+                <el-form-item label="坏客户定义" required><el-input v-model="yDefForm.badDefinition" type="textarea" :rows="2" /></el-form-item>
                 <el-form-item label="成熟规则"><el-input v-model="yDefForm.maturityRule" /></el-form-item>
             </el-form>
             <template #footer>
@@ -427,6 +430,7 @@ const openYDefDialog = (row?: RiskYDefVO) => {
               yName: row.yName,
               versionNo: row.versionNo,
               definitionJson: row.definitionJson || "{}",
+              businessDefinition: row.businessDefinition,
               observationDays: row.observationDays,
               performanceDays: row.performanceDays,
               maturityRule: row.maturityRule,
@@ -438,9 +442,12 @@ const openYDefDialog = (row?: RiskYDefVO) => {
               yName: "",
               versionNo: "V1",
               definitionJson: '{"dpdThreshold":30}',
+              businessDefinition: "",
               observationDays: 0,
               performanceDays: 60,
               maturityRule: "PERFORMANCE_END",
+              goodDefinition: "",
+              badDefinition: "",
           };
     yDefDialogVisible.value = true;
 };
