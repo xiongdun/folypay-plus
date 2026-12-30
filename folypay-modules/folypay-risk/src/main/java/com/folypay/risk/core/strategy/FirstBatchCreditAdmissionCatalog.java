@@ -14,6 +14,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 现金消费贷与消费分期首批准入资产：冻结变量集、A 卡评分卡、分层处置策略与影子发布元数据。
@@ -161,6 +164,21 @@ public final class FirstBatchCreditAdmissionCatalog {
 
     public static String scorecardJson() {
         return SCORECARD_JSON;
+    }
+
+    /** 候选版本对全部模型输入显式要求非缺失；缺失时模型失败并按策略节点配置转人工。 */
+    public static String candidateScorecardJsonStrictMissing() {
+        JsonMapper mapper = JsonMapper.builder().build();
+        ObjectNode root = (ObjectNode) mapper.readTree(SCORECARD_JSON);
+        for (JsonNode node : root.path("variables")) {
+            ObjectNode variable = (ObjectNode) node;
+            if (MODEL_INPUT_VARIABLES.contains(variable.path("code").asText())) {
+                ObjectNode missing = (ObjectNode) variable.path("missing");
+                missing.put("action", "FAIL");
+                missing.remove("score");
+            }
+        }
+        return mapper.writeValueAsString(root);
     }
 
     public static StrategyDefinition strategyDefinition(String strategyCode, String versionNo, Long modelVersionId) {

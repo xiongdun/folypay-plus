@@ -139,7 +139,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
         if (modelId == null) {
             throw new ServiceException("A卡候选模型主档保存后缺少ID");
         }
-        String artifactContent = FirstBatchCreditAdmissionCatalog.scorecardJson();
+        String artifactContent = FirstBatchCreditAdmissionCatalog.candidateScorecardJsonStrictMissing();
         String artifactHash = EncryptUtils.encryptBySha256(artifactContent);
         RiskModelVersion existing = modelVersionMapper.selectByModelAndVersion(modelId, MODEL_VERSION);
         if (existing != null) {

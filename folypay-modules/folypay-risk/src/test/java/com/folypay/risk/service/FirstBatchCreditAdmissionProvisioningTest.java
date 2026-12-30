@@ -225,6 +225,10 @@ class FirstBatchCreditAdmissionProvisioningTest {
             () -> assertEquals("DRAFT", draft.strategyStatus()),
             () -> assertEquals(64, draft.modelArtifactHash().length()),
             () -> assertEquals("DRAFT", store.modelVersions.get(draft.modelVersionId()).getVersionStatus()),
+            () -> assertEquals(FirstBatchCreditAdmissionCatalog.candidateScorecardJsonStrictMissing(),
+                store.modelVersions.get(draft.modelVersionId()).getConfigJson()),
+            () -> assertFalse(FirstBatchCreditAdmissionCatalog.scorecardJson()
+                .equals(FirstBatchCreditAdmissionCatalog.candidateScorecardJsonStrictMissing())),
             () -> assertEquals("DRAFT", store.strategyVersions.get(draft.strategyVersionId()).getVersionStatus()),
             () -> assertTrue(store.validationByNo.isEmpty()),
             () -> assertEquals(releasesBefore, store.releases.size()),
