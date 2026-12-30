@@ -93,6 +93,131 @@ public class FirstBatchCreditAdmissionProvisioningService {
     private final StrategyCompiler strategyCompiler;
     private final JsonMapper jsonMapper;
 
+    /** 仅准备授信候选草稿，不创建验证、审批、部署或发布记录。 */
+    @Transactional(rollbackFor = Exception.class)
+    public CandidateDraftResult prepareCandidateDraft(CandidateRegistration registration) {
+        if (registration == null || registration.developerId() == null || registration.trainingStartTime() == null
+            || registration.trainingEndTime() == null
+            || !registration.trainingStartTime().isBefore(registration.trainingEndTime())
+            || registration.trainingSampleCount() == null || registration.trainingSampleCount() <= 0) {
+            throw new ServiceException("候选模型开发负责人、训练起止时间和正数训练样本量不能为空");
+        }
+        CoreVariableInitializationService.InitializationResult initialized = coreVariableInitializationService.initialize();
+        VariableSetResult variableSet = ensureVariableSet(initialized);
+        Long yDefId = ensureYDef();
+        CandidateModelResult model = ensureCandidateModelDraft(registration, variableSet.variableSetId(), yDefId);
+        CandidateStrategyResult strategy = ensureCandidateStrategyDraft(model.modelVersionId());
+        return new CandidateDraftResult(variableSet.variableSetId(), FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION,
+            yDefId, model.modelId(), model.modelVersionId(), model.modelArtifactHash(), model.modelStatus(),
+            strategy.strategyId(), strategy.strategyVersionId(), strategy.strategyStatus());
+    }
+
+    private CandidateModelResult ensureCandidateModelDraft(CandidateRegistration registration, Long variableSetId,
+                                                            Long yDefId) {
+        RiskModel model = modelMapper.selectByCode(FirstBatchCreditAdmissionCatalog.MODEL_CODE);
+        Long modelId;
+        if (model == null) {
+            RiskModelBo bo = new RiskModelBo();
+            bo.setModelCode(FirstBatchCreditAdmissionCatalog.MODEL_CODE);
+            bo.setModelName(FirstBatchCreditAdmissionCatalog.MODEL_NAME);
+            bo.setModelPurpose(FirstBatchCreditAdmissionCatalog.MODEL_PURPOSE);
+            bo.setSceneCode(FirstBatchCreditAdmissionCatalog.SCENE_CODE);
+            bo.setAlgorithmType("SCORECARD");
+            bo.setOwnerId(registration.developerId());
+            bo.setDescription("现金消费贷与消费分期授信准入A卡候选草稿");
+            bo.setRemark("CANDIDATE_DRAFT");
+            RiskModelVo registered = modelService.register(bo);
+            modelId = registered != null && registered.getModelId() != null ? registered.getModelId() : bo.getModelId();
+        } else {
+            if (!FirstBatchCreditAdmissionCatalog.SCENE_CODE.equals(model.getSceneCode())
+                || !"SCORECARD".equalsIgnoreCase(model.getAlgorithmType())
+                || "RETIRED".equals(model.getModelStatus())) {
+                throw new ServiceException("已有A卡模型主档与候选契约不一致或已退役");
+            }
+            modelId = model.getModelId();
+        }
+        if (modelId == null) {
+            throw new ServiceException("A卡候选模型主档保存后缺少ID");
+        }
+        String artifactContent = FirstBatchCreditAdmissionCatalog.scorecardJson();
+        String artifactHash = EncryptUtils.encryptBySha256(artifactContent);
+        RiskModelVersion existing = modelVersionMapper.selectByModelAndVersion(modelId, MODEL_VERSION);
+        if (existing != null) {
+            if (!artifactHash.equalsIgnoreCase(existing.getArtifactHash())
+                || !java.util.Objects.equals(variableSetId, existing.getVariableSetId())
+                || MODEL_FINAL_STATUSES.contains(existing.getVersionStatus())) {
+                throw new ServiceException("已存在A卡V1版本与候选草稿契约不一致或已退役");
+            }
+            return new CandidateModelResult(modelId, existing.getModelVersionId(), artifactHash, existing.getVersionStatus());
+        }
+        RiskModelVersionBo bo = new RiskModelVersionBo();
+        bo.setModelId(modelId);
+        bo.setVersionNo(MODEL_VERSION);
+        bo.setAlgorithmType("SCORECARD");
+        bo.setVariableSetId(variableSetId);
+        bo.setVariableSetVersion(FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION);
+        bo.setYDefId(yDefId);
+        bo.setArtifactType(FirstBatchCreditAdmissionCatalog.ARTIFACT_TYPE);
+        bo.setArtifactUri(FirstBatchCreditAdmissionCatalog.MODEL_ARTIFACT_URI);
+        bo.setArtifactHash(artifactHash);
+        bo.setEngineVersion(FirstBatchCreditAdmissionCatalog.ENGINE_VERSION);
+        bo.setConfigJson(artifactContent);
+        bo.setDeveloperId(registration.developerId());
+        bo.setTrainingScope(registration.trainingScope());
+        bo.setTrainingStartTime(registration.trainingStartTime());
+        bo.setTrainingEndTime(registration.trainingEndTime());
+        bo.setTrainingSampleCount(registration.trainingSampleCount());
+        bo.setRemark("授信准入A卡候选草稿，未验证未部署");
+        RiskModelVersionVo created = modelVersionService.createNewVersion(bo);
+        Long versionId = created != null && created.getModelVersionId() != null ? created.getModelVersionId()
+            : bo.getModelVersionId();
+        return new CandidateModelResult(modelId, versionId, artifactHash,
+            created != null ? created.getVersionStatus() : "DRAFT");
+    }
+
+    private CandidateStrategyResult ensureCandidateStrategyDraft(Long modelVersionId) {
+        RiskStrategy strategy = strategyMapper.selectByCode(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE);
+        if (strategy == null) {
+            throw new ServiceException("授信基线策略不存在，无法创建候选草稿");
+        }
+        if (!FirstBatchCreditAdmissionCatalog.SCENE_CODE.equals(strategy.getSceneCode())) {
+            throw new ServiceException("授信基线策略场景不是CREDIT");
+        }
+        RiskStrategyVersion baseline = strategyVersionMapper.selectByVersion(strategy.getStrategyId(),
+            FirstBatchCreditAdmissionCatalog.BASELINE_VERSION);
+        if (baseline == null || !"PUBLISHED".equals(baseline.getVersionStatus())) {
+            throw new ServiceException("缺少可保留的CREDIT_DEFAULT基线V1历史版本");
+        }
+        StrategyDefinition definition = FirstBatchCreditAdmissionCatalog.strategyDefinition(
+            strategy.getStrategyCode(), STRATEGY_VERSION, modelVersionId);
+        String definitionJson = definitionCodec.toJson(definition);
+        RiskStrategyVersion existing = strategyVersionMapper.selectByVersion(strategy.getStrategyId(), STRATEGY_VERSION);
+        if (existing != null) {
+            if (!definitionJson.equals(existing.getDefinitionJson())) {
+                throw new ServiceException("已存在CREDIT_DEFAULT V2但定义与候选契约不一致");
+            }
+            return new CandidateStrategyResult(strategy.getStrategyId(), existing.getStrategyVersionId(),
+                existing.getVersionStatus());
+        }
+        RiskStrategyVersionBo bo = new RiskStrategyVersionBo();
+        bo.setStrategyId(strategy.getStrategyId());
+        bo.setVersionNo(STRATEGY_VERSION);
+        bo.setDefinitionJson(definitionJson);
+        bo.setArtifactUri(FirstBatchCreditAdmissionCatalog.STRATEGY_ARTIFACT_URI);
+        bo.setEngineVersion(FirstBatchCreditAdmissionCatalog.ENGINE_VERSION);
+        bo.setVariableSetId(variableSetMapper.selectByVersion(FirstBatchCreditAdmissionCatalog.VARIABLE_SET_CODE,
+            FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION).getVariableSetId());
+        bo.setVariableSetVersion(FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION);
+        bo.setDegradePolicyJson(FirstBatchCreditAdmissionCatalog.DEGRADE_POLICY_JSON);
+        bo.setChangeSummary("授信准入A卡与分层处置候选草稿，待独立验证、回归、审批及影子观察");
+        bo.setRemark("CANDIDATE_DRAFT");
+        RiskStrategyVersionVo created = strategyVersionService.createNewVersion(bo);
+        Long versionId = created != null && created.getStrategyVersionId() != null
+            ? created.getStrategyVersionId() : bo.getStrategyVersionId();
+        return new CandidateStrategyResult(strategy.getStrategyId(), versionId,
+            created != null ? created.getVersionStatus() : "DRAFT");
+    }
+
     /**
      * 发布首批现金消费贷与消费分期准入资产并创建已审批生效的影子发布。
      */
@@ -582,6 +707,13 @@ public class FirstBatchCreditAdmissionProvisioningService {
     private record VariableSetResult(Long variableSetId, String artifactHash) {
     }
 
+    private record CandidateModelResult(Long modelId, Long modelVersionId, String modelArtifactHash,
+                                        String modelStatus) {
+    }
+
+    private record CandidateStrategyResult(Long strategyId, Long strategyVersionId, String strategyStatus) {
+    }
+
     private record ModelResult(Long modelId, Long modelVersionId, String artifactHash) {
     }
 
@@ -606,6 +738,19 @@ public class FirstBatchCreditAdmissionProvisioningService {
         BigDecimal allowedDifferenceRate,
         String remark
     ) {
+    }
+
+    /** 候选草稿所需真实开发与训练范围元数据；不包含验证或审批结论。 */
+    public record CandidateRegistration(Long developerId, LocalDateTime trainingStartTime,
+                                        LocalDateTime trainingEndTime, Long trainingSampleCount,
+                                        String trainingScope) {
+    }
+
+    /** 授信候选草稿编排结果，状态由数据库真实版本状态返回。 */
+    public record CandidateDraftResult(Long variableSetId, String variableSetVersion, Long yDefId,
+                                       Long modelId, Long modelVersionId, String modelArtifactHash,
+                                       String modelStatus, Long strategyId, Long strategyVersionId,
+                                       String strategyStatus) {
     }
 
     /** A卡评分卡版本登记信息。 */

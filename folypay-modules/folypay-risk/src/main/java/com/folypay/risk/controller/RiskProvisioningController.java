@@ -8,6 +8,7 @@ import com.folypay.common.log.enums.BusinessType;
 import com.folypay.common.redis.annotation.RepeatSubmit;
 import com.folypay.common.web.core.BaseController;
 import com.folypay.risk.domain.bo.RiskCreditAdmissionProvisionBo;
+import com.folypay.risk.domain.bo.RiskCandidateProvisionBo;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.ProvisionResult;
 import com.folypay.risk.service.FraudVariableInitializationService;
@@ -77,5 +78,16 @@ public class RiskProvisioningController extends BaseController {
     public R<ProvisionResult> initializeCreditAdmission(
         @Validated @RequestBody RiskCreditAdmissionProvisionBo bo) {
         return R.ok(creditAdmissionProvisioningService.provision(bo.toCommand()));
+    }
+
+    /** 幂等准备授信A卡与准入策略候选草稿，不生成验证、审批、部署或发布记录。 */
+    @Operation(summary = "准备授信准入候选草稿")
+    @SaCheckPermission(value = {"risk:model:add", "risk:strategy:add"}, mode = SaMode.AND)
+    @Log(title = "授信准入候选草稿", businessType = BusinessType.INSERT)
+    @RepeatSubmit
+    @PostMapping("/credit-admission/drafts")
+    public R<FirstBatchCreditAdmissionProvisioningService.CandidateDraftResult> prepareCreditAdmissionDraft(
+        @Validated @RequestBody RiskCandidateProvisionBo bo) {
+        return R.ok(creditAdmissionProvisioningService.prepareCandidateDraft(bo.toRegistration()));
     }
 }
