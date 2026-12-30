@@ -241,6 +241,7 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "actionTypeMap",
             "checkStatusMap",
             "resultLabel",
+            "riskLevelLabel",
         ])
             expect(review).toContain(token);
         const alert = readView("alert/index.vue");

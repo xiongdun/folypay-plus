@@ -53,7 +53,7 @@
                 <el-table-column label="金额/等级" width="150">
                     <template #default="scope">
                         {{ scope.row.applyAmount ?? '-' }} {{ scope.row.currency || '' }} /
-                        {{ resultLabel(scope.row.riskLevel) }}
+                        {{ riskLevelLabel(scope.row.riskLevel) }}
                     </template>
                 </el-table-column>
                 <el-table-column label="状态" width="145">
@@ -219,7 +219,7 @@
                         {{ currentTask.secondReviewerId || '-' }}
                     </el-descriptions-item>
                     <el-descriptions-item label="合规硬限制">
-                        {{ currentTask.hardLimitFlag || 'N' }}
+                        {{ currentTask.hardLimitFlag === 'Y' ? '是' : '否' }}
                     </el-descriptions-item>
                     <el-descriptions-item label="最终结果">
                         {{
@@ -730,6 +730,12 @@ const resultLabelMap: Record<string, string> = {
     MANUAL: '人工复审',
     SUPPLEMENT: '补件'
 };
+const riskLevelMap: Record<string, string> = {
+    CRITICAL: '严重',
+    HIGH: '高',
+    MEDIUM: '中',
+    LOW: '低'
+};
 const actionTypeMap: Record<string, string> = {
     CLAIM: '领取',
     ASSIGN: '分派',
@@ -755,6 +761,7 @@ const checkStatusMap: Record<string, string> = {
 const labelOf = (map: Record<string, string>, value?: string) =>
     value ? map[value] || value : '-';
 const resultLabel = (value?: string) => (value ? resultLabelMap[value] || value : '-');
+const riskLevelLabel = (value?: string) => (value ? riskLevelMap[value] || value : '-');
 const reviewStageText = (row: RiskReviewTaskVO) =>
     row.taskStatus === 'PENDING_SECOND_REVIEW' ? '待第二人复核' : row.secondReviewerId ? '复核完成' : '待首次意见';
 const featureValue = (row: RiskDecisionFeatureVO) =>
