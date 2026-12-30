@@ -189,6 +189,7 @@ class RiskStrategyVersionServiceImplTest {
             () -> assertEquals("DRAFT", draft.getVersionStatus()),
             () -> assertFalse(draft.getStrategyVersionId().equals(1L)),
             () -> assertEquals("调整阈值", draft.getChangeSummary()),
+            () -> assertEquals("V2", codec.parse(draft.getDefinitionJson()).version()),
             () -> assertEquals(historicalDefinition, published.getDefinitionJson()),
             () -> assertEquals("PUBLISHED", published.getVersionStatus())
         );

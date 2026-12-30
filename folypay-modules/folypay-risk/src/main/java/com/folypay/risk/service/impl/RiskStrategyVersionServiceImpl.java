@@ -219,9 +219,14 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
     @Override
     public RiskStrategyVersionVo copyForEdit(Long sourceVersionId, String changeSummary) {
         RiskStrategyVersion source = requireVersion(sourceVersionId);
+        String nextVersionNo = nextVersion(source.getStrategyId());
+        StrategyDefinition definition = definitionCodec.parse(source.getDefinitionJson());
+        StrategyDefinition copiedDefinition = new StrategyDefinition(definition.strategyId(), nextVersionNo,
+            definition.entryNodeId(), definition.nodes(), definition.edges());
         RiskStrategyVersionBo bo = new RiskStrategyVersionBo();
         bo.setStrategyId(source.getStrategyId());
-        bo.setDefinitionJson(source.getDefinitionJson());
+        bo.setVersionNo(nextVersionNo);
+        bo.setDefinitionJson(definitionCodec.toJson(copiedDefinition));
         bo.setArtifactUri(source.getArtifactUri());
         bo.setEngineVersion(source.getEngineVersion());
         bo.setVariableSetId(source.getVariableSetId());
