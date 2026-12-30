@@ -209,8 +209,8 @@
                 <el-descriptions :column="4" border>
                     <el-descriptions-item label="任务编号">{{ currentTask.taskNo }}</el-descriptions-item>
                     <el-descriptions-item label="决策ID">{{ currentTask.decisionId }}</el-descriptions-item>
-                    <el-descriptions-item label="机器结果">{{ currentTask.machineResult || '-' }}</el-descriptions-item>
-                    <el-descriptions-item label="首次意见">{{ firstProposalResult || '-' }}</el-descriptions-item>
+                    <el-descriptions-item label="机器结果">{{ resultLabel(currentTask.machineResult) }}</el-descriptions-item>
+                    <el-descriptions-item label="首次意见">{{ resultLabel(firstProposalResult) }}</el-descriptions-item>
                     <el-descriptions-item label="处理人">{{ currentTask.assigneeName || '-' }}</el-descriptions-item>
                     <el-descriptions-item label="首次复审人ID">
                         {{ currentTask.firstReviewerId || '-' }}
@@ -222,7 +222,13 @@
                         {{ currentTask.hardLimitFlag || 'N' }}
                     </el-descriptions-item>
                     <el-descriptions-item label="最终结果">
-                        {{ currentTask.finalResult || '待双人复核' }}
+                        {{
+                            currentTask.finalResult
+                                ? resultLabel(currentTask.finalResult)
+                                : currentTask.taskStatus === 'PENDING_SECOND_REVIEW'
+                                  ? '待双人复核'
+                                  : '-'
+                        }}
                     </el-descriptions-item>
                     <el-descriptions-item label="是否推翻">
                         {{ currentTask.overrideFlag === 'Y' ? '是' : '否' }}
@@ -326,15 +332,27 @@
                     <el-tab-pane label="人工审计动作">
                         <el-table :data="reviewEvidence?.reviewActions || []" border>
                             <el-table-column label="轮次" prop="reviewRound" width="70" />
-                            <el-table-column label="动作" prop="actionType" width="130" />
+                            <el-table-column label="动作" width="130">
+                                <template #default="scope">{{ labelOf(actionTypeMap, scope.row.actionType) }}</template>
+                            </el-table-column>
                             <el-table-column label="操作人" prop="operatorName" width="110" />
-                            <el-table-column label="岗位" prop="operatorRole" width="120" />
-                            <el-table-column label="前结论" prop="beforeResult" width="90" />
-                            <el-table-column label="后结论" prop="afterResult" width="90" />
+                            <el-table-column label="岗位" width="120">
+                                <template #default="scope">{{ labelOf(operatorRoleMap, scope.row.operatorRole) }}</template>
+                            </el-table-column>
+                            <el-table-column label="前结论" width="90">
+                                <template #default="scope">{{ resultLabel(scope.row.beforeResult) }}</template>
+                            </el-table-column>
+                            <el-table-column label="后结论" width="90">
+                                <template #default="scope">{{ resultLabel(scope.row.afterResult) }}</template>
+                            </el-table-column>
                             <el-table-column label="理由码" prop="reasonCode" width="120" />
                             <el-table-column label="意见" prop="opinion" min-width="180" />
-                            <el-table-column label="岗位分离" prop="separationCheckStatus" width="100" />
-                            <el-table-column label="硬限制校验" prop="hardLimitCheckStatus" width="100" />
+                            <el-table-column label="岗位分离" width="100">
+                                <template #default="scope">{{ labelOf(checkStatusMap, scope.row.separationCheckStatus) }}</template>
+                            </el-table-column>
+                            <el-table-column label="硬限制校验" width="100">
+                                <template #default="scope">{{ labelOf(checkStatusMap, scope.row.hardLimitCheckStatus) }}</template>
+                            </el-table-column>
                             <el-table-column label="时间" width="165">
                                 <template #default="scope">{{ parseTime(scope.row.actionTime) }}</template>
                             </el-table-column>
@@ -706,6 +724,37 @@ const handleRecover = async (row: RiskReviewTaskVO) => {
     await recoverReviewResult(row.reviewTaskId);
     modal.msgSuccess('已恢复同一最终结果，不产生新决策');
 };
+const resultLabelMap: Record<string, string> = {
+    PASS: '通过',
+    REJECT: '拒绝',
+    MANUAL: '人工复审',
+    SUPPLEMENT: '补件'
+};
+const actionTypeMap: Record<string, string> = {
+    CLAIM: '领取',
+    ASSIGN: '分派',
+    SUBMIT: '提交复审意见',
+    OVERRIDE: '推翻机器结论',
+    SECOND_REVIEW: '双人复核',
+    REQUEST_SUPPLEMENT: '要求补件',
+    SUBMIT_SUPPLEMENT: '提交补件',
+    TIMEOUT: '补件超时',
+    REASSESS: '重新评估'
+};
+const operatorRoleMap: Record<string, string> = {
+    REVIEWER: '复审人',
+    SECOND_REVIEWER: '复核人',
+    DISPATCHER: '分派人',
+    SYSTEM: '系统'
+};
+const checkStatusMap: Record<string, string> = {
+    PASSED: '通过',
+    FAILED: '不通过',
+    NOT_REQUIRED: '无需校验'
+};
+const labelOf = (map: Record<string, string>, value?: string) =>
+    value ? map[value] || value : '-';
+const resultLabel = (value?: string) => (value ? resultLabelMap[value] || value : '-');
 const reviewStageText = (row: RiskReviewTaskVO) =>
     row.taskStatus === 'PENDING_SECOND_REVIEW' ? '待第二人复核' : row.secondReviewerId ? '复核完成' : '待首次意见';
 const featureValue = (row: RiskDecisionFeatureVO) =>

@@ -35,7 +35,12 @@ export const submitReviewDecision = (
     reviewTaskId: RiskId,
     data: RiskReviewCompleteForm,
 ): AxiosPromise<RiskDecisionVO> => {
-    return request({ url: `/risk/review/${reviewTaskId}/submit`, method: "post", data });
+    return request({
+        url: `/risk/review/${reviewTaskId}/submit`,
+        method: "post",
+        data,
+        headers: { isEncrypt: "true", repeatSubmit: false },
+    });
 };
 
 export const secondReview = (

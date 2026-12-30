@@ -26,18 +26,18 @@
                     <el-form-item label="预警等级" prop="alertLevel"
                         ><el-select v-model="queryParams.alertLevel" clearable
                             ><el-option
-                                v-for="dict in risk_alert_level"
-                                :key="dict.value"
-                                :label="dict.label"
-                                :value="dict.value" /></el-select
+                                v-for="item in alertLevelOptions"
+                                :key="item.value"
+                                :label="item.label"
+                                :value="item.value" /></el-select
                     ></el-form-item>
                     <el-form-item label="预警状态" prop="alertStatus"
                         ><el-select v-model="queryParams.alertStatus" clearable
                             ><el-option
-                                v-for="dict in risk_alert_status"
-                                :key="dict.value"
-                                :label="dict.label"
-                                :value="dict.value" /></el-select
+                                v-for="item in alertStatusOptions"
+                                :key="item.value"
+                                :label="item.label"
+                                :value="item.value" /></el-select
                     ></el-form-item>
                     <el-form-item
                         ><el-button type="primary" icon="Search" @click="handleQuery"
@@ -73,14 +73,16 @@
                     width="100"
                 /><el-table-column label="等级" width="100"
                     ><template #default="scope"
-                        ><dict-tag
-                            :options="risk_alert_level"
-                            :value="scope.row.alertLevel" /></template></el-table-column
+                        ><el-tag :type="alertLevelTagType(scope.row.alertLevel)">{{
+                            alertLevelLabel(scope.row.alertLevel)
+                        }}</el-tag></template
+                    ></el-table-column
                 ><el-table-column label="状态" width="110"
                     ><template #default="scope"
-                        ><dict-tag
-                            :options="risk_alert_status"
-                            :value="scope.row.alertStatus" /></template></el-table-column
+                        ><el-tag :type="alertStatusTagType(scope.row.alertStatus)">{{
+                            alertStatusLabel(scope.row.alertStatus)
+                        }}</el-tag></template
+                    ></el-table-column
                 ><el-table-column
                     label="行为评分"
                     prop="behaviorScore"
@@ -173,10 +175,10 @@
                         currentAlert.alertNo
                     }}</el-descriptions-item
                     ><el-descriptions-item label="等级">{{
-                        currentAlert.alertLevel
+                        alertLevelLabel(currentAlert.alertLevel)
                     }}</el-descriptions-item
                     ><el-descriptions-item label="状态">{{
-                        currentAlert.alertStatus
+                        alertStatusLabel(currentAlert.alertStatus)
                     }}</el-descriptions-item
                     ><el-descriptions-item label="行为评分">{{
                         currentAlert.behaviorScore ?? "-"
@@ -211,10 +213,10 @@
                         ><template #default="scope"
                             ><el-descriptions :column="2" border class="p-3"
                                 ><el-descriptions-item label="credit 状态">{{
-                                    scope.row.creditStatus || "待回执"
+                                    labelOf(receiptStatusMap, scope.row.creditStatus, "待回执")
                                 }}</el-descriptions-item
                                 ><el-descriptions-item label="对账状态">{{
-                                    scope.row.reconcileStatus || "-"
+                                    labelOf(reconcileStatusMap, scope.row.reconcileStatus, "-")
                                 }}</el-descriptions-item
                                 ><el-descriptions-item label="拒绝原因" :span="2">{{
                                     scope.row.creditRejectReason || "-"
@@ -229,7 +231,7 @@
                                     parseTime(scope.row.nextRetryTime)
                                 }}</el-descriptions-item
                                 ><el-descriptions-item label="效果状态">{{
-                                    scope.row.effectStatus || "-"
+                                    labelOf(effectStatusMap, scope.row.effectStatus, "-")
                                 }}</el-descriptions-item
                                 ><el-descriptions-item label="效果结果">{{
                                     scope.row.effectResult || "-"
@@ -254,7 +256,7 @@
                     ><el-table-column label="回执状态" width="120"
                         ><template #default="scope"
                             ><el-tag :type="receiptTagType(scope.row.creditStatus)">{{
-                                scope.row.creditStatus || "待回执"
+                                labelOf(receiptStatusMap, scope.row.creditStatus, "待回执")
                             }}</el-tag></template
                         ></el-table-column
                     ><el-table-column
@@ -407,12 +409,12 @@
                 </el-form-item>
             </el-form>
             <el-descriptions v-if="closureAlert" :column="2" border>
-                <el-descriptions-item label="当前状态">{{ closureAlert.alertStatus }}</el-descriptions-item>
-                <el-descriptions-item label="告警类别">{{ closureAlert.alertCategory || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="当前状态">{{ alertStatusLabel(closureAlert.alertStatus) }}</el-descriptions-item>
+                <el-descriptions-item label="告警类别">{{ labelOf(categoryMap, closureAlert.alertCategory, "-") }}</el-descriptions-item>
                 <el-descriptions-item label="确认人/时间">{{ closureAlert.confirmedByName || "-" }} / {{ parseTime(closureAlert.confirmedTime) || "-" }}</el-descriptions-item>
                 <el-descriptions-item label="定位人/版本">{{ closureAlert.locatedByName || "-" }} / {{ closureAlert.locatedVersion || "-" }}</el-descriptions-item>
                 <el-descriptions-item label="处理人/时间">{{ closureAlert.handledByName || "-" }} / {{ parseTime(closureAlert.handledTime) || "-" }}</el-descriptions-item>
-                <el-descriptions-item label="恢复复核人">{{ closureAlert.recoveredByName || "-" }} / {{ closureAlert.recoveredFlag || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="恢复复核人">{{ closureAlert.recoveredByName || "-" }} / {{ labelOf(yesNoMap, closureAlert.recoveredFlag, "-") }}</el-descriptions-item>
                 <el-descriptions-item label="复盘人/结论" :span="2">{{ closureAlert.reviewedByName || "-" }} / {{ closureAlert.reviewConclusion || "-" }}</el-descriptions-item>
                 <el-descriptions-item label="闭环审计轨迹" :span="2">
                     <pre class="json-block">{{ closureAlert.closureHistory || "[]" }}</pre>
@@ -427,8 +429,8 @@
         <el-dialog v-model="closureDetailVisible" title="告警闭环审计轨迹" width="640px" append-to-body>
             <template v-if="closureAlert">
                 <el-descriptions :column="2" border class="mb-3">
-                    <el-descriptions-item label="状态">{{ closureAlert.alertStatus }}</el-descriptions-item>
-                    <el-descriptions-item label="类别">{{ closureAlert.alertCategory || "-" }}</el-descriptions-item>
+                    <el-descriptions-item label="状态">{{ alertStatusLabel(closureAlert.alertStatus) }}</el-descriptions-item>
+                    <el-descriptions-item label="类别">{{ labelOf(categoryMap, closureAlert.alertCategory, "-") }}</el-descriptions-item>
                     <el-descriptions-item label="确认">{{ closureAlert.confirmedByName || "-" }} / {{ parseTime(closureAlert.confirmedTime) || "-" }}</el-descriptions-item>
                     <el-descriptions-item label="定位">{{ closureAlert.locatedByName || "-" }} / {{ closureAlert.locatedReason || "-" }}</el-descriptions-item>
                     <el-descriptions-item label="处理">{{ closureAlert.handledByName || "-" }} / {{ closureAlert.handledAction || "-" }}</el-descriptions-item>
@@ -472,9 +474,63 @@ import modal from "@/plugins/modal";
 import { useDict } from "@/utils/dict";
 import { parseTime } from "@/utils/ruoyi";
 
-const { risk_alert_level, risk_alert_status, risk_action_type, risk_action_status } = toRefs<any>(
-    useDict("risk_alert_level", "risk_alert_status", "risk_action_type", "risk_action_status"),
+const { risk_action_type, risk_action_status } = toRefs<any>(
+    useDict("risk_action_type", "risk_action_status"),
 );
+const alertLevelOptions = [
+    { label: "严重", value: "CRITICAL", tagType: "danger" as const },
+    { label: "高", value: "HIGH", tagType: "danger" as const },
+    { label: "中", value: "MEDIUM", tagType: "warning" as const },
+    { label: "低", value: "LOW", tagType: "info" as const },
+];
+const alertStatusOptions = [
+    { label: "已打开", value: "OPEN", tagType: "warning" as const },
+    { label: "已确认", value: "ACKNOWLEDGED", tagType: "primary" as const },
+    { label: "处理中", value: "HANDLING", tagType: "primary" as const },
+    { label: "已升级", value: "ESCALATED", tagType: "danger" as const },
+    { label: "已降级", value: "DOWNGRADED", tagType: "warning" as const },
+    { label: "已恢复", value: "RECOVERED", tagType: "success" as const },
+    { label: "已关闭", value: "CLOSED", tagType: "success" as const },
+];
+const receiptStatusMap: Record<string, string> = {
+    SUCCESS: "成功",
+    REJECTED: "已拒绝",
+    FAILED: "失败",
+    TIMEOUT: "超时",
+    PENDING: "待回执",
+    EXECUTING: "执行中",
+};
+const reconcileStatusMap: Record<string, string> = {
+    PENDING: "待对账",
+    MATCHED: "已对账",
+    NOT_REQUIRED: "无需对账",
+};
+const effectStatusMap: Record<string, string> = {
+    PENDING: "待观察",
+    OBSERVING: "观察中",
+    CONFIRMED: "已确认",
+    INVALID: "已失效",
+};
+const categoryMap: Record<string, string> = {
+    SYSTEM: "系统",
+    BUSINESS: "业务",
+    FRAUD: "欺诈",
+    DATA_QUALITY: "数据质量",
+};
+const yesNoMap: Record<string, string> = { Y: "是", N: "否" };
+const labelOf = (map: Record<string, string>, value?: string, fallback = "-") =>
+    value ? map[value] || value : fallback;
+const optionLabel = (options: Array<{ label: string; value: string }>, value?: string) =>
+    value ? options.find(item => item.value === value)?.label || value : "-";
+type AlertTagType = "primary" | "success" | "info" | "warning" | "danger";
+const optionTagType = (
+    options: Array<{ value: string; tagType: AlertTagType }>,
+    value?: string,
+): AlertTagType => options.find(item => item.value === value)?.tagType || "info";
+const alertLevelLabel = (value?: string) => optionLabel(alertLevelOptions, value);
+const alertLevelTagType = (value?: string) => optionTagType(alertLevelOptions, value);
+const alertStatusLabel = (value?: string) => optionLabel(alertStatusOptions, value);
+const alertStatusTagType = (value?: string) => optionTagType(alertStatusOptions, value);
 const queryFormRef = ref<ElFormInstance>();
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();
@@ -596,16 +652,25 @@ const submitStatus = async () => {
 };
 const openClosure = (row: RiskAlertVO) => {
     closureAlert.value = row;
-    closureStage.value =
-        row.alertStatus === "OPEN" || !row.alertStatus
-            ? "confirm"
-            : row.locatedTime
-              ? row.handledTime
-                  ? row.recoveredTime
-                      ? "review"
-                      : "recover"
-                  : "handle"
-              : "locate";
+    closureStage.value = !row.confirmedTime
+        ? "confirm"
+        : !row.locatedTime
+          ? "locate"
+          : !row.handledTime
+            ? "handle"
+            : !row.recoveredTime
+              ? "recover"
+              : "review";
+    Object.assign(closureForm.value, {
+        category: "SYSTEM",
+        reason: "",
+        locatedVersion: "",
+        action: "",
+        recovered: true,
+        result: "",
+        conclusion: "",
+        note: "",
+    });
     closureVisible.value = true;
 };
 const openClosureDetail = async (row: RiskAlertVO) => {
@@ -634,6 +699,10 @@ const submitClosure = async () => {
                       ? await recoverAlert(alertId, form)
                       : await reviewAlert(alertId, form);
         closureAlert.value = res.data;
+        if (closureStage.value === "confirm") closureStage.value = "locate";
+        else if (closureStage.value === "locate") closureStage.value = "handle";
+        else if (closureStage.value === "handle") closureStage.value = "recover";
+        else if (closureStage.value === "recover") closureStage.value = "review";
         modal.msgSuccess("告警闭环动作已记录");
         await getList();
     } finally {
@@ -658,7 +727,9 @@ const receiptTagType = (status?: string) =>
         ? "success"
         : status === "REJECTED" || status === "FAILED"
           ? "danger"
-          : "warning";
+          : status === "TIMEOUT"
+            ? "danger"
+            : "warning";
 onMounted(getList);
 </script>
 

@@ -117,7 +117,7 @@ describe("risk API StripPrefix=1 路由契约", () => {
             reasonCode: "OK",
             opinion: "首次意见",
         });
-        expectRequest("/risk/review/6/submit", "post");
+        expectEncryptedRequest("/risk/review/6/submit", "post");
         await secondReview(6, { finalResult: "PASS", reasonCode: "OK", opinion: "复核通过" });
         expectRequest("/risk/review/6/second-review", "post");
         await listAlert({ pageNum: 1, pageSize: 10 });
