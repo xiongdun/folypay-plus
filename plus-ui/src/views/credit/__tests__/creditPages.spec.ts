@@ -112,6 +112,12 @@ describe('credit 管理页面静态与交互契约', () => {
     expect(audit).toContain("v-hasPermi=\"['credit:audit:evidence']\"");
   });
 
+  it('客户运营列表客户状态使用 customer_biz_status 字典展示中文标签', () => {
+    const customer = readPage('customer/index.vue');
+    expect(customer).toContain("useDict('customer_biz_status')");
+    expect(customer).toContain('<dict-tag :options="customer_biz_status" :value="row.bizStatus" />');
+  });
+
   it('进件运营列表在客户ID后展示脱敏姓名', () => {
     const intake = readPage('intake/index.vue');
     const customerId = intake.indexOf('<el-table-column label="客户ID" prop="customerId"');

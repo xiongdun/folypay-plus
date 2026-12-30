@@ -34,6 +34,9 @@ describe('credit 共享状态与脱敏展示', () => {
     expect(creditStatusTone('REJECT')).toBe('danger');
     expect(creditStatusLabel('TECHNICAL_FAILURE')).toBe('技术失败');
     expect(creditStatusTone('TECHNICAL_FAILURE')).toBe('danger');
+    expect(creditStatusLabel('POTENTIAL')).toBe('潜在');
+    expect(creditStatusLabel('BLACKLIST')).toBe('黑名单');
+    expect(creditStatusLabel('NORMAL')).toBe('正常');
     expect(creditStatusTone('SUCCESS')).toBe('success');
     expect(creditStatusTone('UNAVAILABLE')).toBe('danger');
     expect(creditAmount(1000, 'MXN')).toContain('1,000.00');

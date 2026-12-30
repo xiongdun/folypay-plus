@@ -48,7 +48,7 @@
         <el-table-column label="CURP（脱敏）" prop="curp" min-width="160" show-overflow-tooltip />
         <el-table-column label="手机号（脱敏）" prop="mobile" min-width="140" />
         <el-table-column label="KYC流程" width="110"><template #default="{ row }"><credit-status-tag :value="row.processStatus" /></template></el-table-column>
-        <el-table-column label="客户状态" width="110"><template #default="{ row }"><credit-status-tag :value="row.bizStatus" /></template></el-table-column>
+        <el-table-column label="客户状态" width="110"><template #default="{ row }"><dict-tag :options="customer_biz_status" :value="row.bizStatus" /></template></el-table-column>
         <el-table-column label="进件渠道" prop="registerChannel" width="110" />
         <el-table-column label="创建时间" width="170"><template #default="{ row }">{{ parseTime(row.createTime) }}</template></el-table-column>
         <el-table-column label="操作" width="80" fixed="right" align="center">

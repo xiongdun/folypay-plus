@@ -22,7 +22,7 @@
               <dict-tag :options="mall_order_status" :value="detail.status" />
             </el-descriptions-item>
             <el-descriptions-item label="支付方式">
-              <dict-tag :options="mall_pay_type" :value="detail.payType" />
+              <dict-tag :options="payTypeOptions" :value="detail.payType" />
             </el-descriptions-item>
             <template v-if="detail.payType === 'INSTALLMENT'">
               <el-descriptions-item label="首付金额">{{ detail.downPayment }} {{ detail.currency }}</el-descriptions-item>
@@ -98,8 +98,10 @@ import type { OrderEvidenceCatalog } from '@/types/orderEvidence';
 import { useDict } from '@/utils/dict';
 import { checkPermi } from '@/utils/permission';
 import { parseTime } from '@/utils/ruoyi';
+import { mallPayTypeOptions } from './payType';
 
 const { mall_order_status, mall_pay_type } = toRefs<any>(useDict('mall_order_status', 'mall_pay_type'));
+const payTypeOptions = computed(() => mallPayTypeOptions(mall_pay_type.value));
 const route = useRoute();
 const router = useRouter();
 const orderId = computed(() => String(route.params.orderId || ''));

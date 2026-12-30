@@ -60,7 +60,7 @@
         <el-table-column label="应付总额" prop="totalAmount" width="110" align="right" />
         <el-table-column label="支付方式" prop="payType" width="110" align="center">
           <template #default="scope">
-            <dict-tag :options="mall_pay_type" :value="scope.row.payType" />
+            <dict-tag :options="payTypeOptions" :value="scope.row.payType" />
           </template>
         </el-table-column>
         <el-table-column label="分期信息" min-width="170" align="center">
@@ -154,8 +154,10 @@ import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useDict } from '@/utils/dict';
 import { parseTime } from '@/utils/ruoyi';
 import modal from '@/plugins/modal';
+import { mallPayTypeOptions } from './payType';
 
 const { mall_order_status, mall_pay_type } = toRefs<any>(useDict('mall_order_status', 'mall_pay_type'));
+const payTypeOptions = computed(() => mallPayTypeOptions(mall_pay_type.value));
 
 const router = useRouter();
 const orderList = ref<OrderVO[]>([]);
