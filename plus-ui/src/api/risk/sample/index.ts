@@ -10,6 +10,7 @@ import type {
     RiskSampleLabelQuery,
     RiskSampleLabelVO,
     RiskSampleQuery,
+    RiskSampleRemarkForm,
     RiskSampleVO,
     RiskYDefForm,
     RiskYDefQuery,
@@ -32,7 +33,7 @@ export const addRiskSample = (data: RiskSampleForm): AxiosPromise<RiskSampleVO> 
     return request({ url: "/risk/model/sample", method: "post", data });
 };
 
-export const updateRiskSample = (data: RiskSampleForm): AxiosPromise<void> => {
+export const updateRiskSample = (data: RiskSampleRemarkForm): AxiosPromise<void> => {
     return request({ url: "/risk/model/sample", method: "put", data });
 };
 

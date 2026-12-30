@@ -95,6 +95,12 @@ export interface RiskSampleForm {
     remark?: string;
 }
 
+/** 已登记模型样本仅允许维护后台备注，来源、观察点、快照与类型保持只读。 */
+export interface RiskSampleRemarkForm {
+    sampleId: RiskId;
+    remark?: string;
+}
+
 export interface RejectReleaseForm {
     decisionId?: RiskId;
     sampleIds?: RiskId[];
@@ -112,9 +118,11 @@ export interface RejectReleaseResultVO {
 
 export interface RejectInferenceForm {
     method: string;
-    weight?: number;
-    reason: string;
-    operator?: string;
+    weightVersion: string;
+    samplingRate?: number;
+    inferredBadRate?: number;
+    inverseMillsLambda?: number;
+    sampleIds?: RiskId[];
 }
 
 export interface RejectInferenceReportVO {

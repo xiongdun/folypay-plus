@@ -1,6 +1,10 @@
 package com.folypay.risk.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.hutool.extra.spring.SpringUtil;
+import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.risk.domain.RiskSample;
 import com.folypay.risk.domain.RiskYDef;
 import com.folypay.risk.domain.bo.RiskSampleBo;
@@ -9,6 +13,8 @@ import com.folypay.risk.mapper.RiskSampleMapper;
 import com.folypay.risk.mapper.RiskYDefMapper;
 import com.folypay.risk.service.impl.RiskSampleServiceImpl;
 import io.github.linpeilie.Converter;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +25,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -91,6 +98,26 @@ class RiskSampleServiceImplTest {
             () -> assertEquals("REJECT_INFERENCE", captor.getValue().getSampleType()),
             () -> assertEquals("APPROVED_PARCELING_V1", captor.getValue().getRejectInferenceMethod()),
             () -> assertEquals(0, new java.math.BigDecimal("0.35").compareTo(captor.getValue().getSampleWeight()))
+        );
+    }
+
+    @Test
+    @DisplayName("样本查询实际应用时点校验和拒绝标志条件")
+    void shouldApplyPointInTimeAndRejectFlagFilters() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), RiskSample.class);
+        when(sampleMapper.selectVoPage(any(Page.class), any(LambdaQueryWrapper.class))).thenReturn(new Page<>());
+        RiskSampleBo bo = new RiskSampleBo();
+        bo.setPointInTimeStatus("FAILED");
+        bo.setRejectFlag("Y");
+
+        service.queryPageList(bo, new PageQuery());
+
+        ArgumentCaptor<LambdaQueryWrapper<RiskSample>> captor = ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(sampleMapper).selectVoPage(any(Page.class), captor.capture());
+        String sql = captor.getValue().getSqlSegment();
+        assertAll(
+            () -> assertTrue(sql.contains("point_in_time_status")),
+            () -> assertTrue(sql.contains("reject_flag"))
         );
     }
 

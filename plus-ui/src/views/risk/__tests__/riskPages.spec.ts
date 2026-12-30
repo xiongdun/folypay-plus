@@ -264,4 +264,38 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
         ])
             expect(list).toContain(token);
     });
+
+    it("样本标签后台只暴露受控运维并提交完整拒绝推断契约", () => {
+        const sample = readView("sample-label/index.vue");
+        for (const removed of [
+            "登记样本",
+            "登记标签",
+            "deleteSampleLabels",
+            "addSampleLabel",
+            "addRiskSample",
+            "window.prompt",
+            "WEIGHTING",
+            "确认删除标签",
+        ]) {
+            expect(sample).not.toContain(removed);
+        }
+        for (const token of [
+            "维护样本备注",
+            "openInvalidateDialog",
+            "invalidateReason",
+            "rejectInferenceForm",
+            "weightVersion",
+            "samplingRate",
+            "inferredBadRate",
+            "inverseMillsLambda",
+            "openLabelHistory",
+            "getSampleLabelHistory",
+            "labelStatusOptions",
+            "scope.row.yStatus === 'DRAFT'",
+            "handleLabelQuery",
+            "labelTotal",
+        ]) {
+            expect(sample).toContain(token);
+        }
+    });
 });

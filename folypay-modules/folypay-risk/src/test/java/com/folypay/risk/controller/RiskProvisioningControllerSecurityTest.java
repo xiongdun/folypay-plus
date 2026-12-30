@@ -9,8 +9,10 @@ import cn.dev33.satoken.stp.StpInterface;
 import cn.dev33.satoken.stp.StpUtil;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.ProvisionResult;
+import com.folypay.risk.service.CoreVariableInitializationService;
 import com.folypay.risk.service.FraudVariableInitializationService;
 import com.folypay.risk.service.FraudVariableInitializationService.InitializationResult;
+import com.folypay.risk.service.RiskProvisioningStatusService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("风控基础资产初始化入口权限与参数校验")
@@ -136,13 +139,56 @@ class RiskProvisioningControllerSecurityTest {
         verify(service, never()).provision(any());
     }
 
+    @Test
+    void coreInitializationRequiresPublishAndStatusRequiresReadPermission() throws Exception {
+        FraudVariableInitializationService fraudService = mock(FraudVariableInitializationService.class);
+        CoreVariableInitializationService coreService = mock(CoreVariableInitializationService.class);
+        FirstBatchCreditAdmissionProvisioningService admissionService =
+            mock(FirstBatchCreditAdmissionProvisioningService.class);
+        RiskProvisioningStatusService statusService = mock(RiskProvisioningStatusService.class);
+        when(coreService.initialize()).thenReturn(new CoreVariableInitializationService.InitializationResult(
+            Map.of(), Map.of(), Map.of()));
+        when(statusService.queryStatus()).thenReturn(new RiskProvisioningStatusService.ProvisioningStatus(
+            new RiskProvisioningStatusService.CatalogStatus(61, 61, 61, 0, 1, 1, true),
+            new RiskProvisioningStatusService.CatalogStatus(19, 5, 5, 5, 2, 0, false)));
+
+        withPermissions(List.of("risk:variable:query"), () -> {
+            Exception error = assertThrows(Exception.class, () ->
+                mvc(fraudService, coreService, admissionService, statusService, true)
+                    .perform(post("/provisioning/core-variables/initialize")));
+            assertInstanceOf(NotPermissionException.class, rootCause(error, NotPermissionException.class));
+            verify(coreService, never()).initialize();
+            mvc(fraudService, coreService, admissionService, statusService, true)
+                .perform(get("/provisioning/status"))
+                .andExpect(status().isOk());
+            verify(statusService).queryStatus();
+        });
+
+        withPermissions(List.of("risk:variable:publish"), () -> {
+            mvc(fraudService, coreService, admissionService, statusService, true)
+                .perform(post("/provisioning/core-variables/initialize"))
+                .andExpect(status().isOk());
+            verify(coreService).initialize();
+        });
+    }
+
     private MockMvc mvc(FraudVariableInitializationService fraudService,
                         FirstBatchCreditAdmissionProvisioningService admissionService,
+                        boolean authenticated) {
+        return mvc(fraudService, mock(CoreVariableInitializationService.class), admissionService,
+            mock(RiskProvisioningStatusService.class), authenticated);
+    }
+
+    private MockMvc mvc(FraudVariableInitializationService fraudService,
+                        CoreVariableInitializationService coreService,
+                        FirstBatchCreditAdmissionProvisioningService admissionService,
+                        RiskProvisioningStatusService statusService,
                         boolean authenticated) {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         var builder = MockMvcBuilders.standaloneSetup(
-            new RiskProvisioningController(fraudService, admissionService)).setValidator(validator);
+            new RiskProvisioningController(fraudService, coreService, admissionService, statusService))
+            .setValidator(validator);
         if (authenticated) {
             builder.addInterceptors(new HandlerInterceptor() {
                 @Override

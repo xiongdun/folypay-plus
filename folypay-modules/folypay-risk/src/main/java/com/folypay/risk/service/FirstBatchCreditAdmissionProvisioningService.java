@@ -44,6 +44,7 @@ import com.folypay.risk.mapper.RiskVariableSetMapper;
 import com.folypay.risk.mapper.RiskYDefMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -95,6 +96,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
     /**
      * 发布首批现金消费贷与消费分期准入资产并创建已审批生效的影子发布。
      */
+    @Transactional(rollbackFor = Exception.class)
     public ProvisionResult provision(ProvisionCommand command) {
         validateCommand(command);
         LocalDateTime now = LocalDateTime.now();

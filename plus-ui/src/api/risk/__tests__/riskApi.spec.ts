@@ -37,7 +37,16 @@ import {
     approveStrategyExperimentPromotion,
     listStrategyExperiment,
 } from "@/api/risk/strategy";
-import { listRiskSample, listYDef, matureSampleLabels } from "@/api/risk/sample";
+import {
+    applyRejectInference,
+    getSampleLabelHistory,
+    invalidateRiskSample,
+    listRiskSample,
+    listSampleLabel,
+    listYDef,
+    matureSampleLabels,
+    updateRiskSample,
+} from "@/api/risk/sample";
 import { addRiskEntry, listRiskEntry, updateRiskEntry } from "@/api/risk/list";
 import {
     addModelValidation,
@@ -211,5 +220,48 @@ describe("risk 增强能力路由契约", () => {
         expectRequest("/risk/strategy/experiment", "post");
         await approveStrategyExperimentPromotion(8, { approver: "a" });
         expectRequest("/risk/strategy/experiment/8/promotion-approve", "put");
+    });
+
+    it("样本标签受控运维提交完整契约并读取版本历史", async () => {
+        await updateRiskSample({ sampleId: 101, remark: "仅维护备注" });
+        expect(requestMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ url: "/risk/model/sample", method: "put", data: { sampleId: 101, remark: "仅维护备注" } }),
+        );
+        await invalidateRiskSample(101, "时点快照不可用");
+        expect(requestMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                url: "/risk/model/sample/101/invalidate",
+                method: "put",
+                params: { reason: "时点快照不可用" },
+            }),
+        );
+        await applyRejectInference(202, {
+            method: "IPW",
+            weightVersion: "APPROVED_IPW_V1",
+            samplingRate: 0.2,
+            inferredBadRate: 0.12,
+        });
+        expect(requestMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                url: "/risk/model/sample/202/reject-inference",
+                method: "post",
+                data: {
+                    method: "IPW",
+                    weightVersion: "APPROVED_IPW_V1",
+                    samplingRate: 0.2,
+                    inferredBadRate: 0.12,
+                },
+            }),
+        );
+        await listSampleLabel({ pageNum: 2, pageSize: 20, sampleId: 202, labelStatus: "MATURE" });
+        expect(requestMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                url: "/risk/model/sample/label/list",
+                method: "get",
+                params: { pageNum: 2, pageSize: 20, sampleId: 202, labelStatus: "MATURE" },
+            }),
+        );
+        await getSampleLabelHistory(202);
+        expectRequest("/risk/model/sample/label/history/202", "get");
     });
 });

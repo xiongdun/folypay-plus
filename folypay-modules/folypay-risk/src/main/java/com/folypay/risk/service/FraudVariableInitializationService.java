@@ -17,6 +17,7 @@ import com.folypay.risk.mapper.RiskVariableSetMapper;
 import com.folypay.risk.mapper.RiskVariableVersionMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -47,6 +48,7 @@ public class FraudVariableInitializationService {
     /**
      * 幂等初始化反欺诈变量、版本与冻结变量集；重复执行不会产生重复数据。
      */
+    @Transactional(rollbackFor = Exception.class)
     public InitializationResult initialize() {
         Map<String, Long> variableIds = new LinkedHashMap<>();
         Map<String, Long> versionIds = new LinkedHashMap<>();

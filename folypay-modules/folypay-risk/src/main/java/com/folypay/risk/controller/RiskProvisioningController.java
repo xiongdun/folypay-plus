@@ -12,11 +12,15 @@ import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.ProvisionResult;
 import com.folypay.risk.service.FraudVariableInitializationService;
 import com.folypay.risk.service.FraudVariableInitializationService.InitializationResult;
+import com.folypay.risk.service.CoreVariableInitializationService;
+import com.folypay.risk.service.RiskProvisioningStatusService;
+import com.folypay.risk.service.RiskProvisioningStatusService.ProvisioningStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,7 +36,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class RiskProvisioningController extends BaseController {
 
     private final FraudVariableInitializationService fraudVariableInitializationService;
+    private final CoreVariableInitializationService coreVariableInitializationService;
     private final FirstBatchCreditAdmissionProvisioningService creditAdmissionProvisioningService;
+    private final RiskProvisioningStatusService provisioningStatusService;
 
     /** 幂等初始化反欺诈变量定义、版本与冻结变量集。 */
     @Operation(summary = "初始化反欺诈变量集")
@@ -42,6 +48,24 @@ public class RiskProvisioningController extends BaseController {
     @PostMapping("/fraud-variables/initialize")
     public R<InitializationResult> initializeFraudVariables() {
         return R.ok(fraudVariableInitializationService.initialize());
+    }
+
+    /** 幂等初始化现金贷与分期核心变量、血缘和冻结变量集。 */
+    @Operation(summary = "初始化核心变量目录")
+    @SaCheckPermission("risk:variable:publish")
+    @Log(title = "核心变量初始化", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/core-variables/initialize")
+    public R<CoreVariableInitializationService.InitializationResult> initializeCoreVariables() {
+        return R.ok(coreVariableInitializationService.initialize());
+    }
+
+    /** 查询变量目录初始化与验证覆盖状态。 */
+    @Operation(summary = "查询风险变量目录初始化状态")
+    @SaCheckPermission(value = {"risk:variable:list", "risk:variable:query"}, mode = SaMode.OR)
+    @GetMapping("/status")
+    public R<ProvisioningStatus> status() {
+        return R.ok(provisioningStatusService.queryStatus());
     }
 
     /** 幂等发布首批授信准入资产；仅创建影子发布，不替换冠军。 */

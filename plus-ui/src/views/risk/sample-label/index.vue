@@ -21,18 +21,12 @@
                                 ><el-input v-model="sampleQuery.sampleNo" clearable
                             /></el-form-item>
                             <el-form-item label="样本类型"
-                                ><el-select v-model="sampleQuery.sampleType" clearable
-                                    ><el-option label="通过" value="PASS" /><el-option
-                                        label="拒绝"
-                                        value="REJECT" /><el-option
-                                        label="人工"
-                                        value="MANUAL" /></el-select
+                                ><el-select v-model="sampleQuery.sampleType" clearable placeholder="全部"
+                                    ><el-option v-for="item in sampleTypeOptions" :key="item.value" :label="item.label" :value="item.value" /></el-select
                             ></el-form-item>
                             <el-form-item label="时点校验"
-                                ><el-select v-model="sampleQuery.pointInTimeStatus" clearable
-                                    ><el-option label="通过" value="PASSED" /><el-option
-                                        label="失败"
-                                        value="FAILED" /></el-select
+                                ><el-select v-model="sampleQuery.pointInTimeStatus" clearable placeholder="全部"
+                                    ><el-option label="未校验" value="NOT_CHECKED" /><el-option label="通过" value="PASSED" /><el-option label="失败" value="FAILED" /></el-select
                             ></el-form-item>
                             <el-form-item
                                 ><el-button
@@ -51,14 +45,6 @@
                         <div class="toolbar-shell">
                             <div class="table-heading"><h3>决策样本与拒绝推断</h3></div>
                             <div class="toolbar-actions">
-                                <el-button
-                                    v-hasPermi="['risk:model:add', 'risk:sample:label']"
-                                    type="primary"
-                                    plain
-                                    icon="Plus"
-                                    @click="openSampleDialog(null)"
-                                    >登记样本</el-button
-                                >
                                 <span v-hasPermi="['risk:model:list', 'risk:sample:list']">
                                     <right-toolbar
                                         v-model:show-search="sampleShowSearch"
@@ -92,7 +78,7 @@
                             class-name="small-padding fixed-width"
                         >
                             <template #default="scope">
-                                <el-tooltip content="编辑" placement="top">
+                                <el-tooltip content="维护备注" placement="top">
                                     <el-button
                                         v-hasPermi="['risk:model:edit', 'risk:sample:label']"
                                         link
@@ -101,22 +87,22 @@
                                         @click="openSampleDialog(scope.row as RiskSampleVO)"
                                     />
                                 </el-tooltip>
-                                <el-tooltip content="作废样本" placement="top">
+                                <el-tooltip v-if="scope.row.sampleStatus === 'ACTIVE'" content="作废样本" placement="top">
                                     <el-button
                                         v-hasPermi="['risk:model:edit', 'risk:sample:label']"
                                         link
                                         type="warning"
                                         icon="CircleClose"
-                                        @click="invalidateSample(scope.row as RiskSampleVO)"
+                                        @click="openInvalidateDialog(scope.row as RiskSampleVO)"
                                     />
                                 </el-tooltip>
-                                <el-tooltip content="拒绝推断" placement="top">
+                                <el-tooltip v-if="canRejectInference(scope.row as RiskSampleVO)" content="拒绝推断" placement="top">
                                     <el-button
                                         v-hasPermi="['risk:model:edit', 'risk:sample:label']"
                                         link
                                         type="danger"
                                         icon="Remove"
-                                        @click="applyRejectInferenceRow(scope.row as RiskSampleVO)"
+                                        @click="openRejectInferenceDialog(scope.row as RiskSampleVO)"
                                     />
                                 </el-tooltip>
                             </template>
@@ -171,6 +157,7 @@
                             class-name="small-padding fixed-width"
                         >
                             <template #default="scope">
+                                <template v-if="scope.row.yStatus === 'DRAFT'">
                                 <el-tooltip content="编辑" placement="top">
                                     <el-button
                                         v-hasPermi="['risk:model:edit', 'risk:sample:label']"
@@ -189,6 +176,8 @@
                                         @click="publishY(scope.row as RiskYDefVO)"
                                     />
                                 </el-tooltip>
+                                </template>
+                                <span v-else>-</span>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -196,13 +185,35 @@
             </el-tab-pane>
 
             <el-tab-pane label="标签成熟" name="labels">
+                <div class="search-wrap">
+                    <el-card shadow="hover" class="search-panel">
+                        <template #header><div class="panel-heading"><h3>标签筛选</h3></div></template>
+                        <el-form :model="labelQuery" :inline="true" class="query-form">
+                            <el-form-item label="样本ID"><el-input v-model="labelQuery.sampleId" clearable placeholder="请输入样本ID" /></el-form-item>
+                            <el-form-item label="Y 编码"><el-input v-model="labelQuery.yCode" clearable placeholder="请输入Y编码" /></el-form-item>
+                            <el-form-item label="标签类型">
+                                <el-select v-model="labelQuery.labelType" clearable placeholder="全部">
+                                    <el-option v-for="item in labelTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item label="标签状态">
+                                <el-select v-model="labelQuery.labelStatus" clearable placeholder="全部">
+                                    <el-option v-for="item in labelStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item>
+                                <el-button type="primary" icon="Search" @click="handleLabelQuery">查询</el-button>
+                                <el-button icon="Refresh" @click="resetLabelQuery">重置</el-button>
+                            </el-form-item>
+                        </el-form>
+                    </el-card>
+                </div>
                 <el-card shadow="hover" class="table-panel">
                     <template #header>
                         <div class="toolbar-shell">
                             <div class="table-heading"><h3>样本标签与成熟状态</h3></div>
                             <div class="toolbar-actions">
                                 <el-button v-hasPermi="['risk:model:edit', 'risk:sample:label']" type="warning" @click="runMaturity">执行标签成熟任务</el-button>
-                                <el-button v-hasPermi="['risk:model:add', 'risk:sample:label']" type="primary" plain icon="Plus" @click="labelDialogVisible = true">登记标签</el-button>
                                 <right-toolbar
                                     v-model:show-search="labelShowSearch"
                                     :search="false"
@@ -221,39 +232,49 @@
                         <el-table-column label="失效/脱敏说明" min-width="180" show-overflow-tooltip><template #default="scope">{{ scope.row.invalidateReason || "-" }}</template></el-table-column>
                         <el-table-column
                             label="操作"
-                            width="76"
+                            width="100"
                             fixed="right"
                             align="center"
                             class-name="small-padding fixed-width"
                         >
                             <template #default="scope">
-                                <el-tooltip content="删除" placement="top">
+                                <el-tooltip content="查看版本历史" placement="top">
                                     <el-button
-                                        v-hasPermi="['risk:model:remove', 'risk:sample:label']"
+                                        v-hasPermi="['risk:model:query', 'risk:sample:query']"
                                         link
-                                        type="danger"
-                                        icon="Delete"
-                                        @click="removeLabel(scope.row as RiskSampleLabelVO)"
-                                    />
+                                        type="primary"
+                                        text
+                                        @click="openLabelHistory(scope.row as RiskSampleLabelVO)"
+                                        >历史</el-button>
                                 </el-tooltip>
                             </template>
                         </el-table-column>
                     </el-table>
+                    <el-pagination
+                        v-model:current-page="labelQuery.pageNum"
+                        v-model:page-size="labelQuery.pageSize"
+                        :total="labelTotal"
+                        layout="total, prev, pager, next"
+                        class="mt-3"
+                        @current-change="loadLabels"
+                    />
                 </el-card>
             </el-tab-pane>
         </el-tabs>
 
-        <el-dialog v-model="sampleDialogVisible" :title="sampleForm.sampleId ? '编辑样本' : '登记样本'" width="620px" append-to-body>
-            <el-form :model="sampleForm" label-width="120px">
-                <el-row :gutter="16">
-                    <el-col :span="12"><el-form-item label="样本编号" required><el-input v-model="sampleForm.sampleNo" /></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="决策ID" required><el-input v-model="sampleForm.decisionId" /></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="样本类型"><el-select v-model="sampleForm.sampleType"><el-option label="通过" value="PASS" /><el-option label="拒绝" value="REJECT" /><el-option label="人工" value="MANUAL" /></el-select></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="时点状态"><el-select v-model="sampleForm.pointInTimeStatus" clearable><el-option label="通过" value="PASSED" /><el-option label="失败" value="FAILED" /></el-select></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="快照哈希"><el-input v-model="sampleForm.snapshotHash" /></el-form-item></el-col>
-                    <el-col :span="12"><el-form-item label="渠道"><el-input v-model="sampleForm.channel" /></el-form-item></el-col>
-                </el-row>
-                <el-form-item label="备注"><el-input v-model="sampleForm.remark" type="textarea" :rows="3" /></el-form-item>
+        <el-dialog v-model="sampleDialogVisible" title="维护样本备注" width="720px" append-to-body>
+            <el-alert title="模型样本由决策和贷后事件生成；来源、观察点、类型与快照属于审计字段，仅支持维护备注。" type="info" :closable="false" class="mb-3" />
+            <el-descriptions :column="2" border class="mb-3">
+                <el-descriptions-item label="样本编号">{{ sampleForm.sampleNo || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="决策ID">{{ sampleForm.decisionId || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="样本类型">{{ sampleForm.sampleType || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="时点状态">{{ sampleForm.pointInTimeStatus || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="样本状态">{{ sampleForm.sampleStatus || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="渠道">{{ sampleForm.channel || "-" }}</el-descriptions-item>
+                <el-descriptions-item label="快照哈希" :span="2">{{ sampleForm.snapshotHash || "-" }}</el-descriptions-item>
+            </el-descriptions>
+            <el-form :model="sampleForm" label-width="90px">
+                <el-form-item label="备注"><el-input v-model="sampleForm.remark" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="请输入运维备注" /></el-form-item>
             </el-form>
             <template #footer>
                 <el-button @click="sampleDialogVisible = false">取消</el-button>
@@ -282,29 +303,59 @@
             </template>
         </el-dialog>
 
-        <el-dialog v-model="labelDialogVisible" title="登记标签" width="540px" append-to-body>
-            <el-form :model="labelForm" label-width="110px">
-                <el-form-item label="样本ID" required><el-input v-model="labelForm.sampleId" /></el-form-item>
-                <el-form-item label="Y 编码"><el-input v-model="labelForm.yCode" /></el-form-item>
-                <el-form-item label="标签类型"><el-input v-model="labelForm.labelType" /></el-form-item>
-                <el-form-item label="标签值"><el-input v-model="labelForm.labelValue" /></el-form-item>
-                <el-form-item label="数值"><el-input-number v-model="labelForm.numericValue" :precision="4" /></el-form-item>
+        <el-dialog v-model="invalidateDialogVisible" title="作废样本" width="560px" append-to-body>
+            <el-alert title="作废后样本状态变为 INVALID，并按既有口径追加失效标签版本；原标签历史保留。" type="warning" :closable="false" class="mb-3" />
+            <el-form label-width="90px">
+                <el-form-item label="样本编号"><el-input :model-value="invalidateSampleNo" disabled /></el-form-item>
+                <el-form-item label="作废原因" required><el-input v-model="invalidateReason" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="请填写作废原因" /></el-form-item>
             </el-form>
             <template #footer>
-                <el-button @click="labelDialogVisible = false">取消</el-button>
-                <el-button type="primary" :loading="buttonLoading" @click="submitLabel">保存</el-button>
+                <el-button @click="invalidateDialogVisible = false">取消</el-button>
+                <el-button type="warning" :loading="buttonLoading" @click="submitInvalidate">确认作废</el-button>
             </template>
+        </el-dialog>
+
+        <el-dialog v-model="rejectInferenceDialogVisible" title="拒绝推断" width="620px" append-to-body>
+            <el-alert :title="`样本 ${rejectInferenceSampleNo} 将按批准口径记录推断方法、权重版本和参数，推断标签不会冒充真实贷后表现。`" type="info" :closable="false" class="mb-3" />
+            <el-form :model="rejectInferenceForm" label-width="150px">
+                <el-form-item label="推断方法" required>
+                    <el-select v-model="rejectInferenceForm.method">
+                        <el-option label="IPW 逆概率加权" value="IPW" />
+                        <el-option label="PARZEN 核密度推断" value="PARZEN" />
+                        <el-option label="HECKMAN 选择模型" value="HECKMAN" />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="权重版本" required><el-input v-model="rejectInferenceForm.weightVersion" placeholder="例如 APPROVED_IPW_V1" /></el-form-item>
+                <el-form-item label="推断坏率" required><el-input-number v-model="rejectInferenceForm.inferredBadRate" :min="0" :max="1" :precision="6" :step="0.01" controls-position="right" /></el-form-item>
+                <el-form-item v-if="rejectInferenceForm.method === 'IPW'" label="抽样概率" required><el-input-number v-model="rejectInferenceForm.samplingRate" :min="0.000001" :max="1" :precision="6" :step="0.01" controls-position="right" /></el-form-item>
+                <el-form-item v-if="rejectInferenceForm.method === 'HECKMAN'" label="逆米尔斯比率" required><el-input-number v-model="rejectInferenceForm.inverseMillsLambda" :min="0.000001" :precision="6" :step="0.01" controls-position="right" /></el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="rejectInferenceDialogVisible = false">取消</el-button>
+                <el-button type="danger" :loading="buttonLoading" @click="submitRejectInference">确认推断</el-button>
+            </template>
+        </el-dialog>
+
+        <el-dialog v-model="labelHistoryVisible" :title="`标签版本历史 · 样本 ${labelHistorySampleId}`" width="1080px" append-to-body>
+            <el-table :data="labelHistoryRows" border max-height="480">
+                <el-table-column label="标签ID" prop="labelId" width="170" />
+                <el-table-column label="版本" prop="labelVersion" width="70" />
+                <el-table-column label="Y 编码/版本" width="190"><template #default="scope">{{ scope.row.yCode }} / {{ scope.row.yVersion }}</template></el-table-column>
+                <el-table-column label="类型/值" width="180"><template #default="scope">{{ scope.row.labelType }} / {{ scope.row.labelValue || "-" }}</template></el-table-column>
+                <el-table-column label="状态" prop="labelStatus" width="120" />
+                <el-table-column label="成熟时间" prop="matureTime" width="170" />
+                <el-table-column label="失效说明" prop="invalidateReason" min-width="180" show-overflow-tooltip />
+            </el-table>
+            <template #footer><el-button @click="labelHistoryVisible = false">关闭</el-button></template>
         </el-dialog>
     </div>
 </template>
 
 <script setup lang="ts">
 import {
-    addRiskSample,
-    addSampleLabel,
     addYDef,
     applyRejectInference,
-    deleteSampleLabels,
+    getSampleLabelHistory,
     invalidateRiskSample,
     listRiskSample,
     listSampleLabel,
@@ -315,8 +366,7 @@ import {
     updateYDef,
 } from "@/api/risk/sample";
 import type {
-    RiskSampleForm,
-    RiskSampleLabelForm,
+    RejectInferenceForm,
     RiskSampleLabelQuery,
     RiskSampleLabelVO,
     RiskSampleQuery,
@@ -338,25 +388,60 @@ const sampleTotal = ref(0);
 const sampleQuery = ref<RiskSampleQuery>({ pageNum: 1, pageSize: 10 });
 const yDefs = ref<RiskYDefVO[]>([]);
 const labels = ref<RiskSampleLabelVO[]>([]);
+const labelTotal = ref(0);
 const labelQuery = ref<RiskSampleLabelQuery>({ pageNum: 1, pageSize: 20 });
 const sampleDialogVisible = ref(false);
 const yDefDialogVisible = ref(false);
-const labelDialogVisible = ref(false);
-const sampleForm = ref<RiskSampleForm>({
-    sampleNo: "",
-    decisionId: "",
-    sampleType: "PASS",
+const invalidateDialogVisible = ref(false);
+const rejectInferenceDialogVisible = ref(false);
+const labelHistoryVisible = ref(false);
+const invalidateSampleId = ref<RiskSampleVO["sampleId"]>("");
+const invalidateSampleNo = ref("");
+const invalidateReason = ref("");
+const rejectInferenceSampleId = ref<RiskSampleVO["sampleId"]>("");
+const rejectInferenceSampleNo = ref("");
+const labelHistorySampleId = ref<RiskSampleVO["sampleId"]>("");
+const labelHistoryRows = ref<RiskSampleLabelVO[]>([]);
+
+const sampleTypeOptions = [
+    { label: "原始样本", value: "ORIGINAL" },
+    { label: "决策通过", value: "DECISION_PASS" },
+    { label: "决策拒绝", value: "DECISION_REJECT" },
+    { label: "决策人工", value: "DECISION_MANUAL" },
+    { label: "决策补件", value: "DECISION_SUPPLEMENT" },
+    { label: "抽样放行", value: "SAMPLING_RELEASE" },
+    { label: "挑战放行", value: "CHALLENGE_RELEASE" },
+    { label: "拒绝推断", value: "REJECT_INFERENCE" },
+    { label: "跨时间验证", value: "OOT" },
+    { label: "验证样本", value: "VALIDATION" },
+];
+const labelTypeOptions = [
+    { label: "GOOD 好样本", value: "GOOD" },
+    { label: "BAD 坏样本", value: "BAD" },
+    { label: "FRAUD 欺诈", value: "FRAUD" },
+    { label: "INDETERMINATE 不确定", value: "INDETERMINATE" },
+    { label: "REJECT_INFERENCE 拒绝推断", value: "REJECT_INFERENCE" },
+    { label: "NOT_APPLICABLE 不适用", value: "NOT_APPLICABLE" },
+];
+const labelStatusOptions = [
+    { label: "IMMATURE 未成熟", value: "IMMATURE" },
+    { label: "MATURE 已成熟", value: "MATURE" },
+    { label: "GREY 灰样本", value: "GREY" },
+    { label: "INDETERMINATE 不确定", value: "INDETERMINATE" },
+    { label: "INVALID 已失效", value: "INVALID" },
+    { label: "NOT_APPLICABLE 不适用", value: "NOT_APPLICABLE" },
+];
+
+const sampleForm = ref<Partial<RiskSampleVO>>({});
+const rejectInferenceForm = ref<RejectInferenceForm>({
+    method: "IPW",
+    weightVersion: "",
 });
 const yDefForm = ref<RiskYDefForm>({
     yCode: "",
     yName: "",
     versionNo: "V1",
     definitionJson: '{"dpdThreshold":30}',
-});
-const labelForm = ref<RiskSampleLabelForm>({
-    sampleId: "",
-    labelType: "BAD",
-    labelValue: "0",
 });
 
 const loadSamples = async () => {
@@ -374,55 +459,115 @@ const loadYDefs = async () => {
     yDefs.value = res.data?.rows || [];
 };
 const loadLabels = async () => {
-    const res = await listSampleLabel(labelQuery.value);
+    const params: RiskSampleLabelQuery = {
+        ...labelQuery.value,
+        sampleId: labelQuery.value.sampleId ? String(labelQuery.value.sampleId).trim() : undefined,
+        yCode: labelQuery.value.yCode?.trim() || undefined,
+    };
+    const res = await listSampleLabel(params);
     labels.value = res.data?.rows || [];
+    labelTotal.value = res.data?.total || 0;
 };
-const openSampleDialog = (row: RiskSampleVO | null) => {
-    sampleForm.value = row
-        ? ({
-              sampleId: row.sampleId,
-              sampleNo: row.sampleNo || "",
-              decisionId: row.decisionId || "",
-              sampleType: row.sampleType || "PASS",
-              pointInTimeStatus: row.pointInTimeStatus,
-              snapshotHash: row.snapshotHash,
-              channel: row.channel,
-              remark: row.remark,
-          } as RiskSampleForm)
-        : { sampleNo: "", decisionId: "", sampleType: "PASS" };
+const handleLabelQuery = () => {
+    labelQuery.value.pageNum = 1;
+    loadLabels();
+};
+const resetLabelQuery = () => {
+    labelQuery.value = { pageNum: 1, pageSize: 20 };
+    loadLabels();
+};
+const openSampleDialog = (row: RiskSampleVO) => {
+    sampleForm.value = { ...row };
     sampleDialogVisible.value = true;
 };
 const submitSample = async () => {
-    if (!sampleForm.value.sampleNo.trim() || !sampleForm.value.decisionId) {
-        modal.msgError("样本编号和决策ID不能为空");
+    if (!sampleForm.value.sampleId) {
+        modal.msgError("样本ID不能为空");
         return;
     }
     buttonLoading.value = true;
     try {
-        if (sampleForm.value.sampleId) await updateRiskSample(sampleForm.value);
-        else await addRiskSample(sampleForm.value);
-        modal.msgSuccess("样本已保存");
+        await updateRiskSample({ sampleId: sampleForm.value.sampleId, remark: sampleForm.value.remark?.trim() || "" });
+        modal.msgSuccess("样本备注已保存");
         sampleDialogVisible.value = false;
         await loadSamples();
     } finally {
         buttonLoading.value = false;
     }
 };
-const invalidateSample = async (row: RiskSampleVO) => {
-    const reason = window.prompt("样本作废原因", "点时不满足或数据质量异常") || "";
-    if (!reason.trim()) return;
-    await invalidateRiskSample(row.sampleId, reason);
-    modal.msgSuccess("样本已作废");
-    await loadSamples();
+const openInvalidateDialog = (row: RiskSampleVO) => {
+    invalidateSampleId.value = row.sampleId;
+    invalidateSampleNo.value = row.sampleNo || String(row.sampleId);
+    invalidateReason.value = "";
+    invalidateDialogVisible.value = true;
 };
-const applyRejectInferenceRow = async (row: RiskSampleVO) => {
-    const method = window.prompt("拒绝推断口径（如 PARCELING/WEIGHTING）", "WEIGHTING") || "";
-    if (!method.trim()) return;
-    await applyRejectInference(row.sampleId, { method, weight: 0.5, reason: "拒绝样本推断入模" });
-    modal.msgSuccess("拒绝推断已记录");
-    await loadSamples();
+const submitInvalidate = async () => {
+    const reason = invalidateReason.value.trim();
+    if (!reason) {
+        modal.msgError("样本作废原因不能为空");
+        return;
+    }
+    buttonLoading.value = true;
+    try {
+        await invalidateRiskSample(invalidateSampleId.value, reason);
+        modal.msgSuccess("样本已作废");
+        invalidateDialogVisible.value = false;
+        await loadSamples();
+    } finally {
+        buttonLoading.value = false;
+    }
+};
+const canRejectInference = (row: RiskSampleVO) =>
+    row.sampleStatus === "ACTIVE" && row.rejectFlag === "Y" && !row.loanContractId;
+const openRejectInferenceDialog = (row: RiskSampleVO) => {
+    rejectInferenceSampleId.value = row.sampleId;
+    rejectInferenceSampleNo.value = row.sampleNo || String(row.sampleId);
+    rejectInferenceForm.value = { method: "IPW", weightVersion: "" };
+    rejectInferenceDialogVisible.value = true;
+};
+const submitRejectInference = async () => {
+    const form = rejectInferenceForm.value;
+    if (!form.weightVersion.trim() || form.inferredBadRate === undefined || form.inferredBadRate === null) {
+        modal.msgError("权重版本和推断坏率不能为空");
+        return;
+    }
+    if (form.inferredBadRate < 0 || form.inferredBadRate > 1) {
+        modal.msgError("推断坏率必须在0到1之间");
+        return;
+    }
+    if (form.method === "IPW" && (form.samplingRate === undefined || form.samplingRate <= 0 || form.samplingRate > 1)) {
+        modal.msgError("IPW方法必须填写大于0且不超过1的抽样概率");
+        return;
+    }
+    if (form.method === "PARZEN" && (form.inferredBadRate <= 0 || form.inferredBadRate >= 1)) {
+        modal.msgError("PARZEN方法推断坏率必须大于0且小于1");
+        return;
+    }
+    if (form.method === "HECKMAN" && (form.inverseMillsLambda === undefined || form.inverseMillsLambda <= 0)) {
+        modal.msgError("HECKMAN方法必须填写大于0的逆米尔斯比率");
+        return;
+    }
+    buttonLoading.value = true;
+    try {
+        await applyRejectInference(rejectInferenceSampleId.value, { ...form, weightVersion: form.weightVersion.trim() });
+        modal.msgSuccess("拒绝推断已记录");
+        rejectInferenceDialogVisible.value = false;
+        await loadSamples();
+    } finally {
+        buttonLoading.value = false;
+    }
+};
+const openLabelHistory = async (row: RiskSampleLabelVO) => {
+    labelHistorySampleId.value = row.sampleId;
+    const res = await getSampleLabelHistory(row.sampleId);
+    labelHistoryRows.value = res.data || [];
+    labelHistoryVisible.value = true;
 };
 const openYDefDialog = (row?: RiskYDefVO) => {
+    if (row && row.yStatus !== "DRAFT") {
+        modal.msgError("已发布或退役Y定义不可修改，请创建新版本");
+        return;
+    }
     yDefForm.value = row
         ? {
               yDefId: row.yDefId,
@@ -474,6 +619,10 @@ const submitYDef = async () => {
     }
 };
 const publishY = async (row: RiskYDefVO) => {
+    if (row.yStatus !== "DRAFT") {
+        modal.msgError("仅草稿Y定义可以发布");
+        return;
+    }
     await modal.confirm(`确认发布 ${row.yCode} ${row.versionNo}？`);
     await publishYDef(row.yDefId);
     modal.msgSuccess("Y 定义已发布");
@@ -482,27 +631,6 @@ const publishY = async (row: RiskYDefVO) => {
 const runMaturity = async () => {
     const res = await matureSampleLabels();
     modal.msgSuccess(`标签成熟任务执行完成，更新 ${res.data ?? 0} 条`);
-    await loadLabels();
-};
-const submitLabel = async () => {
-    if (!labelForm.value.sampleId || !labelForm.value.labelType.trim()) {
-        modal.msgError("样本ID与标签类型不能为空");
-        return;
-    }
-    buttonLoading.value = true;
-    try {
-        await addSampleLabel(labelForm.value);
-        modal.msgSuccess("标签已登记");
-        labelDialogVisible.value = false;
-        await loadLabels();
-    } finally {
-        buttonLoading.value = false;
-    }
-};
-const removeLabel = async (row: RiskSampleLabelVO) => {
-    await modal.confirm(`确认删除标签 ${row.labelId}？`);
-    await deleteSampleLabels(row.labelId);
-    modal.msgSuccess("标签已删除");
     await loadLabels();
 };
 
