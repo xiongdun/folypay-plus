@@ -7,6 +7,7 @@ import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.domain.RiskListEntry;
@@ -80,6 +81,7 @@ public class RiskListEntryServiceImpl extends ServiceImpl<RiskListEntryMapper, R
     @Override
     public Boolean insertByBo(RiskListEntryBo bo) {
         RiskListEntry add = MapstructUtils.convert(bo, RiskListEntry.class);
+        normalizeBeforeSave(add);
         validEntityBeforeSave(add);
         try {
             boolean saved = listEntryMapper.insert(add) > 0;
@@ -102,6 +104,15 @@ public class RiskListEntryServiceImpl extends ServiceImpl<RiskListEntryMapper, R
             throw new ServiceException("名单记录不存在");
         }
         RiskListEntry update = MapstructUtils.convert(bo, RiskListEntry.class);
+        if (StringUtils.isBlank(update.getSubjectHash())) {
+            update.setSubjectHash(StringUtils.isNotBlank(update.getSubjectValue())
+                ? EncryptUtils.encryptBySha256(update.getSubjectValue().trim())
+                : existing.getSubjectHash());
+        }
+        if (StringUtils.isBlank(update.getSubjectValue())) {
+            update.setSubjectValue(existing.getSubjectValue());
+        }
+        normalizeBeforeSave(update);
         validEntityBeforeSave(update);
         if (!Objects.equals(existing.getListVersion(), update.getListVersion())) {
             update.setEntryId(null);
@@ -121,6 +132,18 @@ public class RiskListEntryServiceImpl extends ServiceImpl<RiskListEntryMapper, R
             throw new ServiceException("名单类型或对象标识变更必须创建新版本");
         }
         return listEntryMapper.updateById(update) > 0;
+    }
+
+    private void normalizeBeforeSave(RiskListEntry entity) {
+        if (entity == null) {
+            return;
+        }
+        if (StringUtils.isBlank(entity.getSubjectHash()) && StringUtils.isNotBlank(entity.getSubjectValue())) {
+            entity.setSubjectHash(EncryptUtils.encryptBySha256(entity.getSubjectValue().trim()));
+        }
+        if (StringUtils.isBlank(entity.getStrategyAction())) {
+            entity.setStrategyAction("NONE");
+        }
     }
 
     private void validEntityBeforeSave(RiskListEntry entity) {

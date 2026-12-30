@@ -123,8 +123,20 @@ describe("risk Vue 3 SFC 静态组件契约", () => {
             "submitListAppeal",
             "risk:blacklist:appeal",
             "risk:blacklist:approve",
+            "decisionTime",
+            "listCategory",
+            "appealStatus",
         ])
             expect(blacklist).toContain(token);
+        const riskList = readView("list/index.vue");
+        for (const token of [
+            "listTypeOptions",
+            "sourceTypeOptions",
+            "subjectTypeOptions",
+            "sourceType: \"MANUAL\"",
+            "strategyAction: \"MANUAL\"",
+        ])
+            expect(riskList).toContain(token);
         const operations = readView("operations/index.vue");
         for (const token of [
             "getFunnelDashboard",

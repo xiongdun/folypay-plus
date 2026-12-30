@@ -17,11 +17,21 @@ export const getRiskEntry = (entryId: RiskId): AxiosPromise<RiskListEntryVO> => 
 };
 
 export const addRiskEntry = (data: RiskListEntryForm): AxiosPromise<void> => {
-    return request({ url: "/risk/list", method: "post", data });
+    return request({
+        url: "/risk/list",
+        method: "post",
+        data,
+        headers: { isEncrypt: "true", repeatSubmit: false },
+    });
 };
 
 export const updateRiskEntry = (data: RiskListEntryForm): AxiosPromise<void> => {
-    return request({ url: "/risk/list", method: "put", data });
+    return request({
+        url: "/risk/list",
+        method: "put",
+        data,
+        headers: { isEncrypt: "true", repeatSubmit: false },
+    });
 };
 
 export const deleteRiskEntry = (entryIds: RiskId | RiskId[]): AxiosPromise<void> => {

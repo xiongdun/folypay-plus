@@ -1,6 +1,7 @@
 package com.folypay.risk.service;
 
 import cn.hutool.extra.spring.SpringUtil;
+import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.domain.RiskListEntry;
 import com.folypay.risk.domain.bo.RiskListEntryBo;
 import com.folypay.risk.domain.vo.RiskListEntryVo;
@@ -120,6 +121,61 @@ class RiskListEntryServiceImplTest {
         );
         verify(mapper).insert(any(RiskListEntry.class));
         verify(mapper, never()).updateById(any(RiskListEntry.class));
+    }
+
+    @Test
+    @DisplayName("新增时按对象原值派生检索哈希并补齐缺省策略动作")
+    void shouldDeriveHashFromSubjectValueAndDefaultAction() {
+        RiskListEntryBo bo = validBo();
+        bo.setSubjectHash(null);
+        bo.setSubjectValue("customer-001");
+        bo.setStrategyAction(null);
+        when(mapper.insert(any(RiskListEntry.class))).thenAnswer(invocation -> {
+            RiskListEntry inserted = invocation.getArgument(0);
+            inserted.setEntryId(9L);
+            assertEquals(EncryptUtils.encryptBySha256("customer-001"), inserted.getSubjectHash());
+            assertEquals("NONE", inserted.getStrategyAction());
+            return 1;
+        });
+
+        assertTrue(service.insertByBo(bo));
+
+        assertEquals(9L, bo.getEntryId());
+        verify(mapper).insert(any(RiskListEntry.class));
+    }
+
+    @Test
+    @DisplayName("编辑时缺少敏感对象字段则保留原对象值与哈希")
+    void shouldPreserveSubjectIdentityWhenEditingWithoutSensitiveFields() {
+        RiskListEntry existing = new RiskListEntry();
+        existing.setEntryId(1L);
+        existing.setListType("BLACK");
+        existing.setSubjectType("CUSTOMER");
+        existing.setSubjectHash("hash-1");
+        existing.setSubjectValue("secret-encrypted");
+        existing.setSourceType("MANUAL");
+        existing.setReasonCode("FRAUD");
+        existing.setListVersion("LIST-V1");
+        existing.setStrategyAction("MANUAL");
+        existing.setEffectiveTime(DECISION_TIME.minusDays(1));
+        existing.setEntryStatus("ACTIVE");
+        when(mapper.selectById(1L)).thenReturn(existing);
+        when(mapper.updateById(any(RiskListEntry.class))).thenAnswer(invocation -> {
+            RiskListEntry update = invocation.getArgument(0);
+            assertEquals("hash-1", update.getSubjectHash());
+            assertEquals("secret-encrypted", update.getSubjectValue());
+            return 1;
+        });
+        RiskListEntryBo bo = validBo();
+        bo.setEntryId(1L);
+        bo.setSubjectHash(null);
+        bo.setSubjectValue(null);
+        bo.setReason("updated without sensitive permission");
+
+        assertTrue(service.updateByBo(bo));
+
+        verify(mapper).updateById(any(RiskListEntry.class));
+        verify(mapper, never()).insert(any(RiskListEntry.class));
     }
 
     private RiskListEntryBo validBo() {

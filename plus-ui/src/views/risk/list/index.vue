@@ -14,20 +14,18 @@
                     <el-form-item label="名单类型" prop="listType"
                         ><el-select v-model="queryParams.listType" clearable
                             ><el-option
-                                v-for="dict in risk_list_type"
-                                :key="dict.value"
-                                :label="dict.label"
-                                :value="dict.value" /></el-select
+                                v-for="item in listTypeOptions"
+                                :key="item.value"
+                                :label="item.label"
+                                :value="item.value" /></el-select
                     ></el-form-item>
                     <el-form-item label="对象类型" prop="subjectType"
                         ><el-select v-model="queryParams.subjectType" clearable
-                            ><el-option label="客户" value="CUSTOMER" /><el-option
-                                label="CURP"
-                                value="CURP" /><el-option label="手机号" value="PHONE" /><el-option
-                                label="设备"
-                                value="DEVICE" /><el-option
-                                label="账户"
-                                value="ACCOUNT" /></el-select
+                            ><el-option
+                                v-for="item in subjectTypeOptions"
+                                :key="item.value"
+                                :label="item.label"
+                                :value="item.value" /></el-select
                     ></el-form-item>
                     <el-form-item label="对象检索哈希" prop="subjectHash"
                         ><el-input
@@ -80,9 +78,9 @@
             <el-table v-loading="loading" :data="entryList" border class="data-table">
                 <el-table-column label="名单类型" width="110"
                     ><template #default="scope"
-                        ><dict-tag
-                            :options="risk_list_type"
-                            :value="scope.row.listType" /></template></el-table-column
+                        ><el-tag :type="listTypeTagType(scope.row.listType)">{{
+                            listTypeLabel(scope.row.listType)
+                        }}</el-tag></template></el-table-column
                 ><el-table-column label="对象类型" prop="subjectType" width="100" /><el-table-column
                     label="对象值"
                     min-width="170"
@@ -171,22 +169,18 @@
                         ><el-form-item label="名单类型" prop="listType"
                             ><el-select v-model="entryForm.listType"
                                 ><el-option
-                                    v-for="dict in risk_list_type"
-                                    :key="dict.value"
-                                    :label="dict.label"
-                                    :value="dict.value" /></el-select></el-form-item></el-col
+                                    v-for="item in listTypeOptions"
+                                    :key="item.value"
+                                    :label="item.label"
+                                    :value="item.value" /></el-select></el-form-item></el-col
                     ><el-col :span="12"
                         ><el-form-item label="对象类型" prop="subjectType"
                             ><el-select v-model="entryForm.subjectType"
-                                ><el-option label="客户" value="CUSTOMER" /><el-option
-                                    label="CURP"
-                                    value="CURP" /><el-option
-                                    label="手机号"
-                                    value="PHONE" /><el-option
-                                    label="设备"
-                                    value="DEVICE" /><el-option
-                                    label="账户"
-                                    value="ACCOUNT" /></el-select></el-form-item></el-col
+                                ><el-option
+                                    v-for="item in subjectTypeOptions"
+                                    :key="item.value"
+                                    :label="item.label"
+                                    :value="item.value" /></el-select></el-form-item></el-col
                     ><el-col :span="12"
                         ><el-form-item label="对象原值" prop="subjectValue"
                             ><el-input
@@ -199,12 +193,18 @@
                         ><el-form-item label="对象哈希"
                             ><el-input
                                 v-model="entryForm.subjectHash"
+                                placeholder="留空时按对象原值生成 SHA-256"
                                 :disabled="
                                     !!entryForm.entryId && !canViewSensitive
                                 " /></el-form-item></el-col
                     ><el-col :span="12"
-                        ><el-form-item label="来源类型"
-                            ><el-input v-model="entryForm.sourceType" /></el-form-item></el-col
+                        ><el-form-item label="来源类型" prop="sourceType"
+                            ><el-select v-model="entryForm.sourceType"
+                                ><el-option
+                                    v-for="item in sourceTypeOptions"
+                                    :key="item.value"
+                                    :label="item.label"
+                                    :value="item.value" /></el-select></el-form-item></el-col
                     ><el-col :span="12"
                         ><el-form-item label="来源编码" prop="sourceCode"
                             ><el-input v-model="entryForm.sourceCode" /></el-form-item></el-col
@@ -218,13 +218,15 @@
                         ><el-form-item label="原因码" prop="reasonCode"
                             ><el-input v-model="entryForm.reasonCode" /></el-form-item></el-col
                     ><el-col :span="12"
-                        ><el-form-item label="策略动作"
-                            ><el-select v-model="entryForm.strategyAction" clearable
+                        ><el-form-item label="策略动作" prop="strategyAction"
+                            ><el-select v-model="entryForm.strategyAction"
                                 ><el-option label="通过" value="PASS" /><el-option
                                     label="拒绝"
                                     value="REJECT" /><el-option
                                     label="人工复审"
-                                    value="MANUAL" /></el-select></el-form-item></el-col
+                                    value="MANUAL" /><el-option
+                                    label="无动作"
+                                    value="NONE" /></el-select></el-form-item></el-col
                     ><el-col :span="12"
                         ><el-form-item label="生效时间" prop="effectiveTime"
                             ><el-date-picker
@@ -275,11 +277,36 @@ import { useSearchReset } from "@/hooks/form/useSearchReset";
 import { useSearchToggle } from "@/hooks/form/useSearchToggle";
 import auth from "@/plugins/auth";
 import modal from "@/plugins/modal";
-import { useDict } from "@/utils/dict";
 import { parseTime } from "@/utils/ruoyi";
 import { maskSensitiveValue } from "@/views/risk/riskBusiness";
 
-const { risk_list_type } = toRefs<any>(useDict("risk_list_type"));
+const listTypeOptions = [
+    { label: "黑名单", value: "BLACK", tagType: "danger" as const },
+    { label: "灰名单", value: "GRAY", tagType: "warning" as const },
+    { label: "白名单", value: "WHITE", tagType: "success" as const },
+];
+const subjectTypeOptions = [
+    { label: "客户", value: "CUSTOMER" },
+    { label: "证件", value: "DOCUMENT" },
+    { label: "身份标识", value: "IDENTITY" },
+    { label: "手机号", value: "PHONE" },
+    { label: "设备", value: "DEVICE" },
+    { label: "银行账户", value: "BANK_ACCOUNT" },
+    { label: "IP 地址", value: "IP" },
+    { label: "地址", value: "ADDRESS" },
+    { label: "门店", value: "STORE" },
+    { label: "联系人", value: "CONTACT" },
+];
+const sourceTypeOptions = [
+    { label: "人工录入", value: "MANUAL" },
+    { label: "外部来源", value: "EXTERNAL" },
+    { label: "策略回流", value: "STRATEGY" },
+    { label: "监管来源", value: "REGULATORY" },
+];
+const listTypeLabel = (value?: string) =>
+    listTypeOptions.find((item) => item.value === value)?.label || value || "-";
+const listTypeTagType = (value?: string) =>
+    listTypeOptions.find((item) => item.value === value)?.tagType || "info";
 const queryFormRef = ref<ElFormInstance>();
 const entryFormRef = ref<ElFormInstance>();
 const { loading, withLoading } = useLoading(true);
@@ -293,9 +320,12 @@ const initialForm: RiskListEntryForm = {
     listType: "BLACK",
     subjectType: "CUSTOMER",
     subjectValue: "",
+    subjectHash: "",
+    sourceType: "MANUAL",
     sourceCode: "",
     reasonCode: "",
     listVersion: "",
+    strategyAction: "MANUAL",
     effectiveTime: "",
     entryStatus: "ACTIVE",
 };
@@ -309,9 +339,11 @@ const {
 const rules = {
     listType: [{ required: true, message: "名单类型不能为空", trigger: "change" }],
     subjectType: [{ required: true, message: "对象类型不能为空", trigger: "change" }],
+    sourceType: [{ required: true, message: "来源类型不能为空", trigger: "change" }],
     sourceCode: [{ required: true, message: "来源编码不能为空", trigger: "blur" }],
     reasonCode: [{ required: true, message: "原因码不能为空", trigger: "blur" }],
     listVersion: [{ required: true, message: "名单版本不能为空", trigger: "blur" }],
+    strategyAction: [{ required: true, message: "策略动作不能为空", trigger: "change" }],
     effectiveTime: [{ required: true, message: "生效时间不能为空", trigger: "change" }],
 };
 

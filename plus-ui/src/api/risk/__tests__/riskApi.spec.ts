@@ -38,7 +38,7 @@ import {
     listStrategyExperiment,
 } from "@/api/risk/strategy";
 import { listRiskSample, listYDef, matureSampleLabels } from "@/api/risk/sample";
-import { addRiskEntry, listRiskEntry } from "@/api/risk/list";
+import { addRiskEntry, listRiskEntry, updateRiskEntry } from "@/api/risk/list";
 import {
     addModelValidation,
     approveModelVersion,
@@ -129,7 +129,9 @@ describe("risk API StripPrefix=1 路由契约", () => {
         await listRiskEntry({ pageNum: 1, pageSize: 10 });
         expectRequest("/risk/list/list", "get");
         await addRiskEntry({} as never);
-        expectRequest("/risk/list", "post");
+        expectEncryptedRequest("/risk/list", "post");
+        await updateRiskEntry({} as never);
+        expectEncryptedRequest("/risk/list", "put");
     });
 });
 

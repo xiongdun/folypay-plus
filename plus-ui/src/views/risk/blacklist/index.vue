@@ -108,6 +108,13 @@
                             <el-form-item label="产品类型">
                                 <el-input v-model="explainQuery.productType" clearable />
                             </el-form-item>
+                            <el-form-item label="决策时点">
+                                <el-date-picker
+                                    v-model="explainQuery.decisionTime"
+                                    type="datetime"
+                                    value-format="YYYY-MM-DD HH:mm:ss"
+                                />
+                            </el-form-item>
                             <el-form-item>
                                 <el-button
                                     v-hasPermi="['risk:blacklist:query']"
@@ -238,8 +245,9 @@
                         <el-table-column label="类型" prop="listType" width="100" />
                         <el-table-column label="对象类型" prop="subjectType" width="100" />
                         <el-table-column label="检索哈希" prop="subjectHash" min-width="170" />
-                        <el-table-column label="生命周期" prop="lifecycleStatus" width="120" />
-                        <el-table-column label="等级" prop="listLevel" width="90" />
+                        <el-table-column label="生命周期" prop="listCategory" width="120" />
+                        <el-table-column label="状态" prop="entryStatus" width="100" />
+                        <el-table-column label="申诉状态" prop="appealStatus" width="100" />
                         <el-table-column
                             label="操作"
                             width="125"
@@ -297,7 +305,12 @@ const productCode = ref("");
 const institutionHistory = ref<RiskListInstitutionDimVO[]>([]);
 const productHistory = ref<RiskListProductDimVO[]>([]);
 const explanation = ref<RiskListExplanationVO>();
-const explainQuery = reactive({ subjectType: "CUSTOMER", subjectHash: "", productType: "" });
+const explainQuery = reactive({
+    subjectType: "CUSTOMER",
+    subjectHash: "",
+    productType: "",
+    decisionTime: "",
+});
 const institutionForm = reactive<RiskListInstitutionDimVO>({
     institutionCode: "",
     institutionName: "",
@@ -337,6 +350,7 @@ const refreshDimensionHistory = async () => {
 };
 const loadExplanation = async () => {
     if (!explainQuery.subjectHash.trim()) return modal.msgError("主体哈希不能为空");
+    if (!explainQuery.decisionTime) return modal.msgError("决策时点不能为空");
     const res = await explainListEntry({ ...explainQuery });
     explanation.value = res.data;
 };
