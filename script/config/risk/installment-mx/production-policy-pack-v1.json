@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "bundleCode": "MX_INSTALLMENT_PRODUCTION_RISK",
+  "bundleVersion": "V1",
+  "state": "NOT_READY",
+  "product": {
+    "productCode": "INSTALLMENT_MX_STD",
+    "productType": "INSTALLMENT",
+    "currency": "MXN",
+    "channel": "*",
+    "customerGroup": "*"
+  },
+  "owners": {
+    "product": "product-owner",
+    "creditRisk": "credit-risk-owner",
+    "fraudRisk": "fraud-risk-owner",
+    "finance": "finance-owner",
+    "compliance": "mexico-compliance-owner",
+    "dataScience": "data-science-owner",
+    "operations": "risk-operations-owner",
+    "dataGovernance": "data-governance-owner"
+  },
+  "assets": {
+    "productRiskConfig": {
+      "code": "INSTALLMENT_MX_STD",
+      "versionNo": 1,
+      "status": "PRESENT",
+      "role": "CONTROLLED_PRODUCT_BOUNDARY",
+      "constraints": {
+        "baseRate": 0.12,
+        "minInterestRate": 0.12,
+        "maxInterestRate": 0.12,
+        "riskPremiumCap": 0,
+        "minAmount": 1000,
+        "maxAmount": 100000,
+        "trialMinAmount": 3000,
+        "termOptions": [3, 6, 9, 12, 18, 24, 36],
+        "minDownPaymentRate": 0.10,
+        "maxDtiRate": 0.40,
+        "autoEffectiveFlag": "N"
+      },
+      "approvalRef": "PENDING_FINANCE_COMPLIANCE_APPROVAL"
+    },
+    "variableSets": [
+      {"code": "CORE_INSTALLMENT_VARIABLES", "versionNo": "V1", "status": "PRESENT", "role": "CORE_INSTALLMENT"},
+      {"code": "CREDIT_ADMISSION_VARIABLES", "versionNo": "V1", "status": "PRESENT", "role": "ADMISSION"},
+      {"code": "FRAUD_DECISION_VARIABLES", "versionNo": "V1", "status": "PRESENT", "role": "FRAUD"}
+    ],
+    "strategies": [
+      {
+        "key": "fraudShadow", "code": "FRAUD_DEFAULT", "versionNo": "V1", "mode": "SHADOW",
+        "status": "PRESENT", "role": "CANDIDATE_ONLY", "required": false
+      },
+      {
+        "key": "creditShadow", "code": "CREDIT_DEFAULT", "versionNo": "V3", "mode": "SHADOW",
+        "status": "PRESENT", "role": "CANDIDATE_ONLY", "required": false
+      },
+      {
+        "key": "controlledFraudChampion", "code": null, "versionNo": null, "mode": "ONLINE",
+        "status": "MISSING", "role": "CONTROLLED_CHAMPION", "required": true
+      },
+      {
+        "key": "controlledCreditChampion", "code": null, "versionNo": null, "mode": "ONLINE",
+        "status": "MISSING", "role": "CONTROLLED_CHAMPION", "required": true
+      }
+    ],
+    "models": [
+      {
+        "key": "fraudScorecard", "code": "FRAUD_SCORE_CARD", "versionNo": "V1", "status": "PRESENT",
+        "role": "SHADOW_CANDIDATE", "allowedForFinalDecision": false, "required": false
+      },
+      {
+        "key": "creditScorecard", "code": "CREDIT_A_CARD", "versionNo": "V1", "status": "PRESENT",
+        "role": "SHADOW_CANDIDATE", "allowedForFinalDecision": false, "required": false
+      }
+    ],
+    "lists": {
+      "approvedProductionVersion": null,
+      "status": "MISSING",
+      "required": true
+    },
+    "postloan": {
+      "m1Shadow": {"code": "POSTLOAN_M1", "versionNo": "V1", "status": "PRESENT", "lifecycleStatus": "PENDING_APPROVAL", "required": true},
+      "m2Shadow": {"code": "POSTLOAN_M2", "versionNo": "V1", "status": "PRESENT", "lifecycleStatus": "PENDING_APPROVAL", "required": false},
+      "configurableChampion": null,
+      "featureEnabled": false
+    }
+  },
+  "outputDefinitions": {
+    "fraudConfirmed": null,
+    "creditEarlyDelinquency": null,
+    "behaviorMigration": null,
+    "collectionRecovery": null
+  },
+  "approvals": {
+    "businessPolicy": "PENDING",
+    "mexicoCompliance": "PENDING",
+    "financePricingAndCat": "PENDING",
+    "modelIndependentValidation": "PENDING",
+    "grayRelease": "PENDING"
+  },
+  "evidence": {
+    "realVendorUat": "MISSING",
+    "realOfflineVariableValues": "MISSING",
+    "matureTrainingSamples": "MISSING",
+    "independentOotReport": "MISSING",
+    "shadowDiffSummary": "MISSING",
+    "matureBusinessPerformance": "MISSING"
+  },
+  "guardrails": {
+    "maxErrorRate": 0.01,
+    "maxP99LatencyMillis": 2000,
+    "observationDays": 30,
+    "minimumDataCoverage": null,
+    "maximumManualBacklogRate": null,
+    "minimumMatureSampleCount": null
+  },
+  "readyDefinition": {
+    "requiredAssetsPresent": false,
+    "businessApprovalsComplete": false,
+    "realEvidenceComplete": false,
+    "maturePerformanceComplete": false
+  },
+  "notReadyReasons": [
+    "CONTROLLED_FRAUD_CHAMPION_MISSING",
+    "CONTROLLED_CREDIT_CHAMPION_MISSING",
+    "PRODUCTION_LIST_VERSION_MISSING",
+    "POSTLOAN_M1_SHADOW_PENDING_APPROVAL_AND_CHAMPION_COVERAGE",
+    "BUSINESS_AND_COMPLIANCE_APPROVALS_PENDING",
+    "REAL_VENDOR_AND_VARIABLE_EVIDENCE_MISSING",
+    "MATURE_SAMPLES_AND_OOT_VALIDATION_MISSING",
+    "SHADOW_AND_MATURE_PERFORMANCE_MISSING"
+  ]
+}

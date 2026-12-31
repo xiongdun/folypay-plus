@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "materialCode": "MX_INSTALLMENT_PRODUCTION_REHEARSAL",
+  "materialVersion": "V1",
+  "status": "SIMULATION_ONLY",
+  "productionEligible": false,
+  "productCode": "INSTALLMENT_MX_STD",
+  "purpose": "在真实批准、供数与成熟样本到达前演练受控人工冠军、模型影子评估和贷后预案；任何结果不得声明为生产效果。",
+  "controlledFraudPolicy": {
+    "policyCode": "FRAUD_INSTALLMENT_CONTROLLED_REHEARSAL",
+    "runtimeMode": "CONTROLLED_HUMAN_SIMULATION",
+    "automaticPassAllowed": false,
+    "modelRole": "EVIDENCE_ONLY",
+    "hardRejectRules": [
+      {
+        "code": "CONFIRMED_IDENTITY_FRAUD",
+        "condition": "identityHistoryFraudCount >= 1",
+        "evidenceRequired": ["confirmed_fraud_source", "identity_hash", "source_record_id"],
+        "overrideAllowed": false
+      },
+      {
+        "code": "CONFIRMED_INSIDER_COLLUSION",
+        "condition": "insiderConfirmedFlag == true",
+        "evidenceRequired": ["confirmed_case_id", "reviewer_id", "decision_time"],
+        "overrideAllowed": false
+      },
+      {
+        "code": "NON_OVERRIDABLE_REGULATORY_LIST",
+        "condition": "effectiveProductionListHit.action == REJECT && listCategory == PERMANENT && reviewRequiredFlag == N",
+        "evidenceRequired": ["source_type", "reason_code", "list_version", "effective_time"],
+        "overrideAllowed": false
+      }
+    ],
+    "reviewRoutes": [
+      {"code": "BIOMETRIC_FAILED", "action": "MANUAL_REVIEW"},
+      {"code": "BIOMETRIC_BOUNDARY", "action": "STEP_UP"},
+      {"code": "IDENTITY_MISMATCH", "action": "MANUAL_REVIEW"},
+      {"code": "DEVICE_ENVIRONMENT_RISK", "action": "STEP_UP"},
+      {"code": "DOCUMENT_OR_INCOME_MISMATCH", "action": "SUPPLEMENT_OR_MANUAL"},
+      {"code": "BEHAVIOR_OR_SINGLE_RELATION_SIGNAL", "action": "STEP_UP_OR_MANUAL"},
+      {"code": "CRITICAL_SIGNAL_MISSING", "action": "WAIT_OR_MANUAL"}
+    ],
+    "scoreUse": {
+      "candidateCode": "FRAUD_SCORE_CARD",
+      "candidateVersion": "V1",
+      "automaticDecision": false,
+      "thresholdForProduction": null,
+      "reportLabel": "SIMULATION_ONLY"
+    }
+  },
+  "controlledCreditPolicy": {
+    "policyCode": "CREDIT_INSTALLMENT_CONTROLLED_REHEARSAL",
+    "runtimeMode": "CONTROLLED_HUMAN_SIMULATION",
+    "automaticPassAllowed": false,
+    "automaticPricingAllowed": false,
+    "modelRole": "EVIDENCE_ONLY",
+    "routes": [
+      {"code": "VERIFIED_COMPLETE_APPLICATION", "action": "MANUAL_REVIEW", "reason": "MODEL_NOT_PRODUCTION_VALIDATED"},
+      {"code": "INCOME_OR_OBLIGATION_UNVERIFIED", "action": "SUPPLEMENT_OR_WAIT"},
+      {"code": "BUREAU_UNAVAILABLE", "action": "WAIT_OR_MANUAL"},
+      {"code": "PRODUCT_BOUNDARY_EXCEEDED", "action": "REJECT_OR_CLAMP_BY_PRODUCT_POLICY"}
+    ],
+    "scoreUse": {
+      "candidateCode": "CREDIT_A_CARD",
+      "candidateVersion": "V1",
+      "automaticDecision": false,
+      "scoreThresholdsForProduction": null,
+      "reportLabel": "SIMULATION_ONLY"
+    },
+    "productConstraints": {
+      "baseRate": 0.12,
+      "riskPremiumCap": 0,
+      "minAmount": 1000,
+      "maxAmount": 100000,
+      "termOptions": [3, 6, 9, 12, 18, 24, 36],
+      "minDownPaymentRate": 0.10,
+      "maxDtiRate": 0.40,
+      "autoEffectiveFlag": "N"
+    }
+  },
+  "outputDefinitions": {
+    "fraudConfirmed": {
+      "code": "FRAUD_CONFIRMED_MX",
+      "version": "PROPOSED_V1",
+      "event": "confirmed fraud after investigation or dispute handling",
+      "observationPoint": "application decision time",
+      "performanceWindowDays": null,
+      "exclusions": ["unreviewed suspicion", "grey sample", "immature investigation", "synthetic label"]
+    },
+    "creditEarlyDelinquency": {
+      "code": "INSTALLMENT_FPD30_MX",
+      "version": "PROPOSED_V1",
+      "event": "first scheduled installment becomes 30 or more days past due",
+      "observationPoint": "credit decision time",
+      "performanceWindowDays": null,
+      "exclusions": ["immature label", "grey sample", "rejected application treated as good", "synthetic label"]
+    },
+    "behaviorMigration": {
+      "code": "INSTALLMENT_BEHAVIOR_MIGRATION_MX",
+      "version": "PROPOSED_V1",
+      "event": "approved deterioration or roll-rate migration during observation window",
+      "observationPoint": "postloan event time",
+      "performanceWindowDays": null,
+      "exclusions": ["missing behavior score treated as good", "immature label", "grey sample"]
+    },
+    "collectionRecovery": {
+      "code": "INSTALLMENT_COLLECTION_RECOVERY_MX",
+      "version": "PROPOSED_V1",
+      "event": "approved recovery outcome within collection observation window",
+      "observationPoint": "collection assignment time",
+      "performanceWindowDays": null,
+      "exclusions": ["immature observation", "missing receipt treated as recovery", "grey sample"]
+    }
+  },
+  "dataContracts": [
+    {"domain": "IDENTITY_BIOMETRIC", "ownerRole": "data-governance-owner", "required": true, "missingPath": "WAIT_OR_MANUAL", "examples": ["identity_mismatch_flag", "face_match_score", "liveness_score"]},
+    {"domain": "DEVICE", "ownerRole": "data-governance-owner", "required": false, "missingPath": "CONTINUE_WITH_MISSING_MARKER_UNLESS_CRITICAL", "examples": ["device_risk_score", "device_rooted_flag", "device_emulator_flag"]},
+    {"domain": "BUREAU", "ownerRole": "data-governance-owner", "required": true, "missingPath": "WAIT_OR_MANUAL", "examples": ["bureau_score", "multi_institution_count_30d"]},
+    {"domain": "AFFORDABILITY", "ownerRole": "data-governance-owner", "required": true, "missingPath": "SUPPLEMENT_OR_WAIT", "examples": ["monthlyIncome", "monthlyDebt", "monthlyInstallment", "debt_to_income_ratio", "installment_income_ratio"]},
+    {"domain": "LIST", "ownerRole": "fraud-risk-owner", "required": true, "missingPath": "WAIT_OR_MANUAL", "examples": ["listScore", "listLevel", "listRecentHitDays"]},
+    {"domain": "RELATION", "ownerRole": "fraud-risk-owner", "required": false, "missingPath": "CONTINUE_WITH_MISSING_MARKER", "examples": ["relation_shared_node_count", "relation_related_fraud_rate"]},
+    {"domain": "POSTLOAN", "ownerRole": "credit-risk-owner", "required": true, "missingPath": "MANUAL_CHECK_OR_OBSERVE_FOR_BEHAVIOR_SCORE", "examples": ["risk_event", "risk_behavior_view", "risk_collection_outcome"]}
+  ],
+  "postloanRehearsalPlans": [
+    {
+      "strategyCode": "POSTLOAN_M1",
+      "strategyName": "消费分期M1贷后策略",
+      "versionNo": "V1",
+      "configuredInRuntime": true,
+      "releaseMode": "SHADOW",
+      "grayPercentage": 100,
+      "productCode": "INSTALLMENT_MX_STD",
+      "overdueStage": "M1",
+      "customerGroup": "*",
+      "priority": 100,
+      "definition": {
+        "schemaVersion": 1,
+        "mediumThreshold": 100,
+        "highThreshold": 300,
+        "criticalThreshold": 600,
+        "overdueRiskDelta": 50,
+        "lostContactRisk": 650,
+        "missingBehaviorScorePath": "MANUAL_CHECK",
+        "reason": "消费分期贷后风险预警",
+        "actions": [
+          {"type": "OBSERVE", "minLevel": "LOW", "maxLevel": "CRITICAL", "eventType": null},
+          {"type": "MANUAL_CHECK", "minLevel": "HIGH", "maxLevel": "CRITICAL", "eventType": null},
+          {"type": "COLLECTION", "minLevel": "MEDIUM", "maxLevel": "CRITICAL", "eventType": "OVERDUE"}
+        ]
+      }
+    },
+    {
+      "strategyCode": "POSTLOAN_M2",
+      "strategyName": "消费分期M2催收演练",
+      "versionNo": "V1",
+      "configuredInRuntime": true,
+      "releaseMode": "SHADOW",
+      "grayPercentage": 100,
+      "productCode": "INSTALLMENT_MX_STD",
+      "overdueStage": "M2",
+      "customerGroup": "*",
+      "priority": 100,
+      "definition": {
+        "schemaVersion": 1,
+        "mediumThreshold": 100,
+        "highThreshold": 300,
+        "criticalThreshold": 600,
+        "overdueRiskDelta": 80,
+        "lostContactRisk": 650,
+        "missingBehaviorScorePath": "MANUAL_CHECK",
+        "reason": "消费分期贷后风险预警",
+        "actions": [
+          {"type": "OBSERVE", "minLevel": "LOW", "maxLevel": "CRITICAL", "eventType": null},
+          {"type": "MANUAL_CHECK", "minLevel": "HIGH", "maxLevel": "CRITICAL", "eventType": null},
+          {"type": "COLLECTION", "minLevel": "MEDIUM", "maxLevel": "CRITICAL", "eventType": "OVERDUE"}
+        ]
+      }
+    }
+  ],
+  "testEnvironmentActivation": {
+    "environment": "TEST_ONLY",
+    "recordedAt": "2026-12-31",
+    "recordsProductionApproval": false,
+    "productRiskConfig": {
+      "productCode": "INSTALLMENT_MX_STD",
+      "productId": "910000000000004100",
+      "riskConfigId": "2138513231254728705",
+      "versionNo": 2,
+      "configStatus": "ACTIVE",
+      "baseRate": 0.12,
+      "riskPremiumCap": 0,
+      "minAmount": 1000,
+      "maxAmount": 100000,
+      "trialMinAmount": 3000,
+      "termOptions": [3, 6, 9, 12, 18, 24, 36],
+      "minDownPaymentRate": 0.10,
+      "maxDtiRate": 0.40,
+      "catCalcVersion": "CAT_V1",
+      "autoEffectiveFlag": "Y"
+    },
+    "creditStrategy": {
+      "strategyCode": "CREDIT_DEFAULT",
+      "versionNo": "V4",
+      "versionId": "2138514005571940353",
+      "versionStatus": "PUBLISHED",
+      "releaseNo": "REL-2138515140013731842",
+      "releaseMode": "ONLINE",
+      "trafficRate": 100,
+      "productId": null,
+      "approvalStatus": "APPROVED",
+      "releaseStatus": "ACTIVE"
+    },
+    "fraudStrategy": {
+      "strategyCode": "FRAUD_DEFAULT",
+      "versionNo": "V1",
+      "versionId": "2138260899084910594",
+      "versionStatus": "PUBLISHED",
+      "releaseNo": "REL-2138519523128520705",
+      "releaseMode": "ONLINE",
+      "trafficRate": 100,
+      "productId": null,
+      "approvalStatus": "APPROVED",
+      "releaseStatus": "ACTIVE",
+      "retiredShadowReleaseNo": "REL-2138463105830707201"
+    },
+    "postloanStrategies": [
+      {
+        "strategyCode": "POSTLOAN_MX_STD_TEST",
+        "versionNo": "V1",
+        "versionId": "2138520983811665921",
+        "releaseMode": "CHAMPION",
+        "versionStatus": "PUBLISHED",
+        "productCode": "INSTALLMENT_MX_STD",
+        "overdueStage": "ALL",
+        "customerGroup": "*",
+        "priority": 100,
+        "overdueRiskDelta": 30,
+        "missingBehaviorScorePath": "MANUAL_CHECK",
+        "actions": [
+          {"type": "OBSERVE", "minLevel": "LOW", "maxLevel": "CRITICAL", "eventType": null},
+          {"type": "COLLECTION", "minLevel": "HIGH", "maxLevel": "CRITICAL", "eventType": "OVERDUE"},
+          {"type": "MANUAL_CHECK", "minLevel": "HIGH", "maxLevel": "CRITICAL", "eventType": null},
+          {"type": "FREEZE", "minLevel": "CRITICAL", "maxLevel": "CRITICAL", "eventType": "OVERDUE"}
+        ]
+      },
+      {
+        "strategyCode": "POSTLOAN_M1",
+        "versionNo": "V1",
+        "versionId": "2138511713175089153",
+        "releaseMode": "SHADOW",
+        "versionStatus": "PUBLISHED"
+      },
+      {
+        "strategyCode": "POSTLOAN_M2",
+        "versionNo": "V1",
+        "versionId": "2138511992406683650",
+        "releaseMode": "SHADOW",
+        "versionStatus": "PUBLISHED"
+      }
+    ],
+    "runtimeConfiguration": {
+      "source": "Nacos",
+      "namespace": "ef5c3a33-ec64-43f9-b148-8d23d1e5f727",
+      "group": "DEFAULT_GROUP",
+      "dataId": "folypay-risk.yml",
+      "risk.postloan.enabled": true,
+      "risk.postloan.configurable-strategy-enabled": true,
+      "risk.postloan.auto-dispatch-enabled": true,
+      "risk.postloan.high-impact-approval-required": true,
+      "risk.postloan.observation-days": 30,
+      "loadedAfterServiceRestart": true
+    },
+    "verification": {
+      "strategyPointersVerified": true,
+      "postloanShadowObservationQueryVerified": true,
+      "liveOverdueEventTested": false
+    }
+  },
+  "promotionRestrictions": {
+    "simulationCannotApprove": true,
+    "syntheticSamplesCannotTrainProductionModel": true,
+    "technicalObservationCannotPromoteWithoutMatureOutcome": true,
+    "grayAndAutomaticRequireExternalApproval": true
+  }
+}
