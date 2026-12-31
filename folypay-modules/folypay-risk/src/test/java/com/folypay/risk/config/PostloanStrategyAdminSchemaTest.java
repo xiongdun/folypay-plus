@@ -45,7 +45,12 @@ class PostloanStrategyAdminSchemaTest {
                 "risk_postloan_action")) {
                 assertTrue(sql.contains(dict), path + " missing " + dict);
             }
-            assertFalse(sql.toLowerCase().contains("sys_role_menu"), "不得向普通角色默认授权");
+            assertTrue(sql.contains("1763600000000000001"), path + " 必须使用新的无冲突菜单编号段");
+            assertTrue(sql.contains("1763610000000000001"), path + " 必须使用新的无冲突字典类型编号段");
+            assertTrue(sql.contains("1763620000000000001"), path + " 必须使用新的无冲突字典项编号段");
+            assertTrue(sql.contains("perms = 'risk:postloan:list'"), path + " 清理旧菜单时必须按权限精确限定");
+            assertFalse(sql.toLowerCase().matches("(?s).*insert\\s+(ignore\\s+)?into\\s+sys_role_menu\\s*\\([^)]*\\)\\s*values.*"),
+                "不得向普通角色默认授权；只允许迁移旧贷后菜单已有授权");
         }
     }
 
