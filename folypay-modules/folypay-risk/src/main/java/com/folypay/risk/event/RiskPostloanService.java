@@ -137,7 +137,7 @@ public class RiskPostloanService {
         }
         PostloanStrategy.Assessment legacy = postloanStrategy.assess(event, behavior);
         return new PostloanStrategyDecision(null, null, null, null, PostloanStrategy.VERSION, "LEGACY",
-            legacy, List.of(), true, null, null, null, false);
+            legacy, List.of(), true, null, null, null, false, false, null, null);
     }
 
     private RiskAlert escalate(RiskEvent event, RiskBehaviorView behavior,
@@ -252,6 +252,9 @@ public class RiskPostloanService {
         evidence.put("grayVersionId", decision.grayVersionId());
         evidence.put("grayApplied", decision.grayApplied());
         evidence.put("actions", decision.actionTypes());
+        evidence.put("missingBehaviorScore", decision.missingBehaviorScore());
+        evidence.put("missingBehaviorScorePath", decision.missingBehaviorScorePath());
+        evidence.put("degradationReason", decision.degradationReason());
         evidence.put("behaviorAsOfTime", behavior.getAsOfTime());
         evidence.put("sourceEventIds", behavior.getSourceEventIds());
         evidence.put("lateFlag", event.getLateFlag());

@@ -7,18 +7,24 @@ import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.api.domain.RemoteRiskEventBo;
 import com.folypay.risk.config.properties.RiskPostloanProperties;
+import com.folypay.risk.core.postloan.PostloanPolicyDefinitionCodec;
+import com.folypay.risk.core.postloan.PostloanPolicyEvaluator;
 import com.folypay.risk.domain.RiskBehaviorView;
 import com.folypay.risk.domain.RiskEvent;
 import com.folypay.risk.domain.RiskPostloanStrategy;
 import com.folypay.risk.domain.RiskPostloanStrategyDiff;
+import com.folypay.risk.domain.RiskPostloanStrategyLifecycle;
 import com.folypay.risk.domain.RiskPostloanStrategyVersion;
 import com.folypay.risk.domain.bo.PostloanStrategyVersionBo;
+import com.folypay.risk.domain.bo.PostloanStrategyCreateBo;
 import com.folypay.risk.domain.vo.PostloanStrategyVersionVo;
 import com.folypay.risk.event.PostloanStrategy;
 import com.folypay.risk.mapper.RiskPostloanStrategyDiffMapper;
+import com.folypay.risk.mapper.RiskPostloanStrategyLifecycleMapper;
 import com.folypay.risk.mapper.RiskPostloanStrategyMapper;
 import com.folypay.risk.mapper.RiskPostloanStrategyVersionMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -33,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * 数据库版本化贷后策略：按产品、逾期阶段、客群与行为评分路由冠军版本，
@@ -44,12 +51,20 @@ public class PostloanStrategyService {
 
     private static final Set<String> RELEASE_MODES = Set.of("CHAMPION", "SHADOW", "GRAY");
     private static final String LEGACY_VERSION = "POSTLOAN_V1";
+    private static final PostloanPolicyDefinitionCodec DEFINITION_CODEC = new PostloanPolicyDefinitionCodec();
+    private static final PostloanPolicyEvaluator POLICY_EVALUATOR = new PostloanPolicyEvaluator();
 
     private final RiskPostloanStrategyMapper strategyMapper;
     private final RiskPostloanStrategyVersionMapper versionMapper;
     private final RiskPostloanStrategyDiffMapper diffMapper;
     private final JsonMapper jsonMapper;
     private final RiskPostloanProperties properties;
+
+    @Autowired(required = false)
+    private RiskPostloanStrategyLifecycleMapper lifecycleMapper;
+
+    @Autowired(required = false)
+    private PostloanStrategyLifecycleService lifecycleService;
 
     /** 创建新贷后策略版本并提交审批。 */
     @Transactional(rollbackFor = Exception.class)
@@ -120,6 +135,46 @@ public class PostloanStrategyService {
         return toVo(version, strategy);
     }
 
+    /** 后管创建结构化版本；提交人只取服务端会话身份。 */
+    @Transactional(rollbackFor = Exception.class)
+    public PostloanStrategyVersionVo createStructuredVersion(PostloanStrategyCreateBo bo, String actor) {
+        if (bo == null || StringUtils.isBlank(actor)) {
+            throw new ServiceException("结构化贷后策略和提交人不能为空");
+        }
+        validateScoreRange(bo.getMinBehaviorScore(), bo.getMaxBehaviorScore());
+        if (bo.getPriority() == null || bo.getPriority() <= 0) {
+            throw new ServiceException("贷后策略优先级必须为正整数");
+        }
+        PostloanStrategyVersionBo legacy = new PostloanStrategyVersionBo();
+        legacy.setStrategyCode(bo.getStrategyCode());
+        legacy.setStrategyName(bo.getStrategyName());
+        legacy.setVersionNo(bo.getVersionNo());
+        legacy.setReleaseMode(bo.getReleaseMode());
+        legacy.setGrayPercentage(bo.getGrayPercentage());
+        legacy.setProductCode(bo.getProductCode());
+        legacy.setOverdueStage(bo.getOverdueStage());
+        legacy.setCustomerGroup(bo.getCustomerGroup());
+        legacy.setMinBehaviorScore(bo.getMinBehaviorScore());
+        legacy.setMaxBehaviorScore(bo.getMaxBehaviorScore());
+        legacy.setDefinitionJson(DEFINITION_CODEC.encode(bo.getDefinition()));
+        legacy.setSubmittedBy(actor.trim());
+        legacy.setEffectiveTime(bo.getEffectiveTime());
+        legacy.setExpireTime(bo.getExpireTime());
+        legacy.setPriority(bo.getPriority());
+        legacy.setRemark(bo.getRemark());
+        return createVersion(legacy);
+    }
+
+    private void validateScoreRange(BigDecimal min, BigDecimal max) {
+        BigDecimal zero = BigDecimal.ZERO;
+        BigDecimal full = BigDecimal.valueOf(1000);
+        if ((min != null && (min.compareTo(zero) < 0 || min.compareTo(full) > 0))
+            || (max != null && (max.compareTo(zero) < 0 || max.compareTo(full) > 0))
+            || (min != null && max != null && min.compareTo(max) > 0)) {
+            throw new ServiceException("行为评分范围必须在0到1000之间且下限不高于上限");
+        }
+    }
+
     /** 审批通过待审批的贷后策略版本，提交人不得自审。 */
     @Transactional(rollbackFor = Exception.class)
     public PostloanStrategyVersionVo approve(Long versionId, String approver, String opinion) {
@@ -141,30 +196,51 @@ public class PostloanStrategyService {
         if (versionMapper.updateById(version) <= 0) {
             throw new ServiceException("贷后策略版本审批保存失败");
         }
+        recordLifecycle(version, "APPROVE", normalized, opinion, "PENDING_APPROVAL", "APPROVED",
+            null, Map.of("approvedBy", normalized));
         return toVo(version, strategyMapper.selectById(version.getStrategyId()));
     }
 
     /** 驳回待审批版本。 */
     @Transactional(rollbackFor = Exception.class)
     public PostloanStrategyVersionVo reject(Long versionId, String approver, String opinion) {
+        if (StringUtils.isBlank(approver)) {
+            throw new ServiceException("贷后策略驳回人不能为空");
+        }
         RiskPostloanStrategyVersion version = requiredVersion(versionId);
         if (!"PENDING_APPROVAL".equals(version.getVersionStatus())) {
             throw new ServiceException("仅待审批的贷后策略版本可以驳回");
+        }
+        if (StringUtils.isNotBlank(version.getSubmittedBy())
+            && version.getSubmittedBy().trim().equals(approver.trim())) {
+            throw new ServiceException("贷后策略提交人不能驳回自己提交的版本");
         }
         version.setVersionStatus("REJECTED");
         version.setApprovedBy(StringUtils.blankToDefault(approver, ""));
         version.setApprovedTime(LocalDateTime.now());
         version.setApprovalOpinion(StringUtils.blankToDefault(opinion, ""));
         versionMapper.updateById(version);
+        recordLifecycle(version, "REJECT", approver, opinion, "PENDING_APPROVAL", "REJECTED", null, Map.of());
         return toVo(version, strategyMapper.selectById(version.getStrategyId()));
     }
 
-    /** 激活已批准版本；冠军版本替换原冠军，影子/灰度版本不改变冠军指针。 */
-    @Transactional(rollbackFor = Exception.class)
+    /** 兼容入口；后管必须使用带操作人、原因和预期冠军版本的受控激活。 */
     public PostloanStrategyVersionVo activate(Long versionId, LocalDateTime activationTime) {
+        return activateControlled(versionId, activationTime, "system", "compatibility", null, false);
+    }
+
+    /** 受控激活：校验范围门禁、并发冠军和结构化定义，并追加生命周期证据。 */
+    @Transactional(rollbackFor = Exception.class)
+    public PostloanStrategyVersionVo activateControlled(Long versionId, LocalDateTime activationTime, String actor,
+                                                        String reason, Long expectedChampionVersionId,
+                                                        boolean controlled) {
         RiskPostloanStrategyVersion version = requiredVersion(versionId);
         if (!"APPROVED".equals(version.getVersionStatus())) {
             throw new ServiceException("仅已批准的贷后策略版本可以激活");
+        }
+        String operator = StringUtils.blankToDefault(actor, "").trim();
+        if (controlled && (operator.isEmpty() || StringUtils.isBlank(reason))) {
+            throw new ServiceException("受控激活必须记录操作人和原因");
         }
         LocalDateTime now = activationTime == null ? LocalDateTime.now() : activationTime;
         if (version.getEffectiveTime() != null && now.isBefore(version.getEffectiveTime())) {
@@ -177,73 +253,150 @@ public class PostloanStrategyService {
         if (strategy == null) {
             throw new ServiceException("贷后策略不存在: " + version.getStrategyId());
         }
+        if (controlled && !DEFINITION_CODEC.isStructured(version.getDefinitionJson())) {
+            throw new ServiceException("历史非结构化贷后策略不能直接激活，请结构化创建新版本");
+        }
+        String before = version.getVersionStatus();
+        List<RiskPostloanStrategyVersion> published = publishedVersions(strategy.getStrategyId());
         if ("CHAMPION".equals(version.getReleaseMode())) {
-            List<RiskPostloanStrategyVersion> published = versionMapper.selectList(
-                QueryBuilder.lambda(RiskPostloanStrategyVersion.class)
-                    .eq(RiskPostloanStrategyVersion::getStrategyId, strategy.getStrategyId())
-                    .eq(RiskPostloanStrategyVersion::getVersionStatus, "PUBLISHED")
-                    .eq(RiskPostloanStrategyVersion::getReleaseMode, "CHAMPION")
-                    .build());
-            if (published != null) {
-                for (RiskPostloanStrategyVersion current : published) {
-                    if (!Objects.equals(current.getVersionId(), version.getVersionId())) {
-                        current.setVersionStatus("ARCHIVED");
-                        current.setRemark(appendRemark(current.getRemark(), "supersededBy=" + version.getVersionNo()));
-                        versionMapper.updateById(current);
-                        version.setPreviousVersionId(current.getVersionId());
+            if (controlled && !Objects.equals(expectedChampionVersionId, strategy.getCurrentVersionId())) {
+                recordLifecycle(version, "ACTIVATE_CONFLICT", operator, reason, before, before, strategy.getCurrentVersionId(),
+                    Map.of("expectedChampionVersionId", String.valueOf(expectedChampionVersionId),
+                        "actualChampionVersionId", String.valueOf(strategy.getCurrentVersionId())));
+                throw new ServiceException("当前冠军已变化，请刷新后重新确认发布");
+            }
+            for (RiskPostloanStrategyVersion current : published) {
+                if (!Objects.equals(current.getVersionId(), version.getVersionId())
+                    && "CHAMPION".equals(current.getReleaseMode()) && effectiveAt(current, now)) {
+                    if (!Objects.equals(current.getVersionId(), strategy.getCurrentVersionId())
+                        && Objects.equals(current.getPriority(), version.getPriority())
+                        && scopesOverlap(current, version)) {
+                        throw new ServiceException("同优先级冠军路由重叠: " + current.getVersionNo());
                     }
+                    current.setVersionStatus("ARCHIVED");
+                    current.setRemark(appendRemark(current.getRemark(), "supersededBy=" + version.getVersionNo()));
+                    versionMapper.updateById(current);
+                    recordLifecycle(current, "ARCHIVE", operator, reason, "PUBLISHED", "ARCHIVED",
+                        version.getVersionId(), Map.of("supersededBy", version.getVersionNo()));
+                    version.setPreviousVersionId(current.getVersionId());
                 }
             }
-            strategy.setCurrentVersionId(version.getVersionId());
-            strategyMapper.updateById(strategy);
+            if (controlled) {
+                if (strategyMapper.compareAndSwitchChampion(strategy.getStrategyId(), expectedChampionVersionId,
+                    version.getVersionId()) <= 0) {
+                    recordLifecycle(version, "ACTIVATE_CONFLICT", operator, reason, before, before,
+                        strategy.getCurrentVersionId(), Map.of("concurrentChampionChange", true));
+                    throw new ServiceException("当前冠军已变化，请刷新后重新确认发布");
+                }
+            } else {
+                strategy.setCurrentVersionId(version.getVersionId());
+                strategyMapper.updateById(strategy);
+            }
+        } else if (controlled && published.stream().noneMatch(champion -> "CHAMPION".equals(champion.getReleaseMode())
+            && effectiveAt(champion, now) && routeCovers(champion, version))) {
+            throw new ServiceException("缺少覆盖目标产品、逾期阶段和客群的已生效冠军，不能激活影子或灰度版本");
         }
         version.setVersionStatus("PUBLISHED");
         version.setEffectiveTime(version.getEffectiveTime() == null ? now : version.getEffectiveTime());
+        if (StringUtils.isNotBlank(reason)) {
+            version.setRemark(appendRemark(version.getRemark(), "activatedBy=" + operator + ";reason=" + reason));
+        }
         if (versionMapper.updateById(version) <= 0) {
             throw new ServiceException("贷后策略版本激活失败");
         }
+        recordLifecycle(version, "ACTIVATE", operator, reason, before, "PUBLISHED", null,
+            Map.of("releaseMode", version.getReleaseMode(), "expectedChampionVersionId",
+                String.valueOf(expectedChampionVersionId)));
         return toVo(version, strategy);
     }
 
-    /** 回滚到历史有效冠军版本，保留被回滚版本及所有历史版本证据。 */
+    /** 暂停已发布候选版本，后续事件不再使用。 */
     @Transactional(rollbackFor = Exception.class)
-    public PostloanStrategyVersionVo rollback(Long targetVersionId, String operator) {
+    public PostloanStrategyVersionVo pause(Long versionId, String actor, String reason) {
+        return transitionPublished(versionId, actor, reason, "PAUSED", "PAUSE");
+    }
+
+    /** 停止已发布或已暂停版本，停止后不能恢复。 */
+    @Transactional(rollbackFor = Exception.class)
+    public PostloanStrategyVersionVo stop(Long versionId, String actor, String reason) {
+        if (StringUtils.isBlank(reason)) {
+            throw new ServiceException("停止贷后策略必须填写原因");
+        }
+        RiskPostloanStrategyVersion version = requiredVersion(versionId);
+        if (!Set.of("PUBLISHED", "PAUSED").contains(version.getVersionStatus())) {
+            throw new ServiceException("仅已发布或已暂停的贷后策略版本可以停止");
+        }
+        return transitionPublished(versionId, actor, reason, "STOPPED", "STOP");
+    }
+
+    private PostloanStrategyVersionVo transitionPublished(Long versionId, String actor, String reason,
+                                                           String targetStatus, String action) {
+        if (StringUtils.isBlank(actor) || StringUtils.isBlank(reason)) {
+            throw new ServiceException("贷后策略状态变更必须记录操作人和原因");
+        }
+        RiskPostloanStrategyVersion version = requiredVersion(versionId);
+        if (!Set.of("PUBLISHED", "PAUSED").contains(version.getVersionStatus())
+            || ("PAUSED".equals(targetStatus) && !"PUBLISHED".equals(version.getVersionStatus()))) {
+            throw new ServiceException("贷后策略版本当前状态不允许" + action);
+        }
+        String before = version.getVersionStatus();
+        version.setVersionStatus(targetStatus);
+        version.setRemark(appendRemark(version.getRemark(), action.toLowerCase(Locale.ROOT) + "By=" + actor
+            + ";reason=" + reason));
+        if (versionMapper.updateById(version) <= 0) {
+            throw new ServiceException("贷后策略状态保存失败");
+        }
+        recordLifecycle(version, action, actor, reason, before, targetStatus, null, Map.of());
+        return toVo(version, strategyMapper.selectById(version.getStrategyId()));
+    }
+
+    /** 回滚申请：复制历史版本为新待审批冠军版本，不修改目标历史版本。 */
+    @Transactional(rollbackFor = Exception.class)
+    public PostloanStrategyVersionVo rollback(Long targetVersionId, String operator, String reason) {
+        if (StringUtils.isBlank(operator) || StringUtils.isBlank(reason)) {
+            throw new ServiceException("回滚申请必须记录操作人和原因");
+        }
         RiskPostloanStrategyVersion target = requiredVersion(targetVersionId);
-        RiskPostloanStrategy strategy = strategyMapper.selectById(target.getStrategyId());
-        if (strategy == null) {
-            throw new ServiceException("贷后策略不存在: " + target.getStrategyId());
+        if (!Set.of("PUBLISHED", "ARCHIVED", "ROLLED_BACK", "PAUSED", "STOPPED").contains(target.getVersionStatus())) {
+            throw new ServiceException("仅历史有效版本可以申请回滚");
         }
-        if (!Set.of("PUBLISHED", "ARCHIVED", "ROLLED_BACK").contains(target.getVersionStatus())) {
-            throw new ServiceException("仅已发布或历史归档的贷后策略版本可以回滚");
+        RiskPostloanStrategyVersion candidate = copyForRelease(target, operator, reason);
+        if (versionMapper.insert(candidate) <= 0) {
+            throw new ServiceException("贷后策略回滚版本保存失败");
         }
-        List<RiskPostloanStrategyVersion> published = versionMapper.selectList(
-            QueryBuilder.lambda(RiskPostloanStrategyVersion.class)
-                .eq(RiskPostloanStrategyVersion::getStrategyId, strategy.getStrategyId())
-                .eq(RiskPostloanStrategyVersion::getVersionStatus, "PUBLISHED")
-                .eq(RiskPostloanStrategyVersion::getReleaseMode, "CHAMPION")
-                .build());
-        LocalDateTime now = LocalDateTime.now();
-        if (published != null) {
-            for (RiskPostloanStrategyVersion current : published) {
-                if (!Objects.equals(current.getVersionId(), target.getVersionId())) {
-                    current.setVersionStatus("ROLLED_BACK");
-                    current.setRemark(appendRemark(current.getRemark(),
-                        "rolledBackTo=" + target.getVersionNo() + ";operator=" + StringUtils.blankToDefault(operator, "")));
-                    versionMapper.updateById(current);
-                }
-            }
-        }
-        target.setVersionStatus("PUBLISHED");
-        target.setReleaseMode("CHAMPION");
-        target.setEffectiveTime(now);
-        target.setRemark(appendRemark(target.getRemark(),
-            "rollbackBy=" + StringUtils.blankToDefault(operator, "") + ";time=" + now));
-        if (versionMapper.updateById(target) <= 0) {
-            throw new ServiceException("贷后策略回滚保存失败");
-        }
-        strategy.setCurrentVersionId(target.getVersionId());
-        strategyMapper.updateById(strategy);
-        return toVo(target, strategy);
+        recordLifecycle(target, "ROLLBACK_REQUEST", operator, reason, target.getVersionStatus(),
+            target.getVersionStatus(), candidate.getVersionId(), Map.of("rollbackVersionNo", candidate.getVersionNo()));
+        return toVo(candidate, strategyMapper.selectById(candidate.getStrategyId()));
+    }
+
+    /** 兼容旧调用：生成待审批回滚版本。 */
+    public PostloanStrategyVersionVo rollback(Long targetVersionId, String operator) {
+        return rollback(targetVersionId, operator, "compatibility rollback request");
+    }
+
+    private RiskPostloanStrategyVersion copyForRelease(RiskPostloanStrategyVersion target, String operator, String reason) {
+        RiskPostloanStrategyVersion copy = new RiskPostloanStrategyVersion();
+        copy.setVersionId(IdWorker.getId());
+        copy.setStrategyId(target.getStrategyId());
+        copy.setVersionNo("RB-" + copy.getVersionId());
+        copy.setReleaseMode("CHAMPION");
+        copy.setProductCode(target.getProductCode());
+        copy.setOverdueStage(target.getOverdueStage());
+        copy.setCustomerGroup(target.getCustomerGroup());
+        copy.setMinBehaviorScore(target.getMinBehaviorScore());
+        copy.setMaxBehaviorScore(target.getMaxBehaviorScore());
+        copy.setDefinitionJson(target.getDefinitionJson());
+        copy.setVersionStatus("PENDING_APPROVAL");
+        copy.setSubmittedBy(operator);
+        copy.setApprovedBy("");
+        copy.setApprovalOpinion("");
+        copy.setPreviousVersionId(target.getVersionId());
+        copy.setPriority(target.getPriority());
+        copy.setEffectiveTime(LocalDateTime.now());
+        copy.setRemark("回滚自" + target.getVersionNo() + ";reason=" + reason);
+        copy.setDelFlag("0");
+        copy.setArtifactHash(artifactHash(copy));
+        return copy;
     }
 
     /** 查询策略版本列表。 */
@@ -281,17 +434,26 @@ public class PostloanStrategyService {
         if (properties == null || !properties.isConfigurableStrategyEnabled()) {
             PostloanStrategy.Assessment legacy = new PostloanStrategy().assess(event, view);
             return new PostloanStrategyDecision(null, null, null, null, LEGACY_VERSION, "LEGACY", legacy,
-                List.of(), true, null, null, null, false);
+                List.of(), true, null, null, null, false, false, null, null);
         }
         List<RiskPostloanStrategyVersion> published = versionMapper.selectPublished();
         if (published == null || published.isEmpty()) {
             throw new ServiceException("未找到已发布的贷后策略版本");
         }
+        LocalDateTime evaluationTime = event.getOccurredTime() == null
+            ? (event.getReceivedTime() == null ? LocalDateTime.now() : event.getReceivedTime())
+            : event.getOccurredTime();
         RouteContext context = routeContext(event, view);
         List<MatchedVersion> matching = new ArrayList<>();
         Map<Long, RiskPostloanStrategy> strategies = new LinkedHashMap<>();
         for (RiskPostloanStrategyVersion version : published) {
+            if (!effectiveAt(version, evaluationTime)) {
+                continue;
+            }
             if (!matches(version, context)) {
+                continue;
+            }
+            if (!scorePathAvailable(version, context)) {
                 continue;
             }
             RiskPostloanStrategy strategy = strategies.computeIfAbsent(version.getStrategyId(),
@@ -332,7 +494,8 @@ public class PostloanStrategyService {
         return new PostloanStrategyDecision(champion.strategy().getStrategyId(), championVersionId,
             appliedVersionId, appliedVersionNo, appliedVersionNo, appliedMode, effective.assessment(),
             effective.actionTypes(), false, shadow == null ? null : shadow.version().getVersionId(),
-            gray == null ? null : gray.version().getVersionId(), champion.version().getVersionNo(), grayApplied);
+            gray == null ? null : gray.version().getVersionId(), champion.version().getVersionNo(), grayApplied,
+            effective.missingBehaviorScore(), effective.missingPath(), effective.degradationReason());
     }
 
     private MatchedVersion firstMatching(List<MatchedVersion> matching, String mode) {
@@ -340,29 +503,97 @@ public class PostloanStrategyService {
             .findFirst().orElse(null);
     }
 
+    private boolean effectiveAt(RiskPostloanStrategyVersion version, LocalDateTime evaluationTime) {
+        if (!"PUBLISHED".equals(version.getVersionStatus())) {
+            return false;
+        }
+        if (version.getEffectiveTime() != null && evaluationTime.isBefore(version.getEffectiveTime())) {
+            return false;
+        }
+        return version.getExpireTime() == null || evaluationTime.isBefore(version.getExpireTime());
+    }
+
+    private List<RiskPostloanStrategyVersion> publishedVersions(Long strategyId) {
+        List<RiskPostloanStrategyVersion> values = versionMapper.selectList(QueryBuilder
+            .lambda(RiskPostloanStrategyVersion.class)
+            .eq(RiskPostloanStrategyVersion::getStrategyId, strategyId)
+            .eq(RiskPostloanStrategyVersion::getVersionStatus, "PUBLISHED")
+            .build());
+        return values == null ? List.of() : values;
+    }
+
+    private boolean routeCovers(RiskPostloanStrategyVersion champion, RiskPostloanStrategyVersion target) {
+        if (!textCovers(champion.getProductCode(), target.getProductCode())
+            || !textCovers(champion.getCustomerGroup(), target.getCustomerGroup())) {
+            return false;
+        }
+        for (String stage : List.of("M0", "M1", "M2", "M3", "M4")) {
+            if (stageMatches(target.getOverdueStage(), stage) && !stageMatches(champion.getOverdueStage(), stage)) {
+                return false;
+            }
+        }
+        if (champion.getMinBehaviorScore() == null && champion.getMaxBehaviorScore() == null) {
+            return true;
+        }
+        if (target.getMinBehaviorScore() == null || target.getMaxBehaviorScore() == null) {
+            return false;
+        }
+        return (champion.getMinBehaviorScore() == null
+            || target.getMinBehaviorScore().compareTo(champion.getMinBehaviorScore()) >= 0)
+            && (champion.getMaxBehaviorScore() == null
+            || target.getMaxBehaviorScore().compareTo(champion.getMaxBehaviorScore()) <= 0);
+    }
+
+    private boolean scopesOverlap(RiskPostloanStrategyVersion left, RiskPostloanStrategyVersion right) {
+        if (!wildcardOrEqual(left.getProductCode(), right.getProductCode())
+            || !wildcardOrEqual(left.getCustomerGroup(), right.getCustomerGroup())) {
+            return false;
+        }
+        boolean stageOverlap = false;
+        for (String stage : List.of("M0", "M1", "M2", "M3", "M4")) {
+            stageOverlap |= stageMatches(left.getOverdueStage(), stage) && stageMatches(right.getOverdueStage(), stage);
+        }
+        if (!stageOverlap) {
+            return false;
+        }
+        BigDecimal leftMin = left.getMinBehaviorScore() == null ? BigDecimal.ZERO : left.getMinBehaviorScore();
+        BigDecimal leftMax = left.getMaxBehaviorScore() == null ? BigDecimal.valueOf(1000) : left.getMaxBehaviorScore();
+        BigDecimal rightMin = right.getMinBehaviorScore() == null ? BigDecimal.ZERO : right.getMinBehaviorScore();
+        BigDecimal rightMax = right.getMaxBehaviorScore() == null ? BigDecimal.valueOf(1000) : right.getMaxBehaviorScore();
+        return leftMin.compareTo(rightMax) <= 0 && rightMin.compareTo(leftMax) <= 0;
+    }
+
+    private boolean textCovers(String champion, String target) {
+        String rule = StringUtils.blankToDefault(champion, "*").trim();
+        return "*".equals(rule) || rule.isEmpty() || rule.equalsIgnoreCase(StringUtils.blankToDefault(target, ""));
+    }
+
+    private boolean wildcardOrEqual(String left, String right) {
+        String a = StringUtils.blankToDefault(left, "*").trim();
+        String b = StringUtils.blankToDefault(right, "*").trim();
+        return "*".equals(a) || "*".equals(b) || a.isEmpty() || b.isEmpty() || a.equalsIgnoreCase(b);
+    }
+
     private Evaluation evaluate(RiskPostloanStrategyVersion version, RiskPostloanStrategy strategy,
                                 RiskEvent event, RiskBehaviorView view, RouteContext context) {
         Map<String, Object> definition = parseDefinition(version.getDefinitionJson());
-        BigDecimal behaviorScore = context.behaviorScore().setScale(2, RoundingMode.HALF_UP);
-        int risk = BigDecimal.valueOf(1000).subtract(behaviorScore).intValue();
-        if ("OVERDUE".equals(event.getEventType())) {
-            risk += intValue(definition.get("overdueRiskDelta"), 50);
-        }
         boolean lostContact = event.getPayloadData() != null && event.getPayloadData().contains("LOST_CONTACT");
-        if (lostContact) {
-            risk = Math.max(risk, intValue(definition.get("lostContactRisk"), 650));
+        PostloanPolicyEvaluator.Result result = POLICY_EVALUATOR.evaluate(definition, event.getEventType(),
+            lostContact, context.behaviorScore());
+        PostloanStrategy.Assessment assessment = result.assessment();
+        String reason = StringUtils.blankToDefault(assessment.reason(), "贷后事件命中") + version.getVersionNo();
+        return new Evaluation(new PostloanStrategy.Assessment(assessment.level(), assessment.behaviorScore(),
+            assessment.riskScore(), reason), result.actions(), result.missingBehaviorScore(),
+            result.missingPath(), result.degradationReason());
+    }
+
+    private boolean scorePathAvailable(RiskPostloanStrategyVersion version, RouteContext context) {
+        if (context.behaviorScore() != null) {
+            return true;
         }
-        risk = Math.max(0, Math.min(1000, risk));
-        int critical = intValue(definition.get("criticalThreshold"), 600);
-        int high = intValue(definition.get("highThreshold"), 300);
-        int medium = intValue(definition.get("mediumThreshold"), 100);
-        String level = risk >= critical ? "CRITICAL" : risk >= high ? "HIGH" : risk >= medium ? "MEDIUM" : "LOW";
-        String reason = lostContact ? "催收失联命中" + version.getVersionNo()
-            : (StringUtils.isBlank(text(definition.get("reason"))) ? event.getEventType() + "命中" : text(definition.get("reason")))
-                + version.getVersionNo();
-        List<String> actions = configuredActions(definition.get("actions"), event, level);
-        return new Evaluation(new PostloanStrategy.Assessment(level, behaviorScore,
-            BigDecimal.valueOf(risk).setScale(2, RoundingMode.HALF_UP), reason), actions);
+        Map<String, Object> definition = parseDefinition(version.getDefinitionJson());
+        String path = text(definition.get("missingBehaviorScorePath"));
+        return !"SKIP".equalsIgnoreCase(StringUtils.blankToDefault(path, ""));
     }
 
     private List<String> configuredActions(Object configured, RiskEvent event, String level) {
@@ -414,7 +645,7 @@ public class PostloanStrategyService {
         }
         Map<String, Object> diff = new LinkedHashMap<>();
         boolean changed = !Objects.equals(championEval.assessment().level(), candidateEval.assessment().level())
-            || championEval.assessment().riskScore().compareTo(candidateEval.assessment().riskScore()) != 0
+            || decimalDifferent(championEval.assessment().riskScore(), candidateEval.assessment().riskScore())
             || !Objects.equals(championEval.actionTypes(), candidateEval.actionTypes());
         diff.put("changed", changed);
         diff.put("championLevel", championEval.assessment().level());
@@ -440,6 +671,13 @@ public class PostloanStrategyService {
         diffMapper.insert(row);
     }
 
+    private boolean decimalDifferent(BigDecimal left, BigDecimal right) {
+        if (left == null || right == null) {
+            return left != right;
+        }
+        return left.compareTo(right) != 0;
+    }
+
     private boolean grayHit(RiskPostloanStrategyVersion version, RiskEvent event) {
         BigDecimal percentage = version.getGrayPercentage() == null ? BigDecimal.ZERO : version.getGrayPercentage();
         if (percentage.compareTo(BigDecimal.valueOf(100)) >= 0) {
@@ -456,12 +694,16 @@ public class PostloanStrategyService {
     }
 
     private boolean matches(RiskPostloanStrategyVersion version, RouteContext context) {
+        boolean scoreConstraints = version.getMinBehaviorScore() != null || version.getMaxBehaviorScore() != null;
+        if (scoreConstraints && context.behaviorScore() == null) {
+            return false;
+        }
         return matchesText(version.getProductCode(), context.productCode())
             && stageMatches(version.getOverdueStage(), context.overdueStage())
             && matchesText(version.getCustomerGroup(), context.customerGroup())
-            && (version.getMinBehaviorScore() == null
+            && (!scoreConstraints || version.getMinBehaviorScore() == null
                 || context.behaviorScore().compareTo(version.getMinBehaviorScore()) >= 0)
-            && (version.getMaxBehaviorScore() == null
+            && (!scoreConstraints || version.getMaxBehaviorScore() == null
                 || context.behaviorScore().compareTo(version.getMaxBehaviorScore()) <= 0);
     }
 
@@ -512,8 +754,7 @@ public class PostloanStrategyService {
             : event.getOverdueDays() != null ? event.getOverdueDays() : snapshot.get("overdue_days");
         int days = intValue(overdueDays, 0);
         String stage = days <= 0 ? "M0" : days <= 30 ? "M1" : days <= 60 ? "M2" : days <= 90 ? "M3" : "M4";
-        BigDecimal score = view == null || view.getBehaviorScore() == null
-            ? BigDecimal.valueOf(1000) : view.getBehaviorScore();
+        BigDecimal score = view == null ? null : view.getBehaviorScore();
         return new RouteContext(product, stage, group, score);
     }
 
@@ -607,7 +848,7 @@ public class PostloanStrategyService {
         return version;
     }
 
-    private PostloanStrategyVersionVo toVo(RiskPostloanStrategyVersion version, RiskPostloanStrategy strategy) {
+    PostloanStrategyVersionVo toVo(RiskPostloanStrategyVersion version, RiskPostloanStrategy strategy) {
         PostloanStrategyVersionVo vo = new PostloanStrategyVersionVo();
         vo.setVersionId(version.getVersionId());
         vo.setStrategyId(version.getStrategyId());
@@ -634,6 +875,32 @@ public class PostloanStrategyService {
         vo.setPriority(version.getPriority());
         vo.setRemark(version.getRemark());
         return vo;
+    }
+
+    /** 追加生命周期事实；旧单元测试未注入时不影响核心状态转换。 */
+    private void recordLifecycle(RiskPostloanStrategyVersion version, String action, String actor, String reason,
+                                 String before, String after, Long relatedVersionId, Map<String, Object> detail) {
+        if ((lifecycleMapper == null && lifecycleService == null) || version == null) {
+            return;
+        }
+        RiskPostloanStrategyLifecycle row = new RiskPostloanStrategyLifecycle();
+        row.setLifecycleId(IdWorker.getId());
+        row.setStrategyId(version.getStrategyId());
+        row.setVersionId(version.getVersionId());
+        row.setRelatedVersionId(relatedVersionId);
+        row.setAction(action);
+        row.setActor(StringUtils.blankToDefault(actor, ""));
+        row.setReason(StringUtils.blankToDefault(reason, ""));
+        row.setBeforeStatus(StringUtils.blankToDefault(before, ""));
+        row.setAfterStatus(StringUtils.blankToDefault(after, ""));
+        row.setRequestId(UUID.randomUUID().toString());
+        row.setDetailJson(detail == null ? "{}" : jsonMapper.writeValueAsString(detail));
+        row.setOccurredTime(LocalDateTime.now());
+        if (lifecycleService != null) {
+            lifecycleService.append(row);
+        } else {
+            lifecycleMapper.insert(row);
+        }
     }
 
     private String appendRemark(String current, String addition) {
@@ -685,7 +952,8 @@ public class PostloanStrategyService {
     private record MatchedVersion(RiskPostloanStrategyVersion version, RiskPostloanStrategy strategy) {
     }
 
-    private record Evaluation(PostloanStrategy.Assessment assessment, List<String> actionTypes) {
+    private record Evaluation(PostloanStrategy.Assessment assessment, List<String> actionTypes,
+                              boolean missingBehaviorScore, String missingPath, String degradationReason) {
     }
 
     /** 贷后策略评估结果：包含冠军、实际生效版本（灰度命中时）及影子差异证据引用。 */
@@ -702,7 +970,10 @@ public class PostloanStrategyService {
         Long shadowVersionId,
         Long grayVersionId,
         String championVersionNo,
-        boolean grayApplied
+        boolean grayApplied,
+        boolean missingBehaviorScore,
+        String missingBehaviorScorePath,
+        String degradationReason
     ) {
     }
 }

@@ -237,15 +237,16 @@ class PostloanStrategyServiceTest {
         current.setReleaseMode("CHAMPION");
         when(versionMapper.selectById(201L)).thenReturn(old);
         when(versionMapper.selectList(any())).thenReturn(List.of(current));
-        PostloanStrategyVersionVo rolledBack = service.rollback(201L, "ops");
+        PostloanStrategyVersionVo rolledBack = service.rollback(201L, "ops", "恢复稳定版本");
 
         assertAll(
-            () -> assertEquals("DB-V0", rolledBack.getVersionNo()),
-            () -> assertEquals("PUBLISHED", rolledBack.getVersionStatus()),
+            () -> assertTrue(rolledBack.getVersionNo().startsWith("RB-")),
+            () -> assertEquals("PENDING_APPROVAL", rolledBack.getVersionStatus()),
             () -> assertEquals("CHAMPION", rolledBack.getReleaseMode()),
-            () -> assertEquals("ROLLED_BACK", current.getVersionStatus()),
-            () -> assertEquals(201L, strategyRef.get().getCurrentVersionId()),
-            () -> assertTrue(current.getRemark().contains("rolledBackTo=DB-V0"))
+            () -> assertEquals("PUBLISHED", current.getVersionStatus()),
+            () -> assertEquals(201L, rolledBack.getPreviousVersionId()),
+            () -> assertEquals("DB-V0", targetVersion(201L).getVersionNo()),
+            () -> assertEquals(current.getVersionId(), strategyRef.get().getCurrentVersionId())
         );
     }
 
@@ -318,8 +319,12 @@ class PostloanStrategyServiceTest {
         version.setDefinitionJson(definition);
         version.setVersionStatus("PUBLISHED");
         version.setPriority(priority);
-        version.setEffectiveTime(LocalDateTime.now().minusDays(1));
+        version.setEffectiveTime(LocalDateTime.of(2026, 12, 1, 0, 0));
         return version;
+    }
+
+    private RiskPostloanStrategyVersion targetVersion(Long versionId) {
+        return versionMapper.selectById(versionId);
     }
 
     private RiskEvent event(String id, int overdueDays, String productCode, String customerGroup) {

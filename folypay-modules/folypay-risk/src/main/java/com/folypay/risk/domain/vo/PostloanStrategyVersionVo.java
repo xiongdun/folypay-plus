@@ -2,9 +2,14 @@ package com.folypay.risk.domain.vo;
 
 import lombok.Data;
 
+import com.folypay.risk.core.postloan.PostloanPolicyDefinition;
+import com.folypay.risk.domain.RiskPostloanStrategyLifecycle;
+
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 /** 贷后策略版本视图。 */
 @Data
@@ -33,4 +38,10 @@ public class PostloanStrategyVersionVo implements Serializable {
     private Long previousVersionId;
     private Integer priority;
     private String remark;
+    private Boolean currentChampion;
+    private Long dependentChampionVersionId;
+    private Boolean structuredDefinition;
+    private PostloanPolicyDefinition decodedDefinition;
+    private List<RiskPostloanStrategyLifecycle> lifecycle;
+    private Map<String, Object> championChangeSummary;
 }
