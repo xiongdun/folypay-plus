@@ -17,4 +17,14 @@
 
 - [x] 4.1 增加多实例共享、失效传播、并发未命中、哈希篡改、退役门禁和Redis故障测试
 - [x] 4.3 为versionResolve实现代际绑定的实时路由目录快照缓存，消除每请求重复查询策略主档、生效发布、冻结版本和运行中实验
-- [ ] 4.2 执行相关测试并在发布后进行冷/热、命中率与P99性能验证
+- [x] 4.2 执行相关测试并在发布后进行冷/热、命中率与P99性能验证
+
+## 发布后验收证据（2026-12-31）
+
+- `folypay-risk` 新版本于 `01:12:13` 启动，`01:12:35` 完成应用启动（20.803s），`01:12:44` 完成冻结资产预热：`strategies=2, variablePlans=2, routeSnapshots=2, models=2`。
+- Redis `risk:decision:v1:*` 共 16 个键：策略、变量计划、路由快照、模型各 2 个冻结制品及对应头指针；8 个信封摘要全部校验通过。
+- Redis `MONITOR` 确认 L2 命中读取 `epoch×3 + head×3 + artifact×3`，无权威数据库重建；典型时延 `versionResolve=51ms, variablePrepare=22ms, cost_time=347ms`。
+- Redis `MONITOR` 确认 L1 命中共 3 次缓存调用只执行 `GET epoch×3`，不读头指针或制品。
+- 30 笔连续热样本全部 `SUCCESS/PASS`：基础准备 `versionResolve + variablePrepare` 均值 `8ms`、P50 `7ms`、P95 `9ms`、P99 `27ms`；业务 `cost_time` P50 `236ms`、P95 `250ms`、P99 `268ms`、最大 `268ms`。
+- 发布后 32 笔真实决策全部 `SUCCESS/PASS`，业务 `cost_time` 最小 `229ms`、平均 `243.2ms`、最大 `347ms`；无降级节点、无缓存读写或哈希错误。
+- 观测窗口内预热后的 32/32 笔请求均由 L1/L2 缓存路径完成，无回源重建失败；`start_time→end_time` 端到端观测包络 P99 为 `988ms`，包含异步执行与证据收尾等待。
