@@ -2,11 +2,17 @@ package com.folypay.risk.core.datasource;
 
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.risk.core.variable.OfflineVariableRepository;
+import com.folypay.risk.core.variable.CoreVariableCatalog;
+import com.folypay.risk.core.variable.FeatureWindowCalculator;
+import com.folypay.risk.core.variable.FeatureWindowResult;
+import com.folypay.risk.core.variable.FeatureWindowSpec;
 import com.folypay.risk.core.variable.SubjectKeyResolver;
 import com.folypay.risk.core.variable.VariableSnapshot;
+import com.folypay.risk.domain.RiskFeatureFact;
 import com.folypay.risk.domain.RiskFeatureValue;
 import com.folypay.risk.domain.RiskListFeatureWide;
 import com.folypay.risk.enums.MissingReason;
+import com.folypay.risk.mapper.RiskFeatureFactMapper;
 import com.folypay.risk.mapper.RiskFeatureValueMapper;
 import com.folypay.risk.service.RelationNetworkMetrics;
 import com.folypay.risk.service.RelationNetworkQueryService;
@@ -19,6 +25,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -31,6 +38,8 @@ public class FeatureValueOfflineVariableRepository implements OfflineVariableRep
     private final RiskFeatureValueMapper featureValueMapper;
     private final RelationNetworkQueryService relationNetworkQueryService;
     private final RiskListFeatureScoringService listFeatureScoringService;
+    private final RiskFeatureFactMapper featureFactMapper;
+    private final FeatureWindowCalculator featureWindowCalculator;
 
     public FeatureValueOfflineVariableRepository(RiskFeatureValueMapper featureValueMapper) {
         this(featureValueMapper, null, null);
@@ -38,16 +47,26 @@ public class FeatureValueOfflineVariableRepository implements OfflineVariableRep
 
     public FeatureValueOfflineVariableRepository(RiskFeatureValueMapper featureValueMapper,
                                                  RelationNetworkQueryService relationNetworkQueryService) {
-        this(featureValueMapper, relationNetworkQueryService, null);
+        this(featureValueMapper, relationNetworkQueryService, null, null, null);
     }
 
     @Autowired
     public FeatureValueOfflineVariableRepository(RiskFeatureValueMapper featureValueMapper,
                                                  RelationNetworkQueryService relationNetworkQueryService,
-                                                 RiskListFeatureScoringService listFeatureScoringService) {
+                                                 RiskListFeatureScoringService listFeatureScoringService,
+                                                 RiskFeatureFactMapper featureFactMapper,
+                                                 FeatureWindowCalculator featureWindowCalculator) {
         this.featureValueMapper = featureValueMapper;
         this.relationNetworkQueryService = relationNetworkQueryService;
         this.listFeatureScoringService = listFeatureScoringService;
+        this.featureFactMapper = featureFactMapper;
+        this.featureWindowCalculator = featureWindowCalculator;
+    }
+
+    public FeatureValueOfflineVariableRepository(RiskFeatureValueMapper featureValueMapper,
+                                                 RelationNetworkQueryService relationNetworkQueryService,
+                                                 RiskListFeatureScoringService listFeatureScoringService) {
+        this(featureValueMapper, relationNetworkQueryService, listFeatureScoringService, null, null);
     }
 
     @Override
@@ -74,7 +93,8 @@ public class FeatureValueOfflineVariableRepository implements OfflineVariableRep
         RiskFeatureValue value = featureValueMapper.selectPointInTime(variableCode, calculationVersion,
             subject.type(), subject.hash(), StringUtils.blankToDefault(dataVersion, ""), asOfLocal);
         if (value == null) {
-            return VariableSnapshot.missing(MissingReason.NOT_COLLECTED);
+            VariableSnapshot calculated = calculateWindowFallback(variableCode, subject, asOf, asOfLocal);
+            return calculated == null ? VariableSnapshot.missing(MissingReason.NOT_COLLECTED) : calculated;
         }
         Instant eventTime = value.getObservationTime() == null ? null
             : value.getObservationTime().toInstant(ZoneOffset.UTC);
@@ -88,6 +108,27 @@ public class FeatureValueOfflineVariableRepository implements OfflineVariableRep
             return new VariableSnapshot(null, eventTime, availableTime, missingReason(value.getMissingReason()));
         }
         return VariableSnapshot.present(typed, eventTime, availableTime);
+    }
+
+    /**
+     * 无预计算快照时，按与离线批任务相同的窗口口径从已可用事实计算。
+     * 对 COUNT/SUM 的无事实主体得到明确零值，而不是把“没有历史申请”误记为未采集。
+     */
+    private VariableSnapshot calculateWindowFallback(String variableCode, SubjectKeyResolver.SubjectKey subject,
+                                                     Instant asOf, LocalDateTime asOfLocal) {
+        if (featureFactMapper == null || featureWindowCalculator == null
+            || !CoreVariableCatalog.all().containsKey(variableCode)) {
+            return null;
+        }
+        FeatureWindowSpec spec = CoreVariableCatalog.definition(variableCode).windowSpec();
+        if (spec == null) {
+            return null;
+        }
+        LocalDateTime earliest = asOfLocal.minus(spec.window()).minus(spec.baselineWindow());
+        List<RiskFeatureFact> facts = featureFactMapper.selectWindow(subject.type(), subject.hash(),
+            spec.factType(), earliest, asOfLocal);
+        FeatureWindowResult result = featureWindowCalculator.calculate(spec, facts, asOfLocal);
+        return result.value() == null ? null : VariableSnapshot.present(result.value(), asOf, asOf);
     }
 
     private VariableSnapshot relationVariable(String variableCode, SubjectKeyResolver.SubjectKey subject,

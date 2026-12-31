@@ -3,6 +3,7 @@ package com.folypay.risk.core.datasource;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.core.variable.OfflineVariableRepository;
 import com.folypay.risk.core.variable.OfflineVariableResolver;
+import com.folypay.risk.core.variable.FeatureWindowCalculator;
 import com.folypay.risk.core.variable.ResolvedVariable;
 import com.folypay.risk.core.variable.VariableDefinition;
 import com.folypay.risk.core.variable.VariableResolutionContext;
@@ -11,6 +12,7 @@ import com.folypay.risk.domain.RiskFeatureValue;
 import com.folypay.risk.enums.MissingReason;
 import com.folypay.risk.enums.VariableSource;
 import com.folypay.risk.mapper.RiskFeatureValueMapper;
+import com.folypay.risk.mapper.RiskFeatureFactMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -139,6 +142,31 @@ class FeatureValueOfflineVariableRepositoryTest {
             () -> assertEquals(0, new BigDecimal("9").compareTo((BigDecimal) resolved.value())),
             () -> assertEquals("legacy", legacy.value()),
             () -> assertTrue(legacyAsOf.get() == null)
+        );
+    }
+
+    @Test
+    @DisplayName("新客无历史快照与事实时窗口申请次数和金额明确计算为零")
+    void shouldCalculateZeroForThinFileWindowCounters() {
+        RiskFeatureValueMapper storedMapper = mock(RiskFeatureValueMapper.class);
+        RiskFeatureFactMapper factMapper = mock(RiskFeatureFactMapper.class);
+        when(storedMapper.selectPointInTime(anyString(), anyString(), anyString(), anyString(), anyString(), any()))
+            .thenReturn(null);
+        when(factMapper.selectWindow(anyString(), anyString(), anyString(), any(), any()))
+            .thenReturn(List.of());
+        FeatureValueOfflineVariableRepository repository = new FeatureValueOfflineVariableRepository(
+            storedMapper, null, null, factMapper, new FeatureWindowCalculator());
+
+        VariableSnapshot count = repository.findAsOf("recent_apply_count_30d", "V1", "1001", "OFF-V1",
+            DECISION_TIME);
+        VariableSnapshot amount = repository.findAsOf("recent_apply_amount_30d", "V1", "1001", "OFF-V1",
+            DECISION_TIME);
+
+        assertAll(
+            () -> assertEquals(MissingReason.NONE, count.missingReason()),
+            () -> assertEquals(MissingReason.NONE, amount.missingReason()),
+            () -> assertEquals(0, BigDecimal.ZERO.compareTo((BigDecimal) count.value())),
+            () -> assertEquals(0, BigDecimal.ZERO.compareTo((BigDecimal) amount.value()))
         );
     }
 
