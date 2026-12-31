@@ -169,6 +169,11 @@ public class RiskSuggestionValidator {
             downPaymentAmount = apply.getDownPayment();
         }
         if (config != null && config.getMinDownPaymentRate() != null) {
+            // 代客分期在风控核准时尚未选择方案，零首付是占位值；先按产品下限形成待客户选择的方案约束。
+            if (downPaymentRate == null || downPaymentRate.signum() == 0) {
+                downPaymentRate = config.getMinDownPaymentRate();
+                downPaymentAmount = null;
+            }
             if (downPaymentRate == null || downPaymentRate.compareTo(config.getMinDownPaymentRate()) < 0) {
                 resolution.setError("首付比例低于产品下限");
                 return resolution;

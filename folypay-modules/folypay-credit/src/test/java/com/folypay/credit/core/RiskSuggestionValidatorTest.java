@@ -155,6 +155,22 @@ class RiskSuggestionValidatorTest {
         assertTrue(validator.resolve(apply, product, config, normal, false).passed());
     }
 
+    @Test
+    @DisplayName("方案选择前零首付占位按产品下限形成待选择方案约束")
+    void shouldDefaultUnselectedDownPaymentToProductMinimum() {
+        apply.setDownPayment(BigDecimal.ZERO);
+        RiskResult normal = risk("A", new BigDecimal("0.32"), new BigDecimal("5000"), 12, "PASS", "MSG_PASS");
+
+        RiskSuggestionResolution resolution = validator.resolve(apply, product, config, normal, true,
+            new BigDecimal("10000"));
+
+        assertAll(
+            () -> assertTrue(resolution.passed(), resolution.getError()),
+            () -> assertEquals(0, new BigDecimal("0.10").compareTo(resolution.getDownPaymentRate())),
+            () -> assertEquals(0, new BigDecimal("500.00").compareTo(resolution.getDownPaymentAmount()))
+        );
+    }
+
     private RiskResult risk(String grade, BigDecimal rate, BigDecimal amount, Integer term,
                             String dispositionCode, String messageKey) {
         RiskResult risk = new RiskResult();
