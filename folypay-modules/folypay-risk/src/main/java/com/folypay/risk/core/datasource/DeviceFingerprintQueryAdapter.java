@@ -71,4 +71,11 @@ public class DeviceFingerprintQueryAdapter extends AbstractExternalDataQueryAdap
     protected String relativePath() {
         return "/device-fingerprint/query";
     }
+
+    @Override
+    protected Map<String, Object> mockResponse() {
+        return Map.of("deviceId", "MOCK-DEVICE-ID", "riskScore", 8, "emulator", false,
+            "rooted", false, "hooked", false, "proxy", false, "sensorConsistent", true,
+            "collectVersion", "mock-v1");
+    }
 }

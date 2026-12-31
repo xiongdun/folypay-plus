@@ -68,4 +68,10 @@ public class BureauCreditReportAdapter extends AbstractExternalDataQueryAdapter 
     protected String relativePath() {
         return "/credit-report/query";
     }
+
+    @Override
+    protected Map<String, Object> mockResponse() {
+        return Map.of("score", 720, "reportId", "MOCK-BUREAU-REPORT", "delinquencies", 0,
+            "accounts", 2, "recentInquiries", 0, "reportTime", java.time.Instant.now().toString());
+    }
 }

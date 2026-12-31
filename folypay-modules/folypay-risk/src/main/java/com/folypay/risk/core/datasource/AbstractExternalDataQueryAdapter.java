@@ -5,6 +5,7 @@ import com.folypay.risk.config.properties.RiskExternalDataProperties;
 import com.folypay.risk.core.variable.VariableDefinition;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -49,10 +50,23 @@ public abstract class AbstractExternalDataQueryAdapter implements ExternalDataQu
 
     @Override
     public DataSourceClient rawClient(RiskExternalDataProperties.Provider config) {
+        if (config != null && config.isMockEnabled()) {
+            return request -> {
+                Map<String, Object> body = mockResponse();
+                Instant available = Instant.now().minusSeconds(1);
+                return new DataSourceResponse(body, available, available,
+                    "MOCK-" + dataSourceCode(), "mock://" + dataSourceCode() + relativePath(), 200);
+            };
+        }
         if (clientFactory != null) {
             return clientFactory.apply(config);
         }
         return new HttpJsonDataSourceClient(config, jsonMapper, relativePath());
+    }
+
+    /** 测试环境的确定性模拟响应；仅在供应商 mock-enabled 开启时使用。 */
+    protected Map<String, Object> mockResponse() {
+        throw new IllegalStateException("数据源未提供模拟响应: " + dataSourceCode());
     }
 
     @Override

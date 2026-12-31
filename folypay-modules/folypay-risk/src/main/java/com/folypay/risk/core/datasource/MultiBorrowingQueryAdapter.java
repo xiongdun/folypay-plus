@@ -68,4 +68,10 @@ public class MultiBorrowingQueryAdapter extends AbstractExternalDataQueryAdapter
     protected String relativePath() {
         return "/multi-borrowing/query";
     }
+
+    @Override
+    protected Map<String, Object> mockResponse() {
+        return Map.of("institutionCount", 1, "loanCount", 1, "creditLines", 1, "overdueCount", 0,
+            "queryTime", java.time.Instant.now().toString());
+    }
 }

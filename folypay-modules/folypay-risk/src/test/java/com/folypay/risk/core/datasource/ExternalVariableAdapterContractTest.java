@@ -232,6 +232,42 @@ class ExternalVariableAdapterContractTest {
         );
     }
 
+    @Test
+    @DisplayName("测试环境模拟供应商返回经同一响应契约校验的确定性变量，不触发外部调用")
+    void shouldReturnDeterministicMockValuesWithoutExternalCredentialsOrAuthorization() {
+        RiskExternalDataProperties properties = new RiskExternalDataProperties();
+        properties.setEnabled(true);
+        for (String code : List.of(BureauCreditReportAdapter.CODE, DeviceFingerprintQueryAdapter.CODE,
+            MultiBorrowingQueryAdapter.CODE)) {
+            RiskExternalDataProperties.Provider provider = new RiskExternalDataProperties.Provider();
+            provider.setEnabled(true);
+            provider.setMockEnabled(true);
+            provider.setPurpose("TEST_SIMULATION");
+            provider.setBaseUrl("https://mock.invalid");
+            provider.setApiKey("test-only");
+            properties.getProviders().put(code, provider);
+        }
+        ExternalDataVariableProvider provider = provider(properties, List.of(
+            new BureauCreditReportAdapter(jsonMapper), new DeviceFingerprintQueryAdapter(jsonMapper),
+            new MultiBorrowingQueryAdapter(jsonMapper)));
+
+        VariableSnapshot bureau = provider.fetch(definition("bureau_score", "NUMBER",
+            BureauCreditReportAdapter.CODE, "score", "V1"), context(null));
+        VariableSnapshot device = provider.fetch(definition("device_risk_score", "NUMBER",
+            DeviceFingerprintQueryAdapter.CODE, "riskScore", "V1"), context(null));
+        VariableSnapshot multi = provider.fetch(definition("multi_institution_count_30d", "NUMBER",
+            MultiBorrowingQueryAdapter.CODE, "institutionCount", "V1"), context(null));
+
+        assertAll(
+            () -> assertEquals(0, new BigDecimal("720").compareTo(decimal(bureau.value()))),
+            () -> assertEquals(0, new BigDecimal("8").compareTo(decimal(device.value()))),
+            () -> assertEquals(0, new BigDecimal("1").compareTo(decimal(multi.value()))),
+            () -> assertEquals(NOW, bureau.availableTime()),
+            () -> assertTrue(logs.isEmpty()),
+            () -> assertTrue(alerts.isEmpty())
+        );
+    }
+
     private ExternalDataAlert fetchAnomaly(Map<String, Object> responseBody) {
         return fetchAnomalyWithField("score", responseBody);
     }

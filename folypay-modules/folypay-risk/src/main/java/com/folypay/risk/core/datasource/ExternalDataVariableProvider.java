@@ -79,6 +79,16 @@ public class ExternalDataVariableProvider implements ExternalVariableProvider {
             return VariableSnapshot.missing(MissingReason.NOT_COLLECTED);
         }
         RiskExternalDataProperties.Provider config = providerConfig.config();
+        if (config.isMockEnabled()) {
+            try {
+                DataSourceResponse response = adapter.rawClient(config).fetch(null);
+                Object mapped = adapter.validateAndMap(definition, response.value());
+                Instant available = context.decisionTime();
+                return VariableSnapshot.present(mapped, available, available);
+            } catch (Exception exception) {
+                return VariableSnapshot.missing(MissingReason.FETCH_ERROR);
+            }
+        }
         if (StringUtils.isBlank(config.getPurpose())) {
             return VariableSnapshot.missing(MissingReason.NO_AUTH);
         }
