@@ -136,6 +136,7 @@ class StrategyDegradeTest {
         version.setEngineVersion("ENGINE-1");
         version.setArtifactHash("b".repeat(64));
         when(versionMapper.selectById(100L)).thenReturn(version);
+        when(versionMapper.selectByIds(any())).thenReturn(List.of(version));
         when(versionService.getCompiledStrategy(100L)).thenThrow(new ServiceException("已冻结策略制品哈希不一致: 100"));
         StrategyRouteContext route = new StrategyRouteContext("CREDIT", 10L, "APP", "", "KEY",
             LocalDateTime.of(2026, 12, 26, 12, 0));

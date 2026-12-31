@@ -3,6 +3,7 @@ package com.folypay.risk.service;
 import cn.hutool.extra.spring.SpringUtil;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.encrypt.utils.EncryptUtils;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.core.model.ModelValidationGate;
 import com.folypay.risk.core.model.OnlineModelArtifact;
 import com.folypay.risk.domain.RiskModel;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.StaticApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -241,6 +243,8 @@ class RiskModelVersionServiceImplTest {
         model.setChampionVersionId(1L);
         when(versionMapper.updateById(any(RiskModelVersion.class))).thenReturn(1);
         when(modelMapper.updateById(any(RiskModel.class))).thenReturn(1);
+        RiskDecisionArtifactCache cache = mock(RiskDecisionArtifactCache.class);
+        ReflectionTestUtils.setField(service, "decisionArtifactCache", cache);
 
         assertThrows(ServiceException.class, () -> service.retire(1L, null, "漂移评估"));
         service.retire(1L, 88L, "PSI持续越界，批准退役");
@@ -255,6 +259,7 @@ class RiskModelVersionServiceImplTest {
             () -> assertThrows(ServiceException.class, () -> service.loadOnline(1L, ARTIFACT)),
             () -> assertThrows(ServiceException.class, () -> service.deleteWithValidByIds(List.of(1L), true))
         );
+        verify(cache).advanceEpoch("model-retired:1");
     }
 
     private RiskModelVersion approvedVersion() {

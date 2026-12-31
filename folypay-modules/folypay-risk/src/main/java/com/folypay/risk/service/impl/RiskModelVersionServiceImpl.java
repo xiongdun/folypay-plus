@@ -10,6 +10,8 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache.BuiltArtifact;
 import com.folypay.risk.core.model.ModelMetadata;
 import com.folypay.risk.core.model.ModelValidationGate;
 import com.folypay.risk.core.model.OnlineModelArtifact;
@@ -63,6 +65,9 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
 
     @Autowired(required = false)
     private VariableQualityPublishGate variableQualityPublishGate;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     @Override
     public RiskModelVersionVo queryById(Long modelVersionId) {
@@ -164,6 +169,7 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RiskModelVersionBo bo) {
         RiskModelVersion existing = requireVersion(bo.getModelVersionId());
         if (!EDITABLE_STATUSES.contains(existing.getVersionStatus())) {
@@ -188,7 +194,11 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
         update.setDeployedTime(null);
         update.setRetiredTime(null);
         update.setRetireReason("");
-        return modelVersionMapper.updateById(update) > 0;
+        boolean updated = modelVersionMapper.updateById(update) > 0;
+        if (updated) {
+            advanceEpoch("model-updated:" + existing.getModelVersionId());
+        }
+        return updated;
     }
 
     private void validateRegistration(RiskModelVersion version) {
@@ -247,6 +257,7 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
         if (modelVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("模型版本批准失败");
         }
+        advanceEpoch("model-approved:" + modelVersionId);
         return MapstructUtils.convert(version, RiskModelVersionVo.class);
     }
 
@@ -275,6 +286,7 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
         if (modelVersionMapper.updateById(version) <= 0 || modelMapper.updateById(model) <= 0) {
             throw new ServiceException("模型部署状态保存失败");
         }
+        advanceEpoch("model-deployed:" + modelVersionId);
         return MapstructUtils.convert(version, RiskModelVersionVo.class);
     }
 
@@ -300,6 +312,7 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
         if (modelVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("模型版本驳回状态保存失败");
         }
+        advanceEpoch("model-rejected:" + modelVersionId);
         return MapstructUtils.convert(version, RiskModelVersionVo.class);
     }
 
@@ -326,6 +339,7 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
         if (modelVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("模型备用版本状态保存失败");
         }
+        advanceEpoch("model-standby:" + modelVersionId);
         return MapstructUtils.convert(version, RiskModelVersionVo.class);
     }
 
@@ -336,8 +350,36 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
 
     @Override
     public OnlineModelArtifact loadOnline(Long modelVersionId) {
+        if (decisionArtifactCache != null) {
+            return decisionArtifactCache.getOrLoad(RiskDecisionArtifactCache.Kind.MODEL,
+                String.valueOf(modelVersionId), OnlineModelArtifact.class,
+                (artifact, artifactHash) -> validateCachedArtifact(modelVersionId, artifact, artifactHash),
+                () -> buildOnlineModelArtifact(modelVersionId));
+        }
         RiskModelVersion version = requireVersion(modelVersionId);
         return loadOnline(version, version.getConfigJson());
+    }
+
+    private BuiltArtifact<OnlineModelArtifact> buildOnlineModelArtifact(Long modelVersionId) {
+        RiskModelVersion version = requireVersion(modelVersionId);
+        OnlineModelArtifact artifact = loadOnline(version, version.getConfigJson());
+        return new BuiltArtifact<>(version.getArtifactHash(), artifact);
+    }
+
+    private void validateCachedArtifact(Long modelVersionId, OnlineModelArtifact artifact, String artifactHash) {
+        if (artifact == null || artifact.metadata() == null || artifact.artifactContent() == null
+            || !Objects.equals(modelVersionId, artifact.modelVersionId())
+            || !artifact.metadata().approved()
+            || artifactHash == null || !artifactHash.equalsIgnoreCase(artifact.metadata().artifactHash())
+            || !artifactHash.equalsIgnoreCase(EncryptUtils.encryptBySha256(artifact.artifactContent()))) {
+            throw new ServiceException("共享模型制品哈希、审批元数据或版本不一致: " + modelVersionId);
+        }
+    }
+
+    private void advanceEpoch(String reason) {
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch(reason);
+        }
     }
 
     @Override
@@ -416,6 +458,7 @@ public class RiskModelVersionServiceImpl extends ServiceImpl<RiskModelVersionMap
         if (modelVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("模型版本退役状态保存失败");
         }
+        advanceEpoch("model-retired:" + modelVersionId);
         return MapstructUtils.convert(version, RiskModelVersionVo.class);
     }
 

@@ -2,6 +2,7 @@ package com.folypay.risk.service;
 
 import cn.hutool.extra.spring.SpringUtil;
 import com.folypay.common.core.exception.ServiceException;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
 import com.folypay.risk.core.strategy.StrategyGuardrailEvaluator;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -57,6 +59,7 @@ class RiskStrategyReleaseServiceImplTest {
     private RiskStrategyMapper strategyMapper;
     private RiskStrategyVersionMapper versionMapper;
     private IRiskStrategyVersionService versionService;
+    private RiskDecisionArtifactCache decisionCache;
     private RiskStrategyReleaseServiceImpl service;
     private Map<Long, RiskStrategyRelease> releases;
 
@@ -75,9 +78,11 @@ class RiskStrategyReleaseServiceImplTest {
         strategyMapper = mock(RiskStrategyMapper.class);
         versionMapper = mock(RiskStrategyVersionMapper.class);
         versionService = mock(IRiskStrategyVersionService.class);
+        decisionCache = mock(RiskDecisionArtifactCache.class);
         releases = new HashMap<>();
         service = new RiskStrategyReleaseServiceImpl(releaseMapper, strategyMapper, versionMapper, versionService,
             new StrategyReleaseSelector(), new StrategyGuardrailEvaluator());
+        ReflectionTestUtils.setField(service, "decisionArtifactCache", decisionCache);
         when(releaseMapper.insert(any(RiskStrategyRelease.class))).thenAnswer(invocation -> {
             RiskStrategyRelease release = invocation.getArgument(0);
             releases.put(release.getReleaseId(), release);
@@ -137,6 +142,7 @@ class RiskStrategyReleaseServiceImplTest {
             () -> assertEquals(2, releases.size())
         );
         verify(versionService).markPublished(10L, NOW);
+        verify(decisionCache).advanceEpoch("release-activated:" + created.getReleaseId());
     }
 
     @Test
@@ -154,6 +160,23 @@ class RiskStrategyReleaseServiceImplTest {
             () -> assertFalse(result.passed()),
             () -> assertEquals(1, result.violations().size()),
             () -> assertEquals("PAUSED", gray.getReleaseStatus())
+        );
+        verify(decisionCache).advanceEpoch("release-guardrail-paused:3");
+    }
+
+    @Test
+    @DisplayName("灰度暂停和停止均推进跨实例代际")
+    void shouldAdvanceEpochWhenReleasePausedOrStopped() {
+        RiskStrategyRelease gray = release(3L, 30L, "GRAY", "ACTIVE");
+        releases.put(3L, gray);
+
+        service.pause(3L);
+        service.stop(3L);
+
+        assertAll(
+            () -> assertEquals("STOPPED", gray.getReleaseStatus()),
+            () -> verify(decisionCache).advanceEpoch("release-paused:3"),
+            () -> verify(decisionCache).advanceEpoch("release-stopped:3")
         );
     }
 

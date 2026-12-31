@@ -126,6 +126,10 @@ class FirstBatchCreditAdmissionLifecycleTest {
         versions.put(BASELINE_VERSION_ID, baselineVersion);
         versions.put(ADMISSION_VERSION_ID, admissionVersion);
         when(versionMapper.selectById(anyLong())).thenAnswer(inv -> versions.get(inv.getArgument(0)));
+        when(versionMapper.selectByIds(any())).thenAnswer(inv -> {
+            List<Long> ids = inv.getArgument(0);
+            return ids.stream().map(versions::get).filter(java.util.Objects::nonNull).toList();
+        });
         when(versionService.getCompiledStrategy(BASELINE_VERSION_ID)).thenReturn(baselineCompiled);
         when(versionService.getCompiledStrategy(ADMISSION_VERSION_ID)).thenReturn(admissionCompiled);
         doAnswer(inv -> {

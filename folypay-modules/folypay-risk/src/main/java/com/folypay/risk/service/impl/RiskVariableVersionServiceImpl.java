@@ -9,6 +9,7 @@ import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.core.variable.DerivedExpressionParser;
 import com.folypay.risk.core.variable.VariableDependencyValidator;
 import tools.jackson.core.type.TypeReference;
@@ -22,6 +23,7 @@ import com.folypay.risk.mapper.RiskVariableMapper;
 import com.folypay.risk.mapper.RiskVariableVersionMapper;
 import com.folypay.risk.service.IRiskVariableVersionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +55,9 @@ public class RiskVariableVersionServiceImpl extends ServiceImpl<RiskVariableVers
     private final RiskVariableMapper variableMapper;
     private final RiskVariableLineageMapper lineageMapper;
     private final VariableDependencyValidator dependencyValidator;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     @Override
     public RiskVariableVersionVo queryById(Long variableVersionId) {
@@ -233,7 +238,8 @@ public class RiskVariableVersionServiceImpl extends ServiceImpl<RiskVariableVers
         }
         dependencyValidator.assertAcyclic(lineageMapper.selectList(QueryBuilder.lambda(
             com.folypay.risk.domain.RiskVariableLineage.class).build()));
-        if (!"PUBLISHED".equals(version.getVersionStatus())) {
+        boolean changed = !"PUBLISHED".equals(version.getVersionStatus());
+        if (changed) {
             version.setVersionStatus("PUBLISHED");
             if (variableVersionMapper.updateById(version) <= 0) {
                 throw new ServiceException("变量版本发布失败");
@@ -245,6 +251,46 @@ public class RiskVariableVersionServiceImpl extends ServiceImpl<RiskVariableVers
             variable.setCurrentVersion(version.getVersionNo());
             variable.setVariableStatus("ENABLED");
             variableMapper.updateById(variable);
+        }
+        if (changed && decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch("variable-published:" + variableVersionId);
+        }
+        return MapstructUtils.convert(version, RiskVariableVersionVo.class);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RiskVariableVersionVo retire(Long variableVersionId, String reason) {
+        if (StringUtils.isBlank(reason)) {
+            throw new ServiceException("变量版本退役原因不能为空");
+        }
+        RiskVariableVersion version = variableVersionMapper.selectById(variableVersionId);
+        if (version == null) {
+            throw new ServiceException("变量版本不存在");
+        }
+        if ("RETIRED".equals(version.getVersionStatus())) {
+            return MapstructUtils.convert(version, RiskVariableVersionVo.class);
+        }
+        if (!"PUBLISHED".equals(version.getVersionStatus())) {
+            throw new ServiceException("仅已发布变量版本可以退役");
+        }
+        version.setVersionStatus("RETIRED");
+        String trace = "RETIRED: " + reason.trim();
+        String remark = StringUtils.isBlank(version.getRemark()) ? trace : version.getRemark() + " | " + trace;
+        version.setRemark(remark.length() <= 500 ? remark : remark.substring(remark.length() - 500));
+        if (variableVersionMapper.updateById(version) <= 0) {
+            throw new ServiceException("变量版本退役失败");
+        }
+        RiskVariable variable = variableMapper.selectById(version.getVariableId());
+        if (variable != null && Objects.equals(variable.getCurrentVersion(), version.getVersionNo())) {
+            variable.setCurrentVersion("");
+            variable.setVariableStatus("DISABLED");
+            if (variableMapper.updateById(variable) <= 0) {
+                throw new ServiceException("变量当前版本退役状态保存失败");
+            }
+        }
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch("variable-retired:" + variableVersionId);
         }
         return MapstructUtils.convert(version, RiskVariableVersionVo.class);
     }

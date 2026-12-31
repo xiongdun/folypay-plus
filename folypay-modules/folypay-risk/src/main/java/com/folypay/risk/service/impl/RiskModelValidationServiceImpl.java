@@ -8,6 +8,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.domain.RiskModelValidation;
 import com.folypay.risk.domain.RiskModelVersion;
 import com.folypay.risk.domain.bo.RiskModelValidationBo;
@@ -16,8 +17,10 @@ import com.folypay.risk.mapper.RiskModelValidationMapper;
 import com.folypay.risk.mapper.RiskModelVersionMapper;
 import com.folypay.risk.service.IRiskModelValidationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -34,6 +37,9 @@ public class RiskModelValidationServiceImpl extends ServiceImpl<RiskModelValidat
     private static final Set<String> EDITABLE_VERSION_STATUSES = Set.of("DRAFT", "VALIDATING", "PENDING_APPROVAL", "REJECTED");
     private final RiskModelValidationMapper validationMapper;
     private final RiskModelVersionMapper modelVersionMapper;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     @Override
     public RiskModelValidationVo queryById(Long validationId) {
@@ -67,6 +73,7 @@ public class RiskModelValidationServiceImpl extends ServiceImpl<RiskModelValidat
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskModelValidationVo insertByBo(RiskModelValidationBo bo) {
         RiskModelVersion version = requireEditableVersion(bo.getModelVersionId());
         RiskModelValidation validation = MapstructUtils.convert(bo, RiskModelValidation.class);
@@ -85,10 +92,12 @@ public class RiskModelValidationServiceImpl extends ServiceImpl<RiskModelValidat
         }
         bo.setValidationId(validation.getValidationId());
         bo.setDeveloperId(validation.getDeveloperId());
+        advanceEpoch("model-validation-created:" + validation.getModelVersionId());
         return MapstructUtils.convert(validation, RiskModelValidationVo.class);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RiskModelValidationBo bo) {
         RiskModelValidation existing = bo.getValidationId() == null ? null : validationMapper.selectById(bo.getValidationId());
         if (existing == null) {
@@ -105,7 +114,17 @@ public class RiskModelValidationServiceImpl extends ServiceImpl<RiskModelValidat
         }
         update.setDeveloperId(version.getDeveloperId());
         update.setIndependentFlag(!Objects.equals(update.getValidatorId(), version.getDeveloperId()) ? "Y" : "N");
-        return validationMapper.updateById(update) > 0;
+        boolean updated = validationMapper.updateById(update) > 0;
+        if (updated) {
+            advanceEpoch("model-validation-updated:" + existing.getModelVersionId());
+        }
+        return updated;
+    }
+
+    private void advanceEpoch(String reason) {
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch(reason);
+        }
     }
 
     private RiskModelVersion requireEditableVersion(Long modelVersionId) {

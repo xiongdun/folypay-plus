@@ -10,6 +10,7 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.domain.RiskVariableSet;
 import com.folypay.risk.domain.RiskVariableSetItem;
 import com.folypay.risk.domain.RiskVariableVersion;
@@ -22,6 +23,7 @@ import com.folypay.risk.mapper.RiskVariableVersionMapper;
 import com.folypay.risk.service.IRiskVariableLineageService;
 import com.folypay.risk.service.IRiskVariableSetService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,9 @@ public class RiskVariableSetServiceImpl extends ServiceImpl<RiskVariableSetMappe
     private final RiskVariableSetItemMapper setItemMapper;
     private final RiskVariableVersionMapper variableVersionMapper;
     private final IRiskVariableLineageService lineageService;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     @Override
     public RiskVariableSetVo queryById(Long variableSetId) {
@@ -158,6 +163,9 @@ public class RiskVariableSetServiceImpl extends ServiceImpl<RiskVariableSetMappe
             lineage.setTargetVersion(variableSet.getVersionNo());
             lineage.setRelationType("REFERENCE");
             lineageService.insertByBo(lineage);
+        }
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch("variable-set-published:" + variableSetId);
         }
         return MapstructUtils.convert(variableSet, RiskVariableSetVo.class);
     }

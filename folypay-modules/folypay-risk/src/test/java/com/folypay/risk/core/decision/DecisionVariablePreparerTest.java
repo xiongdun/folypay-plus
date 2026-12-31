@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @DisplayName("冻结变量集在线解析")
@@ -43,12 +44,13 @@ class DecisionVariablePreparerTest {
         RiskVariableSetItem base = item(1L, 1001L, "baseScore", "V1");
         RiskVariableSetItem adjusted = item(2L, 1002L, "adjustedScore", "V1");
         when(itemMapper.selectBySetId(200L)).thenReturn(List.of(base, adjusted));
-        when(versionMapper.selectById(1001L)).thenReturn(version(1001L, "CONTEXT", "REQUEST", null));
         String derivedLogic = """
             {"dependencies":["baseScore"],"expression":{"operator":"SUBTRACT",
              "left":{"reference":"baseScore"},"right":{"constant":20}}}
             """;
-        when(versionMapper.selectById(1002L)).thenReturn(version(1002L, "DERIVED", "adjustedScore", derivedLogic));
+        when(versionMapper.selectByIds(any())).thenReturn(List.of(
+            version(1001L, "CONTEXT", "REQUEST", null),
+            version(1002L, "DERIVED", "adjustedScore", derivedLogic)));
         DecisionContext context = DecisionVersionResolverTest.context();
         context.getDecision().setVariableSetId(200L);
         context.setVersion(new DecisionVersion("SV1", 1L, "VS1", "OFFLINE-V1", "ENGINE-1", "HASH"));

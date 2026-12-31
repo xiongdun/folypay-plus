@@ -75,6 +75,62 @@ public final class StrategyCompiler {
         return compile(definition, resolver, maxDepth, path, 0);
     }
 
+    /**
+     * 从共享缓存快照恢复已编译策略，不重新访问数据库或执行编译流程。
+     * 恢复时重新核对结构、拓扑关系、规范化内容和制品哈希，损坏快照会被拒绝。
+     *
+     * @param snapshot 编译快照
+     * @return 不可变编译策略
+     */
+    public CompiledStrategy restore(CompiledStrategySnapshot snapshot) {
+        if (snapshot == null) {
+            throw new StrategyValidationException("策略编译快照不能为空");
+        }
+        String strategyId = requireText(snapshot.strategyId(), "策略标识");
+        String version = requireText(snapshot.version(), "策略版本");
+        String entryNodeId = requireText(snapshot.entryNodeId(), "策略入口节点");
+        Map<String, StrategyNode> normalizedNodes = validateNodes(snapshot.nodes());
+        if (!normalizedNodes.containsKey(entryNodeId)) {
+            throw new StrategyValidationException("策略入口节点不存在: " + entryNodeId);
+        }
+        StrategyDefinitionCodec snapshotCodec = new StrategyDefinitionCodec(jsonMapper);
+        List<StrategyEdge> snapshotEdges = snapshot.edges().stream()
+            .map(edge -> new StrategyEdge(edge.fromNodeId(), edge.toNodeId(),
+                edge.condition() == null ? null : snapshotCodec.parseCondition(edge.condition())))
+            .toList();
+        List<StrategyEdge> normalizedEdges = validateEdges(snapshotEdges, normalizedNodes);
+        Map<String, List<StrategyEdge>> outgoing = buildOutgoing(normalizedNodes.keySet(), normalizedEdges);
+        List<String> topologicalOrder = topologicalSort(normalizedNodes.keySet(), outgoing);
+        validateReachability(entryNodeId, normalizedNodes.keySet(), outgoing);
+        List<StrategyNode> canonicalNodes = new ArrayList<>(normalizedNodes.values());
+        canonicalNodes.sort(NODE_ORDER);
+        List<StrategyEdge> canonicalEdges = new ArrayList<>(normalizedEdges);
+        canonicalEdges.sort(EDGE_ORDER);
+        Map<String, CompiledStrategySnapshot> snapshots = snapshot.subStrategies() == null
+            ? Map.of() : snapshot.subStrategies();
+        Map<String, CompiledStrategy> subStrategies = new TreeMap<>();
+        for (StrategyNode node : canonicalNodes) {
+            if ("SUB_STRATEGY".equals(node.nodeType())) {
+                CompiledStrategySnapshot child = snapshots.get(node.nodeId());
+                if (child == null) {
+                    throw new StrategyValidationException("策略编译快照缺少子策略: " + node.nodeId());
+                }
+                subStrategies.put(node.nodeId(), restore(child));
+            }
+        }
+        if (subStrategies.size() != snapshots.size()) {
+            throw new StrategyValidationException("策略编译快照包含未绑定节点的子策略");
+        }
+        String normalizedContent = normalizedContent(strategyId, version, entryNodeId, canonicalNodes,
+            canonicalEdges, subStrategies);
+        String artifactHash = EncryptUtils.encryptBySha256(normalizedContent);
+        if (!normalizedContent.equals(snapshot.normalizedContent()) || !artifactHash.equals(snapshot.artifactHash())) {
+            throw new StrategyValidationException("策略编译快照内容与冻结制品哈希不一致");
+        }
+        return new CompiledStrategy(strategyId, version, entryNodeId, canonicalNodes, canonicalEdges,
+            topologicalOrder, outgoing, subStrategies, normalizedContent, artifactHash);
+    }
+
     private CompiledStrategy compile(StrategyDefinition definition, SubStrategyResolver resolver,
                                      int maxDepth, List<String> path, int depth) {
         if (definition == null) {

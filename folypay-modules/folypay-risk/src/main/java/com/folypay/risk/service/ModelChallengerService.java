@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.MapstructUtils;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.core.model.ModelChallengerArmMetrics;
 import com.folypay.risk.core.model.ModelChallengerEvaluation;
 import com.folypay.risk.core.model.ModelPerformanceObservation;
@@ -19,6 +20,7 @@ import com.folypay.risk.mapper.RiskExperimentMapper;
 import com.folypay.risk.mapper.RiskModelMapper;
 import com.folypay.risk.mapper.RiskModelVersionMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +61,9 @@ public class ModelChallengerService {
     private final ModelObservationCollector observationCollector;
     private final ExperimentPromotionGate promotionGate;
     private final JsonMapper jsonMapper;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     public RiskExperimentVo createExperiment(RiskExperimentBo bo) {
         if (bo == null) {
@@ -219,6 +224,7 @@ public class ModelChallengerService {
         experiment.setPromotionTime(current);
         experiment.setUpdateTime(current);
         updateExperiment(experiment);
+        advanceEpoch("model-challenger-promoted:" + experimentId);
         return toVo(experiment);
     }
 
@@ -236,6 +242,7 @@ public class ModelChallengerService {
         }
         LocalDateTime current = exitTime == null ? LocalDateTime.now() : exitTime;
         Long restoredChampionVersionId = experiment.getChampionVersionId();
+        boolean onlineStatusChanged = false;
         if ("PROMOTED".equals(experiment.getExperimentStatus())) {
             RiskModel model = requireModel(experiment.getChampionId());
             if (!Objects.equals(model.getChampionVersionId(), experiment.getChallengerVersionId())) {
@@ -257,6 +264,7 @@ public class ModelChallengerService {
                 throw new ServiceException("模型挑战者退出回退状态保存失败");
             }
             restoredChampionVersionId = champion.getModelVersionId();
+            onlineStatusChanged = true;
         }
         Map<String, Object> exit = new LinkedHashMap<>();
         exit.put("action", "EXIT");
@@ -271,7 +279,16 @@ public class ModelChallengerService {
             "EXIT by " + operator.trim() + ": " + reason.trim()));
         experiment.setUpdateTime(current);
         updateExperiment(experiment);
+        if (onlineStatusChanged) {
+            advanceEpoch("model-challenger-exited:" + experimentId);
+        }
         return toVo(experiment);
+    }
+
+    private void advanceEpoch(String reason) {
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch(reason);
+        }
     }
 
     public List<RiskExperimentVo> listExperiments(String sceneCode, String experimentStatus) {

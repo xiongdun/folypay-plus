@@ -12,7 +12,10 @@ import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.common.json.utils.JsonUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache.BuiltArtifact;
 import com.folypay.risk.core.strategy.CompiledStrategy;
+import com.folypay.risk.core.strategy.CompiledStrategySnapshot;
 import com.folypay.risk.core.strategy.ResolvedSubStrategy;
 import com.folypay.risk.core.strategy.StrategyCompiler;
 import com.folypay.risk.core.strategy.StrategyDegradePolicy;
@@ -46,8 +49,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 /**
  * 风险策略版本、不可变制品和发布门禁服务实现。
@@ -68,10 +69,12 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
     private final StrategyDefinitionCodec definitionCodec;
     private final StrategyDependencyValidator dependencyValidator;
     private final StrategyRegressionService regressionService;
-    private final ConcurrentMap<Long, CompiledStrategy> compiledCache = new ConcurrentHashMap<>();
 
     @Autowired(required = false)
     private VariableQualityPublishGate variableQualityPublishGate;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     @Override
     public RiskStrategyVersionVo queryById(Long strategyVersionId) {
@@ -181,6 +184,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RiskStrategyVersionBo bo) {
         RiskStrategyVersion existing = requireVersion(bo.getStrategyVersionId());
         if (!EDITABLE_STATUSES.contains(existing.getVersionStatus())) {
@@ -203,8 +207,11 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         existing.setRemark(bo.getRemark());
         resetGates(existing);
         existing.setVersionStatus("DRAFT");
-        compiledCache.remove(existing.getStrategyVersionId());
-        return strategyVersionMapper.updateById(existing) > 0;
+        boolean updated = strategyVersionMapper.updateById(existing) > 0;
+        if (updated && decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch("strategy-updated:" + existing.getStrategyVersionId());
+        }
+        return updated;
     }
 
     private void resetGates(RiskStrategyVersion version) {
@@ -257,10 +264,12 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         if (strategyVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("策略静态校验结果保存失败");
         }
+        advanceEpoch("strategy-validated:" + strategyVersionId);
         return MapstructUtils.convert(version, RiskStrategyVersionVo.class);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public StrategyRegressionReport runRegression(Long strategyVersionId, List<StrategyRegressionSample> samples,
                                                   BigDecimal allowedDifferenceRate) {
         RiskStrategyVersion version = requireVersion(strategyVersionId);
@@ -281,10 +290,12 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         if (strategyVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("策略回归报告保存失败");
         }
+        advanceEpoch("strategy-regressed:" + strategyVersionId);
         return report;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskStrategyVersionVo approve(Long strategyVersionId, String approver, String opinion) {
         if (StringUtils.isBlank(approver)) {
             throw new ServiceException("审批人不能为空");
@@ -299,6 +310,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         if (strategyVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("策略版本审批失败");
         }
+        advanceEpoch("strategy-approved:" + strategyVersionId);
         return MapstructUtils.convert(version, RiskStrategyVersionVo.class);
     }
 
@@ -404,6 +416,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void markPublished(Long strategyVersionId, LocalDateTime publishedTime) {
         RiskStrategyVersion version = requireVersion(strategyVersionId);
         if (!FROZEN_STATUSES.contains(version.getVersionStatus())) {
@@ -416,25 +429,41 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         if (strategyVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("策略版本发布状态保存失败");
         }
-        compiledCache.put(strategyVersionId, compile(version));
+        advanceEpoch("strategy-published:" + strategyVersionId);
     }
 
     @Override
     public CompiledStrategy getCompiledStrategy(Long strategyVersionId) {
-        RiskStrategyVersion version = requireVersion(strategyVersionId);
-        if (FROZEN_STATUSES.contains(version.getVersionStatus())) {
-            CompiledStrategy cached = compiledCache.get(strategyVersionId);
-            if (cached != null && cached.artifactHash().equals(version.getArtifactHash())) {
-                return cached;
-            }
-            CompiledStrategy compiled = compile(version);
-            if (!compiled.artifactHash().equals(version.getArtifactHash())) {
-                throw new ServiceException("已冻结策略制品哈希不一致: " + strategyVersionId);
-            }
-            compiledCache.put(strategyVersionId, compiled);
-            return compiled;
+        if (decisionArtifactCache != null) {
+            CompiledStrategySnapshot snapshot = decisionArtifactCache.getOrLoad(
+                RiskDecisionArtifactCache.Kind.STRATEGY, String.valueOf(strategyVersionId),
+                CompiledStrategySnapshot.class,
+                (payload, artifactHash) -> {
+                    if (!artifactHash.equals(payload.artifactHash())) {
+                        throw new ServiceException("共享策略制品哈希不一致: " + strategyVersionId);
+                    }
+                    strategyCompiler.restore(payload);
+                },
+                () -> buildStrategyArtifact(strategyVersionId));
+            return strategyCompiler.restore(snapshot);
         }
-        return compile(version);
+        return strategyCompiler.restore(buildStrategyArtifact(strategyVersionId).payload());
+    }
+
+    private BuiltArtifact<CompiledStrategySnapshot> buildStrategyArtifact(Long strategyVersionId) {
+        RiskStrategyVersion version = requireVersion(strategyVersionId);
+        CompiledStrategy compiled = compile(version);
+        if (FROZEN_STATUSES.contains(version.getVersionStatus())
+            && !compiled.artifactHash().equals(version.getArtifactHash())) {
+            throw new ServiceException("已冻结策略制品哈希不一致: " + strategyVersionId);
+        }
+        return new BuiltArtifact<>(compiled.artifactHash(), compiled.snapshot());
+    }
+
+    private void advanceEpoch(String reason) {
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch(reason);
+        }
     }
 
     private RiskStrategyVersion requireVersion(Long strategyVersionId) {

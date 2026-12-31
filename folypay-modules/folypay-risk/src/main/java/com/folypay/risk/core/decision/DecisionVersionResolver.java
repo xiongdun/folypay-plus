@@ -2,6 +2,7 @@ package com.folypay.risk.core.decision;
 
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.risk.core.cache.RiskDecisionCacheReadiness;
 import com.folypay.risk.core.strategy.StrategyArtifactDegradeException;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
 import com.folypay.risk.core.strategy.StrategyRouteContext;
@@ -12,6 +13,7 @@ import com.folypay.risk.mapper.RiskStrategyMapper;
 import com.folypay.risk.mapper.RiskStrategyVersionMapper;
 import com.folypay.risk.service.IRiskStrategyReleaseService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
@@ -27,6 +29,9 @@ public class DecisionVersionResolver {
     private final RiskStrategyVersionMapper strategyVersionMapper;
     private final IRiskStrategyReleaseService strategyReleaseService;
 
+    @Autowired(required = false)
+    private RiskDecisionCacheReadiness cacheReadiness;
+
     /**
      * 选择冠军或灰度发布并固定影子集合、变量集和制品版本。
      *
@@ -34,6 +39,9 @@ public class DecisionVersionResolver {
      * @return 本次执行不可漂移的版本指针
      */
     public DecisionVersion resolve(DecisionContext context) {
+        if (cacheReadiness != null) {
+            cacheReadiness.assertReady();
+        }
         RiskDecision decision = context.getDecision();
         RiskStrategy strategy = strategyMapper.selectEnabledByScene(decision.getSceneCode());
         if (strategy == null) {

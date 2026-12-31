@@ -2,6 +2,9 @@ package com.folypay.risk.core.decision;
 
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
+import com.folypay.risk.config.properties.RiskLatencyProperties;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache.BuiltArtifact;
 import com.folypay.risk.core.model.ModelExecutor;
 import com.folypay.risk.core.model.OnlineModelArtifact;
 import com.folypay.risk.core.variable.ContextVariableResolver;
@@ -26,12 +29,13 @@ import com.folypay.risk.domain.RiskVariableSet;
 import com.folypay.risk.domain.RiskVariableSetItem;
 import com.folypay.risk.domain.RiskVariableVersion;
 import com.folypay.risk.enums.MissingReason;
-import com.folypay.risk.config.properties.RiskLatencyProperties;
 import com.folypay.risk.enums.VariableSource;
 import com.folypay.risk.mapper.RiskVariableSetItemMapper;
 import com.folypay.risk.mapper.RiskVariableSetMapper;
 import com.folypay.risk.mapper.RiskVariableVersionMapper;
 import com.folypay.risk.service.IRiskModelVersionService;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +48,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,9 +70,16 @@ public class DecisionVariablePreparer {
     private final ObjectProvider<ExternalVariableProvider> externalVariableProvider;
     private final ObjectProvider<OfflineVariableRepository> offlineVariableRepository;
     private volatile VariableResolutionEngine resolutionEngine;
+    private final Cache<Long, ParsedVariable> parsedVariableCache = Caffeine.newBuilder()
+        .maximumSize(2048)
+        .expireAfterWrite(java.time.Duration.ofMinutes(5))
+        .build();
 
     @Autowired(required = false)
     private RiskLatencyProperties latencyProperties;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     /**
      * 加载冻结变量定义并按依赖顺序执行上下文、派生、外部、Redis、离线和模型变量解析。
@@ -80,16 +92,12 @@ public class DecisionVariablePreparer {
             throw new ServiceException("发布路由未固定变量集，禁止透传请求快照执行策略");
         }
         Long variableSetId = context.getDecision().getVariableSetId();
-        RiskVariableSet variableSet = variableSetMapper.selectById(variableSetId);
-        if (variableSet == null || !"PUBLISHED".equals(variableSet.getVersionStatus())
-            || !Objects.equals(variableSet.getVersionNo(), context.getVersion().variableSetVersion())) {
-            throw new ServiceException("冻结变量集不存在、未发布或版本不一致: " + variableSetId);
-        }
-        List<RiskVariableSetItem> items = variableSetItemMapper.selectBySetId(variableSetId);
-        if (items.isEmpty()) {
-            throw new ServiceException("冻结变量集没有变量定义: " + variableSetId);
-        }
-        List<VariableDefinition> definitions = items.stream().map(item -> definition(item, context)).toList();
+        String expectedVersion = context.getVersion().variableSetVersion();
+        DecisionVariablePlan plan = loadPlan(variableSetId, expectedVersion);
+        Map<Long, DecisionVariablePlan.Version> versions = new LinkedHashMap<>();
+        plan.versions().forEach(version -> versions.put(version.variableVersionId(), version));
+        List<VariableDefinition> definitions = plan.items().stream().map(item -> definition(item,
+            versions.get(item.variableVersionId()), context)).toList();
         VariableResolutionEngine variableEngine = engine();
         VariableResolutionContext resolutionContext = resolutionContext(context);
         VariableResolutionResult result = latencyProperties != null && latencyProperties.isParallelDataSourcesEnabled()
@@ -97,8 +105,8 @@ public class DecisionVariablePreparer {
             : variableEngine.resolve(definitions, resolutionContext);
         Map<String, Object> variables = new LinkedHashMap<>();
         Map<String, ResolvedVariable> resolvedVariables = new LinkedHashMap<>();
-        Map<String, RiskVariableSetItem> itemsByCode = new LinkedHashMap<>();
-        items.forEach(item -> itemsByCode.put(item.getVariableCode(), item));
+        Map<String, DecisionVariablePlan.Item> itemsByCode = new LinkedHashMap<>();
+        plan.items().forEach(item -> itemsByCode.put(item.variableCode(), item));
         for (String code : result.executionOrder()) {
             ResolvedVariable resolved = result.values().get(code);
             resolvedVariables.put(code, resolved);
@@ -109,28 +117,127 @@ public class DecisionVariablePreparer {
         return variables;
     }
 
-    private VariableDefinition definition(RiskVariableSetItem item, DecisionContext context) {
-        RiskVariableVersion version = variableVersionMapper.selectById(item.getVariableVersionId());
-        if (version == null || !"PUBLISHED".equals(version.getVersionStatus())
-            || !Objects.equals(version.getVersionNo(), item.getVariableVersion())
-            || !effectiveAt(version, context.getDecision().getDecisionTime())) {
-            throw new ServiceException("变量版本未发布、已失效或与冻结变量集不一致: " + item.getVariableCode());
-        }
-        Map<String, Object> logic = parseLogic(version.getCalcLogic());
-        List<String> dependencies = strings(logic.get("dependencies"));
-        VariableSource source = VariableSource.valueOf(version.getSourceType());
-        DerivedExpression expression = source == VariableSource.DERIVED
-            ? derivedExpression(logic) : null;
-        ModelVariableDefinition model = source == VariableSource.MODEL
-            ? model(logic, context) : null;
-        String sourceField = logic.get("sourceField") == null ? null : String.valueOf(logic.get("sourceField"));
-        return new VariableDefinition(item.getVariableCode(), version.getDataType(), source, version.getSourceCode(),
-            version.getVersionNo(), dependencies, expression, model, sourceField);
+    /**
+     * 预加载并校验指定冻结变量集，供实例启动预热和就绪门禁调用。
+     *
+     * @param variableSetId 变量集ID
+     * @param expectedVersion 冻结变量集版本
+     */
+    public void warm(Long variableSetId, String expectedVersion) {
+        loadPlan(variableSetId, expectedVersion);
     }
 
-    private boolean effectiveAt(RiskVariableVersion version, LocalDateTime decisionTime) {
-        return (version.getEffectiveTime() == null || !version.getEffectiveTime().isAfter(decisionTime))
-            && (version.getExpireTime() == null || version.getExpireTime().isAfter(decisionTime));
+    private DecisionVariablePlan loadPlan(Long variableSetId, String expectedVersion) {
+        if (decisionArtifactCache == null) {
+            return buildVariablePlan(variableSetId, expectedVersion).payload();
+        }
+        return decisionArtifactCache.getOrLoad(RiskDecisionArtifactCache.Kind.VARIABLE_PLAN,
+            variableSetId + ":" + expectedVersion, DecisionVariablePlan.class,
+            (payload, artifactHash) -> {
+                if (!Objects.equals(payload.variableSetId(), variableSetId)
+                    || !Objects.equals(payload.variableSetVersion(), expectedVersion)
+                    || !artifactHash.equals(payload.artifactHash())
+                    || !artifactHash.equals(payload.computeArtifactHash(jsonMapper))) {
+                    throw new ServiceException("共享变量执行计划哈希或冻结身份不一致: " + variableSetId);
+                }
+                assertPlanGates(payload);
+            },
+            () -> buildVariablePlan(variableSetId, expectedVersion));
+    }
+
+    private BuiltArtifact<DecisionVariablePlan> buildVariablePlan(Long variableSetId, String expectedVersion) {
+        RiskVariableSet variableSet = variableSetMapper.selectById(variableSetId);
+        if (variableSet == null || !"PUBLISHED".equals(variableSet.getVersionStatus())
+            || !Objects.equals(variableSet.getVersionNo(), expectedVersion)) {
+            throw new ServiceException("冻结变量集不存在、未发布或版本不一致: " + variableSetId);
+        }
+        List<RiskVariableSetItem> items = variableSetItemMapper.selectBySetId(variableSetId);
+        if (items.isEmpty()) {
+            throw new ServiceException("冻结变量集没有变量定义: " + variableSetId);
+        }
+        Map<Long, RiskVariableVersion> versions = loadVersions(items);
+        for (RiskVariableSetItem item : items) {
+            RiskVariableVersion version = versions.get(item.getVariableVersionId());
+            if (version == null || !"PUBLISHED".equals(version.getVersionStatus())
+                || !Objects.equals(version.getVersionNo(), item.getVariableVersion())) {
+                throw new ServiceException("变量版本未发布或与冻结变量集不一致: " + item.getVariableCode());
+            }
+        }
+        List<DecisionVariablePlan.Item> planItems = items.stream().map(item -> new DecisionVariablePlan.Item(
+            item.getVariableCode(), item.getVariableVersionId(), item.getVariableVersion(),
+            item.getRequiredFlag(), item.getMissingPolicy())).toList();
+        List<DecisionVariablePlan.Version> planVersions = versions.values().stream()
+            .sorted(Comparator.comparing(RiskVariableVersion::getVariableVersionId))
+            .map(version -> new DecisionVariablePlan.Version(version.getVariableVersionId(), version.getVersionNo(),
+                version.getSourceType(), version.getSourceCode(), version.getDataType(), version.getCalcLogic(),
+                version.getVersionStatus(), version.getEffectiveTime(), version.getExpireTime()))
+            .toList();
+        DecisionVariablePlan unsigned = new DecisionVariablePlan(variableSetId, expectedVersion, "",
+            planItems, planVersions);
+        String artifactHash = unsigned.computeArtifactHash(jsonMapper);
+        DecisionVariablePlan plan = new DecisionVariablePlan(variableSetId, expectedVersion, artifactHash,
+            planItems, planVersions);
+        return new BuiltArtifact<>(artifactHash, plan);
+    }
+
+    private void assertPlanGates(DecisionVariablePlan plan) {
+        if (plan.items().isEmpty()) {
+            throw new ServiceException("共享变量执行计划没有变量定义: " + plan.variableSetId());
+        }
+        Map<Long, DecisionVariablePlan.Version> versions = new LinkedHashMap<>();
+        plan.versions().forEach(version -> versions.put(version.variableVersionId(), version));
+        for (DecisionVariablePlan.Item item : plan.items()) {
+            DecisionVariablePlan.Version version = versions.get(item.variableVersionId());
+            if (version == null || !"PUBLISHED".equals(version.versionStatus())
+                || !Objects.equals(version.versionNo(), item.variableVersion())) {
+                throw new ServiceException("变量版本未发布或与冻结变量集不一致: " + item.variableCode());
+            }
+        }
+    }
+
+    private Map<Long, RiskVariableVersion> loadVersions(List<RiskVariableSetItem> items) {
+        List<Long> ids = items.stream().map(RiskVariableSetItem::getVariableVersionId)
+            .filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<RiskVariableVersion> versions = variableVersionMapper.selectByIds(ids);
+        Map<Long, RiskVariableVersion> byId = new LinkedHashMap<>();
+        if (versions != null) {
+            versions.forEach(version -> byId.put(version.getVariableVersionId(), version));
+        }
+        return byId;
+    }
+
+    private VariableDefinition definition(DecisionVariablePlan.Item item, DecisionVariablePlan.Version version,
+                                          DecisionContext context) {
+        if (version == null || !"PUBLISHED".equals(version.versionStatus())
+            || !Objects.equals(version.versionNo(), item.variableVersion())
+            || !effectiveAt(version, context.getDecision().getDecisionTime())) {
+            throw new ServiceException("变量版本未发布、已失效或与冻结变量集不一致: " + item.variableCode());
+        }
+        ParsedVariable parsed = parsedVariableCache.get(version.variableVersionId(),
+            ignored -> parseVariable(version));
+        ModelVariableDefinition model = parsed.source() == VariableSource.MODEL
+            ? model(parsed.modelVersionId(), parsed.output()) : null;
+        return new VariableDefinition(item.variableCode(), version.dataType(), parsed.source(), version.sourceCode(),
+            version.versionNo(), parsed.dependencies(), parsed.expression(), model, parsed.sourceField());
+    }
+
+    private ParsedVariable parseVariable(DecisionVariablePlan.Version version) {
+        Map<String, Object> logic = parseLogic(version.calcLogic());
+        VariableSource source = VariableSource.valueOf(version.sourceType());
+        DerivedExpression expression = source == VariableSource.DERIVED ? derivedExpression(logic) : null;
+        Long modelVersionId = source == VariableSource.MODEL ? longValue(logic.get("modelVersionId")) : null;
+        String output = Objects.toString(logic.get("output"), "SCORE");
+        String sourceField = logic.get("sourceField") == null ? null : String.valueOf(logic.get("sourceField"));
+        return new ParsedVariable(source, strings(logic.get("dependencies")), expression, modelVersionId,
+            output, sourceField);
+    }
+
+    private boolean effectiveAt(DecisionVariablePlan.Version version, LocalDateTime decisionTime) {
+        return (version.effectiveTime() == null || !version.effectiveTime().isAfter(decisionTime))
+            && (version.expireTime() == null || version.expireTime().isAfter(decisionTime));
     }
 
     private VariableResolutionContext resolutionContext(DecisionContext context) {
@@ -148,37 +255,35 @@ public class DecisionVariablePreparer {
         return value.atZone(ZoneId.systemDefault()).toInstant();
     }
 
-    private void applyMissingPolicy(DecisionContext context, RiskVariableSetItem item, ResolvedVariable resolved) {
-        if (!resolved.missing() || !"Y".equals(item.getRequiredFlag())) {
+    private void applyMissingPolicy(DecisionContext context, DecisionVariablePlan.Item item, ResolvedVariable resolved) {
+        if (!resolved.missing() || !"Y".equals(item.requiredFlag())) {
             return;
         }
-        String policy = StringUtils.isNotBlank(item.getMissingPolicy()) ? item.getMissingPolicy() : "FAIL";
+        String policy = StringUtils.isNotBlank(item.missingPolicy()) ? item.missingPolicy() : "FAIL";
         switch (policy) {
             case "CONTINUE" -> {
                 return;
             }
             case "MANUAL" -> {
                 context.setVariableResolutionOutcome(DecisionOutcome.MANUAL);
-                context.setVariableResolutionReason("REQUIRED_VARIABLE_MISSING:" + item.getVariableCode());
+                context.setVariableResolutionReason("REQUIRED_VARIABLE_MISSING:" + item.variableCode());
                 return;
             }
             case "WAITING_DATA" -> {
                 context.setVariableResolutionOutcome(DecisionOutcome.WAITING_DATA);
-                context.setVariableResolutionReason("REQUIRED_VARIABLE_MISSING:" + item.getVariableCode());
+                context.setVariableResolutionReason("REQUIRED_VARIABLE_MISSING:" + item.variableCode());
                 return;
             }
-            default -> throw new ServiceException("必要变量缺失且未批准可继续的缺失路径: " + item.getVariableCode()
+            default -> throw new ServiceException("必要变量缺失且未批准可继续的缺失路径: " + item.variableCode()
                 + ", reason=" + resolved.missingReason());
         }
     }
 
-    private ModelVariableDefinition model(Map<String, Object> logic, DecisionContext context) {
-        Long modelVersionId = longValue(logic.get("modelVersionId"));
+    private ModelVariableDefinition model(Long modelVersionId, String output) {
         if (modelVersionId == null) {
             throw new ServiceException("模型变量缺少固定模型版本ID");
         }
         OnlineModelArtifact artifact = modelVersionService.loadOnline(modelVersionId);
-        String output = Objects.toString(logic.get("output"), "SCORE");
         return new ModelVariableDefinition(artifact.metadata(), artifact.artifactContent(), output);
     }
 
@@ -246,5 +351,9 @@ public class DecisionVariablePreparer {
             }
             return resolutionEngine;
         }
+    }
+
+    private record ParsedVariable(VariableSource source, List<String> dependencies, DerivedExpression expression,
+                                  Long modelVersionId, String output, String sourceField) {
     }
 }

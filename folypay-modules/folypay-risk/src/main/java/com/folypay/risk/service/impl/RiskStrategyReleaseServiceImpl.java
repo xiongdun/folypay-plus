@@ -11,6 +11,7 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.json.utils.JsonUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.core.strategy.CompiledStrategy;
 import com.folypay.risk.core.strategy.ShadowDiffSummary;
 import com.folypay.risk.core.strategy.StrategyArtifactDegradeException;
@@ -91,6 +92,9 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
 
     @Autowired(required = false)
     private StrategyGuardrailMetricsCollector guardrailMetricsCollector;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     @Override
     public RiskStrategyReleaseVo queryById(Long releaseId) {
@@ -355,6 +359,7 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
             throw new ServiceException("策略发布激活失败");
         }
         strategyVersionService.markPublished(version.getStrategyVersionId(), activationTime);
+        advanceEpoch("release-activated:" + releaseId);
         if (operationalMetrics != null) {
             operationalMetrics.recordReleaseOperation("ACTIVATE");
         }
@@ -394,17 +399,22 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskStrategyReleaseVo pause(Long releaseId) {
         RiskStrategyRelease release = requireRelease(releaseId);
         if (!"ACTIVE".equals(release.getReleaseStatus())) {
             throw new ServiceException("仅生效发布可以暂停放量");
         }
         release.setReleaseStatus("PAUSED");
-        strategyReleaseMapper.updateById(release);
+        if (strategyReleaseMapper.updateById(release) <= 0) {
+            throw new ServiceException("策略发布暂停状态保存失败");
+        }
+        advanceEpoch("release-paused:" + releaseId);
         return MapstructUtils.convert(release, RiskStrategyReleaseVo.class);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskStrategyReleaseVo stop(Long releaseId) {
         RiskStrategyRelease release = requireRelease(releaseId);
         if (FINAL_STATUSES.contains(release.getReleaseStatus())) {
@@ -412,7 +422,10 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
         }
         release.setReleaseStatus("STOPPED");
         release.setActualEndTime(LocalDateTime.now());
-        strategyReleaseMapper.updateById(release);
+        if (strategyReleaseMapper.updateById(release) <= 0) {
+            throw new ServiceException("策略发布停止状态保存失败");
+        }
+        advanceEpoch("release-stopped:" + releaseId);
         return MapstructUtils.convert(release, RiskStrategyReleaseVo.class);
     }
 
@@ -438,6 +451,7 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public StrategyGuardrailResult evaluateGuardrail(Long releaseId, StrategyGuardrailMetrics metrics) {
         RiskStrategyRelease release = requireRelease(releaseId);
         if (!"ACTIVE".equals(release.getReleaseStatus())) {
@@ -447,12 +461,16 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
         if (!result.passed()) {
             log.warn("策略发布护栏越界，暂停继续放量 releaseId={}, violations={}", releaseId, result.violations());
             release.setReleaseStatus("PAUSED");
-            strategyReleaseMapper.updateById(release);
+            if (strategyReleaseMapper.updateById(release) <= 0) {
+                throw new ServiceException("策略发布护栏暂停状态保存失败");
+            }
+            advanceEpoch("release-guardrail-paused:" + releaseId);
         }
         return result;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public StrategyGuardrailResult evaluateGuardrailAutomatically(Long releaseId, LocalDateTime startTime,
                                                                   LocalDateTime endTime) {
         RiskStrategyRelease release = requireRelease(releaseId);
@@ -478,6 +496,12 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
             : "建议暂停并回滚至发布 " + release.getPreviousReleaseId();
         log.warn("策略发布护栏自动采集越界，已暂停 releaseId={}, violations={}", releaseId, result.violations());
         return new StrategyGuardrailResult(false, result.violations(), true, rollback);
+    }
+
+    private void advanceEpoch(String reason) {
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch(reason);
+        }
     }
 
     @Override
@@ -533,8 +557,18 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
         if (!strategy.getSceneCode().equals(context.sceneCode())) {
             throw new ServiceException("决策场景与策略不一致");
         }
-        List<StrategyRuntimeRelease> releases = strategyReleaseMapper.selectActiveByStrategyId(strategyId).stream()
-            .map(release -> runtimeRelease(release, strategy))
+        List<RiskStrategyRelease> activeReleases = strategyReleaseMapper.selectActiveByStrategyId(strategyId);
+        Map<Long, RiskStrategyVersion> versionsById = new LinkedHashMap<>();
+        List<Long> versionIds = activeReleases.stream().map(RiskStrategyRelease::getStrategyVersionId)
+            .filter(Objects::nonNull).distinct().toList();
+        if (!versionIds.isEmpty()) {
+            List<RiskStrategyVersion> versions = strategyVersionMapper.selectByIds(versionIds);
+            if (versions != null) {
+                versions.forEach(version -> versionsById.put(version.getStrategyVersionId(), version));
+            }
+        }
+        List<StrategyRuntimeRelease> releases = activeReleases.stream()
+            .map(release -> runtimeRelease(release, strategy, versionsById.get(release.getStrategyVersionId())))
             .toList();
         StrategyExecutionSession session = releaseSelector.select(releases, strategy.getCurrentReleaseId(), context);
         if (experimentMapper == null) {
@@ -562,8 +596,11 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
         return session;
     }
 
-    private StrategyRuntimeRelease runtimeRelease(RiskStrategyRelease release, RiskStrategy strategy) {
-        RiskStrategyVersion version = requireVersion(release.getStrategyVersionId());
+    private StrategyRuntimeRelease runtimeRelease(RiskStrategyRelease release, RiskStrategy strategy,
+                                                  RiskStrategyVersion version) {
+        if (version == null) {
+            throw new ServiceException("发布关联的策略版本不存在: " + release.getStrategyVersionId());
+        }
         CompiledStrategy compiled;
         try {
             compiled = strategyVersionService.getCompiledStrategy(version.getStrategyVersionId());

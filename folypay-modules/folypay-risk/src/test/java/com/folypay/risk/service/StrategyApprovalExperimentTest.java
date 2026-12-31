@@ -112,6 +112,10 @@ class StrategyApprovalExperimentTest {
         when(versionMapper.selectById(100L)).thenReturn(version);
         RiskStrategyVersion challengerVersion = version(101L, "V2");
         when(versionMapper.selectById(101L)).thenReturn(challengerVersion);
+        when(versionMapper.selectByIds(any())).thenAnswer(invocation -> {
+            List<Long> ids = invocation.getArgument(0);
+            return ids.stream().map(versionMapper::selectById).filter(java.util.Objects::nonNull).toList();
+        });
         when(strategyMapper.compareAndSwitchChampion(eq(1L), any(), anyLong(), any())).thenReturn(true);
     }
 

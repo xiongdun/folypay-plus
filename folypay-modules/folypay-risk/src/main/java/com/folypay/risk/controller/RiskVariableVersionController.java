@@ -11,6 +11,7 @@ import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.redis.annotation.RepeatSubmit;
 import com.folypay.common.web.core.BaseController;
 import com.folypay.risk.domain.bo.RiskVariableVersionBo;
+import com.folypay.risk.domain.bo.RiskVariableRetireBo;
 import com.folypay.risk.domain.vo.RiskVariableVersionVo;
 import com.folypay.risk.service.IRiskVariableVersionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -96,6 +97,18 @@ public class RiskVariableVersionController extends BaseController {
     public R<RiskVariableVersionVo> publish(
         @NotNull(message = "变量版本ID不能为空") @PathVariable Long variableVersionId) {
         return R.ok(variableVersionService.publish(variableVersionId));
+    }
+
+    /** 退役已发布变量版本，后续决策引用将按未发布门禁失败。 */
+    @Operation(summary = "退役变量版本")
+    @SaCheckPermission("risk:variable:edit")
+    @Log(title = "风险变量版本退役", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PutMapping("/{variableVersionId}/retire")
+    public R<RiskVariableVersionVo> retire(
+        @NotNull(message = "变量版本ID不能为空") @PathVariable Long variableVersionId,
+        @Validated @RequestBody RiskVariableRetireBo bo) {
+        return R.ok(variableVersionService.retire(variableVersionId, bo.getReason()));
     }
 
     /** 请求删除历史版本；服务层始终阻止删除。 */

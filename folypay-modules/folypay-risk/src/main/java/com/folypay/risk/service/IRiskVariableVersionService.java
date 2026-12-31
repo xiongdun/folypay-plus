@@ -37,6 +37,9 @@ public interface IRiskVariableVersionService {
     /** 循环检测通过后发布变量版本并更新当前版本指针 */
     RiskVariableVersionVo publish(Long variableVersionId);
 
+    /** 退役已发布变量版本并立即阻断后续决策引用 */
+    RiskVariableVersionVo retire(Long variableVersionId, String reason);
+
     /** 禁止删除历史版本 */
     Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid);
 }

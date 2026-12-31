@@ -57,9 +57,8 @@ public class RiskOutboxDispatchService {
             });
             return;
         }
-        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            dispatchSafely(outboxId);
-        }
+        // 活跃事务标志与可注册同步器不一致时不能静默丢给补偿任务，按无事务路径立即尝试投递。
+        dispatchSafely(outboxId);
     }
 
     /** 立即抢占并投递单个待发布或可重试事件，复用统一成功/退避/死信状态机。 */

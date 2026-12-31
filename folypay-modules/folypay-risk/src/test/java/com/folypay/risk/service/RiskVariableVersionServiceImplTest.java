@@ -3,6 +3,7 @@ package com.folypay.risk.service;
 import cn.hutool.extra.spring.SpringUtil;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.MapstructUtils;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.core.variable.VariableDependencyValidator;
 import com.folypay.risk.domain.RiskVariable;
 import com.folypay.risk.domain.RiskVariableVersion;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -175,6 +177,35 @@ class RiskVariableVersionServiceImplTest {
         assertThrows(ServiceException.class, () -> service.updateByBo(changed));
         verify(versionMapper, never()).updateById(any(RiskVariableVersion.class));
         assertEquals(30, existing.getWindowValue());
+    }
+
+    @Test
+    @DisplayName("已发布变量退役后阻断在线引用并推进共享缓存代际")
+    void shouldRetirePublishedVersionAndAdvanceEpoch() {
+        RiskVariableVersion published = MapstructUtils.convert(validVersion("V1", 30), RiskVariableVersion.class);
+        published.setVariableVersionId(10L);
+        published.setVersionStatus("PUBLISHED");
+        published.setRemark("初始发布");
+        RiskVariable variable = new RiskVariable();
+        variable.setVariableId(1L);
+        variable.setCurrentVersion("V1");
+        variable.setVariableStatus("ENABLED");
+        when(versionMapper.selectById(10L)).thenReturn(published);
+        when(versionMapper.updateById(any(RiskVariableVersion.class))).thenReturn(1);
+        when(variableMapper.selectById(1L)).thenReturn(variable);
+        when(variableMapper.updateById(any(RiskVariable.class))).thenReturn(1);
+        RiskDecisionArtifactCache cache = mock(RiskDecisionArtifactCache.class);
+        ReflectionTestUtils.setField(service, "decisionArtifactCache", cache);
+
+        RiskVariableVersionVo retired = service.retire(10L, "源数据契约已下线");
+
+        assertAll(
+            () -> assertEquals("RETIRED", retired.getVersionStatus()),
+            () -> assertEquals("", variable.getCurrentVersion()),
+            () -> assertEquals("DISABLED", variable.getVariableStatus()),
+            () -> assertTrue(retired.getRemark().contains("源数据契约已下线")),
+            () -> verify(cache).advanceEpoch("variable-retired:10")
+        );
     }
 
     private RiskVariableVersionVo createAfterStart(CountDownLatch start, int window) throws InterruptedException {

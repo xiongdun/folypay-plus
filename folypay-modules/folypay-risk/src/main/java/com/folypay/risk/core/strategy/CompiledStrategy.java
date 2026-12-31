@@ -1,5 +1,7 @@
 package com.folypay.risk.core.strategy;
 
+import com.folypay.risk.core.rule.ConditionCanonicalizer;
+
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -115,5 +117,21 @@ public final class CompiledStrategy {
     /** 返回按节点标识固定的子策略版本集合。 */
     public Map<String, CompiledStrategy> subStrategies() {
         return subStrategies;
+    }
+
+    /**
+     * 生成可跨实例共享的不可变编译快照。
+     *
+     * @return 完整编译策略快照
+     */
+    public CompiledStrategySnapshot snapshot() {
+        Map<String, CompiledStrategySnapshot> subSnapshots = new TreeMap<>();
+        subStrategies.forEach((nodeId, compiled) -> subSnapshots.put(nodeId, compiled.snapshot()));
+        List<CompiledStrategySnapshot.Edge> edgeSnapshots = edges.stream()
+            .map(edge -> new CompiledStrategySnapshot.Edge(edge.fromNodeId(), edge.toNodeId(),
+                edge.condition() == null ? null : ConditionCanonicalizer.canonicalize(edge.condition())))
+            .toList();
+        return new CompiledStrategySnapshot(strategyId, version, entryNodeId, nodes, edgeSnapshots,
+            topologicalOrder, subSnapshots, normalizedContent, artifactHash);
     }
 }
