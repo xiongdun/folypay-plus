@@ -97,18 +97,35 @@ class CreditRiskDecisionServiceTest {
         return result;
     }
 
+    private RiskResult fraudPass() {
+        RiskResult result = result("PASS");
+        result.setDecisionId(77L);
+        result.setFraudScore(new java.math.BigDecimal("12"));
+        return result;
+    }
+
+    private String scene(RemoteRiskDecisionBo request) {
+        return request == null ? null : request.getSceneCode();
+    }
+
     @Test
-    void testRiskRejectIsWrittenBackWithoutIntakeRollback() {
+    void testCreditRejectRunsOnlyAfterFraudPassIsWrittenBack() {
         CreditOutboxEvent event = buildEvent("PENDING");
         when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult fraud = fraudPass();
         RiskResult reject = result("REJECT");
-        when(riskService.evaluate(any())).thenReturn(reject);
+        when(riskService.evaluate(any())).thenAnswer(invocation ->
+            "FRAUD".equals(scene(invocation.getArgument(0))) ? fraud : reject);
 
         assertDoesNotThrow(() -> decisionService.process(10L));
 
         verify(creditApplyService).applyRiskResult(1L, reject);
         verify(outboxService).markCompleted(10L);
-        verify(riskService, never()).getDecision(any(), any());
+        ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService, times(2)).evaluate(requests.capture());
+        assertEquals(List.of("FRAUD", "CREDIT"), requests.getAllValues().stream().map(this::scene).toList());
+        assertEquals(77L, reject.getExtensions().get("fraudDecisionId"));
+        assertEquals("PASSED", reject.getExtensions().get("fraudGate"));
     }
 
     @Test
@@ -125,21 +142,28 @@ class CreditRiskDecisionServiceTest {
         assertEquals("FAIL", captor.getValue().getRiskResult());
         assertFalse(captor.getValue().getFinalFlag());
         verify(outboxService).markRetry(eq(10L), contains("timeout"));
+        ArgumentCaptor<RemoteRiskDecisionBo> request = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService).evaluate(request.capture());
+        assertEquals("FRAUD", request.getValue().getSceneCode());
     }
 
     @Test
     void testInterruptedCallbackRecoversByGetDecisionWithoutEvaluate() {
         CreditOutboxEvent event = buildEvent("PROCESSING");
         when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult fraud = fraudPass();
         RiskResult pass = result("PASS");
+        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(fraud);
         when(riskService.getDecision("CREDIT", "CA1")).thenReturn(pass);
 
         decisionService.process(10L);
 
+        verify(riskService).getDecision("FRAUD", "CA1");
         verify(riskService).getDecision("CREDIT", "CA1");
         verify(riskService, never()).evaluate(any());
         verify(outboxService).saveDecision(10L, pass);
         verify(creditApplyService).applyRiskResult(1L, pass);
+        assertEquals(77L, pass.getExtensions().get("fraudDecisionId"));
     }
 
     @Test
@@ -165,12 +189,15 @@ class CreditRiskDecisionServiceTest {
         when(creditApplyMapper.selectList(any())).thenReturn(List.of(apply));
         when(loanApplyMapper.selectList(any())).thenReturn(List.of());
         RiskResult reject = result("REJECT");
+        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(fraudPass());
         when(riskService.getDecision("CREDIT", "CA1")).thenReturn(reject);
 
         int recovered = decisionService.reconcile(100);
 
         assertEquals(1, recovered);
         verify(creditApplyService).applyRiskResult(1L, reject);
+        verify(riskService).getDecision("FRAUD", "CA1");
+        verify(riskService).getDecision("CREDIT", "CA1");
         verify(riskService, never()).evaluate(any());
         verify(loanApplyService, never()).applyRiskResult(any(), any());
     }
@@ -193,6 +220,9 @@ class CreditRiskDecisionServiceTest {
             "creditApplyVersionMapper", versionMapper);
         RiskResult pass = result("PASS");
         pass.setRequestId("CA1-V2");
+        RiskResult fraud = fraudPass();
+        fraud.setRequestId("CA1-V2");
+        when(riskService.getDecision("FRAUD", "CA1-V2")).thenReturn(fraud);
         when(riskService.getDecision("CREDIT", "CA1-V2")).thenReturn(pass);
 
         int recovered = decisionService.reconcile(100);
@@ -261,14 +291,20 @@ class CreditRiskDecisionServiceTest {
         CreditOutboxEvent event = buildEvent("RETRY");
         when(outboxService.listPending(50)).thenReturn(List.of(event));
         when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult fraud = fraudPass();
+        RiskResult reject = result("REJECT");
+        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(null);
         when(riskService.getDecision("CREDIT", "CA1")).thenReturn(null);
-        when(riskService.evaluate(any())).thenReturn(result("REJECT"));
+        when(riskService.evaluate(any())).thenAnswer(invocation ->
+            "FRAUD".equals(scene(invocation.getArgument(0))) ? fraud : reject);
 
         int count = decisionService.compensate(50);
 
         assertEquals(1, count);
         verify(riskService).getDecision("CREDIT", "CA1");
-        verify(riskService).evaluate(any(RemoteRiskDecisionBo.class));
+        ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService, times(2)).evaluate(requests.capture());
+        assertEquals(List.of("FRAUD", "CREDIT"), requests.getAllValues().stream().map(this::scene).toList());
         verify(creditApplyService).applyRiskResult(eq(1L), any(RiskResult.class));
     }
 
@@ -304,6 +340,89 @@ class CreditRiskDecisionServiceTest {
         verify(outboxService, never()).saveDecision(any(), any());
         verify(outboxService).markRetry(10L, "retryable");
         verify(creditApplyService).applyRiskResult(1L, failure);
+    }
+
+    @Test
+    void testFraudRejectStopsBeforeCreditDecision() {
+        CreditOutboxEvent event = buildEvent("PENDING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult fraud = result("REJECT");
+        fraud.setDecisionId(77L);
+        when(riskService.evaluate(any())).thenReturn(fraud);
+
+        decisionService.process(10L);
+
+        verify(riskService).getDecision("FRAUD", "CA1");
+        verify(riskService, never()).getDecision("CREDIT", "CA1");
+        verify(riskService, never()).evaluate(argThat(request -> "CREDIT".equals(request.getSceneCode())));
+        assertEquals(Boolean.TRUE, fraud.getExtensions().get("creditDecisionSkipped"));
+        assertEquals("FRAUD", fraud.getExtensions().get("blockedByScene"));
+        verify(creditApplyService).applyRiskResult(1L, fraud);
+    }
+
+    @Test
+    void testFraudManualStopsBeforeCreditDecision() {
+        CreditOutboxEvent event = buildEvent("PENDING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult fraud = result("MANUAL");
+        fraud.setDecisionId(78L);
+        fraud.setFinalFlag(false);
+        when(riskService.evaluate(any())).thenReturn(fraud);
+
+        decisionService.process(10L);
+
+        verify(riskService).getDecision("FRAUD", "CA1");
+        verify(riskService, never()).getDecision("CREDIT", "CA1");
+        verify(riskService, never()).evaluate(argThat(request -> "CREDIT".equals(request.getSceneCode())));
+        assertEquals("FRAUD_NOT_PASSED", fraud.getExtensions().get("creditSkipReason"));
+        verify(creditApplyService).applyRiskResult(1L, fraud);
+    }
+
+    @Test
+    void testFraudFailureIsRetriedWithoutRunningCredit() {
+        CreditOutboxEvent event = buildEvent("RETRY");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult failed = RiskResult.technicalFailure("CA1", "previous failure");
+        RiskResult retried = fraudPass();
+        RiskResult credit = result("PASS");
+        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(failed);
+        when(riskService.evaluate(any())).thenAnswer(invocation -> {
+            RemoteRiskDecisionBo request = invocation.getArgument(0);
+            if ("FRAUD".equals(request.getSceneCode())) {
+                return retried;
+            }
+            return credit;
+        });
+
+        decisionService.process(10L);
+
+        ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService, times(2)).evaluate(requests.capture());
+        assertEquals(List.of("FRAUD", "CREDIT"), requests.getAllValues().stream().map(this::scene).toList());
+        verify(creditApplyService).applyRiskResult(1L, credit);
+    }
+
+    @Test
+    void testReconcileResumesCreditAfterFraudReviewBecomesPass() {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(1L);
+        apply.setApplyNo("CA1");
+        when(creditApplyMapper.selectList(any())).thenReturn(List.of(apply));
+        when(loanApplyMapper.selectList(any())).thenReturn(List.of());
+        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(fraudPass());
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(null);
+        when(outboxService.queryDecisionRequest("CREDIT", "CA1")).thenReturn(buildEvent("SUCCESS"));
+        RiskResult credit = result("PASS");
+        when(riskService.evaluate(any())).thenReturn(credit);
+
+        int recovered = decisionService.reconcile(100);
+
+        assertEquals(1, recovered);
+        ArgumentCaptor<RemoteRiskDecisionBo> request = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService).evaluate(request.capture());
+        assertEquals("CREDIT", request.getValue().getSceneCode());
+        verify(creditApplyService).applyRiskResult(1L, credit);
+        assertEquals(77L, credit.getExtensions().get("fraudDecisionId"));
     }
 
     @Test

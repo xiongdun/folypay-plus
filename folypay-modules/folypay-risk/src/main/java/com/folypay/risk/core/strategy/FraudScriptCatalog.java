@@ -32,6 +32,8 @@ public final class FraudScriptCatalog {
     public static final String SCENE_CODE = "FRAUD";
     public static final String DECISION_DOMAIN = "FRAUD";
     public static final String STRATEGY_VERSION = "V1";
+    /** 仅以关键可得信号判定完整性的反欺诈在线版本。 */
+    public static final String STRATEGY_VERSION_V2 = "V2";
     public static final String ENGINE_VERSION = "ENGINE-1";
     public static final String DEGRADE_POLICY_JSON = "{\"degradePath\":\"MANUAL\"}";
     public static final String VERDICT_NODE_ID = "FRAUD_VERDICT";
@@ -96,6 +98,18 @@ public final class FraudScriptCatalog {
     public static final String SIGNAL_DEVICE_SENSOR_CONSISTENT_FLAG =
         FraudSignalCodes.DEVICE_SENSOR_CONSISTENT_FLAG;
     public static final String SIGNAL_DEVICE_RISK_SCORE = FraudSignalCodes.DEVICE_RISK_SCORE;
+
+    /** V2 明确通过前必须取得的身份核验、设备风险和逾期信号。 */
+    public static final List<String> CLEARANCE_REQUIRED_SIGNALS = List.of(
+        SIGNAL_IDENTITY_MISMATCH_FLAG,
+        SIGNAL_IDENTITY_HISTORY_FRAUD_COUNT,
+        SIGNAL_FACE_VERIFICATION_FAILED,
+        SIGNAL_FACE_VERIFICATION_BOUNDARY,
+        SIGNAL_FACE_MATCH_SCORE,
+        SIGNAL_LIVENESS_SCORE,
+        SIGNAL_DEVICE_RISK_SCORE,
+        SIGNAL_SHORT_TERM_OVERDUE_COUNT_90D,
+        SIGNAL_RECENT_OVERDUE_COUNT_30D);
 
     private static final List<FraudSignal> SIGNALS = signalsDefinition();
     private static final Map<String, FraudSignal> SIGNAL_INDEX = signalIndex();
@@ -163,7 +177,7 @@ public final class FraudScriptCatalog {
             }
             previous = script.nodeId();
         }
-        nodes.add(new StrategyNode(VERDICT_NODE_ID, "RULE_SET", verdictConfiguration()));
+        nodes.add(new StrategyNode(VERDICT_NODE_ID, "RULE_SET", verdictConfiguration(version)));
         edges.add(StrategyEdge.between(previous, VERDICT_NODE_ID));
         return new StrategyDefinition(code, version, SCRIPTS.getFirst().nodeId(), nodes, edges);
     }
@@ -194,7 +208,7 @@ public final class FraudScriptCatalog {
         }
         nodes.add(new StrategyNode(MODEL_NODE_ID, "MODEL", modelConfiguration(modelVersionId)));
         edges.add(StrategyEdge.between(previous, MODEL_NODE_ID));
-        nodes.add(new StrategyNode(VERDICT_NODE_ID, "RULE_SET", verdictConfiguration()));
+        nodes.add(new StrategyNode(VERDICT_NODE_ID, "RULE_SET", verdictConfiguration(version)));
         edges.add(StrategyEdge.between(MODEL_NODE_ID, VERDICT_NODE_ID));
         return new StrategyDefinition(code, version, LIST_NODE_ID, nodes, edges);
     }
@@ -222,7 +236,7 @@ public final class FraudScriptCatalog {
         return configuration;
     }
 
-    private static Map<String, Object> verdictConfiguration() {
+    private static Map<String, Object> verdictConfiguration(String version) {
         List<Condition> ruleConditions = new ArrayList<>();
         for (FraudScriptTemplate script : SCRIPTS) {
             for (FraudRuleTemplate rule : script.rules()) {
@@ -234,13 +248,30 @@ public final class FraudScriptCatalog {
             negated.add(LogicalCondition.of(LogicalOperator.NOT, condition));
         }
         List<Condition> passChildren = new ArrayList<>(negated);
-        conditionVariables().stream().sorted().forEach(code -> passChildren.add(
-            ComparisonCondition.nullCheck(code, valueTypeOf(code), ConditionOperator.IS_NOT_NULL)));
+        for (String code : conditionVariables().stream().sorted().toList()) {
+            passChildren.add(ComparisonCondition.nullCheck(code, valueTypeOf(code),
+                ConditionOperator.IS_NOT_NULL));
+        }
+        Condition missingCondition = new LogicalCondition(LogicalOperator.ALL, negated);
+        if (STRATEGY_VERSION_V2.equals(version)) {
+            // V2 只要求影响自动通过的关键信号完整；可选行为、关系和设备子标志缺失时不伪造命中。
+            passChildren = new ArrayList<>(negated);
+            List<Condition> missingCritical = new ArrayList<>();
+            for (String code : CLEARANCE_REQUIRED_SIGNALS) {
+                passChildren.add(ComparisonCondition.nullCheck(code, valueTypeOf(code),
+                    ConditionOperator.IS_NOT_NULL));
+                missingCritical.add(ComparisonCondition.nullCheck(code, valueTypeOf(code),
+                    ConditionOperator.IS_NULL));
+            }
+            missingCondition = new LogicalCondition(LogicalOperator.ALL, List.of(
+                new LogicalCondition(LogicalOperator.ALL, negated),
+                new LogicalCondition(LogicalOperator.ANY, missingCritical)));
+        }
 
         Map<String, Object> pass = verdictRule("FRAUD_CLEAR_PASS", "未命中反欺诈剧本且关键信号完整", 20,
             new LogicalCondition(LogicalOperator.ALL, passChildren), "PASS", NO_HIT_REASON_CODE);
         Map<String, Object> missing = verdictRule("FRAUD_DATA_INCOMPLETE", "未命中欺诈规则但关键信号缺失转人工", 10,
-            new LogicalCondition(LogicalOperator.ALL, negated), "MANUAL", DATA_INCOMPLETE_REASON_CODE);
+            missingCondition, "MANUAL", DATA_INCOMPLETE_REASON_CODE);
         Map<String, Object> configuration = new LinkedHashMap<>();
         configuration.put("degradePath", "MANUAL");
         configuration.put("verdict", true);

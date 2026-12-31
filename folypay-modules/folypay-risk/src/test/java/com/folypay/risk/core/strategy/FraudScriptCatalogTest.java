@@ -358,6 +358,47 @@ class FraudScriptCatalogTest {
     }
 
     @Test
+    @DisplayName("V2 允许可选行为与关系信号缺失，但关键信号齐全且无命中时明确通过")
+    void shouldPassV2WithOnlyClearanceSignalsAndNoRiskHit() {
+        Map<String, Object> available = normalVariables();
+        available.keySet().retainAll(FraudScriptCatalog.CLEARANCE_REQUIRED_SIGNALS);
+
+        FraudEvaluation result = assess(FraudScriptCatalog.STRATEGY_VERSION_V2, available);
+
+        assertAll(
+            () -> assertEquals(DecisionOutcome.PASS, result.assessment().outcome()),
+            () -> assertEquals(List.of(FraudScriptCatalog.NO_HIT_REASON_CODE),
+                result.assessment().reasonCodes()),
+            () -> assertEquals("FRAUD_CLEAR_PASS", hit(result, "FRAUD_CLEAR_PASS").getRuleCode())
+        );
+    }
+
+    @Test
+    @DisplayName("V2 任一关键信号缺失或命中风险规则都不得自动通过")
+    void shouldBlockV2OnMissingClearanceSignalOrRiskHit() {
+        Map<String, Object> missing = normalVariables();
+        missing.keySet().retainAll(FraudScriptCatalog.CLEARANCE_REQUIRED_SIGNALS);
+        missing.remove(FraudScriptCatalog.SIGNAL_DEVICE_RISK_SCORE);
+
+        Map<String, Object> mismatch = normalVariables();
+        mismatch.keySet().retainAll(FraudScriptCatalog.CLEARANCE_REQUIRED_SIGNALS);
+        mismatch.put(FraudScriptCatalog.SIGNAL_IDENTITY_MISMATCH_FLAG, true);
+
+        FraudEvaluation missingResult = assess(FraudScriptCatalog.STRATEGY_VERSION_V2, missing);
+        FraudEvaluation mismatchResult = assess(FraudScriptCatalog.STRATEGY_VERSION_V2, mismatch);
+
+        assertAll(
+            () -> assertEquals(DecisionOutcome.MANUAL, missingResult.assessment().outcome()),
+            () -> assertTrue(missingResult.assessment().reasonCodes().contains(
+                FraudScriptCatalog.DATA_INCOMPLETE_REASON_CODE)),
+            () -> assertEquals(DecisionOutcome.MANUAL, mismatchResult.assessment().outcome()),
+            () -> assertTrue(mismatchResult.assessment().reasonCodes().contains("FRAUD_IDENTITY_MISMATCH")),
+            () -> assertFalse(mismatchResult.assessment().reasonCodes().contains(
+                FraudScriptCatalog.NO_HIT_REASON_CODE))
+        );
+    }
+
+    @Test
     @DisplayName("欺诈分层处置梯队覆盖加验、转人工、低额试放、降额、缩期、延迟、拒绝与整团降级")
     void shouldProduceLayeredDispositionLadderWithReversibleFirstAndCoreEdgeDifference() {
         assertTrue(FraudScriptCatalog.scripts().stream().flatMap(script -> script.rules().stream())
@@ -463,7 +504,12 @@ class FraudScriptCatalogTest {
     }
 
     private FraudEvaluation assess(Map<String, Object> variables) {
-        CompiledStrategy compiled = compiler.compile(FraudScriptCatalog.strategyDefinition());
+        return assess(FraudScriptCatalog.STRATEGY_VERSION, variables);
+    }
+
+    private FraudEvaluation assess(String strategyVersion, Map<String, Object> variables) {
+        CompiledStrategy compiled = compiler.compile(FraudScriptCatalog.strategyDefinition(
+            FraudScriptCatalog.STRATEGY_CODE, strategyVersion));
         List<String> executed = new StrategyExecutor().execute(compiled, variables);
         StrategyAssessmentEvaluator.AssessmentBuilder builder = evaluator.builder();
         List<RiskDecisionRuleHit> hits = new ArrayList<>();
