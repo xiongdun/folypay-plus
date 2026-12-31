@@ -237,8 +237,8 @@ class ExternalVariableAdapterContractTest {
     void shouldReturnDeterministicMockValuesWithoutExternalCredentialsOrAuthorization() {
         RiskExternalDataProperties properties = new RiskExternalDataProperties();
         properties.setEnabled(true);
-        for (String code : List.of(BureauCreditReportAdapter.CODE, DeviceFingerprintQueryAdapter.CODE,
-            MultiBorrowingQueryAdapter.CODE)) {
+        for (String code : List.of(BureauCreditReportAdapter.CODE, BlacklistQueryAdapter.CODE,
+            DeviceFingerprintQueryAdapter.CODE, MultiBorrowingQueryAdapter.CODE)) {
             RiskExternalDataProperties.Provider provider = new RiskExternalDataProperties.Provider();
             provider.setEnabled(true);
             provider.setMockEnabled(true);
@@ -248,8 +248,8 @@ class ExternalVariableAdapterContractTest {
             properties.getProviders().put(code, provider);
         }
         ExternalDataVariableProvider provider = provider(properties, List.of(
-            new BureauCreditReportAdapter(jsonMapper), new DeviceFingerprintQueryAdapter(jsonMapper),
-            new MultiBorrowingQueryAdapter(jsonMapper)));
+            new BureauCreditReportAdapter(jsonMapper), new BlacklistQueryAdapter(jsonMapper),
+            new DeviceFingerprintQueryAdapter(jsonMapper), new MultiBorrowingQueryAdapter(jsonMapper)));
 
         VariableSnapshot bureau = provider.fetch(definition("bureau_score", "NUMBER",
             BureauCreditReportAdapter.CODE, "score", "V1"), context(null));
@@ -257,11 +257,14 @@ class ExternalVariableAdapterContractTest {
             DeviceFingerprintQueryAdapter.CODE, "riskScore", "V1"), context(null));
         VariableSnapshot multi = provider.fetch(definition("multi_institution_count_30d", "NUMBER",
             MultiBorrowingQueryAdapter.CODE, "institutionCount", "V1"), context(null));
+        VariableSnapshot blacklist = provider.fetch(definition("blacklist_hit", "BOOLEAN",
+            BlacklistQueryAdapter.CODE, "hit", "V1"), context(null));
 
         assertAll(
             () -> assertEquals(0, new BigDecimal("720").compareTo(decimal(bureau.value()))),
             () -> assertEquals(0, new BigDecimal("8").compareTo(decimal(device.value()))),
             () -> assertEquals(0, new BigDecimal("1").compareTo(decimal(multi.value()))),
+            () -> assertEquals(Boolean.FALSE, blacklist.value()),
             () -> assertEquals(NOW, bureau.availableTime()),
             () -> assertTrue(logs.isEmpty()),
             () -> assertTrue(alerts.isEmpty())

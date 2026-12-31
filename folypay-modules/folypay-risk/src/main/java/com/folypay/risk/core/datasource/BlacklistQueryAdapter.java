@@ -66,4 +66,10 @@ public class BlacklistQueryAdapter extends AbstractExternalDataQueryAdapter {
     protected String relativePath() {
         return "/blacklist/query";
     }
+
+    @Override
+    protected Map<String, Object> mockResponse() {
+        return Map.of("hit", false, "listCode", "MOCK-CLEAR", "matchedCount", 0,
+            "hitTime", java.time.Instant.now().toString());
+    }
 }
