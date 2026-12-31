@@ -2,6 +2,7 @@ package com.folypay.risk.service;
 
 import com.folypay.common.core.domain.PageResult;
 import com.folypay.common.mybatis.core.page.PageQuery;
+import com.folypay.risk.core.decision.DecisionRouteSnapshot;
 import com.folypay.risk.core.strategy.ShadowDiffSummary;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
@@ -69,6 +70,10 @@ public interface IRiskStrategyReleaseService {
 
     /** 在单笔决策开始时固定发布ID及编译版本 */
     StrategyExecutionSession beginDecision(Long strategyId, StrategyRouteContext context);
+
+    /** 使用代际路由快照在单笔决策开始时固定发布ID及编译版本 */
+    StrategyExecutionSession beginDecision(Long strategyId, StrategyRouteContext context,
+                                           DecisionRouteSnapshot snapshot);
 
     /** 使用固定会话执行主策略并记录全部影子差异 */
     StrategyExecutionResult executeDecision(StrategyExecutionSession session, Map<String, ?> variables);

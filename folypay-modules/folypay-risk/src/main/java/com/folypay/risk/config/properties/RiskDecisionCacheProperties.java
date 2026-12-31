@@ -27,7 +27,7 @@ public class RiskDecisionCacheProperties {
     private Duration artifactTtl = Duration.ofHours(24);
 
     /** 可变制品头指针的保存时间；代际校验仍是首要一致性条件。 */
-    private Duration headTtl = Duration.ofMinutes(10);
+    private Duration headTtl = Duration.ofHours(24);
 
     /** 本机短期 L1 缓存配置。 */
     private L1 l1 = new L1();

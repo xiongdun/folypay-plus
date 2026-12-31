@@ -48,12 +48,10 @@ public class RiskReviewTransactionService {
     private final RiskOutboxEventMapper outboxEventMapper;
     private final RiskDecisionOutboxFactory outboxFactory;
     private final JsonMapper jsonMapper;
+    private final RiskOutboxDispatchService outboxDispatchService;
 
     @Autowired(required = false)
     private DecisionLineageResolver lineageResolver;
-
-    @Autowired(required = false)
-    private RiskOutboxDispatchService outboxDispatchService;
 
     /** 首次提交仅形成待复核意见，第二人复核后形成唯一最终结论。 */
     @Transactional(rollbackFor = Exception.class)
@@ -423,7 +421,7 @@ public class RiskReviewTransactionService {
     }
 
     private void dispatchOutboxAfterCommit(Long outboxId) {
-        if (outboxDispatchService != null && outboxId != null) {
+        if (outboxId != null) {
             outboxDispatchService.dispatchAfterCommit(outboxId);
         }
     }

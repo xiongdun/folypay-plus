@@ -27,6 +27,7 @@ public class RiskOutboxDispatchService {
     private static final int DEFAULT_MAX_RETRY = 10;
     private static final long BASE_BACKOFF_SECONDS = 5L;
     private static final long MAX_BACKOFF_SECONDS = 300L;
+    private static final long IMMEDIATE_DISPATCH_CLOCK_SKEW_MILLIS = 5L;
 
     private final RiskOutboxEventMapper outboxEventMapper;
     private final RiskOutboxPublisher publisher;
@@ -68,7 +69,8 @@ public class RiskOutboxDispatchService {
         }
         LocalDateTime effectiveNow = now == null ? LocalDateTime.now() : now;
         RiskOutboxEvent event = outboxEventMapper.selectById(outboxId);
-        if (event == null || !isDispatchable(event) || !isDue(event, effectiveNow)) {
+        if (event == null || !isDispatchable(event)
+            || !isDue(event, effectiveNow.plusNanos(IMMEDIATE_DISPATCH_CLOCK_SKEW_MILLIS * 1_000_000L))) {
             return false;
         }
         return deliver(event, effectiveNow) == DeliveryOutcome.DELIVERED;

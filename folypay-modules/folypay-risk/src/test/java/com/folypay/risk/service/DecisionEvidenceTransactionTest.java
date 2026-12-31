@@ -961,9 +961,10 @@ class DecisionEvidenceTransactionTest {
         RiskReviewTransactionService riskReviewTransactionService(
             IRiskDecisionService decisionService, IRiskReviewTaskService reviewTaskService,
             RiskReviewTaskMapper reviewTaskMapper, RiskReviewActionMapper reviewActionMapper,
-            RiskOutboxEventMapper outboxMapper, RiskDecisionOutboxFactory outboxFactory, JsonMapper jsonMapper) {
+            RiskOutboxEventMapper outboxMapper, RiskDecisionOutboxFactory outboxFactory, JsonMapper jsonMapper,
+            RiskOutboxDispatchService outboxDispatchService) {
             return new RiskReviewTransactionService(decisionService, reviewTaskService, reviewTaskMapper,
-                reviewActionMapper, outboxMapper, outboxFactory, jsonMapper);
+                reviewActionMapper, outboxMapper, outboxFactory, jsonMapper, outboxDispatchService);
         }
 
         @Bean

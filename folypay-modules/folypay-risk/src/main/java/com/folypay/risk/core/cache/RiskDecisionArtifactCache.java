@@ -20,6 +20,8 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -44,7 +46,8 @@ public class RiskDecisionArtifactCache {
     public enum Kind {
         STRATEGY("strategy"),
         VARIABLE_PLAN("variable-plan"),
-        MODEL("model");
+        MODEL("model"),
+        ROUTE("route");
 
         private final String code;
 
@@ -182,6 +185,25 @@ public class RiskDecisionArtifactCache {
         if (!properties.isEnabled() || client == null) {
             return 0L;
         }
+        long next = incrementEpoch(reason);
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+            && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        // 提交后再推进一次，淘汰提交窗口内可能按新代际写入的旧数据库快照。
+                        incrementEpoch(reason + ":committed");
+                    } catch (RuntimeException exception) {
+                        recordOperation("epoch_post_commit", "failed");
+                    }
+                }
+            });
+        }
+        return next;
+    }
+
+    private long incrementEpoch(String reason) {
         long started = System.nanoTime();
         try {
             RAtomicLong epoch = client.getAtomicLong(epochKey());

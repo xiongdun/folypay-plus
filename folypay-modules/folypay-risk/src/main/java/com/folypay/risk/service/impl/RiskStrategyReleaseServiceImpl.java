@@ -12,6 +12,7 @@ import com.folypay.common.json.utils.JsonUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
+import com.folypay.risk.core.decision.DecisionRouteSnapshot;
 import com.folypay.risk.core.strategy.CompiledStrategy;
 import com.folypay.risk.core.strategy.ShadowDiffSummary;
 import com.folypay.risk.core.strategy.StrategyArtifactDegradeException;
@@ -571,10 +572,42 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
             .map(release -> runtimeRelease(release, strategy, versionsById.get(release.getStrategyVersionId())))
             .toList();
         StrategyExecutionSession session = releaseSelector.select(releases, strategy.getCurrentReleaseId(), context);
-        if (experimentMapper == null) {
+        return applyExperiments(session, strategyId, context,
+            experimentMapper == null ? List.of() : experimentMapper.selectRunningByScene(context.sceneCode()), null);
+    }
+
+    @Override
+    public StrategyExecutionSession beginDecision(Long strategyId, StrategyRouteContext context,
+                                                   DecisionRouteSnapshot snapshot) {
+        if (snapshot == null || snapshot.strategy() == null) {
+            throw new ServiceException("实时路由快照缺少启用策略");
+        }
+        if (!Objects.equals(strategyId, snapshot.strategy().strategyId())) {
+            throw new ServiceException("实时路由快照策略标识不一致");
+        }
+        RiskStrategy strategy = snapshot.strategy().toDomain();
+        if (!strategy.getSceneCode().equals(context.sceneCode())) {
+            throw new ServiceException("决策场景与策略不一致");
+        }
+        Map<Long, RiskStrategyVersion> versionsById = new LinkedHashMap<>();
+        snapshot.versions().forEach(version -> versionsById.put(version.strategyVersionId(), version.toDomain()));
+        List<StrategyRuntimeRelease> releases = snapshot.releases().stream()
+            .map(DecisionRouteSnapshot.Release::toDomain)
+            .map(release -> runtimeRelease(release, strategy, versionsById.get(release.getStrategyVersionId())))
+            .toList();
+        StrategyExecutionSession session = releaseSelector.select(releases, strategy.getCurrentReleaseId(), context);
+        List<RiskExperiment> experiments = snapshot.experiments().stream()
+            .map(DecisionRouteSnapshot.Experiment::toDomain).toList();
+        return applyExperiments(session, strategyId, context, experiments, snapshot);
+    }
+
+    private StrategyExecutionSession applyExperiments(StrategyExecutionSession session, Long strategyId,
+                                                       StrategyRouteContext context, List<RiskExperiment> running,
+                                                       DecisionRouteSnapshot snapshot) {
+        if (running == null || running.isEmpty()) {
             return session;
         }
-        for (RiskExperiment experiment : experimentMapper.selectRunningByScene(context.sceneCode())) {
+        for (RiskExperiment experiment : running) {
             if (!Objects.equals(experiment.getChampionId(), strategyId)
                 || context.decisionTime().isBefore(experiment.getStartTime())
                 || (experiment.getEndTime() != null && !context.decisionTime().isBefore(experiment.getEndTime()))
@@ -582,7 +615,8 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
                     experiment.getChannel(), experiment.getCustomerGroup(), experiment.getTrafficRate(), context)) {
                 continue;
             }
-            RiskStrategyVersion challengerVersion = requireVersion(experiment.getChallengerVersionId());
+            RiskStrategyVersion challengerVersion = snapshot == null ? requireVersion(experiment.getChallengerVersionId())
+                : snapshotVersion(snapshot, experiment.getChallengerVersionId());
             CompiledStrategy challengerCompiled = strategyVersionService.getCompiledStrategy(
                 challengerVersion.getStrategyVersionId());
             StrategyRuntimeRelease challenger = new StrategyRuntimeRelease(experiment.getExperimentId(),
@@ -594,6 +628,14 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
             return releaseSelector.withChallenger(session, challenger, experiment.getExperimentId(), "CHALLENGER");
         }
         return session;
+    }
+
+    private RiskStrategyVersion snapshotVersion(DecisionRouteSnapshot snapshot, Long strategyVersionId) {
+        DecisionRouteSnapshot.Version version = snapshot.version(strategyVersionId);
+        if (version == null) {
+            throw new ServiceException("实时路由快照缺少策略版本: " + strategyVersionId);
+        }
+        return version.toDomain();
     }
 
     private StrategyRuntimeRelease runtimeRelease(RiskStrategyRelease release, RiskStrategy strategy,

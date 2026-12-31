@@ -145,6 +145,24 @@ class RiskOutboxDispatchServiceTest {
     }
 
     @Test
+    @DisplayName("数据库时间精度向上舍入数千纳秒时，提交后即时投递不被误判为未到期")
+    void shouldTolerateDatabaseTimestampRoundingDuringImmediateDispatch() {
+        RiskOutboxEvent rounded = event(10L, "REVIEW_CALLBACK-900-1", "PENDING", 0, 10);
+        rounded.setAvailableTime(now.plusNanos(500));
+        rounded.setNextRetryTime(null);
+        when(mapper.selectById(10L)).thenReturn(rounded);
+        when(mapper.claim(eq(10L), eq(0), eq(now))).thenReturn(1);
+        when(mapper.markSuccess(10L, now)).thenReturn(1);
+        AtomicReference<String> publishedEventId = new AtomicReference<>();
+        RiskOutboxDispatchService service = new RiskOutboxDispatchService(mapper,
+            event -> publishedEventId.set(event.getEventId()));
+
+        assertTrue(service.dispatchEventNow(10L, now));
+        assertEquals("REVIEW_CALLBACK-900-1", publishedEventId.get());
+        verify(mapper).markSuccess(10L, now);
+    }
+
+    @Test
     @DisplayName("存在本地事务时事件仅在提交后发布，提交前不读取或发布")
     void shouldDispatchOnlyAfterTransactionCommit() {
         when(mapper.selectById(8L)).thenReturn(event(8L, "DECISION_FINAL-908-1", "PENDING", 0, 10));

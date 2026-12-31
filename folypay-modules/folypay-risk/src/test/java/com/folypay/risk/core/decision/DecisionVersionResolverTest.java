@@ -19,6 +19,7 @@ import com.folypay.risk.service.IRiskStrategyReleaseService;
 import com.folypay.risk.support.DecisionTestFixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -32,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -92,6 +95,35 @@ class DecisionVersionResolverTest {
             () -> assertNull(context.getStrategySession()),
             () -> assertNull(context.getVersion())
         );
+    }
+
+    @Test
+    @DisplayName("生产路由从代际快照解析，不再为启用策略和选中版本额外访问数据库")
+    void shouldResolveFromGenerationBoundSnapshotWithoutDirectoryQueries() {
+        StrategyExecutionSession session = session();
+        DecisionRouteSnapshot snapshot = new DecisionRouteSnapshot("CREDIT",
+            new DecisionRouteSnapshot.Strategy(10L, "CREDIT_DEFAULT", "CREDIT", "SV1", 1L, "ENABLED"),
+            List.of(), List.of(new DecisionRouteSnapshot.Version(100L, 10L, "SV1", "PUBLISHED",
+                session.artifactHash(), 200L, "VS1", "ENGINE-1", "")), List.of());
+        DecisionRouteSnapshotService routeSnapshotService = mock(DecisionRouteSnapshotService.class);
+        when(routeSnapshotService.load("CREDIT")).thenReturn(snapshot);
+        when(releaseService.beginDecision(eq(10L), any(StrategyRouteContext.class), same(snapshot)))
+            .thenReturn(session);
+        DecisionVersionResolver resolver = new DecisionVersionResolver(strategyMapper, versionMapper, releaseService);
+        ReflectionTestUtils.setField(resolver, "routeSnapshotService", routeSnapshotService);
+        DecisionContext context = context();
+
+        DecisionVersion resolved = resolver.resolve(context);
+
+        assertAll(
+            () -> assertEquals(1L, resolved.releaseId()),
+            () -> assertEquals("SV1", resolved.strategyVersion()),
+            () -> assertEquals("VS1", resolved.variableSetVersion()),
+            () -> assertSame(session, context.getStrategySession())
+        );
+        verify(strategyMapper, never()).selectEnabledByScene(any());
+        verify(versionMapper, never()).selectById(any());
+        verify(releaseService).beginDecision(eq(10L), any(StrategyRouteContext.class), same(snapshot));
     }
 
     static StrategyExecutionSession session() {

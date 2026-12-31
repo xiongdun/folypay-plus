@@ -11,6 +11,7 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.json.utils.JsonUtils;
 import com.folypay.common.mybatis.core.page.PageQuery;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
+import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
 import com.folypay.risk.core.strategy.ExperimentEvaluationResult;
 import com.folypay.risk.core.strategy.ExperimentPromotionGate;
 import com.folypay.risk.core.strategy.StrategyReleaseSelector;
@@ -28,6 +29,7 @@ import com.folypay.risk.service.IRiskExperimentService;
 import com.folypay.risk.service.IRiskStrategyReleaseService;
 import com.folypay.risk.service.IRiskStrategyVersionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,9 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
     private final IRiskStrategyReleaseService strategyReleaseService;
     private final ExperimentPromotionGate promotionGate;
     private final StrategyReleaseSelector releaseSelector;
+
+    @Autowired(required = false)
+    private RiskDecisionArtifactCache decisionArtifactCache;
 
     @Override
     public RiskExperimentVo queryById(Long experimentId) {
@@ -201,6 +206,7 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskExperimentVo start(Long experimentId) {
         RiskExperiment experiment = requireExperiment(experimentId);
         if (!EDITABLE_STATUSES.contains(experiment.getExperimentStatus())) {
@@ -213,10 +219,12 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         strategyVersionService.assertPublishable(experiment.getChallengerVersionId(), false);
         experiment.setExperimentStatus("RUNNING");
         experimentMapper.updateById(experiment);
+        advanceEpoch("strategy-experiment-started:" + experimentId);
         return MapstructUtils.convert(experiment, RiskExperimentVo.class);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskExperimentVo pause(Long experimentId) {
         RiskExperiment experiment = requireExperiment(experimentId);
         if (!"RUNNING".equals(experiment.getExperimentStatus())) {
@@ -224,10 +232,12 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         }
         experiment.setExperimentStatus("PAUSED");
         experimentMapper.updateById(experiment);
+        advanceEpoch("strategy-experiment-paused:" + experimentId);
         return MapstructUtils.convert(experiment, RiskExperimentVo.class);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ExperimentEvaluationResult recordEvaluation(Long experimentId, RiskExperimentEvaluationBo bo) {
         RiskExperiment experiment = requireExperiment(experimentId);
         if (!"RUNNING".equals(experiment.getExperimentStatus())) {
@@ -240,12 +250,17 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         LocalDateTime evaluationTime = LocalDateTime.now();
         boolean observationEnded = !experiment.getStartTime().plusDays(experiment.getObservationDays())
             .isAfter(evaluationTime);
+        boolean paused = false;
         if (!result.passed() && observationEnded && bo.getMatureSampleCount() != null
             && bo.getMatureSampleCount() > 0) {
             experiment.setExperimentStatus("PAUSED");
             experiment.setRemark("挑战者评价指标未达标，自动暂停挑战者流量并回落冠军");
+            paused = true;
         }
         experimentMapper.updateById(experiment);
+        if (paused) {
+            advanceEpoch("strategy-experiment-auto-paused:" + experimentId);
+        }
         return result;
     }
 
@@ -257,6 +272,7 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskExperimentVo requestPromotion(Long experimentId) {
         RiskExperiment experiment = requireExperiment(experimentId);
         if (!"RUNNING".equals(experiment.getExperimentStatus())) {
@@ -268,6 +284,7 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         }
         experiment.setExperimentStatus("PENDING_APPROVAL");
         experimentMapper.updateById(experiment);
+        advanceEpoch("strategy-experiment-promotion-requested:" + experimentId);
         return MapstructUtils.convert(experiment, RiskExperimentVo.class);
     }
 
@@ -309,6 +326,7 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         experiment.setPromotionOpinion(opinion == null ? "" : opinion);
         experiment.setPromotionTime(LocalDateTime.now());
         experimentMapper.updateById(experiment);
+        advanceEpoch("strategy-experiment-promoted:" + experimentId);
         return MapstructUtils.convert(experiment, RiskExperimentVo.class);
     }
 
@@ -339,6 +357,7 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RiskExperimentVo terminate(Long experimentId, String operator, String reason) {
         if (StringUtils.isBlank(operator)) {
             throw new ServiceException("终止操作人不能为空");
@@ -354,7 +373,14 @@ public class RiskExperimentServiceImpl extends ServiceImpl<RiskExperimentMapper,
         experiment.setResultSummary(appendTermination(experiment.getResultSummary(), operator, reason));
         experiment.setRemark("终止操作人: " + operator.trim() + "；原因: " + (reason == null ? "" : reason));
         experimentMapper.updateById(experiment);
+        advanceEpoch("strategy-experiment-terminated:" + experimentId);
         return MapstructUtils.convert(experiment, RiskExperimentVo.class);
+    }
+
+    private void advanceEpoch(String reason) {
+        if (decisionArtifactCache != null) {
+            decisionArtifactCache.advanceEpoch(reason);
+        }
     }
 
     private String appendTermination(String summary, String operator, String reason) {

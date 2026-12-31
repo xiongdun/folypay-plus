@@ -32,6 +32,9 @@ public class DecisionVersionResolver {
     @Autowired(required = false)
     private RiskDecisionCacheReadiness cacheReadiness;
 
+    @Autowired(required = false)
+    private DecisionRouteSnapshotService routeSnapshotService;
+
     /**
      * 选择冠军或灰度发布并固定影子集合、变量集和制品版本。
      *
@@ -43,7 +46,10 @@ public class DecisionVersionResolver {
             cacheReadiness.assertReady();
         }
         RiskDecision decision = context.getDecision();
-        RiskStrategy strategy = strategyMapper.selectEnabledByScene(decision.getSceneCode());
+        DecisionRouteSnapshot snapshot = routeSnapshotService == null ? null
+            : routeSnapshotService.load(decision.getSceneCode());
+        RiskStrategy strategy = snapshot == null ? strategyMapper.selectEnabledByScene(decision.getSceneCode())
+            : snapshot.strategy().toDomain();
         if (strategy == null) {
             throw new ServiceException("当前场景没有启用的策略主档: " + decision.getSceneCode());
         }
@@ -51,9 +57,12 @@ public class DecisionVersionResolver {
             decision.getChannel(), decision.getCustomerGroup(), stableRouteKey(decision), decision.getDecisionTime());
         StrategyExecutionSession session;
         try {
-            session = strategyReleaseService.beginDecision(strategy.getStrategyId(), route);
+            session = snapshot == null ? strategyReleaseService.beginDecision(strategy.getStrategyId(), route)
+                : strategyReleaseService.beginDecision(strategy.getStrategyId(), route, snapshot);
         } catch (StrategyArtifactDegradeException exception) {
-            RiskStrategyVersion degradedVersion = strategyVersionMapper.selectById(exception.strategyVersionId());
+            RiskStrategyVersion degradedVersion = snapshot == null
+                ? strategyVersionMapper.selectById(exception.strategyVersionId())
+                : snapshotVersion(snapshot, exception.strategyVersionId());
             if (degradedVersion == null) {
                 throw new ServiceException("策略制品降级缺少固定版本记录: " + exception.strategyVersionId(), exception);
             }
@@ -72,7 +81,8 @@ public class DecisionVersionResolver {
         if (session == null) {
             throw new ServiceException("发布路由未返回固定执行会话: " + decision.getSceneCode());
         }
-        RiskStrategyVersion version = strategyVersionMapper.selectById(session.strategyVersionId());
+        RiskStrategyVersion version = snapshot == null ? strategyVersionMapper.selectById(session.strategyVersionId())
+            : snapshotVersion(snapshot, session.strategyVersionId());
         if (version == null || !Objects.equals(version.getVersionNo(), session.strategyVersion())
             || version.getVariableSetId() == null || StringUtils.isBlank(version.getVariableSetVersion())
             || StringUtils.isBlank(version.getEngineVersion())) {
@@ -97,6 +107,11 @@ public class DecisionVersionResolver {
             return decision.getRequestId();
         }
         return String.valueOf(decision.getCustomerId());
+    }
+
+    private RiskStrategyVersion snapshotVersion(DecisionRouteSnapshot snapshot, Long strategyVersionId) {
+        DecisionRouteSnapshot.Version version = snapshot.version(strategyVersionId);
+        return version == null ? null : version.toDomain();
     }
 
     private String text(Object value) {

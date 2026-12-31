@@ -114,10 +114,11 @@ class DecisionReassessmentTest {
         RiskReviewTaskMapper taskMapper = mock(RiskReviewTaskMapper.class);
         RiskReviewActionMapper actionMapper = mock(RiskReviewActionMapper.class);
         RiskOutboxEventMapper outboxMapper = mock(RiskOutboxEventMapper.class);
+        RiskOutboxDispatchService outboxDispatchService = mock(RiskOutboxDispatchService.class);
         JsonMapper jsonMapper = JsonMapper.builder().build();
         RiskReviewTransactionService transaction = new RiskReviewTransactionService(decisionService, taskService,
             taskMapper, actionMapper, outboxMapper, new RiskDecisionOutboxFactory(jsonMapper,
-            new DecisionResponseMapper(jsonMapper)), jsonMapper);
+            new DecisionResponseMapper(jsonMapper)), jsonMapper, outboxDispatchService);
         ReflectionTestUtils.setField(transaction, "lineageResolver", new DecisionLineageResolver(decisionService));
 
         RiskDecision old = new RiskDecision();

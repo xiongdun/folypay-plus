@@ -3,12 +3,18 @@ package com.folypay.risk.service;
 import cn.hutool.extra.spring.SpringUtil;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.risk.core.cache.RiskDecisionArtifactCache;
+import com.folypay.risk.core.decision.DecisionRouteSnapshot;
+import com.folypay.risk.core.strategy.CompiledStrategy;
+import com.folypay.risk.core.strategy.StrategyCompiler;
+import com.folypay.risk.core.strategy.StrategyDefinition;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
 import com.folypay.risk.core.strategy.StrategyGuardrailEvaluator;
 import com.folypay.risk.core.strategy.StrategyGuardrailMetrics;
 import com.folypay.risk.core.strategy.StrategyGuardrailResult;
 import com.folypay.risk.core.strategy.StrategyReleaseSelector;
+import com.folypay.risk.core.strategy.StrategyNode;
+import com.folypay.risk.core.strategy.StrategyRouteContext;
 import com.folypay.risk.core.strategy.StrategyRunResult;
 import com.folypay.risk.core.strategy.StrategyShadowResult;
 import com.folypay.risk.domain.RiskStrategy;
@@ -201,6 +207,34 @@ class RiskStrategyReleaseServiceImplTest {
             () -> assertEquals("ONLINE", actual.primary().releaseMode()),
             () -> assertTrue(shadowRelease.getShadowDiffSummary().contains("true"))
         );
+    }
+
+    @Test
+    @DisplayName("生产决策使用代际路由快照固定发布和版本，不重复查询目录表")
+    void shouldBeginDecisionFromGenerationBoundSnapshotWithoutDirectoryQueries() {
+        CompiledStrategy compiled = new StrategyCompiler().compile(new StrategyDefinition("risk", "V1", "POLICY",
+            List.of(new StrategyNode("POLICY", "RULE_SET", Map.of())), List.of()));
+        when(versionService.getCompiledStrategy(100L)).thenReturn(compiled);
+        DecisionRouteSnapshot snapshot = new DecisionRouteSnapshot("CREDIT",
+            new DecisionRouteSnapshot.Strategy(1L, "risk", "CREDIT", "V1", 10L, "ENABLED"),
+            List.of(new DecisionRouteSnapshot.Release(10L, 1L, 100L, "CREDIT", "NEW", "ONLINE", "ACTIVE",
+                "APPROVED", null, "", "", BigDecimal.valueOf(100), NOW.minusDays(1), null)),
+            List.of(new DecisionRouteSnapshot.Version(100L, 1L, "V1", "PUBLISHED", compiled.artifactHash(),
+                5L, "VS1", "ENGINE-1", "")), List.of());
+        StrategyRouteContext route = new StrategyRouteContext("CREDIT", 10L, "APP", "A", "SNAPSHOT-KEY", NOW);
+
+        StrategyExecutionSession session = service.beginDecision(1L, route, snapshot);
+
+        assertAll(
+            () -> assertEquals(10L, session.releaseId()),
+            () -> assertEquals(100L, session.strategyVersionId()),
+            () -> assertEquals("V1", session.strategyVersion()),
+            () -> assertEquals(compiled.artifactHash(), session.artifactHash())
+        );
+        verify(versionService).getCompiledStrategy(100L);
+        verify(releaseMapper, never()).selectActiveByStrategyId(anyLong());
+        verify(versionMapper, never()).selectByIds(any());
+        verify(strategyMapper, never()).selectById(anyLong());
     }
 
     private RiskStrategyReleaseBo releaseBo(Long versionId) {

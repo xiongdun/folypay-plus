@@ -4,6 +4,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.mybatis.core.query.QueryBuilder;
 import com.folypay.risk.config.properties.RiskDecisionCacheProperties;
 import com.folypay.risk.core.decision.DecisionVariablePreparer;
+import com.folypay.risk.core.decision.DecisionRouteSnapshotService;
 import com.folypay.risk.domain.RiskModel;
 import com.folypay.risk.domain.RiskModelVersion;
 import com.folypay.risk.domain.RiskStrategyRelease;
@@ -16,6 +17,7 @@ import com.folypay.risk.service.IRiskModelVersionService;
 import com.folypay.risk.service.IRiskStrategyVersionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -47,6 +49,9 @@ public class RiskDecisionCacheReadiness implements ApplicationRunner {
     private final IRiskModelVersionService modelVersionService;
     private final DecisionVariablePreparer variablePreparer;
 
+    @Autowired(required = false)
+    private DecisionRouteSnapshotService routeSnapshotService;
+
     private final AtomicReference<State> state = new AtomicReference<>(State.WARMING);
 
     @Override
@@ -58,8 +63,8 @@ public class RiskDecisionCacheReadiness implements ApplicationRunner {
         try {
             WarmSummary summary = warmCurrentAssets();
             state.set(State.READY);
-            log.info("风险决策共享缓存预热完成 strategies={}, variablePlans={}, models={}",
-                summary.strategies(), summary.variablePlans(), summary.models());
+            log.info("风险决策共享缓存预热完成 strategies={}, variablePlans={}, routeSnapshots={}, models={}",
+                summary.strategies(), summary.variablePlans(), summary.routes(), summary.models());
         } catch (RuntimeException exception) {
             state.set(State.NOT_READY);
             log.error("风险决策共享缓存预热失败，实例不会进入决策流量", exception);
@@ -110,6 +115,14 @@ public class RiskDecisionCacheReadiness implements ApplicationRunner {
                 }
             }
         }
+        int routeCount = 0;
+        if (routeSnapshotService != null) {
+            for (String sceneCode : activeReleases.stream().map(RiskStrategyRelease::getSceneCode)
+                .filter(Objects::nonNull).distinct().toList()) {
+                routeSnapshotService.warm(sceneCode);
+                routeCount++;
+            }
+        }
         List<RiskModelVersion> onlineVersions = modelVersionMapper.selectList(
             QueryBuilder.lambda(RiskModelVersion.class)
                 .in(RiskModelVersion::getVersionStatus, ONLINE_MODEL_STATUSES)
@@ -131,7 +144,7 @@ public class RiskDecisionCacheReadiness implements ApplicationRunner {
             modelVersionService.loadOnline(version.getModelVersionId());
             modelCount++;
         }
-        return new WarmSummary(strategyCount, variablePlanCount, modelCount);
+        return new WarmSummary(strategyCount, variablePlanCount, routeCount, modelCount);
     }
 
     private Map<Long, RiskStrategyVersion> strategyVersions(List<RiskStrategyRelease> releases) {
@@ -152,6 +165,6 @@ public class RiskDecisionCacheReadiness implements ApplicationRunner {
         NOT_READY
     }
 
-    private record WarmSummary(int strategies, int variablePlans, int models) {
+    private record WarmSummary(int strategies, int variablePlans, int routes, int models) {
     }
 }
