@@ -292,9 +292,13 @@ public class PostloanStrategyService {
                 strategy.setCurrentVersionId(version.getVersionId());
                 strategyMapper.updateById(strategy);
             }
-        } else if (controlled && published.stream().noneMatch(champion -> "CHAMPION".equals(champion.getReleaseMode())
-            && effectiveAt(champion, now) && routeCovers(champion, version))) {
-            throw new ServiceException("缺少覆盖目标产品、逾期阶段和客群的已生效冠军，不能激活影子或灰度版本");
+        } else if (controlled) {
+            List<RiskPostloanStrategyVersion> allPublished = versionMapper.selectPublished();
+            if (allPublished == null || allPublished.stream().noneMatch(champion ->
+                "CHAMPION".equals(champion.getReleaseMode()) && effectiveAt(champion, now)
+                    && routeCovers(champion, version))) {
+                throw new ServiceException("缺少覆盖目标产品、逾期阶段和客群的已生效冠军，不能激活影子或灰度版本");
+            }
         }
         version.setVersionStatus("PUBLISHED");
         version.setEffectiveTime(version.getEffectiveTime() == null ? now : version.getEffectiveTime());

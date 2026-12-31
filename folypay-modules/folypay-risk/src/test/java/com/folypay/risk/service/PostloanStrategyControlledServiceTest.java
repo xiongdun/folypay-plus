@@ -51,11 +51,32 @@ class PostloanStrategyControlledServiceTest {
         when(strategyMapper.selectById(1L)).thenReturn(strategy);
         when(versionMapper.selectById(2L)).thenReturn(shadow);
         when(versionMapper.selectList(any())).thenReturn(List.of());
+        when(versionMapper.selectPublished()).thenReturn(List.of());
 
         RuntimeException error = assertThrows(RuntimeException.class, () -> service.activateControlled(2L,
             LocalDateTime.now(), "ops", "影子验证", null, true));
 
         assertEquals(true, error.getMessage().contains("缺少覆盖"));
+    }
+
+    @Test
+    void shadowActivationMayDependOnCoveringChampionFromAnotherStrategy() {
+        RiskPostloanStrategy strategy = strategy(1L);
+        RiskPostloanStrategyVersion shadow = version(2L, "S1", "SHADOW", "APPROVED");
+        RiskPostloanStrategyVersion champion = version(9L, "C1", "CHAMPION", "PUBLISHED");
+        champion.setStrategyId(99L);
+        champion.setOverdueStage("ALL");
+        when(strategyMapper.selectById(1L)).thenReturn(strategy);
+        when(versionMapper.selectById(2L)).thenReturn(shadow);
+        when(versionMapper.selectList(any())).thenReturn(List.of());
+        when(versionMapper.selectPublished()).thenReturn(List.of(champion));
+
+        service.activateControlled(2L, LocalDateTime.now(), "ops", "影子验证", null, true);
+
+        assertEquals("PUBLISHED", shadow.getVersionStatus());
+        ArgumentCaptor<RiskPostloanStrategyLifecycle> captor = ArgumentCaptor.forClass(RiskPostloanStrategyLifecycle.class);
+        verify(lifecycle).append(captor.capture());
+        assertEquals("ACTIVATE", captor.getValue().getAction());
     }
 
     @Test
