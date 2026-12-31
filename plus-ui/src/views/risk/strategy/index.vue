@@ -1716,7 +1716,7 @@ const submitApproval = async () => {
 };
 const openRelease = (row: RiskStrategyVersionVO) => {
     if (!selectedStrategy.value) return;
-    if (row.versionStatus !== "APPROVED") {
+    if (row.versionStatus !== "APPROVED" && row.versionStatus !== "PUBLISHED") {
         modal.msgError("仅审批通过且完成发布门禁的版本可以创建发布或灰度申请");
         return;
     }
