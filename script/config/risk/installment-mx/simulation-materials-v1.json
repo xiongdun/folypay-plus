@@ -212,16 +212,50 @@
     },
     "fraudStrategy": {
       "strategyCode": "FRAUD_DEFAULT",
-      "versionNo": "V1",
-      "versionId": "2138260899084910594",
+      "versionNo": "V2",
+      "versionId": "2138261850789265410",
       "versionStatus": "PUBLISHED",
-      "releaseNo": "REL-2138519523128520705",
+      "releaseNo": "REL-2138561353941516290",
       "releaseMode": "ONLINE",
       "trafficRate": 100,
       "productId": null,
       "approvalStatus": "APPROVED",
       "releaseStatus": "ACTIVE",
-      "retiredShadowReleaseNo": "REL-2138463105830707201"
+      "artifactHash": "d490ef00fc98aef2b00c70b284866427a4980c0d414f3619879f48d5b86a64a6",
+      "modelCode": "FRAUD_SCORE_CARD",
+      "modelVersion": "V1",
+      "modelVersionId": "2138260882920062977",
+      "automaticPassRequires": [
+        "identity_mismatch_flag",
+        "identity_history_fraud_count",
+        "face_verification_failed",
+        "face_verification_boundary",
+        "face_match_score",
+        "liveness_score",
+        "device_risk_score",
+        "short_term_overdue_count_90d",
+        "recent_overdue_count_30d"
+      ],
+      "optionalMissingPolicy": "CONTINUE_WITHOUT_FABRICATED_HIT",
+      "previousVersions": [
+        {
+          "versionNo": "V1",
+          "versionId": "2138260899084910594",
+          "status": "PUBLISHED_RETAINED_IMMUTABLE",
+          "retiredReleaseNo": "REL-2138519523128520705",
+          "retiredShadowReleaseNo": "REL-2138463105830707201"
+        }
+      ]
+    },
+    "fraudFirstCreditGate": {
+      "runtimeOwner": "folypay-credit/CreditRiskDecisionService",
+      "order": ["FRAUD_DEFAULT", "CREDIT_DEFAULT"],
+      "decisionEvidence": ["FRAUD", "CREDIT"],
+      "continueToCreditOnlyWhen": "FRAUD processStatus=SUCCESS, riskResult=PASS, finalFlag=Y",
+      "stopPaths": ["REJECT", "MANUAL", "SUPPLEMENT", "WAITING_DATA", "PENDING", "PROCESSING", "FAIL"],
+      "retryPolicy": "same scene and requestId; existing terminal decisions are reused",
+      "manualReviewResume": "credit reconcile rechecks FRAUD and resumes the original credit Outbox after PASS",
+      "status": "DEPLOYED_TEST_ONLY"
     },
     "postloanStrategies": [
       {
