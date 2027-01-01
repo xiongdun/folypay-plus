@@ -16,11 +16,16 @@ import com.folypay.risk.core.strategy.StrategyCompiler;
 import com.folypay.risk.core.strategy.StrategyDefinition;
 import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
 import com.folypay.risk.core.strategy.StrategyNode;
+import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
+import com.folypay.risk.core.strategy.StrategyEdge;
+import com.folypay.risk.core.strategy.StrategyStage;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskDecisionFeature;
 import com.folypay.risk.domain.RiskDecisionModel;
 import com.folypay.risk.domain.RiskDecisionNode;
 import com.folypay.risk.domain.vo.DecisionReplayReportVo;
+import com.folypay.risk.api.domain.RemoteRiskDisposition;
+import com.folypay.risk.core.strategy.StageAssessment;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -88,6 +93,138 @@ class DecisionReplayServiceTest {
                 .compareTo(report.models().getFirst().replayedScore())),
             () -> assertTrue(report.differences().isEmpty())
         );
+    }
+
+    @Test
+    @DisplayName("含阶段策略回放确定性重现阶段结论、跳过节点与授信阶段未执行证据")
+    void shouldReplayStagedStrategyWithStageVerdictsAndSkippedNodes() {
+        StrategyDefinition definition = stagedDefinition();
+        CompiledStrategy compiled = new StrategyCompiler().compile(definition);
+        long decisionId = 2001L;
+        Map<String, Object> variables = new TreeMap<>();
+        variables.put("fraudReject", BigDecimal.ONE);
+        variables.put("creditReject", BigDecimal.ZERO);
+        String snapshot = jsonMapper.writeValueAsString(variables);
+        RemoteRiskDisposition rejectDisposition = new RemoteRiskDisposition();
+        rejectDisposition.setCode("REJECT");
+        rejectDisposition.setTarget("APPLICANT");
+        rejectDisposition.setPriority(100);
+        rejectDisposition.setReasonCode("FRAUD_REJECT");
+        List<Map<String, Object>> blocked = List.of(
+            Map.of("nodeId", "credit_rule", "stage", "CREDIT", "gateFromStage", "FRAUD",
+                "actualVerdict", "REJECT", "allowedVerdicts", List.of("PASS")),
+            Map.of("nodeId", "credit_verify", "stage", "CREDIT", "gateFromStage", "FRAUD",
+                "actualVerdict", "REJECT", "allowedVerdicts", List.of("PASS")));
+        List<Map<String, Object>> stages = List.of(
+            new StageAssessment("FRAUD", "REJECT", List.of("FRAUD_REJECT"), null, null,
+                List.of("fraud_rule"), List.of(), List.of()).toMap(),
+            new StageAssessment("CREDIT", "SKIPPED", List.of("STAGE_GATE_BLOCKED"), null, null,
+                List.of(), List.of("credit_rule", "credit_verify"), blocked).toMap());
+        Map<String, Object> envelope = new java.util.LinkedHashMap<>();
+        envelope.put("dispositions", List.of(rejectDisposition));
+        envelope.put("suggestion", null);
+        envelope.put("stages", stages);
+
+        RiskDecision decision = new RiskDecision();
+        decision.setDecisionId(decisionId);
+        decision.setSceneCode("CREDIT");
+        decision.setRequestId("REQ-REPLAY-STAGED");
+        decision.setAttemptNo(1);
+        decision.setArchiveStatus("ONLINE");
+        decision.setRiskResult("REJECT");
+        decision.setFinalFlag("Y");
+        decision.setReasonCodes(jsonMapper.writeValueAsString(List.of("FRAUD_REJECT")));
+        decision.setDegradeCode("STAGE_GATE_BLOCKED");
+        decision.setDispositionJson(jsonMapper.writeValueAsString(envelope));
+        decision.setStrategyId(1L);
+        decision.setStrategyVersion("STRATEGY-STAGED-V1");
+        decision.setVariableSetVersion("VARIABLES-VS2");
+        decision.setEngineVersion("ENGINE-1");
+        decision.setRuleArtifactHash(compiled.artifactHash());
+        decision.setSnapshotUri("");
+        decision.setSnapshotHash(EncryptUtils.encryptBySha256(snapshot));
+
+        RiskDecisionNode fraudNode = new RiskDecisionNode();
+        fraudNode.setNodeRecordId(decisionId * 10);
+        fraudNode.setDecisionId(decisionId);
+        fraudNode.setAttemptNo(1);
+        fraudNode.setNodeSeq(1);
+        fraudNode.setNodeId("fraud_rule");
+        fraudNode.setNodeType("RULE_SET");
+        fraudNode.setNodeStatus("SUCCESS");
+        RiskDecisionNode skippedRule = new RiskDecisionNode();
+        skippedRule.setNodeRecordId(decisionId * 10 + 1);
+        skippedRule.setDecisionId(decisionId);
+        skippedRule.setAttemptNo(1);
+        skippedRule.setNodeSeq(2);
+        skippedRule.setNodeId("credit_rule");
+        skippedRule.setNodeType("RULE_SET");
+        skippedRule.setNodeStatus("SKIPPED");
+        skippedRule.setDegradeCode("STAGE_GATE_BLOCKED");
+        RiskDecisionNode skippedVerify = new RiskDecisionNode();
+        skippedVerify.setNodeRecordId(decisionId * 10 + 2);
+        skippedVerify.setDecisionId(decisionId);
+        skippedVerify.setAttemptNo(1);
+        skippedVerify.setNodeSeq(3);
+        skippedVerify.setNodeId("credit_verify");
+        skippedVerify.setNodeType("RULE_SET");
+        skippedVerify.setNodeStatus("SKIPPED");
+        skippedVerify.setDegradeCode("STAGE_GATE_BLOCKED");
+        List<RiskDecisionFeature> features = variables.entrySet().stream().map(entry -> {
+            RiskDecisionFeature feature = new RiskDecisionFeature();
+            feature.setDecisionId(decisionId);
+            feature.setAttemptNo(1);
+            feature.setVariableCode(entry.getKey());
+            feature.setDataType("NUMBER");
+            feature.setValueNumber((BigDecimal) entry.getValue());
+            return feature;
+        }).toList();
+        DecisionEvidence evidence = new DecisionEvidence(decision, List.of(),
+            List.of(fraudNode, skippedRule, skippedVerify), features, List.of(), List.of(), List.of());
+        artifactStore.strategies.put(decision.getStrategyVersion(),
+            new HistoricalStrategyArtifact(strategyCodec.toJson(definition), "ENGINE-1"));
+        DecisionReplayService service = service(evidence);
+
+        DecisionReplayReportVo report = service.replay(decisionId);
+
+        assertAll(
+            () -> assertEquals("CONSISTENT", report.status(), () -> report.differences().toString()),
+            () -> assertTrue(report.consistent()),
+            () -> assertEquals("REJECT", report.replayedResult()),
+            () -> assertEquals(List.of("fraud_rule"), report.replayedNodeIds()),
+            () -> assertEquals(List.of("credit_rule", "credit_verify"), report.skippedNodeIds()),
+            () -> assertEquals(2, report.replayedStages().size()),
+            () -> assertEquals("REJECT", report.replayedStages().get(0).get("verdict")),
+            () -> assertEquals("SKIPPED", report.replayedStages().get(1).get("verdict")),
+            () -> assertEquals(List.of("credit_rule", "credit_verify"),
+                report.replayedStages().get(1).get("skippedNodeIds"))
+        );
+    }
+
+    private StrategyDefinition stagedDefinition() {
+        Map<String, Object> fraudConfig = Map.of("rules", List.of(
+            Map.of("ruleCode", "FRAUD_REJECT", "priority", 100, "stopOnHit", "Y", "action", "REJECT",
+                "reasonCode", "FRAUD_REJECT", "condition",
+                Map.of("kind", "COMPARISON", "variableCode", "fraudReject", "valueType", "DECIMAL",
+                    "operator", "GE", "operands", List.of(BigDecimal.ONE))),
+            Map.of("ruleCode", "FRAUD_PASS", "priority", 1, "defaultRow", true, "action", "PASS",
+                "reasonCode", "FRAUD_PASS")));
+        Map<String, Object> creditConfig = Map.of("rules", List.of(
+            Map.of("ruleCode", "CREDIT_REJECT", "priority", 100, "action", "REJECT",
+                "reasonCode", "CREDIT_REJECT", "condition",
+                Map.of("kind", "COMPARISON", "variableCode", "creditReject", "valueType", "DECIMAL",
+                    "operator", "GE", "operands", List.of(BigDecimal.ONE))),
+            Map.of("ruleCode", "CREDIT_PASS", "priority", 1, "defaultRow", true, "action", "PASS",
+                "reasonCode", "CREDIT_PASS")));
+        return new StrategyDefinition("CREDIT_DEFAULT", "STRATEGY-STAGED-V1", "fraud_rule",
+            List.of(StrategyNode.staged("fraud_rule", "RULE_SET", fraudConfig, "FRAUD"),
+                StrategyNode.staged("credit_rule", "RULE_SET", creditConfig, "CREDIT"),
+                StrategyNode.staged("credit_verify", "RULE_SET",
+                    Map.of("rules", List.of(Map.of("ruleCode", "CREDIT_VERIFY", "priority", 1,
+                        "defaultRow", true, "action", "PASS", "reasonCode", "CREDIT_VERIFY"))), "CREDIT")),
+            List.of(StrategyEdge.between("credit_rule", "credit_verify")),
+            List.of(StrategyStage.of("FRAUD"),
+                StrategyStage.gated("CREDIT", "FRAUD", List.of("PASS"))));
     }
 
     @Test

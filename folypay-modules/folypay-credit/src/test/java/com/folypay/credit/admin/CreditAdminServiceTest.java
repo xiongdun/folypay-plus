@@ -110,12 +110,16 @@ class CreditAdminServiceTest {
         decision.setRiskScore(new BigDecimal("720"));
         decision.setReasonCodes(List.of("R01"));
         decision.getExtensions().put("rawVariables", "SENSITIVE-RAW-VARIABLES");
+        decision.getExtensions().put("stageVerdicts", List.of(
+            Map.of("stage", "FRAUD", "verdict", "PASS"), Map.of("stage", "CREDIT", "verdict", "PASS")));
         when(risk.getDecision("CREDIT", "CA-1")).thenReturn(decision);
         CreditRemoteSummaryVo available = service.riskSummary("CREDIT", "CA-1");
         assertEquals("AVAILABLE", available.getStatus());
         assertTrue(((Map<?, ?>) available.getData()).containsKey("riskScore"));
         assertFalse(available.getData().toString().contains("SENSITIVE-RAW-VARIABLES"));
         assertFalse(((Map<?, ?>) available.getData()).containsKey("extensions"));
+        assertEquals(2, ((List<?>) ((Map<?, ?>) available.getData()).get("stageVerdicts")).size());
+        assertFalse(available.getData().toString().contains("SENSITIVE-RAW-VARIABLES"));
     }
 
     @Test

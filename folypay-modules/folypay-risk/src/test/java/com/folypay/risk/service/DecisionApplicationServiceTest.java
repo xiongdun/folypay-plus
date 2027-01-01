@@ -43,6 +43,43 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DecisionApplicationServiceTest {
 
     @Test
+    @DisplayName("关闭FRAUD在线开关后拒绝新FRAUD受理与执行，历史查询与其他场景保持可用")
+    void shouldRejectNewFraudOnlineDecisionsWhenSwitchDisabledButKeepHistoryReadable() {
+        InMemoryRiskDecisionService store = new InMemoryRiskDecisionService();
+        DecisionTestFixture fixture = new DecisionTestFixture(store);
+        DecisionApplicationService application = fixture.applicationService(fixture.realChain);
+        RemoteRiskDecisionBo historicalFraud = DecisionTestFixture.request("REQ-FRAUD-HIST");
+        historicalFraud.setSceneCode("FRAUD");
+        historicalFraud.setDecisionDomain("FRAUD");
+        RemoteRiskDecisionVo historical = application.evaluate(historicalFraud);
+
+        ReflectionTestUtils.setField(fixture.validator, "fraudSceneOnlineEnabled", false);
+        ReflectionTestUtils.setField(application, "fraudSceneOnlineEnabled", false);
+        RemoteRiskDecisionBo newFraud = DecisionTestFixture.request("REQ-FRAUD-NEW");
+        newFraud.setSceneCode("FRAUD");
+        newFraud.setDecisionDomain("FRAUD");
+
+        ServiceException acceptError = org.junit.jupiter.api.Assertions.assertThrows(ServiceException.class,
+            () -> application.accept(newFraud));
+        ServiceException evaluateError = org.junit.jupiter.api.Assertions.assertThrows(ServiceException.class,
+            () -> application.evaluate(newFraud));
+        RemoteRiskDecisionVo recoveredHistory = application.getDecision("FRAUD", "REQ-FRAUD-HIST");
+        RemoteRiskDecisionVo credit = application.evaluate(DecisionTestFixture.request("REQ-CREDIT-AFTER-DISABLE"));
+
+        assertAll(
+            () -> assertEquals("PASS", historical.getRiskResult()),
+            () -> assertTrue(acceptError.getMessage().contains("FRAUD")),
+            () -> assertTrue(evaluateError.getMessage().contains("FRAUD")),
+            () -> assertNotNull(recoveredHistory),
+            () -> assertEquals(historical.getDecisionId(), recoveredHistory.getDecisionId()),
+            () -> assertEquals("PASS", recoveredHistory.getRiskResult()),
+            () -> assertNotNull(credit),
+            () -> assertEquals("PASS", credit.getRiskResult()),
+            () -> assertFalse(store.decisionCount() < 2)
+        );
+    }
+
+    @Test
     @DisplayName("并发提交仅创建一个决策主体并写入一次最终结论")
     void shouldCreateOnlyOneDecisionAndOneFinalResultUnderConcurrency() throws Exception {
         int concurrency = 8;

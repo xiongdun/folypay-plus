@@ -6,38 +6,59 @@ import com.folypay.credit.core.RiskDecisionRequestFactory;
 import com.folypay.credit.core.RiskResult;
 import com.folypay.credit.core.RiskService;
 import com.folypay.credit.domain.CreditApply;
+import com.folypay.credit.domain.CreditApplyVersion;
+import com.folypay.credit.domain.CreditInstallmentSupplement;
 import com.folypay.credit.domain.CreditOutboxEvent;
+import com.folypay.credit.domain.CreditRiskAction;
 import com.folypay.credit.domain.LoanApply;
 import com.folypay.credit.mapper.CreditApplyMapper;
+import com.folypay.credit.mapper.CreditApplyVersionMapper;
+import com.folypay.credit.mapper.CreditInstallmentSupplementMapper;
+import com.folypay.credit.mapper.CreditRiskActionMapper;
 import com.folypay.credit.mapper.LoanApplyMapper;
+import com.folypay.credit.service.CreditLimitAdjustService;
 import com.folypay.credit.service.ICreditApplyService;
 import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.ILoanApplyService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/**
- * 风险拒绝、技术异常、Outbox补偿与getDecision恢复对账测试。
- */
+@DisplayName("credit单场景风险决策投递、恢复与对账")
 @ExtendWith(MockitoExtension.class)
 class CreditRiskDecisionServiceTest {
 
@@ -87,49 +108,109 @@ class CreditRiskDecisionServiceTest {
         return event;
     }
 
-    private RiskResult result(String route) {
+    private RiskResult result(String route, String processStatus) {
         RiskResult result = new RiskResult();
         result.setDecisionId(99L);
         result.setRequestId("CA1");
-        result.setProcessStatus("SUCCESS");
+        result.setProcessStatus(processStatus);
         result.setRiskResult(route);
         result.setFinalFlag(true);
         return result;
     }
 
-    private RiskResult fraudPass() {
-        RiskResult result = result("PASS");
-        result.setDecisionId(77L);
-        result.setFraudScore(new java.math.BigDecimal("12"));
-        return result;
-    }
-
-    private String scene(RemoteRiskDecisionBo request) {
-        return request == null ? null : request.getSceneCode();
+    private RiskResult result(String route) {
+        return result(route, "SUCCESS");
     }
 
     @Test
-    void testCreditRejectRunsOnlyAfterFraudPassIsWrittenBack() {
+    @DisplayName("CREDIT受理后只走通用评估路径并回写最终通过，不产生FRAUD请求")
+    void testCreditAcceptedPassesThroughSingleGenericEvaluatePath() {
         CreditOutboxEvent event = buildEvent("PENDING");
         when(outboxService.queryById(10L)).thenReturn(event);
-        RiskResult fraud = fraudPass();
-        RiskResult reject = result("REJECT");
-        when(riskService.evaluate(any())).thenAnswer(invocation ->
-            "FRAUD".equals(scene(invocation.getArgument(0))) ? fraud : reject);
+        RiskResult pass = result("PASS");
+        when(riskService.evaluate(any())).thenReturn(pass);
 
-        assertDoesNotThrow(() -> decisionService.process(10L));
+        decisionService.process(10L);
 
-        verify(creditApplyService).applyRiskResult(1L, reject);
-        verify(outboxService).markCompleted(10L);
         ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
-        verify(riskService, times(2)).evaluate(requests.capture());
-        assertEquals(List.of("FRAUD", "CREDIT"), requests.getAllValues().stream().map(this::scene).toList());
-        assertEquals(77L, reject.getExtensions().get("fraudDecisionId"));
-        assertEquals("PASSED", reject.getExtensions().get("fraudGate"));
+        verify(riskService).evaluate(requests.capture());
+        verify(riskService, never()).getDecision(any(), any());
+        verify(outboxService).markProcessing(10L);
+        verify(outboxService).saveDecision(10L, pass);
+        verify(outboxService).markCompleted(10L);
+        verify(creditApplyService).applyRiskResult(1L, pass);
+        assertEquals("CREDIT", requests.getValue().getSceneCode());
+        assertTrue(pass.getExtensions() == null || pass.getExtensions().isEmpty());
     }
 
     @Test
-    void testRiskTimeoutBecomesRetryableFailureAndDoesNotPropagate() {
+    @DisplayName("最终拒绝按单一CREDIT结论直接回写且不查询FRAUD")
+    void testCreditFinalRejectWritesBackDirectlyWithoutFraudCall() {
+        CreditOutboxEvent event = buildEvent("RETRY");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult reject = result("REJECT");
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(null);
+        when(riskService.evaluate(any())).thenReturn(reject);
+
+        decisionService.process(10L);
+
+        verify(riskService).getDecision("CREDIT", "CA1");
+        verify(riskService, never()).getDecision("FRAUD", "CA1");
+        verify(riskService, never()).evaluate(argThat(request -> !"CREDIT".equals(request.getSceneCode())));
+        verify(creditApplyService).applyRiskResult(1L, reject);
+        verify(outboxService).markCompleted(10L);
+    }
+
+    @Test
+    @DisplayName("处理中Outbox通过getDecision恢复不重复评估，FRAUD调用为零")
+    void testProcessingOutboxRecoversByGetDecisionWithoutEvaluateOrFraud() {
+        CreditOutboxEvent event = buildEvent("PROCESSING");
+        when(outboxService.queryById(10L)).thenReturn(event);
+        RiskResult pass = result("PASS");
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(pass);
+
+        decisionService.process(10L);
+
+        verify(riskService).getDecision("CREDIT", "CA1");
+        verify(riskService, never()).evaluate(any());
+        verify(riskService, never()).getDecision("FRAUD", "CA1");
+        verify(outboxService).saveDecision(10L, pass);
+        verify(creditApplyService).applyRiskResult(1L, pass);
+        verify(outboxService).markCompleted(10L);
+    }
+
+    @Test
+    @DisplayName("WAITING_DATA挂起登记已提交决策并在同请求恢复后完成回写")
+    void testWaitingDataRecoveryCompletesSameCreditDecision() {
+        CreditOutboxEvent waitingEvent = buildEvent("PENDING");
+        when(outboxService.queryById(10L)).thenReturn(waitingEvent);
+        RiskResult waiting = result("WAITING_DATA", "WAITING_DATA");
+        waiting.setDecisionId(88L);
+        waiting.setFinalFlag(false);
+        when(riskService.evaluate(any())).thenReturn(waiting);
+
+        decisionService.process(10L);
+
+        verify(outboxService).markSubmitted(10L, 88L);
+        verify(creditApplyService).applyRiskResult(1L, waiting);
+        verify(outboxService, never()).saveDecision(any(), any());
+        verify(outboxService, never()).markCompleted(any());
+        verify(outboxService, never()).markRetry(any(), any());
+
+        waitingEvent.setPublishStatus("PROCESSING");
+        RiskResult recovered = result("PASS");
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(recovered);
+        decisionService.process(10L);
+
+        verify(outboxService).saveDecision(10L, recovered);
+        verify(creditApplyService).applyRiskResult(1L, recovered);
+        verify(outboxService).markCompleted(10L);
+        verify(riskService, never()).evaluate(argThat(request -> !"CREDIT".equals(request.getSceneCode())));
+    }
+
+    @Test
+    @DisplayName("技术失败转换为可重试状态且仅评估CREDIT请求")
+    void testRiskTimeoutBecomesRetryableFailureAndOnlyEvaluatesCredit() {
         CreditOutboxEvent event = buildEvent("PENDING");
         when(outboxService.queryById(10L)).thenReturn(event);
         when(riskService.evaluate(any())).thenThrow(new ServiceException("timeout"));
@@ -138,35 +219,18 @@ class CreditRiskDecisionServiceTest {
 
         ArgumentCaptor<RiskResult> captor = ArgumentCaptor.forClass(RiskResult.class);
         verify(creditApplyService).applyRiskResult(eq(1L), captor.capture());
+        ArgumentCaptor<RemoteRiskDecisionBo> request = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService).evaluate(request.capture());
         assertEquals("FAIL", captor.getValue().getProcessStatus());
         assertEquals("FAIL", captor.getValue().getRiskResult());
         assertFalse(captor.getValue().getFinalFlag());
         verify(outboxService).markRetry(eq(10L), contains("timeout"));
-        ArgumentCaptor<RemoteRiskDecisionBo> request = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
-        verify(riskService).evaluate(request.capture());
-        assertEquals("FRAUD", request.getValue().getSceneCode());
+        assertEquals("CREDIT", request.getValue().getSceneCode());
+        verify(riskService, never()).getDecision("FRAUD", "CA1");
     }
 
     @Test
-    void testInterruptedCallbackRecoversByGetDecisionWithoutEvaluate() {
-        CreditOutboxEvent event = buildEvent("PROCESSING");
-        when(outboxService.queryById(10L)).thenReturn(event);
-        RiskResult fraud = fraudPass();
-        RiskResult pass = result("PASS");
-        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(fraud);
-        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(pass);
-
-        decisionService.process(10L);
-
-        verify(riskService).getDecision("FRAUD", "CA1");
-        verify(riskService).getDecision("CREDIT", "CA1");
-        verify(riskService, never()).evaluate(any());
-        verify(outboxService).saveDecision(10L, pass);
-        verify(creditApplyService).applyRiskResult(1L, pass);
-        assertEquals(77L, pass.getExtensions().get("fraudDecisionId"));
-    }
-
-    @Test
+    @DisplayName("已保存结果重放回写不再访问风险服务")
     void testStoredResultIsUsedWhenCreditWritebackPreviouslyFailed() {
         CreditOutboxEvent event = buildEvent("DECIDED");
         RiskResult pass = result("PASS");
@@ -179,50 +243,48 @@ class CreditRiskDecisionServiceTest {
         verify(riskService, never()).evaluate(any());
         verify(riskService, never()).getDecision(any(), any());
         verify(creditApplyService).applyRiskResult(1L, pass);
+        verify(outboxService).markCompleted(10L);
     }
 
     @Test
-    void testScheduledReconcileUsesOriginalBusinessKeys() {
-        CreditApply apply = new CreditApply();
-        apply.setApplyId(1L);
-        apply.setApplyNo("CA1");
-        when(creditApplyMapper.selectList(any())).thenReturn(List.of(apply));
-        when(loanApplyMapper.selectList(any())).thenReturn(List.of());
+    @DisplayName("补偿任务复用同一Outbox请求执行单场景评估")
+    void testCompensationReusesSameCreditOutboxRequest() {
+        CreditOutboxEvent event = buildEvent("RETRY");
+        when(outboxService.listPending(50)).thenReturn(List.of(event));
+        when(outboxService.queryById(10L)).thenReturn(event);
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(null);
         RiskResult reject = result("REJECT");
-        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(fraudPass());
-        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(reject);
+        when(riskService.evaluate(any())).thenReturn(reject);
 
-        int recovered = decisionService.reconcile(100);
+        int count = decisionService.compensate(50);
 
-        assertEquals(1, recovered);
-        verify(creditApplyService).applyRiskResult(1L, reject);
-        verify(riskService).getDecision("FRAUD", "CA1");
+        assertEquals(1, count);
+        ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
+        verify(riskService).evaluate(requests.capture());
         verify(riskService).getDecision("CREDIT", "CA1");
-        verify(riskService, never()).evaluate(any());
-        verify(loanApplyService, never()).applyRiskResult(any(), any());
+        verify(riskService, never()).getDecision("FRAUD", "CA1");
+        verify(riskService, never()).evaluate(argThat(request -> !"CREDIT".equals(request.getSceneCode())));
+        assertEquals("CREDIT", requests.getValue().getSceneCode());
+        verify(creditApplyService).applyRiskResult(eq(1L), any(RiskResult.class));
     }
 
     @Test
-    void testReconcileUsesVersionedRiskRequestId() {
+    @DisplayName("对账按原CREDIT请求号查询并幂等回写非pending结果")
+    void testScheduledReconcileUsesOriginalCreditRequestId() {
         CreditApply apply = new CreditApply();
         apply.setApplyId(1L);
         apply.setApplyNo("CA1");
         when(creditApplyMapper.selectList(any())).thenReturn(List.of(apply));
         when(loanApplyMapper.selectList(any())).thenReturn(List.of());
-        com.folypay.credit.mapper.CreditApplyVersionMapper versionMapper =
-            mock(com.folypay.credit.mapper.CreditApplyVersionMapper.class);
-        com.folypay.credit.domain.CreditApplyVersion version = new com.folypay.credit.domain.CreditApplyVersion();
+        CreditApplyVersionMapper versionMapper = mock(CreditApplyVersionMapper.class);
+        CreditApplyVersion version = new CreditApplyVersion();
         version.setApplyId(1L);
         version.setVersionNo(2);
         version.setRiskRequestId("CA1-V2");
         when(versionMapper.selectLatestByApplyId(1L)).thenReturn(version);
-        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
-            "creditApplyVersionMapper", versionMapper);
+        ReflectionTestUtils.setField(decisionService, "creditApplyVersionMapper", versionMapper);
         RiskResult pass = result("PASS");
         pass.setRequestId("CA1-V2");
-        RiskResult fraud = fraudPass();
-        fraud.setRequestId("CA1-V2");
-        when(riskService.getDecision("FRAUD", "CA1-V2")).thenReturn(fraud);
         when(riskService.getDecision("CREDIT", "CA1-V2")).thenReturn(pass);
 
         int recovered = decisionService.reconcile(100);
@@ -230,31 +292,54 @@ class CreditRiskDecisionServiceTest {
         assertEquals(1, recovered);
         verify(riskService).getDecision("CREDIT", "CA1-V2");
         verify(riskService, never()).getDecision("CREDIT", "CA1");
+        verify(riskService, never()).getDecision("FRAUD", "CA1-V2");
+        verify(riskService, never()).evaluate(any());
         verify(creditApplyService).applyRiskResult(1L, pass);
     }
 
     @Test
+    @DisplayName("对账忽略pending结果并对版本化原请求号幂等回写")
+    void testReconcileSkipsPendingCreditAndUsesVersionedRequest() {
+        CreditApply pendingApply = new CreditApply();
+        pendingApply.setApplyId(1L);
+        pendingApply.setApplyNo("CA1");
+        CreditApply recoveredApply = new CreditApply();
+        recoveredApply.setApplyId(2L);
+        recoveredApply.setApplyNo("CA2");
+        when(creditApplyMapper.selectList(any())).thenReturn(List.of(pendingApply, recoveredApply));
+        when(loanApplyMapper.selectList(any())).thenReturn(List.of());
+        RiskResult pending = result("WAITING_DATA", "WAITING_DATA");
+        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(pending);
+        RiskResult recovered = result("PASS");
+        when(riskService.getDecision("CREDIT", "CA2")).thenReturn(recovered);
+
+        int count = decisionService.reconcile(100);
+
+        assertEquals(1, count);
+        verify(creditApplyService, never()).applyRiskResult(eq(1L), any());
+        verify(creditApplyService).applyRiskResult(2L, recovered);
+        verify(riskService, never()).evaluate(any());
+    }
+
+    @Test
+    @DisplayName("对账同时覆盖额度调整与处理中补件")
     void testReconcileCoversLimitAdjustAndProcessingSupplements() {
         when(creditApplyMapper.selectList(any())).thenReturn(List.of());
         when(loanApplyMapper.selectList(any())).thenReturn(List.of());
-        com.folypay.credit.mapper.CreditRiskActionMapper actionMapper =
-            mock(com.folypay.credit.mapper.CreditRiskActionMapper.class);
-        com.folypay.credit.service.CreditLimitAdjustService adjustService =
-            mock(com.folypay.credit.service.CreditLimitAdjustService.class);
-        com.folypay.credit.mapper.CreditInstallmentSupplementMapper supplementMapper =
-            mock(com.folypay.credit.mapper.CreditInstallmentSupplementMapper.class);
+        CreditRiskActionMapper actionMapper = mock(CreditRiskActionMapper.class);
+        CreditLimitAdjustService adjustService = mock(CreditLimitAdjustService.class);
+        CreditInstallmentSupplementMapper supplementMapper = mock(CreditInstallmentSupplementMapper.class);
         InstallmentJourneyServiceImpl journeyService = mock(InstallmentJourneyServiceImpl.class);
-        com.folypay.credit.domain.CreditRiskAction action = new com.folypay.credit.domain.CreditRiskAction();
+        CreditRiskAction action = new CreditRiskAction();
         action.setCreditActionId(5L);
         action.setActionRequestId("LIM-1");
-        action.setActionType("LIMIT_ADJUST");
+        action.setActionType(CreditLimitAdjustService.ACTION_TYPE);
         action.setActionStatus("PROCESSING");
         when(actionMapper.selectList(any())).thenReturn(List.of(action));
         RiskResult limitResult = result("PASS");
         limitResult.setRequestId("LIM-1");
         when(riskService.getDecision("LIMIT_ADJUST", "LIM-1")).thenReturn(limitResult);
-        com.folypay.credit.domain.CreditInstallmentSupplement supplement =
-            new com.folypay.credit.domain.CreditInstallmentSupplement();
+        CreditInstallmentSupplement supplement = new CreditInstallmentSupplement();
         supplement.setSupplementId(6L);
         supplement.setApplyId(1L);
         supplement.setCustomerId(2L);
@@ -270,62 +355,16 @@ class CreditRiskDecisionServiceTest {
             new com.folypay.credit.api.domain.RemoteCreditActionVo();
         receipt.setStatus("SUCCESS");
         when(journeyService.getSupplement("MO1", "CA1", 2L, "SUP-1")).thenReturn(receipt);
-        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
-            "creditRiskActionMapper", actionMapper);
-        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
-            "creditLimitAdjustService", adjustService);
-        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
-            "creditInstallmentSupplementMapper", supplementMapper);
-        org.springframework.test.util.ReflectionTestUtils.setField(decisionService,
-            "installmentJourneyService", journeyService);
+        ReflectionTestUtils.setField(decisionService, "creditRiskActionMapper", actionMapper);
+        ReflectionTestUtils.setField(decisionService, "creditLimitAdjustService", adjustService);
+        ReflectionTestUtils.setField(decisionService, "creditInstallmentSupplementMapper", supplementMapper);
+        ReflectionTestUtils.setField(decisionService, "installmentJourneyService", journeyService);
 
         int recovered = decisionService.reconcile(100);
 
         assertEquals(2, recovered);
         verify(adjustService).applyRiskResult("LIM-1", limitResult);
         verify(journeyService).getSupplement("MO1", "CA1", 2L, "SUP-1");
-    }
-
-    @Test
-    void testCompensationReusesSameOutboxRequest() {
-        CreditOutboxEvent event = buildEvent("RETRY");
-        when(outboxService.listPending(50)).thenReturn(List.of(event));
-        when(outboxService.queryById(10L)).thenReturn(event);
-        RiskResult fraud = fraudPass();
-        RiskResult reject = result("REJECT");
-        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(null);
-        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(null);
-        when(riskService.evaluate(any())).thenAnswer(invocation ->
-            "FRAUD".equals(scene(invocation.getArgument(0))) ? fraud : reject);
-
-        int count = decisionService.compensate(50);
-
-        assertEquals(1, count);
-        verify(riskService).getDecision("CREDIT", "CA1");
-        ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
-        verify(riskService, times(2)).evaluate(requests.capture());
-        assertEquals(List.of("FRAUD", "CREDIT"), requests.getAllValues().stream().map(this::scene).toList());
-        verify(creditApplyService).applyRiskResult(eq(1L), any(RiskResult.class));
-    }
-
-    @Test
-    void testPendingAcceptResponseIsMarkedSubmittedAndNotTreatedAsFailure() {
-        CreditOutboxEvent event = buildEvent("PENDING");
-        when(outboxService.queryById(10L)).thenReturn(event);
-        RiskResult pending = new RiskResult();
-        pending.setDecisionId(88L);
-        pending.setRequestId("CA1");
-        pending.setProcessStatus("PENDING");
-        pending.setFinalFlag(false);
-        when(riskService.evaluate(any())).thenReturn(pending);
-
-        decisionService.process(10L);
-
-        verify(outboxService).markSubmitted(10L, 88L);
-        verify(creditApplyService).applyRiskResult(1L, pending);
-        verify(outboxService, never()).saveDecision(any(), any());
-        verify(outboxService, never()).markCompleted(any());
-        verify(outboxService, never()).markRetry(any(), any());
     }
 
     @Test
@@ -340,89 +379,6 @@ class CreditRiskDecisionServiceTest {
         verify(outboxService, never()).saveDecision(any(), any());
         verify(outboxService).markRetry(10L, "retryable");
         verify(creditApplyService).applyRiskResult(1L, failure);
-    }
-
-    @Test
-    void testFraudRejectStopsBeforeCreditDecision() {
-        CreditOutboxEvent event = buildEvent("PENDING");
-        when(outboxService.queryById(10L)).thenReturn(event);
-        RiskResult fraud = result("REJECT");
-        fraud.setDecisionId(77L);
-        when(riskService.evaluate(any())).thenReturn(fraud);
-
-        decisionService.process(10L);
-
-        verify(riskService).getDecision("FRAUD", "CA1");
-        verify(riskService, never()).getDecision("CREDIT", "CA1");
-        verify(riskService, never()).evaluate(argThat(request -> "CREDIT".equals(request.getSceneCode())));
-        assertEquals(Boolean.TRUE, fraud.getExtensions().get("creditDecisionSkipped"));
-        assertEquals("FRAUD", fraud.getExtensions().get("blockedByScene"));
-        verify(creditApplyService).applyRiskResult(1L, fraud);
-    }
-
-    @Test
-    void testFraudManualStopsBeforeCreditDecision() {
-        CreditOutboxEvent event = buildEvent("PENDING");
-        when(outboxService.queryById(10L)).thenReturn(event);
-        RiskResult fraud = result("MANUAL");
-        fraud.setDecisionId(78L);
-        fraud.setFinalFlag(false);
-        when(riskService.evaluate(any())).thenReturn(fraud);
-
-        decisionService.process(10L);
-
-        verify(riskService).getDecision("FRAUD", "CA1");
-        verify(riskService, never()).getDecision("CREDIT", "CA1");
-        verify(riskService, never()).evaluate(argThat(request -> "CREDIT".equals(request.getSceneCode())));
-        assertEquals("FRAUD_NOT_PASSED", fraud.getExtensions().get("creditSkipReason"));
-        verify(creditApplyService).applyRiskResult(1L, fraud);
-    }
-
-    @Test
-    void testFraudFailureIsRetriedWithoutRunningCredit() {
-        CreditOutboxEvent event = buildEvent("RETRY");
-        when(outboxService.queryById(10L)).thenReturn(event);
-        RiskResult failed = RiskResult.technicalFailure("CA1", "previous failure");
-        RiskResult retried = fraudPass();
-        RiskResult credit = result("PASS");
-        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(failed);
-        when(riskService.evaluate(any())).thenAnswer(invocation -> {
-            RemoteRiskDecisionBo request = invocation.getArgument(0);
-            if ("FRAUD".equals(request.getSceneCode())) {
-                return retried;
-            }
-            return credit;
-        });
-
-        decisionService.process(10L);
-
-        ArgumentCaptor<RemoteRiskDecisionBo> requests = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
-        verify(riskService, times(2)).evaluate(requests.capture());
-        assertEquals(List.of("FRAUD", "CREDIT"), requests.getAllValues().stream().map(this::scene).toList());
-        verify(creditApplyService).applyRiskResult(1L, credit);
-    }
-
-    @Test
-    void testReconcileResumesCreditAfterFraudReviewBecomesPass() {
-        CreditApply apply = new CreditApply();
-        apply.setApplyId(1L);
-        apply.setApplyNo("CA1");
-        when(creditApplyMapper.selectList(any())).thenReturn(List.of(apply));
-        when(loanApplyMapper.selectList(any())).thenReturn(List.of());
-        when(riskService.getDecision("FRAUD", "CA1")).thenReturn(fraudPass());
-        when(riskService.getDecision("CREDIT", "CA1")).thenReturn(null);
-        when(outboxService.queryDecisionRequest("CREDIT", "CA1")).thenReturn(buildEvent("SUCCESS"));
-        RiskResult credit = result("PASS");
-        when(riskService.evaluate(any())).thenReturn(credit);
-
-        int recovered = decisionService.reconcile(100);
-
-        assertEquals(1, recovered);
-        ArgumentCaptor<RemoteRiskDecisionBo> request = ArgumentCaptor.forClass(RemoteRiskDecisionBo.class);
-        verify(riskService).evaluate(request.capture());
-        assertEquals("CREDIT", request.getValue().getSceneCode());
-        verify(creditApplyService).applyRiskResult(1L, credit);
-        assertEquals(77L, credit.getExtensions().get("fraudDecisionId"));
     }
 
     @Test

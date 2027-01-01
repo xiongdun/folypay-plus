@@ -68,6 +68,9 @@ public class RiskCreditAdmissionProvisionBo implements Serializable {
     @DecimalMax(value = "1.0", message = "允许差异率不能大于1")
     private BigDecimal allowedDifferenceRate;
 
+    /** 反欺诈阶段引用的已批准 FRAUD_SCORECARD 模型版本ID；可为空以复用当前冠军/默认版本。 */
+    private Long fraudModelVersionId;
+
     /**
      * 转换为首批准入编排命令。
      */

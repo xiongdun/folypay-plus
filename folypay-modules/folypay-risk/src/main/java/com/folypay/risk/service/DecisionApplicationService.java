@@ -115,7 +115,17 @@ public class DecisionApplicationService {
     @Value("${risk.decision.recovery-max-attempts:5}")
     private int recoveryMaxAttempts = 5;
 
+    @Value("${risk.fraud-scene.online-enabled:true}")
+    private boolean fraudSceneOnlineEnabled = true;
+
     private final ExecutorService asyncExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    private void assertSceneOnline(RemoteRiskDecisionBo request) {
+        if (!fraudSceneOnlineEnabled && request != null
+            && "FRAUD".equalsIgnoreCase(request.getSceneCode())) {
+            throw new ServiceException("独立FRAUD场景已并入授信策略，已停止在线受理新的FRAUD决策请求");
+        }
+    }
 
     @PostConstruct
     public void validateRecoveryConfig() {
@@ -157,6 +167,7 @@ public class DecisionApplicationService {
         RemoteRiskDecisionVo response = null;
         Throwable failure = null;
         try {
+            assertSceneOnline(request);
             requestValidator.validate(request);
             String requestHash = requestFingerprint.calculate(request);
             RiskDecision decision;
@@ -265,6 +276,7 @@ public class DecisionApplicationService {
     }
 
     private RemoteRiskDecisionVo doEvaluate(RemoteRiskDecisionBo request, Long originalDecisionId) {
+        assertSceneOnline(request);
         requestValidator.validate(request);
         String requestHash = requestFingerprint.calculate(request);
         RiskDecision decision = decisionService.queryByRequest(request.getSceneCode(), request.getRequestId());

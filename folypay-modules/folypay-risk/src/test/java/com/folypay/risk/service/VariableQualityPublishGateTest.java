@@ -9,10 +9,12 @@ import com.folypay.risk.core.rule.ConditionOperator;
 import com.folypay.risk.core.rule.LogicalCondition;
 import com.folypay.risk.core.rule.LogicalOperator;
 import com.folypay.risk.core.rule.ValueType;
+import com.folypay.risk.core.strategy.CompiledStrategy;
 import com.folypay.risk.core.strategy.StrategyCompiler;
 import com.folypay.risk.core.strategy.StrategyDefinition;
 import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
 import com.folypay.risk.core.strategy.StrategyDependencyValidator;
+import com.folypay.risk.core.strategy.StrategyValidationException;
 import com.folypay.risk.core.strategy.StrategyEdge;
 import com.folypay.risk.core.strategy.StrategyNode;
 import com.folypay.risk.core.strategy.StrategyRegressionService;
@@ -142,6 +144,40 @@ class VariableQualityPublishGateTest {
     }
 
     @Test
+    @DisplayName("策略发布门禁同时拒绝未批准模型与阶段非法依赖并透出具体原因")
+    void shouldBlockStrategyPublishWhenStageDependencyFails() {
+        RiskVariableSetMapper setMapper = mock(RiskVariableSetMapper.class);
+        RiskVariableSetItemMapper itemMapper = mock(RiskVariableSetItemMapper.class);
+        RiskVariableVersionMapper versionMapper = mock(RiskVariableVersionMapper.class);
+        StrategyDependencyValidator dependencyValidator = mock(StrategyDependencyValidator.class);
+        VariableQualityPublishGate gate = new VariableQualityPublishGate(setMapper, itemMapper, versionMapper,
+            new VariableQualityReleaseGate(), JSON, dependencyValidator);
+        RiskVariableSet set = new RiskVariableSet();
+        set.setVariableSetId(20L);
+        set.setVersionNo("VS2");
+        RiskVariableSetItem item = new RiskVariableSetItem();
+        item.setVariableCode("bureauScore");
+        item.setVariableVersion("V2");
+        item.setVariableVersionId(100L);
+        RiskVariableVersion version = new RiskVariableVersion();
+        version.setVariableVersionId(100L);
+        version.setVersionNo("V2");
+        version.setValidationStatus("PASSED");
+        version.setValidationReport(JSON.writeValueAsString(passedReport()));
+        when(setMapper.selectById(20L)).thenReturn(set);
+        when(itemMapper.selectBySetId(20L)).thenReturn(List.of(item));
+        when(versionMapper.selectById(100L)).thenReturn(version);
+        CompiledStrategy strategy = new StrategyCompiler().compile(new StrategyDefinition("CREDIT_DEFAULT", "V5",
+            "rule", List.of(StrategyNode.of("rule", "RULE_SET")), List.of()));
+        doThrow(new StrategyValidationException("策略阶段节点引用了未批准或不可用的模型版本: fraud_model/901"))
+            .when(dependencyValidator).validate(strategy, 20L, "VS2");
+
+        ServiceException exception = assertThrows(ServiceException.class,
+            () -> gate.assertPublishable(strategy, 20L, "VS2"));
+        assertTrue(exception.getMessage().contains("策略阶段节点引用了未批准或不可用的模型版本"));
+    }
+
+    @Test
     @DisplayName("质量任务保存报告与差异样本并发布一次告警")
     void shouldPersistReportAndPublishAlertOnQualityFailure() {
         RiskVariableMapper variableMapper = mock(RiskVariableMapper.class);
@@ -206,7 +242,7 @@ class VariableQualityPublishGateTest {
         when(versionMapper.selectById(1L)).thenReturn(version);
         when(versionMapper.updateById(any(RiskStrategyVersion.class))).thenReturn(1);
         doThrow(new ServiceException("变量质量门禁未通过: bureauScore:V2")).when(gate)
-            .assertPublishable(20L, "VS1");
+            .assertPublishable(any(CompiledStrategy.class), any(), any());
 
         assertAll(
             () -> assertThrows(ServiceException.class, () -> service.approve(1L, "approver", "ok")),

@@ -18,6 +18,7 @@ import com.folypay.risk.core.strategy.StrategyNode;
 import com.folypay.risk.core.strategy.StrategyRegressionReport;
 import com.folypay.risk.core.strategy.StrategyRegressionSample;
 import com.folypay.risk.core.strategy.StrategyRegressionService;
+import com.folypay.risk.core.strategy.StrategyStage;
 import com.folypay.risk.domain.RiskStrategy;
 import com.folypay.risk.domain.RiskStrategyVersion;
 import com.folypay.risk.domain.bo.RiskStrategyVersionBo;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -193,6 +195,122 @@ class RiskStrategyVersionServiceImplTest {
             () -> assertEquals(historicalDefinition, published.getDefinitionJson()),
             () -> assertEquals("PUBLISHED", published.getVersionStatus())
         );
+    }
+
+    @Test
+    @DisplayName("含阶段策略版本完成校验、回归与审批并保留阶段定义")
+    void shouldValidateRegressAndApproveStagedVersion() {
+        StrategyDefinition staged = stagedDefinition("V1");
+        RiskStrategyVersion candidate = new RiskStrategyVersion();
+        candidate.setStrategyVersionId(1L);
+        candidate.setStrategyId(1L);
+        candidate.setVersionNo("V1");
+        candidate.setVersionStatus("DRAFT");
+        candidate.setDefinitionJson(codec.toJson(staged));
+        candidate.setEngineVersion("ENGINE-1");
+        candidate.setStaticCheckStatus("NOT_RUN");
+        candidate.setDependencyCheckStatus("NOT_RUN");
+        candidate.setRegressionStatus("NOT_RUN");
+        when(versionMapper.selectById(1L)).thenReturn(candidate);
+        when(versionMapper.updateById(any(RiskStrategyVersion.class))).thenReturn(1);
+
+        service.validateVersion(1L);
+        Map<String, Object> variables = Map.of("amount", new BigDecimal("150"));
+        StrategyRegressionSample sample = new StrategyRegressionSample("S1", variables,
+            executor.execute(compiler.compile(staged), variables));
+        service.runRegression(1L, List.of(sample), BigDecimal.ZERO);
+        RiskStrategyVersionVo approved = service.approve(1L, "approver", "ok");
+
+        assertAll(
+            () -> assertTrue(candidate.getDefinitionJson().contains("FRAUD")),
+            () -> assertEquals("PASSED", candidate.getStaticCheckStatus()),
+            () -> assertEquals("PASSED", candidate.getDependencyCheckStatus()),
+            () -> assertEquals("PASSED", candidate.getRegressionStatus()),
+            () -> assertEquals("APPROVED", approved.getVersionStatus())
+        );
+        service.assertPublishable(1L, false);
+    }
+
+    @Test
+    @DisplayName("复制含阶段版本时保留阶段声明供后续新版本审批")
+    void shouldPreserveStagesWhenCopyingStagedVersion() {
+        RiskStrategyVersion published = version("V1", "100", "PUBLISHED");
+        published.setDefinitionJson(codec.toJson(stagedDefinition("V1")));
+        when(versionMapper.selectById(1L)).thenReturn(published);
+        when(versionMapper.selectByStrategyId(1L)).thenReturn(List.of(published));
+        when(versionMapper.insert(any(RiskStrategyVersion.class))).thenReturn(1);
+
+        RiskStrategyVersionVo draft = service.copyForEdit(1L, "copy staged");
+        StrategyDefinition parsed = codec.parse(draft.getDefinitionJson());
+
+        assertAll(
+            () -> assertEquals("V2", parsed.version()),
+            () -> assertEquals(List.of("FRAUD"), parsed.stages().stream().map(StrategyStage::code).toList()),
+            () -> assertEquals("FRAUD", parsed.nodes().getFirst().stage())
+        );
+    }
+
+    @Test
+    @DisplayName("开启反欺诈阶段保护后授信版本审批与发布复核必须声明FRAUD阶段及PASS门控")
+    void shouldRequireFraudStageWhenCreditFraudStageGuardEnabled() {
+        ReflectionTestUtils.setField(service, "creditFraudStageRequired", true);
+        RiskStrategyVersion legacy = version("V1", "100", "DRAFT");
+        legacy.setStaticCheckStatus("PASSED");
+        legacy.setDependencyCheckStatus("PASSED");
+        legacy.setRegressionStatus("PASSED");
+        legacy.setArtifactHash(compiler.compile(definition("V1", "100")).artifactHash());
+        when(versionMapper.selectById(1L)).thenReturn(legacy);
+        when(versionMapper.updateById(any(RiskStrategyVersion.class))).thenReturn(1);
+
+        ServiceException legacyError = assertThrows(ServiceException.class,
+            () -> service.approve(1L, "approver", "ok"));
+
+        StrategyDefinition staged = new StrategyDefinition("risk", "V3", "A",
+            List.of(StrategyNode.staged("A", "RULE_SET", Map.of("ruleSetId", 1), "FRAUD"),
+                StrategyNode.staged("C", "RULE_SET", Map.of("ruleSetId", 2), "FRAUD"),
+                StrategyNode.staged("B", "LIMIT", Map.of(), "CREDIT")),
+            List.of(StrategyEdge.between("A", "C")),
+            List.of(StrategyStage.of("FRAUD"),
+                StrategyStage.gated("CREDIT", "FRAUD", List.of("PASS"))));
+        RiskStrategyVersion allowed = new RiskStrategyVersion();
+        allowed.setStrategyVersionId(1L);
+        allowed.setStrategyId(1L);
+        allowed.setVersionNo("V3");
+        allowed.setVersionStatus("DRAFT");
+        allowed.setDefinitionJson(codec.toJson(staged));
+        allowed.setEngineVersion("ENGINE-1");
+        allowed.setStaticCheckStatus("PASSED");
+        allowed.setDependencyCheckStatus("PASSED");
+        allowed.setRegressionStatus("PASSED");
+        allowed.setArtifactHash(compiler.compile(staged).artifactHash());
+        when(versionMapper.selectById(1L)).thenReturn(allowed);
+
+        RiskStrategyVersionVo approved = service.approve(1L, "approver", "ok");
+        RiskStrategy fraudStrategy = new RiskStrategy();
+        fraudStrategy.setStrategyId(2L);
+        fraudStrategy.setStrategyCode("FRAUD_DEFAULT");
+        fraudStrategy.setSceneCode("FRAUD");
+        when(strategyMapper.selectById(2L)).thenReturn(fraudStrategy);
+        RiskStrategyVersion fraudVersion = version("V3", "100", "PUBLISHED");
+        fraudVersion.setStrategyId(2L);
+        fraudVersion.setDefinitionJson(codec.toJson(staged));
+        when(versionMapper.selectById(2L)).thenReturn(fraudVersion);
+        ServiceException fraudError = assertThrows(ServiceException.class,
+            () -> service.assertPublishable(2L, false));
+
+        assertAll(
+            () -> assertTrue(legacyError.getMessage().contains("反欺诈阶段"), legacyError::getMessage),
+            () -> assertEquals("APPROVED", approved.getVersionStatus()),
+            () -> assertTrue(fraudError.getMessage().contains("FRAUD"), fraudError::getMessage)
+        );
+    }
+
+    private StrategyDefinition stagedDefinition(String versionNo) {
+        return new StrategyDefinition("risk", versionNo, "A",
+            List.of(StrategyNode.staged("A", "RULE_SET", Map.of("ruleSetId", 1), "FRAUD"),
+                StrategyNode.staged("B", "LIMIT", Map.of(), "FRAUD")),
+            List.of(StrategyEdge.between("A", "B")),
+            List.of(StrategyStage.of("FRAUD")));
     }
 
     private RiskStrategyVersion version(String versionNo, String threshold, String status) {

@@ -25,7 +25,11 @@ public record StrategyRegressionDifference(
     List<String> expectedReasonCodes,
     List<String> actualReasonCodes,
     List<String> expectedHitRules,
-    List<String> actualHitRules
+    List<String> actualHitRules,
+    List<String> expectedSkippedNodeIds,
+    List<String> actualSkippedNodeIds,
+    List<StageAssessment> expectedStages,
+    List<StageAssessment> actualStages
 ) {
 
     public StrategyRegressionDifference {
@@ -36,6 +40,26 @@ public record StrategyRegressionDifference(
         actualReasonCodes = actualReasonCodes == null ? List.of() : List.copyOf(actualReasonCodes);
         expectedHitRules = expectedHitRules == null ? List.of() : List.copyOf(expectedHitRules);
         actualHitRules = actualHitRules == null ? List.of() : List.copyOf(actualHitRules);
+        expectedSkippedNodeIds = expectedSkippedNodeIds == null ? List.of() : List.copyOf(expectedSkippedNodeIds);
+        actualSkippedNodeIds = actualSkippedNodeIds == null ? List.of() : List.copyOf(actualSkippedNodeIds);
+        expectedStages = expectedStages == null ? List.of() : List.copyOf(expectedStages);
+        actualStages = actualStages == null ? List.of() : List.copyOf(actualStages);
+    }
+
+    public StrategyRegressionDifference(String sampleId, List<String> expectedNodeIds,
+                                        List<String> actualNodeIds, List<String> diffFields,
+                                        String expectedOutcome, String actualOutcome,
+                                        BigDecimal expectedRiskScore, BigDecimal actualRiskScore,
+                                        BigDecimal expectedSuggestAmount, BigDecimal actualSuggestAmount,
+                                        BigDecimal expectedSuggestRate, BigDecimal actualSuggestRate,
+                                        Integer expectedSuggestTerm, Integer actualSuggestTerm,
+                                        List<String> expectedReasonCodes, List<String> actualReasonCodes,
+                                        List<String> expectedHitRules, List<String> actualHitRules) {
+        this(sampleId, expectedNodeIds, actualNodeIds, diffFields, expectedOutcome, actualOutcome,
+            expectedRiskScore, actualRiskScore, expectedSuggestAmount, actualSuggestAmount,
+            expectedSuggestRate, actualSuggestRate, expectedSuggestTerm, actualSuggestTerm,
+            expectedReasonCodes, actualReasonCodes, expectedHitRules, actualHitRules,
+            List.of(), List.of(), List.of(), List.of());
     }
 
     public StrategyRegressionDifference(String sampleId, List<String> expectedNodeIds,

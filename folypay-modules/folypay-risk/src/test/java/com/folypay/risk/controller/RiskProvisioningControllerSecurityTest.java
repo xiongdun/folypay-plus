@@ -8,7 +8,9 @@ import cn.dev33.satoken.spring.SaTokenContextForSpringInJakartaServlet;
 import cn.dev33.satoken.stp.StpInterface;
 import cn.dev33.satoken.stp.StpUtil;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService;
+import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.MergedVariableSetResult;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.ProvisionResult;
+import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.StagedProvisionResult;
 import com.folypay.risk.service.CoreVariableInitializationService;
 import com.folypay.risk.service.FraudVariableInitializationService;
 import com.folypay.risk.service.FraudVariableInitializationService.InitializationResult;
@@ -170,6 +172,67 @@ class RiskProvisioningControllerSecurityTest {
                 .andExpect(status().isOk());
             verify(coreService).initialize();
         });
+    }
+
+    @Test
+    void mergedVariableInitializationRequiresPublishPermission() throws Exception {
+        FraudVariableInitializationService fraudService = mock(FraudVariableInitializationService.class);
+        FirstBatchCreditAdmissionProvisioningService service =
+            mock(FirstBatchCreditAdmissionProvisioningService.class);
+        when(service.initializeCreditAdmissionMergedVariables())
+            .thenReturn(new MergedVariableSetResult(1L, "V2", "h".repeat(64), 79));
+
+        withPermissions(List.of("risk:variable:query"), () -> {
+            Exception error = assertThrows(Exception.class, () -> mvc(fraudService, service, true)
+                .perform(post("/provisioning/credit-admission/merged-variables")));
+            assertInstanceOf(NotPermissionException.class, rootCause(error, NotPermissionException.class));
+            verify(service, never()).initializeCreditAdmissionMergedVariables();
+        });
+        withPermissions(List.of("risk:variable:publish"), () -> {
+            mvc(fraudService, service, true)
+                .perform(post("/provisioning/credit-admission/merged-variables"))
+                .andExpect(status().isOk());
+            verify(service).initializeCreditAdmissionMergedVariables();
+        });
+    }
+
+    @Test
+    void stagedCreditInitializationRequiresBothPermissionsAndForwardsFraudModelVersion() throws Exception {
+        FraudVariableInitializationService fraudService = mock(FraudVariableInitializationService.class);
+        FirstBatchCreditAdmissionProvisioningService service =
+            mock(FirstBatchCreditAdmissionProvisioningService.class);
+        when(service.provisionWithFraudStage(any(), any())).thenReturn(new StagedProvisionResult(
+            1L, "V2", "h".repeat(64), 7101L, 2L, 3L, 4L, "m".repeat(64), 5L, 6L, "V3", "s".repeat(64),
+            8L, "REL-CREDIT-ADMISSION-V3-FRAUD-STAGE-SHADOW", true));
+        String body = VALID_PROVISION_BODY.replace("\"allowedDifferenceRate\": 0.01",
+            "\"allowedDifferenceRate\": 0.01, \"fraudModelVersionId\": 7101");
+
+        withPermissions(List.of("risk:strategy:approve"), () -> {
+            Exception error = assertThrows(Exception.class, () -> mvc(fraudService, service, true)
+                .perform(post("/provisioning/credit-admission/with-fraud-stage")
+                    .contentType(MediaType.APPLICATION_JSON).content(body)));
+            assertInstanceOf(NotPermissionException.class, rootCause(error, NotPermissionException.class));
+            verify(service, never()).provisionWithFraudStage(any(), any());
+        });
+        withPermissions(List.of("risk:model:deploy"), () -> {
+            Exception error = assertThrows(Exception.class, () -> mvc(fraudService, service, true)
+                .perform(post("/provisioning/credit-admission/with-fraud-stage")
+                    .contentType(MediaType.APPLICATION_JSON).content(body)));
+            assertInstanceOf(NotPermissionException.class, rootCause(error, NotPermissionException.class));
+            verify(service, never()).provisionWithFraudStage(any(), any());
+        });
+        withPermissions(List.of("risk:strategy:approve", "risk:model:deploy"), () -> {
+            mvc(fraudService, service, true)
+                .perform(post("/provisioning/credit-admission/with-fraud-stage")
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+            verify(service).provisionWithFraudStage(any(), org.mockito.ArgumentMatchers.eq(7101L));
+        });
+        withPermissions(List.of("risk:strategy:approve", "risk:model:deploy"), () ->
+            mvc(fraudService, service, true)
+                .perform(post("/provisioning/credit-admission/with-fraud-stage")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"submitter\":\"submitter\"}"))
+                .andExpect(status().isBadRequest()));
     }
 
     private MockMvc mvc(FraudVariableInitializationService fraudService,

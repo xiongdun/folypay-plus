@@ -171,6 +171,37 @@ class StrategyRegressionServiceTest {
         );
     }
 
+    @Test
+    @DisplayName("含阶段策略回归输出阶段结论与门控跳过节点差异并可确定性重现")
+    void shouldRegressStagedStrategyWithStageVerdictAndSkippedNodes() {
+        CompiledStrategy baseline = stagedStrategy("V1", "PASS", "PASS");
+        CompiledStrategy candidate = stagedStrategy("V2", "REJECT", "PASS");
+        Map<String, Object> variables = Map.of();
+        StrategyExecutionSnapshot baselineSnapshot = regressionService.execute(baseline, variables);
+        StrategyRegressionSample sample = StrategyRegressionSample.fromSnapshot("S1", variables, baselineSnapshot);
+        StrategyRegressionReport rejected = regressionService.regress(candidate, List.of(sample), BigDecimal.ZERO);
+        StrategyRegressionSample candidateSample = StrategyRegressionSample.fromSnapshot("S2", variables,
+            regressionService.execute(candidate, variables));
+        StrategyRegressionReport consistent = regressionService.regress(candidate, List.of(candidateSample),
+            BigDecimal.ZERO);
+
+        assertAll(
+            () -> assertEquals(List.of("FRAUD", "CREDIT"), baselineSnapshot.stages().stream()
+                .map(StageAssessment::stage).toList()),
+            () -> assertEquals("PASS", baselineSnapshot.stages().get(1).verdict()),
+            () -> assertTrue(baselineSnapshot.skippedNodeIds().isEmpty()),
+            () -> assertFalse(rejected.passed()),
+            () -> assertTrue(rejected.differences().getFirst().diffFields().contains("OUTCOME")),
+            () -> assertTrue(rejected.differences().getFirst().diffFields().contains("STAGES")),
+            () -> assertTrue(rejected.differences().getFirst().diffFields().contains("SKIPPED_NODES")),
+            () -> assertEquals(List.of("credit_rule", "credit_verify"),
+                rejected.differences().getFirst().actualSkippedNodeIds()),
+            () -> assertEquals("SKIPPED", rejected.differences().getFirst().actualStages().get(1).verdict()),
+            () -> assertTrue(consistent.passed()),
+            () -> assertEquals(0, consistent.differenceCount())
+        );
+    }
+
     private CompiledStrategy policyStrategy(String version, String action, String reasonCode, String riskScore,
                                             String suggestAmount, String suggestRate, int suggestTerm) {
         Map<String, Object> condition = Map.of("kind", "COMPARISON", "variableCode", "baseScore",
@@ -186,6 +217,22 @@ class StrategyRegressionServiceTest {
         rule.put("suggestTerm", suggestTerm);
         return compiler.compile(new StrategyDefinition("risk", version, "POLICY",
             List.of(new StrategyNode("POLICY", "RULE_SET", Map.of("rules", List.of(rule)))), List.of()));
+    }
+
+    private CompiledStrategy stagedStrategy(String version, String fraudAction, String creditAction) {
+        Map<String, Object> fraudRule = Map.of("ruleCode", "FRAUD_" + fraudAction, "defaultRow", true,
+            "action", fraudAction, "reasonCode", "FRAUD_" + fraudAction);
+        Map<String, Object> creditRule = Map.of("ruleCode", "CREDIT_" + creditAction, "defaultRow", true,
+            "action", creditAction, "reasonCode", "CREDIT_" + creditAction);
+        return compiler.compile(new StrategyDefinition("CREDIT_DEFAULT", version, "fraud_rule",
+            List.of(StrategyNode.staged("fraud_rule", "RULE_SET", Map.of("rules", List.of(fraudRule)), "FRAUD"),
+                StrategyNode.staged("credit_rule", "RULE_SET", Map.of("rules", List.of(creditRule)), "CREDIT"),
+                StrategyNode.staged("credit_verify", "RULE_SET",
+                    Map.of("rules", List.of(Map.of("ruleCode", "CREDIT_VERIFY", "defaultRow", true,
+                        "action", "PASS", "reasonCode", "CREDIT_VERIFY"))), "CREDIT")),
+            List.of(StrategyEdge.between("credit_rule", "credit_verify")),
+            List.of(StrategyStage.of("FRAUD"),
+                StrategyStage.gated("CREDIT", "FRAUD", List.of("PASS")))));
     }
 
     private StrategyRegressionSample sample(String id, String amount, CompiledStrategy baseline) {

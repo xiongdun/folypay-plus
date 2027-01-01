@@ -10,7 +10,9 @@ import com.folypay.common.web.core.BaseController;
 import com.folypay.risk.domain.bo.RiskCreditAdmissionProvisionBo;
 import com.folypay.risk.domain.bo.RiskCandidateProvisionBo;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService;
+import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.MergedVariableSetResult;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.ProvisionResult;
+import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.StagedProvisionResult;
 import com.folypay.risk.service.FraudVariableInitializationService;
 import com.folypay.risk.service.FraudVariableInitializationService.InitializationResult;
 import com.folypay.risk.service.CoreVariableInitializationService;
@@ -78,6 +80,31 @@ public class RiskProvisioningController extends BaseController {
     public R<ProvisionResult> initializeCreditAdmission(
         @Validated @RequestBody RiskCreditAdmissionProvisionBo bo) {
         return R.ok(creditAdmissionProvisioningService.provision(bo.toCommand()));
+    }
+
+    /** 幂等初始化含反欺诈阶段的授信合并变量集新版本，不覆盖已冻结的历史变量集。 */
+    @Operation(summary = "初始化含反欺诈变量的授信合并变量集")
+    @SaCheckPermission("risk:variable:publish")
+    @Log(title = "授信合并变量集初始化", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/credit-admission/merged-variables")
+    public R<MergedVariableSetResult> initializeCreditAdmissionMergedVariables() {
+        return R.ok(creditAdmissionProvisioningService.initializeCreditAdmissionMergedVariables());
+    }
+
+    /**
+     * 幂等初始化含反欺诈阶段的授信资产：合并变量集、反欺诈模型引用、A卡、含两阶段的
+     * CREDIT 策略版本与受控影子发布；不创建独立 FRAUD 场景策略发布、不替换冠军。
+     */
+    @Operation(summary = "初始化含反欺诈阶段的授信资产")
+    @SaCheckPermission(value = {"risk:strategy:approve", "risk:model:deploy"}, mode = SaMode.AND)
+    @Log(title = "含反欺诈阶段授信资产初始化", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/credit-admission/with-fraud-stage")
+    public R<StagedProvisionResult> initializeCreditAdmissionWithFraudStage(
+        @Validated @RequestBody RiskCreditAdmissionProvisionBo bo) {
+        return R.ok(creditAdmissionProvisioningService.provisionWithFraudStage(bo.toCommand(),
+            bo.getFraudModelVersionId()));
     }
 
     /** 幂等准备授信A卡与准入策略候选草稿，不生成验证、审批、部署或发布记录。 */

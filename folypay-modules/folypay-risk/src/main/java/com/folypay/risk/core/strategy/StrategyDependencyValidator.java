@@ -4,31 +4,60 @@ import com.folypay.common.core.utils.StringUtils;
 import com.folypay.risk.core.rule.ValueType;
 import com.folypay.risk.domain.RiskVariable;
 import com.folypay.risk.domain.RiskVariableSet;
+import com.folypay.risk.domain.RiskModelVersion;
 import com.folypay.risk.domain.RiskVariableSetItem;
 import com.folypay.risk.domain.RiskVariableVersion;
+import com.folypay.risk.mapper.RiskModelVersionMapper;
 import com.folypay.risk.mapper.RiskVariableMapper;
 import com.folypay.risk.mapper.RiskVariableSetItemMapper;
 import com.folypay.risk.mapper.RiskVariableSetMapper;
 import com.folypay.risk.mapper.RiskVariableVersionMapper;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 核对策略条件引用的变量存在、有效、版本已发布且类型兼容。
  */
 @Component
-@RequiredArgsConstructor
 public class StrategyDependencyValidator {
+
+    private static final Set<String> APPROVED_MODEL_STATUSES = Set.of(
+        "APPROVED", "DEPLOYED", "CHALLENGER", "DEGRADED", "STANDBY");
+    private static final Set<String> LIST_TYPES = Set.of("BLACK", "WHITE", "GRAY");
+    private static final Set<String> LIST_UNAVAILABLE_POLICIES = Set.of("FAIL_FAST", "DEGRADE");
+    private static final Set<String> LIST_UNAVAILABLE_ACTIONS = Set.of("FAIL", "MANUAL", "WAITING_DATA");
 
     private final RiskVariableMapper variableMapper;
     private final RiskVariableVersionMapper variableVersionMapper;
     private final RiskVariableSetMapper variableSetMapper;
     private final RiskVariableSetItemMapper variableSetItemMapper;
+    private final RiskModelVersionMapper modelVersionMapper;
+
+    public StrategyDependencyValidator(RiskVariableMapper variableMapper,
+                                       RiskVariableVersionMapper variableVersionMapper,
+                                       RiskVariableSetMapper variableSetMapper,
+                                       RiskVariableSetItemMapper variableSetItemMapper) {
+        this(variableMapper, variableVersionMapper, variableSetMapper, variableSetItemMapper, null);
+    }
+
+    @Autowired
+    public StrategyDependencyValidator(RiskVariableMapper variableMapper,
+                                       RiskVariableVersionMapper variableVersionMapper,
+                                       RiskVariableSetMapper variableSetMapper,
+                                       RiskVariableSetItemMapper variableSetItemMapper,
+                                       RiskModelVersionMapper modelVersionMapper) {
+        this.variableMapper = variableMapper;
+        this.variableVersionMapper = variableVersionMapper;
+        this.variableSetMapper = variableSetMapper;
+        this.variableSetItemMapper = variableSetItemMapper;
+        this.modelVersionMapper = modelVersionMapper;
+    }
 
     /**
      * 校验策略依赖；固定变量集存在时，所有引用必须属于该版本。
@@ -40,12 +69,105 @@ public class StrategyDependencyValidator {
     public void validate(CompiledStrategy strategy, Long variableSetId, String variableSetVersion) {
         Map<String, ValueType> dependencies = new LinkedHashMap<>();
         strategy.edges().forEach(edge -> collect(edge.condition(), dependencies));
-        strategy.nodes().forEach(node -> collectConfiguration(node.configuration(), dependencies));
+        for (StrategyNode node : strategy.nodes()) {
+            collectConfiguration(node.configuration(), dependencies);
+            collectNodeVariableReferences(node, dependencies);
+            validateNodeReference(node);
+        }
         if (variableSetId != null) {
             validateVariableSet(strategy, variableSetId, variableSetVersion, dependencies);
             return;
         }
         dependencies.forEach(this::validateCurrentVariable);
+    }
+
+    private void collectNodeVariableReferences(StrategyNode node, Map<String, ValueType> dependencies) {
+        if ("MODEL".equals(node.nodeType()) || "SCORECARD".equals(node.nodeType())) {
+            Object configured = node.configuration().get("inputVariables") != null
+                ? node.configuration().get("inputVariables") : node.configuration().get("inputs");
+            if (configured != null) {
+                if (!(configured instanceof List<?> list)) {
+                    throw new StrategyValidationException("模型节点inputVariables必须为数组: " + node.nodeId());
+                }
+                for (Object item : list) {
+                    String code = item instanceof Map<?, ?> map && map.get("variableCode") != null
+                        ? map.get("variableCode").toString() : item == null ? null : item.toString();
+                    if (code == null || code.isBlank()) {
+                        throw new StrategyValidationException("模型节点inputVariables包含非法变量引用: "
+                            + node.nodeId());
+                    }
+                    dependencies.putIfAbsent(code, null);
+                }
+            }
+        } else if ("LIST".equals(node.nodeType())) {
+            Object subjectHashVariable = node.configuration().get("subjectHashVariable");
+            if (subjectHashVariable != null && !subjectHashVariable.toString().isBlank()) {
+                dependencies.putIfAbsent(subjectHashVariable.toString(), null);
+            }
+        }
+    }
+
+    private void validateNodeReference(StrategyNode node) {
+        if ("MODEL".equals(node.nodeType()) || "SCORECARD".equals(node.nodeType())) {
+            validateModelReference(node);
+        } else if ("LIST".equals(node.nodeType())) {
+            validateListConfiguration(node);
+        }
+    }
+
+    private void validateModelReference(StrategyNode node) {
+        Object configured = node.configuration().get("modelVersionId");
+        if (configured == null || configured.toString().isBlank()) {
+            throw new StrategyValidationException("策略模型节点缺少固定模型版本ID: " + node.nodeId());
+        }
+        long modelVersionId;
+        try {
+            modelVersionId = Long.parseLong(configured.toString().trim());
+        } catch (NumberFormatException exception) {
+            throw new StrategyValidationException("策略模型节点固定模型版本ID非法: " + node.nodeId()
+                + "/" + configured);
+        }
+        if (modelVersionMapper == null) {
+            throw new StrategyValidationException("策略模型节点无法校验模型版本: " + node.nodeId());
+        }
+        RiskModelVersion modelVersion = modelVersionMapper.selectById(modelVersionId);
+        if (modelVersion == null) {
+            throw new StrategyValidationException("策略阶段节点引用了不存在的模型版本: " + node.nodeId()
+                + "/" + modelVersionId);
+        }
+        if (!"APPROVED".equals(modelVersion.getApprovalStatus())
+            || !APPROVED_MODEL_STATUSES.contains(modelVersion.getVersionStatus())) {
+            throw new StrategyValidationException("策略阶段节点引用了未批准或不可用的模型版本: " + node.nodeId()
+                + "/" + modelVersionId + " status=" + modelVersion.getVersionStatus()
+                + " approval=" + modelVersion.getApprovalStatus());
+        }
+    }
+
+    private void validateListConfiguration(StrategyNode node) {
+        Map<String, Object> configuration = node.configuration();
+        Object subjectType = configuration.get("subjectType");
+        if (subjectType == null || subjectType.toString().isBlank()) {
+            throw new StrategyValidationException("策略名单节点缺少对象类型: " + node.nodeId());
+        }
+        Object listType = configuration.get("listType");
+        if (listType != null && !listType.toString().isBlank()
+            && !LIST_TYPES.contains(listType.toString().trim().toUpperCase(java.util.Locale.ROOT))) {
+            throw new StrategyValidationException("策略名单节点类型非法: " + node.nodeId() + "/" + listType);
+        }
+        Object unavailablePolicy = configuration.get("unavailablePolicy");
+        if (unavailablePolicy != null && !unavailablePolicy.toString().isBlank()
+            && !LIST_UNAVAILABLE_POLICIES.contains(unavailablePolicy.toString().trim().toUpperCase(java.util.Locale.ROOT))) {
+            throw new StrategyValidationException("策略名单节点不可用策略非法: " + node.nodeId()
+                + "/" + unavailablePolicy);
+        }
+        for (String key : List.of("unavailableAction", "degradePath")) {
+            Object action = configuration.get(key);
+            if (action != null && !action.toString().isBlank()
+                && !LIST_UNAVAILABLE_ACTIONS.contains(action.toString().trim().toUpperCase(java.util.Locale.ROOT))) {
+                throw new StrategyValidationException("策略名单节点降级动作非法: " + node.nodeId()
+                    + "/" + key + "=" + action);
+            }
+        }
     }
 
     private void validateVariableSet(CompiledStrategy strategy, Long variableSetId, String variableSetVersion,

@@ -258,6 +258,49 @@ class FirstBatchCreditAdmissionCatalogTest {
         return variables;
     }
 
+    @Test
+    @DisplayName("组合策略内嵌反欺诈阶段与授信阶段并仅以 FRAUD->PASS 门控连接")
+    void shouldComposeFraudStageAndCreditStageIntoOneDefinition() {
+        StrategyDefinition definition = FirstBatchCreditAdmissionCatalog.strategyDefinition(
+            FirstBatchCreditAdmissionCatalog.STRATEGY_CODE, "V6", 21L, 31L);
+        CompiledStrategy compiled = compiler.compile(definition);
+        CompiledStrategy restored = compiler.compile(codec.parse(codec.toJson(definition)));
+        List<StrategyNode> fraudNodes = definition.nodes().stream()
+            .filter(node -> FraudScriptCatalog.STAGE_CODE.equals(node.stage())).toList();
+        List<StrategyNode> creditNodes = definition.nodes().stream()
+            .filter(node -> FirstBatchCreditAdmissionCatalog.CREDIT_STAGE_CODE.equals(node.stage())).toList();
+        StrategyNode fraudModel = definition.nodes().stream()
+            .filter(node -> FraudScriptCatalog.MODEL_NODE_ID.equals(node.nodeId())).findFirst().orElseThrow();
+        StrategyNode creditModel = definition.nodes().stream()
+            .filter(node -> "A_CARD_SCORE".equals(node.nodeId())).findFirst().orElseThrow();
+
+        assertAll(
+            () -> assertEquals(2, definition.stages().size()),
+            () -> assertEquals(FraudScriptCatalog.STAGE_CODE, definition.stages().get(0).code()),
+            () -> assertFalse(definition.stages().get(0).hasGate()),
+            () -> assertEquals(FirstBatchCreditAdmissionCatalog.CREDIT_STAGE_CODE, definition.stages().get(1).code()),
+            () -> assertEquals(FraudScriptCatalog.STAGE_CODE, definition.stages().get(1).gateFromStage()),
+            () -> assertEquals(List.of("PASS"), definition.stages().get(1).allowedVerdicts()),
+            () -> assertEquals(FraudScriptCatalog.LIST_NODE_ID, compiled.entryNodeId()),
+            () -> assertEquals(9, fraudNodes.size()),
+            () -> assertEquals(4, creditNodes.size()),
+            () -> assertTrue(fraudNodes.stream().allMatch(node -> FraudScriptCatalog.STAGE_CODE.equals(node.stage()))),
+            () -> assertEquals(31L, ((Number) fraudModel.configuration().get("modelVersionId")).longValue()),
+            () -> assertEquals("FRAUD", fraudModel.configuration().get("scoreTarget")),
+            () -> assertEquals(21L, ((Number) creditModel.configuration().get("modelVersionId")).longValue()),
+            () -> assertEquals("RISK", creditModel.configuration().get("scoreTarget")),
+            () -> assertTrue(definition.edges().stream().noneMatch(edge -> {
+                StrategyNode from = definition.nodes().stream()
+                    .filter(node -> node.nodeId().equals(edge.fromNodeId())).findFirst().orElseThrow();
+                StrategyNode to = definition.nodes().stream()
+                    .filter(node -> node.nodeId().equals(edge.toNodeId())).findFirst().orElseThrow();
+                return !from.stage().equals(to.stage());
+            })),
+            () -> assertEquals(compiled.artifactHash(), restored.artifactHash()),
+            () -> assertEquals(13, compiled.nodes().size())
+        );
+    }
+
     private List<String> dispositionCodes(RiskAssessment assessment) {
         return assessment.dispositions().stream().map(RemoteRiskDisposition::getCode).toList();
     }

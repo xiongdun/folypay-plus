@@ -16,6 +16,7 @@ import java.util.TreeMap;
  * @param subStrategies      固定版本子策略快照
  * @param normalizedContent  规范化内容
  * @param artifactHash       规范化内容 SHA-256
+ * @param stages             有序阶段声明，空表示未声明阶段的历史单阶段策略
  */
 public record CompiledStrategySnapshot(
     String strategyId,
@@ -26,7 +27,8 @@ public record CompiledStrategySnapshot(
     List<String> topologicalOrder,
     Map<String, CompiledStrategySnapshot> subStrategies,
     String normalizedContent,
-    String artifactHash
+    String artifactHash,
+    List<StrategyStage> stages
 ) {
 
     public CompiledStrategySnapshot {
@@ -34,6 +36,18 @@ public record CompiledStrategySnapshot(
         edges = edges == null ? List.of() : List.copyOf(edges);
         topologicalOrder = topologicalOrder == null ? List.of() : List.copyOf(topologicalOrder);
         subStrategies = subStrategies == null ? Map.of() : Map.copyOf(new TreeMap<>(subStrategies));
+        stages = stages == null ? List.of() : List.copyOf(stages);
+    }
+
+    /**
+     * 兼容未携带阶段声明的历史快照结构。
+     */
+    public CompiledStrategySnapshot(String strategyId, String version, String entryNodeId,
+                                    List<StrategyNode> nodes, List<Edge> edges, List<String> topologicalOrder,
+                                    Map<String, CompiledStrategySnapshot> subStrategies,
+                                    String normalizedContent, String artifactHash) {
+        this(strategyId, version, entryNodeId, nodes, edges, topologicalOrder, subStrategies,
+            normalizedContent, artifactHash, List.of());
     }
 
     /**

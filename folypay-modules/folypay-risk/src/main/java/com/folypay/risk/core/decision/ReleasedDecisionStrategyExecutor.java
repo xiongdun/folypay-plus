@@ -12,6 +12,8 @@ import com.folypay.risk.core.strategy.StrategyAssessmentEvaluator;
 import com.folypay.risk.core.strategy.StrategyDegradePolicy;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
 import com.folypay.risk.core.strategy.StrategyExecutor;
+import com.folypay.risk.core.strategy.StrategyStage;
+import com.folypay.risk.core.strategy.StageAssessment;
 import com.folypay.risk.core.strategy.StrategyNode;
 import com.folypay.risk.domain.RiskDecisionModel;
 import com.folypay.risk.domain.RiskDecisionNode;
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,9 +76,80 @@ public class ReleasedDecisionStrategyExecutor implements DecisionStrategyExecuto
         CompiledStrategy compiled = context.getStrategySession().compiledStrategy();
         context.setExperimentId(context.getStrategySession().experimentId());
         context.setExperimentGroup(context.getStrategySession().experimentGroup());
-        executeNodes(context, compiled, result.primary().executedNodeIds(), "", assessment, callSeq,
-            List.of(compiled.strategyId() + ":" + compiled.version()), 0);
+        if (compiled.staged()) {
+            executeStaged(context, compiled, result.primary().executedNodeIds(), assessment, callSeq);
+        } else {
+            executeNodes(context, compiled, result.primary().executedNodeIds(), "", assessment, callSeq,
+                List.of(compiled.strategyId() + ":" + compiled.version()), 0);
+        }
         context.setAssessment(assessmentEvaluator.complete(assessment));
+    }
+
+    private void executeStaged(DecisionContext context, CompiledStrategy compiled,
+                               List<String> primaryExecutedNodeIds,
+                               StrategyAssessmentEvaluator.AssessmentBuilder assessment, AtomicInteger callSeq) {
+        List<String> subPath = List.of(compiled.strategyId() + ":" + compiled.version());
+        Map<String, StageAssessment> completedStages = new LinkedHashMap<>();
+        for (int index = 0; index < compiled.stages().size(); index++) {
+            StrategyStage stage = compiled.stages().get(index);
+            List<StrategyNode> stageNodes = compiled.nodes().stream()
+                .filter(node -> stage.code().equals(node.stage())).toList();
+            if (stage.hasGate()) {
+                StageAssessment prior = completedStages.get(stage.gateFromStage());
+                String actualVerdict = prior == null ? null : prior.verdict();
+                if (actualVerdict == null || !stage.allowedVerdicts().contains(actualVerdict)) {
+                    List<String> skippedNodeIds = new ArrayList<>();
+                    List<Map<String, Object>> gateBlockedNodes = new ArrayList<>();
+                    for (StrategyNode node : stageNodes) {
+                        skippedNodeIds.add(node.nodeId());
+                        Map<String, Object> detail = new LinkedHashMap<>();
+                        detail.put("nodeId", node.nodeId());
+                        detail.put("stage", stage.code());
+                        detail.put("gateFromStage", stage.gateFromStage());
+                        detail.put("actualVerdict", actualVerdict);
+                        detail.put("allowedVerdicts", stage.allowedVerdicts());
+                        gateBlockedNodes.add(detail);
+                        recordSkippedNode(context, compiled, node, stage, actualVerdict, detail);
+                    }
+                    StageAssessment skippedStage = new StageAssessment(stage.code(), "SKIPPED",
+                        List.of("STAGE_GATE_BLOCKED"), null, null, List.of(), skippedNodeIds, gateBlockedNodes);
+                    context.recordStage(skippedStage);
+                    completedStages.put(stage.code(), skippedStage);
+                    continue;
+                }
+            }
+            List<String> stageExecuted = primaryExecutedNodeIds.stream()
+                .filter(nodeId -> {
+                    StrategyNode node = compiled.node(nodeId);
+                    return node != null && stage.code().equals(node.stage());
+                }).toList();
+            StrategyAssessmentEvaluator.AssessmentBuilder stageAssessment =
+                assessmentEvaluator.stageBuilder(assessment, stage.code());
+            executeNodes(context, compiled, stageExecuted, "", stageAssessment, callSeq, subPath, 0);
+            StageAssessment completed = assessmentEvaluator.completeStage(stageAssessment, stageExecuted,
+                List.of(), List.of());
+            context.recordStage(completed);
+            completedStages.put(stage.code(), completed);
+        }
+    }
+
+    private void recordSkippedNode(DecisionContext context, CompiledStrategy compiled, StrategyNode node,
+                                   StrategyStage stage, String actualVerdict, Map<String, Object> detail) {
+        RiskDecisionNode evidence = startNode(context, node, node.nodeId());
+        evidence.setNodeStatus("SKIPPED");
+        String message = "阶段门控未通过，跳过节点: stage=" + stage.code() + ", gateFromStage="
+            + stage.gateFromStage() + ", actualVerdict=" + actualVerdict + ", allowedVerdicts="
+            + stage.allowedVerdicts();
+        evidence.setDegradeCode("STAGE_GATE_BLOCKED");
+        evidence.setDegradeSource("STAGE_GATE");
+        evidence.setDegradeReason(message);
+        evidence.setErrorCode("STAGE_GATE_BLOCKED");
+        evidence.setErrorMsg(message);
+        String detailJson = jsonMapper.writeValueAsString(detail);
+        evidence.setImpactScope(detailJson);
+        evidence.setOutputSummary(detailJson);
+        finishNode(evidence);
+        context.getStrategyNodes().add(evidence);
     }
 
     private void executeNodes(DecisionContext context, CompiledStrategy compiled, List<String> executedNodeIds,

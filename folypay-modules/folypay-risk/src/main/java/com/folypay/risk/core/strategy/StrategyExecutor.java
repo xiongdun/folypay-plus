@@ -27,16 +27,74 @@ public final class StrategyExecutor {
             throw new StrategyValidationException("已编译策略不能为 null");
         }
         Map<String, ?> context = variables == null ? Map.of() : variables;
+        if (strategy.staged()) {
+            List<String> staged = new ArrayList<>();
+            for (int index = 0; index < strategy.stages().size(); index++) {
+                StrategyStage stage = strategy.stages().get(index);
+                staged.addAll(executeStage(strategy, stage, index == 0, context));
+            }
+            return List.copyOf(staged);
+        }
+        return executeStage(strategy, null, true, context);
+    }
+
+    /**
+     * 计算单个阶段内变量可达的节点；阶段间不产生变量路由，门控由决策执行器处理。
+     *
+     * @param strategy  已编译策略
+     * @param stage     阶段声明，空表示历史单阶段策略
+     * @param first     是否首阶段
+     * @param context   固定变量快照
+     * @return 按拓扑顺序排列的阶段内可达节点标识
+     */
+    public List<String> executeStage(CompiledStrategy strategy, StrategyStage stage, boolean first,
+                                     Map<String, ?> context) {
+        if (strategy == null) {
+            throw new StrategyValidationException("已编译策略不能为 null");
+        }
+        Map<String, ?> variables = context == null ? Map.of() : context;
         Set<String> reachable = new HashSet<>();
-        reachable.add(strategy.entryNodeId());
+        if (stage == null) {
+            reachable.add(strategy.entryNodeId());
+        } else if (first) {
+            reachable.add(strategy.entryNodeId());
+        } else {
+            Set<String> members = new HashSet<>();
+            for (StrategyNode node : strategy.nodes()) {
+                if (stage.code().equals(node.stage())) {
+                    members.add(node.nodeId());
+                }
+            }
+            Set<String> hasIncoming = new HashSet<>();
+            for (StrategyEdge edge : strategy.edges()) {
+                if (members.contains(edge.fromNodeId()) && members.contains(edge.toNodeId())) {
+                    hasIncoming.add(edge.toNodeId());
+                }
+            }
+            for (String member : members) {
+                if (!hasIncoming.contains(member)) {
+                    reachable.add(member);
+                }
+            }
+        }
         List<String> executed = new ArrayList<>();
         for (String nodeId : strategy.topologicalOrder()) {
+            StrategyNode node = strategy.node(nodeId);
+            if (stage != null && (node == null || !stage.code().equals(node.stage()))) {
+                continue;
+            }
             if (!reachable.contains(nodeId)) {
                 continue;
             }
             executed.add(nodeId);
             for (StrategyEdge edge : strategy.outgoingEdges(nodeId)) {
-                if (edge.condition() == null || conditionEvaluator.evaluate(edge.condition(), context)) {
+                if (stage != null) {
+                    StrategyNode target = strategy.node(edge.toNodeId());
+                    if (target == null || !stage.code().equals(target.stage())) {
+                        continue;
+                    }
+                }
+                if (edge.condition() == null || conditionEvaluator.evaluate(edge.condition(), variables)) {
                     reachable.add(edge.toNodeId());
                 }
             }

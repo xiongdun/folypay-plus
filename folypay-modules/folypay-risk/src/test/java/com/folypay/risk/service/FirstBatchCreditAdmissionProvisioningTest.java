@@ -1,6 +1,8 @@
 package com.folypay.risk.service;
 
 import cn.hutool.extra.spring.SpringUtil;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.core.model.ModelMetadata;
@@ -9,6 +11,8 @@ import com.folypay.risk.core.model.OnlineModelArtifact;
 import com.folypay.risk.core.model.ScorecardModelExecutor;
 import com.folypay.risk.core.strategy.CompiledStrategy;
 import com.folypay.risk.core.strategy.FirstBatchCreditAdmissionCatalog;
+import com.folypay.risk.core.strategy.FraudScorecardCatalog;
+import com.folypay.risk.core.strategy.FraudScriptCatalog;
 import com.folypay.risk.core.strategy.StrategyCompiler;
 import com.folypay.risk.core.strategy.StrategyDefinition;
 import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
@@ -22,6 +26,7 @@ import com.folypay.risk.core.variable.VariableDependencyValidator;
 import com.folypay.risk.domain.RiskModel;
 import com.folypay.risk.domain.RiskModelValidation;
 import com.folypay.risk.domain.RiskModelVersion;
+import com.folypay.risk.domain.RiskModelValidation;
 import com.folypay.risk.domain.RiskStrategy;
 import com.folypay.risk.domain.RiskStrategyRelease;
 import com.folypay.risk.domain.RiskStrategyVersion;
@@ -55,11 +60,13 @@ import com.folypay.risk.service.impl.RiskVariableSetServiceImpl;
 import com.folypay.risk.service.impl.RiskVariableVersionServiceImpl;
 import com.folypay.risk.service.impl.RiskYDefServiceImpl;
 import io.github.linpeilie.Converter;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -91,6 +98,8 @@ class FirstBatchCreditAdmissionProvisioningTest {
 
     @BeforeAll
     static void initializeUtilities() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), "validation"),
+            RiskModelValidation.class);
         StaticApplicationContext context = new StaticApplicationContext();
         context.getBeanFactory().registerSingleton("converter", new Converter());
         context.getBeanFactory().registerSingleton("jsonMapper", JSON);
@@ -208,6 +217,203 @@ class FirstBatchCreditAdmissionProvisioningTest {
     }
 
     @Test
+    @DisplayName("合并变量集V2包含授信与反欺诈全部去重变量、保留来源策略，重复初始化幂等且不覆盖已冻结V1")
+    void shouldInitializeMergedVariableSetIdempotentlyWithoutOverwritingFrozenV1() {
+        FirstBatchCreditAdmissionProvisioningService.ProvisionResult first = provisioning.provision(command(false));
+        RiskVariableSet frozenV1 = store.setByCodeVersion.get(
+            FirstBatchCreditAdmissionCatalog.VARIABLE_SET_CODE + ":V1");
+        String frozenHash = frozenV1.getArtifactHash();
+        List<String> frozenItemCodes = store.itemsBySetId(frozenV1.getVariableSetId()).stream()
+            .map(RiskVariableSetItem::getVariableCode).toList();
+
+        FirstBatchCreditAdmissionProvisioningService.MergedVariableSetResult merged =
+            provisioning.initializeCreditAdmissionMergedVariables();
+
+        java.util.Set<String> expectedCodes = new java.util.LinkedHashSet<>();
+        FirstBatchCreditAdmissionCatalog.variablePolicies().forEach(policy -> expectedCodes.add(policy.code()));
+        expectedCodes.addAll(com.folypay.risk.core.variable.FraudVariableCatalog.variableCodes());
+        RiskVariableSet mergedSet = store.setByCodeVersion.get(
+            FirstBatchCreditAdmissionCatalog.VARIABLE_SET_CODE + ":"
+                + FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION);
+        List<RiskVariableSetItem> mergedItems = store.itemsBySetId(merged.variableSetId());
+        RiskVariableSetItem deviceItem = mergedItems.stream()
+            .filter(item -> "device_risk_score".equals(item.getVariableCode())).findFirst().orElseThrow();
+
+        assertAll(
+            () -> assertNotNull(merged.variableSetId()),
+            () -> assertEquals(FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION, merged.version()),
+            () -> assertEquals(64, merged.artifactHash().length()),
+            () -> assertEquals(expectedCodes.size(), merged.variableCount()),
+            () -> assertEquals(expectedCodes.size(), mergedItems.size()),
+            () -> assertEquals(expectedCodes, mergedItems.stream().map(RiskVariableSetItem::getVariableCode)
+                .collect(java.util.stream.Collectors.toSet())),
+            () -> assertEquals("PUBLISHED", mergedSet.getVersionStatus()),
+            () -> assertEquals(merged.artifactHash(), mergedSet.getArtifactHash()),
+            () -> assertTrue(mergedItems.stream().allMatch(item -> "V1".equals(item.getVariableVersion()))),
+            () -> assertTrue(mergedItems.stream()
+                .filter(item -> "applyAmount".equals(item.getVariableCode()) || "productType".equals(item.getVariableCode()))
+                .allMatch(item -> "Y".equals(item.getRequiredFlag()) && "MANUAL".equals(item.getMissingPolicy()))),
+            () -> assertTrue(mergedItems.stream()
+                .filter(item -> "bureau_score".equals(item.getVariableCode()))
+                .allMatch(item -> "N".equals(item.getRequiredFlag()) && "CONTINUE".equals(item.getMissingPolicy()))),
+            () -> assertTrue(mergedItems.stream()
+                .filter(item -> com.folypay.risk.core.variable.FraudVariableCatalog.isFraudVariable(item.getVariableCode()))
+                .allMatch(item -> {
+                    var definition = com.folypay.risk.core.variable.FraudVariableCatalog.definition(item.getVariableCode());
+                    return definition.requiredFlag().equals(item.getRequiredFlag())
+                        && definition.missingPolicy().equals(item.getMissingPolicy());
+                })),
+            () -> assertEquals(frozenHash, frozenV1.getArtifactHash()),
+            () -> assertEquals(frozenItemCodes, store.itemsBySetId(frozenV1.getVariableSetId()).stream()
+                .map(RiskVariableSetItem::getVariableCode).toList()),
+            () -> assertNotNull(store.variableByCode.get("device_risk_score")),
+            () -> assertEquals("V1", deviceItem.getVariableVersion())
+        );
+
+        int setsAfterFirst = store.sets.size();
+        int itemsAfterFirst = store.items.size();
+        int variablesAfterFirst = store.variables.size();
+        int versionsAfterFirst = store.variableVersions.size();
+        FirstBatchCreditAdmissionProvisioningService.MergedVariableSetResult repeated =
+            provisioning.initializeCreditAdmissionMergedVariables();
+        assertAll(
+            () -> assertEquals(merged.variableSetId(), repeated.variableSetId()),
+            () -> assertEquals(merged.artifactHash(), repeated.artifactHash()),
+            () -> assertEquals(setsAfterFirst, store.sets.size()),
+            () -> assertEquals(itemsAfterFirst, store.items.size()),
+            () -> assertEquals(variablesAfterFirst, store.variables.size()),
+            () -> assertEquals(versionsAfterFirst, store.variableVersions.size()),
+            () -> assertEquals(frozenHash, frozenV1.getArtifactHash())
+        );
+    }
+
+    @Test
+    @DisplayName("含反欺诈阶段授信资产幂等初始化合并变量集、V3策略与影子发布，不创建FRAUD策略且不替换冠军")
+    void shouldProvisionStagedCreditAssetsIdempotentlyWithoutReplacingChampion() {
+        store.seedFraudModel();
+        FirstBatchCreditAdmissionProvisioningService.ProvisionResult baseline = provisioning.provision(command(false));
+        Long championBefore = store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE)
+            .getCurrentReleaseId();
+        int releasesBefore = store.releases.size();
+        Map<String, Object> variables = stagedVariables();
+        StrategyExecutionSnapshot snapshot = stagedSnapshot(baseline.modelVersionId(), 7101L, variables);
+        assertTrue(snapshot.stages().stream().anyMatch(stage -> FraudScriptCatalog.STAGE_CODE.equals(stage.stage())
+            && "PASS".equals(stage.verdict())), () -> "反欺诈阶段应 PASS: " + snapshot.stages());
+        StrategyRegressionSample sample = StrategyRegressionSample.fromSnapshot("STAGED_PASS", variables, snapshot);
+
+        FirstBatchCreditAdmissionProvisioningService.StagedProvisionResult staged =
+            provisioning.provisionWithFraudStage(command(false, List.of(sample)), 7101L);
+
+        Map<String, RiskStrategy> strategiesByCode = new java.util.LinkedHashMap<>();
+        store.strategies.values().forEach(strategy -> strategiesByCode.put(strategy.getStrategyCode(), strategy));
+        RiskStrategyVersion stagedVersion = store.strategyVersions.get(staged.strategyVersionId());
+        RiskStrategyRelease stagedRelease = store.releases.get(staged.shadowReleaseId());
+        StrategyDefinition definition = new StrategyDefinitionCodec(JSON).parse(stagedVersion.getDefinitionJson());
+        RiskVariableSet mergedSet = store.setByCodeVersion.get(
+            FirstBatchCreditAdmissionCatalog.VARIABLE_SET_CODE + ":"
+                + FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION);
+
+        assertAll(
+            () -> assertEquals(FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION, staged.variableSetVersion()),
+            () -> assertEquals(mergedSet.getVariableSetId(), staged.variableSetId()),
+            () -> assertEquals("PUBLISHED", mergedSet.getVersionStatus()),
+            () -> assertEquals(7101L, staged.fraudModelVersionId()),
+            () -> assertEquals(baseline.modelVersionId(), staged.modelVersionId()),
+            () -> assertEquals(FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION, staged.strategyVersion()),
+            () -> assertEquals(2, definition.stages().size()),
+            () -> assertEquals(List.of(FraudScriptCatalog.STAGE_CODE,
+                FirstBatchCreditAdmissionCatalog.CREDIT_STAGE_CODE),
+                definition.stages().stream().map(com.folypay.risk.core.strategy.StrategyStage::code).toList()),
+            () -> assertEquals(FraudScriptCatalog.STAGE_CODE, definition.stages().get(1).gateFromStage()),
+            () -> assertEquals(List.of("PASS"), definition.stages().get(1).allowedVerdicts()),
+            () -> assertEquals("PUBLISHED", stagedVersion.getVersionStatus()),
+            () -> assertEquals("PASSED", stagedVersion.getRegressionStatus()),
+            () -> assertEquals("SHADOW", stagedRelease.getReleaseMode()),
+            () -> assertEquals("ACTIVE", stagedRelease.getReleaseStatus()),
+            () -> assertEquals("APPROVED", stagedRelease.getApprovalStatus()),
+            () -> assertEquals(100, stagedRelease.getTrafficRate().intValue()),
+            () -> assertTrue(staged.shadowReleaseActive()),
+            () -> assertFalse(strategiesByCode.containsKey(FraudScriptCatalog.STRATEGY_CODE)),
+            () -> assertEquals(FraudScorecardCatalog.MODEL_CODE,
+                store.modelByCode.get(FraudScorecardCatalog.MODEL_CODE).getModelCode()),
+            () -> assertEquals(championBefore, store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE)
+                .getCurrentReleaseId()),
+            () -> assertEquals("V1", store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE)
+                .getCurrentVersion()),
+            () -> assertEquals(releasesBefore + 1, store.releases.size())
+        );
+
+        int setsAfter = store.sets.size();
+        int itemsAfter = store.items.size();
+        int varsAfter = store.variables.size();
+        int modelsAfter = store.models.size();
+        int releasesAfter = store.releases.size();
+        FirstBatchCreditAdmissionProvisioningService.StagedProvisionResult repeated =
+            provisioning.provisionWithFraudStage(command(false, List.of(sample)), 7101L);
+        assertAll(
+            () -> assertEquals(staged.variableSetId(), repeated.variableSetId()),
+            () -> assertEquals(staged.strategyVersionId(), repeated.strategyVersionId()),
+            () -> assertEquals(staged.shadowReleaseId(), repeated.shadowReleaseId()),
+            () -> assertEquals(staged.strategyArtifactHash(), repeated.strategyArtifactHash()),
+            () -> assertEquals(setsAfter, store.sets.size()),
+            () -> assertEquals(itemsAfter, store.items.size()),
+            () -> assertEquals(varsAfter, store.variables.size()),
+            () -> assertEquals(modelsAfter, store.models.size()),
+            () -> assertEquals(releasesAfter, store.releases.size()),
+            () -> assertEquals(championBefore, store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE)
+                .getCurrentReleaseId()),
+            () -> assertFalse(store.strategyByCode.containsKey(FraudScriptCatalog.STRATEGY_CODE))
+        );
+    }
+
+    @Test
+    @DisplayName("含反欺诈阶段授信初始化在回归不通过、反欺诈模型缺失或未批准时拒绝发布且保持冠军不变")
+    void shouldRejectStagedProvisioningOnRegressionFailureOrInvalidFraudModel() {
+        store.seedFraudModel();
+        FirstBatchCreditAdmissionProvisioningService.ProvisionResult baseline = provisioning.provision(command(false));
+        Long championBefore = store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE)
+            .getCurrentReleaseId();
+        int releasesBefore = store.releases.size();
+        Map<String, Object> variables = stagedVariables();
+        StrategyRegressionSample failedSample = new StrategyRegressionSample("STAGED_FAILED", variables,
+            List.of("NOT_EXECUTED_NODE"));
+
+        ServiceException regressionError = assertThrows(ServiceException.class,
+            () -> provisioning.provisionWithFraudStage(command(false, List.of(failedSample)), 7101L));
+        RiskStrategyVersion draftVersion = store.strategyVersionByStrategyNo.get(
+            FirstBatchCreditAdmissionCatalog.STRATEGY_CODE + ":"
+                + FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+        assertAll(
+            () -> assertTrue(regressionError.getMessage().contains("回归未通过"), regressionError::getMessage),
+            () -> assertEquals("DRAFT", draftVersion.getVersionStatus()),
+            () -> assertEquals(releasesBefore, store.releases.size()),
+            () -> assertEquals(championBefore, store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE)
+                .getCurrentReleaseId())
+        );
+
+        Map<String, Object> snapshotVars = stagedVariables();
+        StrategyExecutionSnapshot snapshot = stagedSnapshot(baseline.modelVersionId(), 7101L, snapshotVars);
+        StrategyRegressionSample passSample = StrategyRegressionSample.fromSnapshot("STAGED_PASS", snapshotVars,
+            snapshot);
+        ServiceException missingModel = assertThrows(ServiceException.class,
+            () -> provisioning.provisionWithFraudStage(command(false, List.of(passSample)), 999999L));
+        assertTrue(missingModel.getMessage().contains("反欺诈模型版本不存在"), missingModel::getMessage);
+
+        store.modelVersions.get(7101L).setApprovalStatus("PENDING");
+        ServiceException unapproved = assertThrows(ServiceException.class,
+            () -> provisioning.provisionWithFraudStage(command(false, List.of(passSample)), 7101L));
+        assertTrue(unapproved.getMessage().contains("未批准"), unapproved::getMessage);
+
+        store.modelVersions.remove(7101L);
+        store.modelVersionByModelNo.remove(7100L + ":V1");
+        store.modelByCode.remove(FraudScorecardCatalog.MODEL_CODE);
+        store.models.remove(7100L);
+        ServiceException missingDef = assertThrows(ServiceException.class,
+            () -> provisioning.provisionWithFraudStage(command(false, List.of(passSample)), null));
+        assertTrue(missingDef.getMessage().contains("反欺诈评分卡模型不存在"), missingDef::getMessage);
+    }
+
+    @Test
     @DisplayName("候选编排只生成A卡与准入策略草稿，不生成验证、审批、部署或发布记录")
     void shouldPrepareCreditCandidateDraftsWithoutChangingChampion() {
         RiskStrategy strategyBefore = store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE);
@@ -268,6 +474,11 @@ class FirstBatchCreditAdmissionProvisioningTest {
     }
 
     private FirstBatchCreditAdmissionProvisioningService.ProvisionCommand command(boolean corruptValidation) {
+        return command(corruptValidation, null);
+    }
+
+    private FirstBatchCreditAdmissionProvisioningService.ProvisionCommand command(
+        boolean corruptValidation, List<StrategyRegressionSample> customSamples) {
         Map<String, Object> cashPrime = new LinkedHashMap<>();
         cashPrime.put("applyAmount", new BigDecimal("10000"));
         cashPrime.put("productType", "CASH");
@@ -286,7 +497,7 @@ class FirstBatchCreditAdmissionProvisioningTest {
         installment.put("productType", "INSTALLMENT");
         installment.put("installment_income_ratio", new BigDecimal("0.45"));
 
-        List<StrategyRegressionSample> samples = List.of(
+        List<StrategyRegressionSample> samples = customSamples != null ? customSamples : List.of(
             StrategyRegressionSample.fromSnapshot("CASH_PRIME", cashPrime, expectedSnapshot(cashPrime)),
             StrategyRegressionSample.fromSnapshot("INSTALLMENT_REDUCE_LIMIT", installment,
                 expectedSnapshot(installment)));
@@ -349,6 +560,93 @@ class FirstBatchCreditAdmissionProvisioningTest {
         StrategyDefinition placeholder = FirstBatchCreditAdmissionCatalog.strategyDefinition(
             FirstBatchCreditAdmissionCatalog.STRATEGY_CODE, FirstBatchCreditAdmissionCatalog.STRATEGY_VERSION, 0L);
         CompiledStrategy compiled = new StrategyCompiler(JSON).compile(placeholder);
+        return regression.execute(compiled, variables);
+    }
+
+    private Map<String, Object> stagedVariables() {
+        Map<String, Object> variables = new LinkedHashMap<>();
+        variables.put(FraudScriptCatalog.SIGNAL_IDENTITY_MISMATCH_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_IDENTITY_HISTORY_FRAUD_COUNT, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_FACE_VERIFICATION_FAILED, false);
+        variables.put(FraudScriptCatalog.SIGNAL_FACE_VERIFICATION_BOUNDARY, false);
+        variables.put(FraudScriptCatalog.SIGNAL_IDENTITY_MISMATCH_FIELDS, "NONE");
+        variables.put(FraudScriptCatalog.SIGNAL_IDENTITY_MISMATCH_SOURCES, "OCR,CUSTOMER_PROFILE");
+        variables.put(FraudScriptCatalog.SIGNAL_KYC_PROVIDER, "KYNECT");
+        variables.put(FraudScriptCatalog.SIGNAL_KYC_THRESHOLD_VERSION, "KYNECT-THRESHOLD-V1");
+        variables.put(FraudScriptCatalog.SIGNAL_FACE_MATCH_SCORE, new BigDecimal("92"));
+        variables.put(FraudScriptCatalog.SIGNAL_LIVENESS_SCORE, new BigDecimal("95"));
+        variables.put(FraudScriptCatalog.SIGNAL_EMPLOYMENT_INFO_MISMATCH_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_INCOME_PROOF_MISMATCH_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_EMPLOYMENT_MISMATCH_FIELDS, "NONE");
+        variables.put(FraudScriptCatalog.SIGNAL_INCOME_PROOF_MISMATCH_FIELDS, "NONE");
+        variables.put(FraudScriptCatalog.SIGNAL_CONTACT_REUSE_COUNT, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_CONTACT_REUSE_WINDOW_DAYS, new BigDecimal("30"));
+        variables.put(FraudScriptCatalog.SIGNAL_APPLICATION_DURATION_SECONDS, new BigDecimal("240"));
+        variables.put(FraudScriptCatalog.SIGNAL_FIELD_CHANGE_COUNT, new BigDecimal("5"));
+        variables.put(FraudScriptCatalog.SIGNAL_COPY_PASTE_COUNT, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_BATCH_SUBMIT_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_ENVIRONMENT_RISK_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_ROOTED_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_EMULATOR_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_PROXY_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_TAMPERED_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_HOOK_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_SENSOR_CONSISTENT_FLAG, true);
+        variables.put(FraudScriptCatalog.SIGNAL_DEVICE_RISK_SCORE, new BigDecimal("5"));
+        variables.put(com.folypay.risk.service.RelationVariableCodes.FIRST_DEGREE_COUNT, new BigDecimal("1"));
+        variables.put(com.folypay.risk.service.RelationVariableCodes.SECOND_DEGREE_COUNT, BigDecimal.ZERO);
+        variables.put(com.folypay.risk.service.RelationVariableCodes.SHARED_NODE_COUNT, BigDecimal.ZERO);
+        variables.put(com.folypay.risk.service.RelationVariableCodes.DENSE_SUBGRAPH_SIZE, BigDecimal.ONE);
+        variables.put(com.folypay.risk.service.RelationVariableCodes.RELATED_OVERDUE_RATE, BigDecimal.ZERO);
+        variables.put(com.folypay.risk.service.RelationVariableCodes.RELATED_FRAUD_RATE, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_SHARED_RELATION_TYPES, "NONE");
+        variables.put(FraudScriptCatalog.SIGNAL_SHARED_APPLY_COUNT_24H, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_SHORT_TERM_OVERDUE_COUNT_90D, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_RECENT_OVERDUE_COUNT_30D, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_NEW_CUSTOMER_FLAG, true);
+        variables.put(FraudScriptCatalog.SIGNAL_FIRST_LOAN_FLAG, true);
+        variables.put(FraudScriptCatalog.SIGNAL_APPLY_TO_LIMIT_RATIO, new BigDecimal("0.60"));
+        variables.put(FraudScriptCatalog.SIGNAL_MULTI_CHANNEL_APPLY_24H, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_INSIDER_CONFIRMED_FLAG, false);
+        variables.put(FraudScriptCatalog.SIGNAL_EMPLOYEE_PASS_RATE_DEVIATION, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_EMPLOYEE_BAD_RATE_DEVIATION, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_OFF_HOURS_OPERATION_COUNT_7D, BigDecimal.ZERO);
+        variables.put(FraudScriptCatalog.SIGNAL_CUSTOMER_CONCENTRATION_RATIO, new BigDecimal("0.20"));
+        variables.put(FraudScriptCatalog.SIGNAL_EMPLOYEE_REF_HASH, "employee-hash-001");
+        variables.put(FraudScriptCatalog.SIGNAL_STORE_REF_HASH, "store-hash-001");
+        variables.put("listScore", new BigDecimal("5"));
+        variables.put("listLevel", "E");
+        variables.put("listTier1HitCount", BigDecimal.ZERO);
+        variables.put("listTier2HitCount", BigDecimal.ZERO);
+        variables.put("listTier3HitCount", BigDecimal.ZERO);
+        variables.put("listRecentHitDays", BigDecimal.ZERO);
+        variables.put("listMaxSeverity", "LOW");
+        variables.put("applyAmount", new BigDecimal("10000"));
+        variables.put("productType", "CASH");
+        variables.put("riskAmountLimit", new BigDecimal("8000"));
+        variables.put("baseRate", new BigDecimal("0.12"));
+        variables.put("riskPremium", new BigDecimal("0.01"));
+        variables.put("bureau_score", new BigDecimal("650"));
+        variables.put("debt_to_income_ratio", new BigDecimal("0.30"));
+        variables.put("monthlyDebt", new BigDecimal("1000"));
+        variables.put("monthlyIncome", new BigDecimal("15000"));
+        variables.put("recent_apply_count_7d", BigDecimal.ZERO);
+        variables.put("recent_apply_count_30d", BigDecimal.ONE);
+        variables.put("recent_apply_amount_30d", new BigDecimal("5000"));
+        variables.put("recent_apply_avg_per_day_30d", BigDecimal.ZERO);
+        variables.put("multi_institution_count_30d", BigDecimal.ONE);
+        variables.put("blacklist_hit", false);
+        return variables;
+    }
+
+    private StrategyExecutionSnapshot stagedSnapshot(Long aCardModelVersionId, Long fraudModelVersionId,
+                                                      Map<String, Object> variables) {
+        CompiledStrategy compiled = new StrategyCompiler(JSON).compile(
+            FirstBatchCreditAdmissionCatalog.strategyDefinition(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE,
+                FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION, aCardModelVersionId,
+                fraudModelVersionId));
+        StrategyRegressionService regression = new StrategyRegressionService(JSON, modelVersionService,
+            List.of(new ScorecardModelExecutor(JSON)));
         return regression.execute(compiled, variables);
     }
 
@@ -459,6 +757,88 @@ class FirstBatchCreditAdmissionProvisioningTest {
             releaseByNo.put(release.getReleaseNo(), release);
         }
 
+        private static final Long FRAUD_MODEL_ID = 7100L;
+        private static final Long FRAUD_MODEL_VERSION_ID = 7101L;
+
+        private void seedFraudModel() {
+            RiskModel model = new RiskModel();
+            model.setModelId(FRAUD_MODEL_ID);
+            model.setModelCode(FraudScorecardCatalog.MODEL_CODE);
+            model.setModelName(FraudScorecardCatalog.MODEL_NAME);
+            model.setModelPurpose(FraudScorecardCatalog.MODEL_PURPOSE);
+            model.setSceneCode(FraudScorecardCatalog.SCENE_CODE);
+            model.setAlgorithmType("SCORECARD");
+            model.setModelStatus("DEPLOYED");
+            model.setChampionVersionId(FRAUD_MODEL_VERSION_ID);
+            model.setOwnerId(71L);
+            model.setDelFlag("0");
+            models.put(model.getModelId(), model);
+            modelByCode.put(model.getModelCode(), model);
+
+            String content = FraudScorecardCatalog.scorecardJson();
+            String hash = EncryptUtils.encryptBySha256(content);
+            RiskModelVersion version = new RiskModelVersion();
+            version.setModelVersionId(FRAUD_MODEL_VERSION_ID);
+            version.setModelId(FRAUD_MODEL_ID);
+            version.setVersionNo(FraudScorecardCatalog.MODEL_VERSION);
+            version.setVersionStatus("DEPLOYED");
+            version.setApprovalStatus("APPROVED");
+            version.setAlgorithmType("SCORECARD");
+            version.setVariableSetId(1L);
+            version.setVariableSetVersion("V1");
+            version.setYDefId(1L);
+            version.setArtifactType(FraudScorecardCatalog.ARTIFACT_TYPE);
+            version.setArtifactUri(FraudScorecardCatalog.MODEL_ARTIFACT_URI);
+            version.setArtifactHash(hash);
+            version.setEngineVersion(FraudScorecardCatalog.ENGINE_VERSION);
+            version.setConfigJson(content);
+            version.setDeveloperId(71L);
+            version.setApprovedBy(72L);
+            version.setApprovedTime(NOW.minusDays(59));
+            version.setDeployedTime(NOW.minusDays(58));
+            version.setTrainingStartTime(NOW.minusDays(180));
+            version.setTrainingEndTime(NOW.minusDays(100));
+            version.setTrainingSampleCount(12000L);
+            version.setDelFlag("0");
+            modelVersions.put(version.getModelVersionId(), version);
+            modelVersionByModelNo.put(version.getModelId() + ":" + version.getVersionNo(), version);
+
+            RiskModelValidation validation = new RiskModelValidation();
+            validation.setValidationId(ids.incrementAndGet());
+            validation.setValidationNo("VAL-FRAUD-SCORE-CARD-V1-001");
+            validation.setModelVersionId(FRAUD_MODEL_VERSION_ID);
+            validation.setValidationType("INDEPENDENT");
+            validation.setValidatorId(73L);
+            validation.setDeveloperId(71L);
+            validation.setIndependentFlag("Y");
+            validation.setSampleScope("{\"productTypes\":[\"CASH\",\"INSTALLMENT\"]}");
+            validation.setSampleStartTime(NOW.minusDays(90));
+            validation.setSampleEndTime(NOW.minusDays(60));
+            validation.setSampleCount(6000L);
+            validation.setOotFlag("Y");
+            validation.setDiscriminationMetric(new BigDecimal("0.42"));
+            validation.setStabilityMetric(new BigDecimal("0.05"));
+            validation.setCalibrationMetric(new BigDecimal("0.02"));
+            validation.setMetricsJson("{\"auc\":0.84,\"minAuc\":0.72,\"ks\":0.42,\"minKs\":0.25,"
+                + "\"psi\":0.05,\"maxPsi\":0.10,\"calibrationError\":0.02,\"maxCalibrationError\":0.05,"
+                + "\"explanationCoverage\":0.95,\"minExplanationCoverage\":0.85,"
+                + "\"fairnessGap\":0.03,\"maxFairnessGap\":0.08,\"artifactHash\":\"" + hash + "\"}");
+            validation.setOotStatus("PASSED");
+            validation.setDiscriminationStatus("PASSED");
+            validation.setStabilityStatus("PASSED");
+            validation.setCalibrationStatus("PASSED");
+            validation.setExplainabilityStatus("PASSED");
+            validation.setFairnessStatus("PASSED");
+            validation.setValidationStatus("PASSED");
+            validation.setReportUri("db://validation/FRAUD_SCORE_CARD/V1");
+            validation.setReportHash("b".repeat(64));
+            validation.setConclusion("反欺诈评分卡独立验证门禁通过");
+            validation.setValidatedTime(NOW.minusDays(55));
+            validation.setDelFlag("0");
+            validations.put(validation.getValidationId(), validation);
+            validationByNo.put(validation.getValidationNo(), validation);
+        }
+
         private FirstBatchCreditAdmissionProvisioningService provisioning() {
             RiskVariableMapper variableMapper = variableMapper();
             RiskVariableVersionMapper versionMapper = versionMapper();
@@ -494,7 +874,7 @@ class FirstBatchCreditAdmissionProvisioningTest {
             StrategyCompiler strategyCompiler = new StrategyCompiler(JSON);
             StrategyDefinitionCodec definitionCodec = new StrategyDefinitionCodec(JSON);
             StrategyDependencyValidator dependencyValidator = new StrategyDependencyValidator(variableMapper,
-                versionMapper, setMapper, itemMapper);
+                versionMapper, setMapper, itemMapper, modelVersionMapper);
             StrategyRegressionService regressionService = new StrategyRegressionService(JSON, modelVersionService,
                 List.of(new ScorecardModelExecutor(JSON)));
             RiskStrategyVersionServiceImpl strategyVersionService = new RiskStrategyVersionServiceImpl(
@@ -504,10 +884,15 @@ class FirstBatchCreditAdmissionProvisioningTest {
                 strategyMapper, strategyVersionMapper, strategyVersionService,
                 new com.folypay.risk.core.strategy.StrategyReleaseSelector(),
                 new com.folypay.risk.core.strategy.StrategyGuardrailEvaluator());
-            return new FirstBatchCreditAdmissionProvisioningService(coreInitialization, setMapper, itemMapper,
-                variableSetService, yDefMapper, yDefService, modelMapper, modelService, modelVersionMapper,
-                modelVersionService, validationMapper, validationService, strategyMapper, strategyVersionMapper,
-                strategyVersionService, releaseMapper, releaseService, definitionCodec, strategyCompiler, JSON);
+            FraudVariableInitializationService fraudInitialization = new FraudVariableInitializationService(
+                variableMapper, versionMapper, setMapper, itemMapper, variableVersionService, variableSetService);
+            FirstBatchCreditAdmissionProvisioningService service = new FirstBatchCreditAdmissionProvisioningService(
+                coreInitialization, setMapper, itemMapper, variableSetService, yDefMapper, yDefService, modelMapper,
+                modelService, modelVersionMapper, modelVersionService, validationMapper, validationService,
+                strategyMapper, strategyVersionMapper, strategyVersionService, releaseMapper, releaseService,
+                definitionCodec, strategyCompiler, JSON);
+            ReflectionTestUtils.setField(service, "fraudVariableInitializationService", fraudInitialization);
+            return service;
         }
 
         private RiskVariableMapper variableMapper() {
@@ -682,7 +1067,16 @@ class FirstBatchCreditAdmissionProvisioningTest {
             RiskModelValidationMapper mapper = mock(RiskModelValidationMapper.class);
             when(mapper.selectByNo(anyString())).thenAnswer(inv -> validationByNo.get(inv.getArgument(0)));
             when(mapper.selectById(anyLong())).thenAnswer(inv -> validations.get(inv.getArgument(0)));
-            when(mapper.selectList(any())).thenAnswer(inv -> new ArrayList<>(validations.values()));
+            when(mapper.selectList(any())).thenAnswer(inv -> {
+                Object wrapper = inv.getArgument(0);
+                if (wrapper instanceof com.baomidou.mybatisplus.core.conditions.AbstractWrapper<?, ?, ?> query) {
+                    query.getSqlSegment();
+                    java.util.Collection<Object> params = query.getParamNameValuePairs().values();
+                    return validations.values().stream()
+                        .filter(validation -> params.contains(validation.getModelVersionId())).toList();
+                }
+                return new ArrayList<>(validations.values());
+            });
             when(mapper.insert(any(RiskModelValidation.class))).thenAnswer(inv -> {
                 RiskModelValidation validation = inv.getArgument(0);
                 if (validation.getValidationId() == null) {

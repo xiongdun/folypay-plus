@@ -5,6 +5,7 @@ import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.core.strategy.StrategyArtifactDegradeException;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
+import com.folypay.risk.core.strategy.StageAssessment;
 import com.folypay.risk.core.variable.ResolvedVariable;
 import com.folypay.risk.domain.RiskDecisionModel;
 import com.folypay.risk.domain.RiskDecisionNode;
@@ -42,6 +43,7 @@ public class DecisionContext {
     private String experimentGroup;
     private StrategyExecutionResult strategyResult;
     private RiskAssessment assessment;
+    private List<StageAssessment> stageAssessments = new ArrayList<>();
     private DecisionOutcome variableResolutionOutcome;
     private String variableResolutionReason;
     private final List<RiskDecisionRuleHit> ruleHits = new ArrayList<>();
@@ -107,6 +109,14 @@ public class DecisionContext {
     public void addRuleHit(String nodeId, RiskDecisionRuleHit ruleHit) {
         ruleHits.add(ruleHit);
         ruleHitNodeIds.put(ruleHit, nodeId);
+    }
+
+    /** 追加一条阶段执行结论。 */
+    public StageAssessment recordStage(StageAssessment stageAssessment) {
+        if (stageAssessment != null) {
+            stageAssessments.add(stageAssessment);
+        }
+        return stageAssessment;
     }
 
     /** 追加一次真实模型调用及其业务节点定位。 */

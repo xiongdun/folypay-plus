@@ -5,6 +5,9 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.core.strategy.FirstBatchCreditAdmissionCatalog;
+import com.folypay.risk.core.strategy.FraudScorecardCatalog;
+import com.folypay.risk.core.strategy.FraudScriptCatalog;
+import com.folypay.risk.core.variable.FraudVariableCatalog;
 import com.folypay.risk.core.strategy.FirstBatchCreditAdmissionCatalog.VariablePolicy;
 import com.folypay.risk.core.strategy.StrategyCompiler;
 import com.folypay.risk.core.strategy.StrategyDefinition;
@@ -43,12 +46,14 @@ import com.folypay.risk.mapper.RiskVariableSetItemMapper;
 import com.folypay.risk.mapper.RiskVariableSetMapper;
 import com.folypay.risk.mapper.RiskYDefMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,6 +97,145 @@ public class FirstBatchCreditAdmissionProvisioningService {
     private final StrategyDefinitionCodec definitionCodec;
     private final StrategyCompiler strategyCompiler;
     private final JsonMapper jsonMapper;
+
+    @Autowired(required = false)
+    private FraudVariableInitializationService fraudVariableInitializationService;
+
+    /**
+     * 幂等初始化授信准入合并变量集：先确保核心变量与反欺诈变量已发布，再创建
+     * {@code CREDIT_ADMISSION_VARIABLES} 合并新版本（包含授信准入策略变量与反欺诈变量定义），
+     * 不修改已冻结的历史版本。
+     *
+     * @return 合并变量集ID、版本号、制品哈希与变量数量
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public MergedVariableSetResult initializeCreditAdmissionMergedVariables() {
+        if (fraudVariableInitializationService == null) {
+            throw new ServiceException("反欺诈变量初始化服务未配置，无法初始化合并变量集");
+        }
+        CoreVariableInitializationService.InitializationResult core = coreVariableInitializationService.initialize();
+        FraudVariableInitializationService.InitializationResult fraud = fraudVariableInitializationService.initialize();
+        return ensureMergedVariableSet(core, fraud);
+    }
+
+    private MergedVariableSetResult ensureMergedVariableSet(
+        CoreVariableInitializationService.InitializationResult core,
+        FraudVariableInitializationService.InitializationResult fraud) {
+        String setCode = FirstBatchCreditAdmissionCatalog.VARIABLE_SET_CODE;
+        String versionNo = FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION;
+        RiskVariableSet variableSet = variableSetMapper.selectByVersion(setCode, versionNo);
+        boolean created = false;
+        if (variableSet == null) {
+            variableSet = new RiskVariableSet();
+            variableSet.setVariableSetId(IdWorker.getId());
+            variableSet.setSetCode(setCode);
+            variableSet.setSetName(FirstBatchCreditAdmissionCatalog.VARIABLE_SET_NAME + "（含反欺诈）");
+            variableSet.setVersionNo(versionNo);
+            variableSet.setPurpose("STRATEGY");
+            variableSet.setVersionStatus("DRAFT");
+            variableSet.setArtifactHash("");
+            variableSet.setDescription("授信准入与反欺诈合并冻结变量集，覆盖授信准入变量与反欺诈信号变量");
+            variableSet.setRemark("CREDIT_FRAUD_MERGED");
+            variableSet.setDelFlag("0");
+            if (variableSetMapper.insert(variableSet) <= 0) {
+                throw new ServiceException("授信准入合并变量集保存失败: " + setCode);
+            }
+            created = true;
+        }
+        List<MergedVariable> merged = mergedVariables(core, fraud);
+        Map<String, RiskVariableSetItem> existingByCode = new LinkedHashMap<>();
+        List<RiskVariableSetItem> existing = variableSetItemMapper.selectBySetId(variableSet.getVariableSetId());
+        if (existing != null) {
+            existing.forEach(item -> existingByCode.put(item.getVariableCode(), item));
+        }
+        Set<String> expectedCodes = merged.stream().map(MergedVariable::code)
+            .collect(java.util.stream.Collectors.toSet());
+        if (!expectedCodes.containsAll(existingByCode.keySet())) {
+            throw new ServiceException("已存在授信合并变量集包含契约外变量: " + setCode + ":" + versionNo);
+        }
+        for (int index = 0; index < merged.size(); index++) {
+            MergedVariable variable = merged.get(index);
+            RiskVariableSetItem item = existingByCode.get(variable.code());
+            if (item != null) {
+                validateMergedVariableItem(item, variable, versionNo);
+                continue;
+            }
+            if (!created && "PUBLISHED".equals(variableSet.getVersionStatus())) {
+                throw new ServiceException("已发布授信合并变量集缺少变量定义: " + variable.code());
+            }
+            RiskVariableSetItem createdItem = new RiskVariableSetItem();
+            createdItem.setItemId(IdWorker.getId());
+            createdItem.setVariableSetId(variableSet.getVariableSetId());
+            createdItem.setVariableId(variable.variableId());
+            createdItem.setVariableVersionId(variable.variableVersionId());
+            createdItem.setVariableCode(variable.code());
+            createdItem.setVariableVersion(variable.variableVersion());
+            createdItem.setAliasName(variable.code());
+            createdItem.setSortNo(index + 1);
+            createdItem.setRequiredFlag(variable.requiredFlag());
+            createdItem.setMissingPolicy(variable.missingPolicy());
+            createdItem.setDelFlag("0");
+            if (variableSetItemMapper.insert(createdItem) <= 0) {
+                throw new ServiceException("授信合并变量集明细保存失败: " + variable.code());
+            }
+        }
+        RiskVariableSetVo published = null;
+        if (!"PUBLISHED".equals(variableSet.getVersionStatus())) {
+            published = variableSetService.publish(variableSet.getVariableSetId());
+        }
+        RiskVariableSet reloaded = variableSetMapper.selectById(variableSet.getVariableSetId());
+        String hash = reloaded != null && StringUtils.isNotBlank(reloaded.getArtifactHash())
+            ? reloaded.getArtifactHash() : published == null ? "" : published.getArtifactHash();
+        if (StringUtils.isBlank(hash)) {
+            throw new ServiceException("授信合并变量集发布后缺少冻结制品哈希");
+        }
+        return new MergedVariableSetResult(variableSet.getVariableSetId(), versionNo, hash, merged.size());
+    }
+
+    private List<MergedVariable> mergedVariables(CoreVariableInitializationService.InitializationResult core,
+                                                 FraudVariableInitializationService.InitializationResult fraud) {
+        List<MergedVariable> merged = new ArrayList<>();
+        Set<String> added = new java.util.HashSet<>();
+        for (VariablePolicy policy : FirstBatchCreditAdmissionCatalog.variablePolicies()) {
+            Long variableId = core.variableIdsByCode().get(policy.code());
+            Long versionId = core.versionIdsByCode().get(policy.code());
+            if (variableId == null || versionId == null) {
+                throw new ServiceException("授信合并变量集引用了未初始化授信变量: " + policy.code());
+            }
+            merged.add(new MergedVariable(policy.code(), variableId, versionId,
+                com.folypay.risk.core.variable.CoreVariableCatalog.INITIAL_VERSION,
+                policy.requiredFlag(), policy.missingPolicy()));
+            added.add(policy.code());
+        }
+        for (FraudVariableCatalog.FraudVariableDefinition definition : FraudVariableCatalog.definitions()) {
+            if (!added.add(definition.variableCode())) {
+                continue;
+            }
+            Long variableId = fraud.variableIdsByCode().get(definition.variableCode());
+            Long versionId = fraud.versionIdsByCode().get(definition.variableCode());
+            if (variableId == null || versionId == null) {
+                throw new ServiceException("授信合并变量集引用了未初始化反欺诈变量: " + definition.variableCode());
+            }
+            merged.add(new MergedVariable(definition.variableCode(), variableId, versionId,
+                FraudVariableCatalog.INITIAL_VERSION, definition.requiredFlag(), definition.missingPolicy()));
+        }
+        return merged;
+    }
+
+    private void validateMergedVariableItem(RiskVariableSetItem item, MergedVariable expected, String versionNo) {
+        if (!Objects.equals(expected.requiredFlag(), item.getRequiredFlag())
+            || !Objects.equals(expected.missingPolicy(), item.getMissingPolicy())
+            || !expected.variableVersion().equals(item.getVariableVersion())
+            || !Objects.equals(expected.variableId(), item.getVariableId())
+            || !Objects.equals(expected.variableVersionId(), item.getVariableVersionId())) {
+            throw new ServiceException("已存在授信合并变量集定义与当前配置不一致: " + expected.code()
+                + " @" + versionNo);
+        }
+    }
+
+    private record MergedVariable(String code, Long variableId, Long variableVersionId,
+                                  String variableVersion, String requiredFlag, String missingPolicy) {
+    }
 
     /** 仅准备授信候选草稿，不创建验证、审批、部署或发布记录。 */
     @Transactional(rollbackFor = Exception.class)
@@ -238,6 +382,154 @@ public class FirstBatchCreditAdmissionProvisioningService {
             variableSet.artifactHash(), yDefId, model.modelId(), model.modelVersionId(), model.artifactHash(),
             strategy.strategyId(), strategy.strategyVersionId(), STRATEGY_VERSION, strategy.artifactHash(),
             release.releaseId(), FirstBatchCreditAdmissionCatalog.SHADOW_RELEASE_NO, release.active());
+    }
+
+    /**
+     * 幂等初始化含反欺诈阶段的授信资产：合并变量集新版本、反欺诈模型引用、A卡、含 FRAUD/CREDIT
+     * 两阶段的 CREDIT 策略新版本及受控影子发布；不创建独立 FRAUD 场景策略发布、不替换冠军。
+     *
+     * @param command             与首批准入一致的审批、独立验证、回归样本与发布参数
+     * @param fraudModelVersionId 可空，缺省时复用已批准/部署的 FRAUD_SCORECARD 模型版本
+     * @return 初始化结果
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public StagedProvisionResult provisionWithFraudStage(ProvisionCommand command, Long fraudModelVersionId) {
+        validateCommand(command);
+        if (fraudVariableInitializationService == null) {
+            throw new ServiceException("反欺诈变量初始化服务未配置，无法创建含反欺诈阶段的授信资产");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime effectiveTime = command.effectiveTime() == null ? now : command.effectiveTime();
+        CoreVariableInitializationService.InitializationResult core = coreVariableInitializationService.initialize();
+        FraudVariableInitializationService.InitializationResult fraud =
+            fraudVariableInitializationService.initialize();
+        MergedVariableSetResult mergedSet = ensureMergedVariableSet(core, fraud);
+        Long resolvedFraudModelVersionId = resolveFraudModelVersionId(fraudModelVersionId);
+        Long yDefId = ensureYDef();
+        ModelResult model = ensureModel(command, mergedSet.variableSetId(), yDefId, true,
+            FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION);
+        StrategyResult strategy = ensureStagedStrategyVersion(command, mergedSet.variableSetId(),
+            model.modelVersionId(), resolvedFraudModelVersionId);
+        ReleaseResult release = ensureShadowRelease(command, strategy.strategyId(), strategy.strategyVersionId(),
+            now, effectiveTime, FirstBatchCreditAdmissionCatalog.STAGED_SHADOW_RELEASE_NO,
+            "含反欺诈阶段的授信准入策略影子验证");
+        return new StagedProvisionResult(mergedSet.variableSetId(),
+            FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION, mergedSet.artifactHash(),
+            resolvedFraudModelVersionId, yDefId, model.modelId(), model.modelVersionId(), model.artifactHash(),
+            strategy.strategyId(), strategy.strategyVersionId(), FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION,
+            strategy.artifactHash(), release.releaseId(), FirstBatchCreditAdmissionCatalog.STAGED_SHADOW_RELEASE_NO,
+            release.active());
+    }
+
+    private Long resolveFraudModelVersionId(Long configured) {
+        RiskModelVersion version;
+        if (configured != null) {
+            version = modelVersionMapper.selectById(configured);
+            if (version == null) {
+                throw new ServiceException("反欺诈模型版本不存在: " + configured);
+            }
+        } else {
+            RiskModel fraudModel = modelMapper.selectByCode(FraudScorecardCatalog.MODEL_CODE);
+            if (fraudModel == null) {
+                throw new ServiceException("反欺诈评分卡模型不存在，请先初始化反欺诈模型资产: "
+                    + FraudScorecardCatalog.MODEL_CODE);
+            }
+            version = fraudModel.getChampionVersionId() != null
+                ? modelVersionMapper.selectById(fraudModel.getChampionVersionId())
+                : modelVersionMapper.selectByModelAndVersion(fraudModel.getModelId(),
+                    FraudScorecardCatalog.MODEL_VERSION);
+            if (version == null) {
+                throw new ServiceException("反欺诈评分卡缺少可用模型版本: " + FraudScorecardCatalog.MODEL_CODE);
+            }
+        }
+        RiskModel owningModel = modelMapper.selectById(version.getModelId());
+        if (owningModel == null || !FraudScorecardCatalog.MODEL_CODE.equals(owningModel.getModelCode())) {
+            throw new ServiceException("反欺诈阶段只能引用 FRAUD_SCORECARD 模型版本: " + version.getModelVersionId());
+        }
+        if (!"APPROVED".equals(version.getApprovalStatus())
+            || !Set.of("APPROVED", "DEPLOYED", "CHALLENGER", "DEGRADED", "STANDBY")
+                .contains(version.getVersionStatus())) {
+            throw new ServiceException("反欺诈模型版本未批准或不可用: " + version.getModelVersionId()
+                + " status=" + version.getVersionStatus() + " approval=" + version.getApprovalStatus());
+        }
+        return version.getModelVersionId();
+    }
+
+    private StrategyResult ensureStagedStrategyVersion(ProvisionCommand command, Long variableSetId,
+                                                       Long aCardModelVersionId, Long fraudModelVersionId) {
+        RiskStrategy strategy = strategyMapper.selectByCode(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE);
+        if (strategy == null) {
+            throw new ServiceException("授信基线策略不存在，请先初始化CREDIT_DEFAULT基线版本: "
+                + FirstBatchCreditAdmissionCatalog.STRATEGY_CODE);
+        }
+        if (!FirstBatchCreditAdmissionCatalog.SCENE_CODE.equals(strategy.getSceneCode())) {
+            throw new ServiceException("授信基线策略场景不是CREDIT: " + strategy.getStrategyCode());
+        }
+        RiskStrategyVersion baseline = strategyVersionMapper.selectByVersion(strategy.getStrategyId(),
+            FirstBatchCreditAdmissionCatalog.BASELINE_VERSION);
+        if (baseline == null || !"PUBLISHED".equals(baseline.getVersionStatus())) {
+            throw new ServiceException("缺少可保留的CREDIT_DEFAULT基线V1历史版本");
+        }
+        StrategyDefinition definition = FirstBatchCreditAdmissionCatalog.strategyDefinition(
+            strategy.getStrategyCode(), FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION,
+            aCardModelVersionId, fraudModelVersionId);
+        String definitionJson = definitionCodec.toJson(definition);
+        String expectedArtifactHash = strategyCompiler.compile(definition).artifactHash();
+        RiskStrategyVersion existing = strategyVersionMapper.selectByVersion(strategy.getStrategyId(),
+            FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+        Long strategyVersionId;
+        String versionStatus;
+        if (existing == null) {
+            RiskStrategyVersionBo bo = new RiskStrategyVersionBo();
+            bo.setStrategyId(strategy.getStrategyId());
+            bo.setVersionNo(FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+            bo.setDefinitionJson(definitionJson);
+            bo.setArtifactUri("db://strategies/CREDIT_DEFAULT/"
+                + FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+            bo.setEngineVersion(FirstBatchCreditAdmissionCatalog.ENGINE_VERSION);
+            bo.setVariableSetId(variableSetId);
+            bo.setVariableSetVersion(FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION);
+            bo.setDegradePolicyJson(FirstBatchCreditAdmissionCatalog.DEGRADE_POLICY_JSON);
+            bo.setChangeSummary("授信策略内嵌反欺诈阶段并向授信阶段门控，合并反欺诈变量集");
+            bo.setRemark("CREDIT_FRAUD_STAGE_INIT");
+            RiskStrategyVersionVo created = strategyVersionService.createNewVersion(bo);
+            strategyVersionId = created != null && created.getStrategyVersionId() != null
+                ? created.getStrategyVersionId() : bo.getStrategyVersionId();
+            versionStatus = created != null ? created.getVersionStatus() : "DRAFT";
+            if (strategyVersionId == null) {
+                throw new ServiceException("含反欺诈阶段授信策略版本创建后缺少ID");
+            }
+        } else {
+            strategyVersionId = existing.getStrategyVersionId();
+            versionStatus = existing.getVersionStatus();
+            if (!definitionJson.equals(existing.getDefinitionJson())) {
+                throw new ServiceException("已存在含反欺诈阶段的授信策略版本但定义与当前配置不一致");
+            }
+            if (!Objects.equals(variableSetId, existing.getVariableSetId())
+                || !FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION.equals(
+                    existing.getVariableSetVersion())) {
+                throw new ServiceException("已存在含反欺诈阶段授信策略版本但绑定变量集不是合并变量集");
+            }
+            if (STRATEGY_FROZEN_STATUSES.contains(versionStatus)
+                && !expectedArtifactHash.equalsIgnoreCase(existing.getArtifactHash())) {
+                throw new ServiceException("已冻结含反欺诈阶段授信策略版本制品哈希与当前配置不一致");
+            }
+        }
+        if (STRATEGY_EDITABLE_STATUSES.contains(versionStatus)) {
+            strategyVersionService.validateVersion(strategyVersionId);
+            StrategyRegressionReport report = strategyVersionService.runRegression(strategyVersionId,
+                command.regressionSamples(), command.allowedDifferenceRate());
+            if (report == null || !report.passed()) {
+                throw new ServiceException("含反欺诈阶段授信策略历史样本回归未通过，禁止发布");
+            }
+            RiskStrategyVersionVo approved = strategyVersionService.approve(strategyVersionId,
+                command.strategyApproval().approver(), command.strategyApproval().opinion());
+            versionStatus = approved != null ? approved.getVersionStatus() : "APPROVED";
+        }
+        if (!STRATEGY_FROZEN_STATUSES.contains(versionStatus)) {
+            throw new ServiceException("含反欺诈阶段授信策略版本未通过审批，当前状态: " + versionStatus);
+        }
+        return new StrategyResult(strategy.getStrategyId(), strategyVersionId, expectedArtifactHash);
     }
 
     private void validateCommand(ProvisionCommand command) {
@@ -395,6 +687,11 @@ public class FirstBatchCreditAdmissionProvisioningService {
     }
 
     private ModelResult ensureModel(ProvisionCommand command, Long variableSetId, Long yDefId) {
+        return ensureModel(command, variableSetId, yDefId, false, FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION);
+    }
+
+    private ModelResult ensureModel(ProvisionCommand command, Long variableSetId, Long yDefId,
+                                    boolean reuseExistingBinding, String variableSetVersion) {
         RiskModel model = modelMapper.selectByCode(FirstBatchCreditAdmissionCatalog.MODEL_CODE);
         Long modelId;
         if (model == null) {
@@ -434,7 +731,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
             bo.setVersionNo(MODEL_VERSION);
             bo.setAlgorithmType("SCORECARD");
             bo.setVariableSetId(variableSetId);
-            bo.setVariableSetVersion(FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION);
+            bo.setVariableSetVersion(variableSetVersion);
             bo.setYDefId(yDefId);
             bo.setArtifactType(FirstBatchCreditAdmissionCatalog.ARTIFACT_TYPE);
             bo.setArtifactUri(FirstBatchCreditAdmissionCatalog.MODEL_ARTIFACT_URI);
@@ -460,8 +757,9 @@ public class FirstBatchCreditAdmissionProvisioningService {
             if (!artifactHash.equalsIgnoreCase(version.getArtifactHash())) {
                 throw new ServiceException("已存在A卡V1版本但制品哈希与当前配置不一致");
             }
-            if (!Objects.equals(variableSetId, version.getVariableSetId())
-                || !FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION.equals(version.getVariableSetVersion())) {
+            if (!reuseExistingBinding
+                && (!Objects.equals(variableSetId, version.getVariableSetId())
+                || !FirstBatchCreditAdmissionCatalog.VARIABLE_SET_VERSION.equals(version.getVariableSetVersion()))) {
                 throw new ServiceException("已存在A卡V1版本但绑定变量集不一致");
             }
             if (MODEL_FINAL_STATUSES.contains(versionStatus)) {
@@ -636,11 +934,17 @@ public class FirstBatchCreditAdmissionProvisioningService {
 
     private ReleaseResult ensureShadowRelease(ProvisionCommand command, Long strategyId, Long strategyVersionId,
                                               LocalDateTime now, LocalDateTime effectiveTime) {
-        RiskStrategyRelease existing = releaseMapper.selectByReleaseNo(
-            FirstBatchCreditAdmissionCatalog.SHADOW_RELEASE_NO);
+        return ensureShadowRelease(command, strategyId, strategyVersionId, now, effectiveTime,
+            FirstBatchCreditAdmissionCatalog.SHADOW_RELEASE_NO, "现金消费贷与消费分期首批准入策略影子验证");
+    }
+
+    private ReleaseResult ensureShadowRelease(ProvisionCommand command, Long strategyId, Long strategyVersionId,
+                                              LocalDateTime now, LocalDateTime effectiveTime,
+                                              String releaseNo, String defaultRemark) {
+        RiskStrategyRelease existing = releaseMapper.selectByReleaseNo(releaseNo);
         if (existing == null) {
             RiskStrategyReleaseBo bo = new RiskStrategyReleaseBo();
-            bo.setReleaseNo(FirstBatchCreditAdmissionCatalog.SHADOW_RELEASE_NO);
+            bo.setReleaseNo(releaseNo);
             bo.setStrategyId(strategyId);
             bo.setStrategyVersionId(strategyVersionId);
             bo.setSceneCode(FirstBatchCreditAdmissionCatalog.SCENE_CODE);
@@ -651,8 +955,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
             bo.setGuardrailJson(StringUtils.isBlank(command.guardrailJson())
                 ? "{\"maxErrorRate\":0.05,\"maxLatencyMillis\":500}" : command.guardrailJson());
             bo.setEffectiveTime(effectiveTime);
-            bo.setRemark(StringUtils.isBlank(command.remark())
-                ? "现金消费贷与消费分期首批准入策略影子验证" : command.remark());
+            bo.setRemark(StringUtils.isBlank(command.remark()) ? defaultRemark : command.remark());
             RiskStrategyReleaseVo created = releaseService.createRelease(bo);
             Long releaseId = created != null && created.getReleaseId() != null
                 ? created.getReleaseId() : bo.getReleaseId();
@@ -705,6 +1008,31 @@ public class FirstBatchCreditAdmissionProvisioningService {
     }
 
     private record VariableSetResult(Long variableSetId, String artifactHash) {
+    }
+
+    /** 合并反欺诈变量后的授信冻结变量集初始化结果。 */
+    public record MergedVariableSetResult(Long variableSetId, String version, String artifactHash,
+                                          int variableCount) {
+    }
+
+    /** 含反欺诈阶段的授信资产初始化结果；仅创建影子发布，不替换冠军。 */
+    public record StagedProvisionResult(
+        Long variableSetId,
+        String variableSetVersion,
+        String variableSetArtifactHash,
+        Long fraudModelVersionId,
+        Long yDefId,
+        Long modelId,
+        Long modelVersionId,
+        String modelArtifactHash,
+        Long strategyId,
+        Long strategyVersionId,
+        String strategyVersion,
+        String strategyArtifactHash,
+        Long shadowReleaseId,
+        String shadowReleaseNo,
+        boolean shadowReleaseActive
+    ) {
     }
 
     private record CandidateModelResult(Long modelId, Long modelVersionId, String modelArtifactHash,

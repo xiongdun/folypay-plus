@@ -68,7 +68,7 @@ public class StrategyRegressionService {
                     differences.add(difference);
                 }
             } else {
-                List<String> actualNodes = executor.execute(candidate, sample.variables());
+                List<String> actualNodes = execute(candidate, sample.variables()).executedNodeIds();
                 if (!actualNodes.equals(sample.expectedNodeIds())) {
                     differences.add(new StrategyRegressionDifference(sample.sampleId(), sample.expectedNodeIds(),
                         actualNodes));
@@ -104,10 +104,55 @@ public class StrategyRegressionService {
             throw new StrategyValidationException("回归执行策略不能为空");
         }
         Map<String, Object> context = variables == null ? Map.of() : variables;
-        List<String> executed = executor.execute(strategy, context);
         StrategyAssessmentEvaluator.AssessmentBuilder builder = evaluator.builder();
         Set<String> hitRules = new LinkedHashSet<>();
-        evaluateNodes(strategy, executed, context, builder, hitRules);
+        List<String> executed = new ArrayList<>();
+        List<StageAssessment> stageAssessments = new ArrayList<>();
+        List<String> skippedNodeIds = new ArrayList<>();
+        if (strategy.staged()) {
+            Map<String, StageAssessment> completedStages = new LinkedHashMap<>();
+            for (int index = 0; index < strategy.stages().size(); index++) {
+                StrategyStage stage = strategy.stages().get(index);
+                List<StrategyNode> stageNodes = strategy.nodes().stream()
+                    .filter(node -> stage.code().equals(node.stage())).toList();
+                if (stage.hasGate()) {
+                    StageAssessment prior = completedStages.get(stage.gateFromStage());
+                    String actualVerdict = prior == null ? null : prior.verdict();
+                    if (actualVerdict == null || !stage.allowedVerdicts().contains(actualVerdict)) {
+                        List<String> stageSkipped = new ArrayList<>();
+                        List<Map<String, Object>> blocked = new ArrayList<>();
+                        for (StrategyNode node : stageNodes) {
+                            stageSkipped.add(node.nodeId());
+                            Map<String, Object> detail = new LinkedHashMap<>();
+                            detail.put("nodeId", node.nodeId());
+                            detail.put("stage", stage.code());
+                            detail.put("gateFromStage", stage.gateFromStage());
+                            detail.put("actualVerdict", actualVerdict);
+                            detail.put("allowedVerdicts", stage.allowedVerdicts());
+                            blocked.add(detail);
+                        }
+                        skippedNodeIds.addAll(stageSkipped);
+                        StageAssessment skippedStage = new StageAssessment(stage.code(), "SKIPPED",
+                            List.of("STAGE_GATE_BLOCKED"), null, null, List.of(), stageSkipped, blocked);
+                        stageAssessments.add(skippedStage);
+                        completedStages.put(stage.code(), skippedStage);
+                        continue;
+                    }
+                }
+                List<String> stageExecuted = executor.executeStage(strategy, stage, index == 0, context);
+                executed.addAll(stageExecuted);
+                StrategyAssessmentEvaluator.AssessmentBuilder stageBuilder =
+                    evaluator.stageBuilder(builder, stage.code());
+                evaluateNodes(strategy, stageExecuted, context, stageBuilder, hitRules);
+                StageAssessment completed = evaluator.completeStage(stageBuilder, stageExecuted, List.of(), List.of());
+                stageAssessments.add(completed);
+                completedStages.put(stage.code(), completed);
+            }
+        } else {
+            List<String> executedNodes = executor.execute(strategy, context);
+            executed.addAll(executedNodes);
+            evaluateNodes(strategy, executedNodes, context, builder, hitRules);
+        }
         var assessment = evaluator.complete(builder);
         List<String> dispositions = assessment.dispositions().stream()
             .map(com.folypay.risk.api.domain.RemoteRiskDisposition::getCode).toList();
@@ -120,7 +165,8 @@ public class StrategyRegressionService {
             suggestion == null ? null : suggestion.getDownPaymentRate(),
             suggestion == null ? null : suggestion.getDownPaymentAmount(),
             suggestion == null ? null : suggestion.getEarliestDisburseTime(),
-            assessment.reasonCodes(), List.copyOf(hitRules), dispositions, executed);
+            assessment.reasonCodes(), List.copyOf(hitRules), dispositions, executed, stageAssessments,
+            skippedNodeIds);
     }
 
     private void evaluateNodes(CompiledStrategy strategy, List<String> nodeIds, Map<String, Object> variables,
@@ -280,18 +326,26 @@ public class StrategyRegressionService {
         if (!Objects.equals(expected.dispositions(), actual.dispositions())) {
             fields.add("DISPOSITIONS");
         }
+        if (!Objects.equals(expected.skippedNodeIds(), actual.skippedNodeIds())) {
+            fields.add("SKIPPED_NODES");
+        }
+        if (!expected.stages().isEmpty() && !Objects.equals(expected.stages(), actual.stages())) {
+            fields.add("STAGES");
+        }
         if (fields.isEmpty()) {
             return new StrategyRegressionDifference(sampleId, expected.executedNodeIds(), actual.executedNodeIds(),
                 List.of(), expected.outcome(), actual.outcome(), expected.riskScore(), actual.riskScore(),
                 expected.suggestAmount(), actual.suggestAmount(), expected.suggestRate(), actual.suggestRate(),
                 expected.suggestTerm(), actual.suggestTerm(), expected.reasonCodes(), actual.reasonCodes(),
-                expected.hitRules(), actual.hitRules());
+                expected.hitRules(), actual.hitRules(), expected.skippedNodeIds(), actual.skippedNodeIds(),
+                expected.stages(), actual.stages());
         }
         return new StrategyRegressionDifference(sampleId, expected.executedNodeIds(), actual.executedNodeIds(),
             fields, expected.outcome(), actual.outcome(), expected.riskScore(), actual.riskScore(),
             expected.suggestAmount(), actual.suggestAmount(), expected.suggestRate(), actual.suggestRate(),
             expected.suggestTerm(), actual.suggestTerm(), expected.reasonCodes(), actual.reasonCodes(),
-            expected.hitRules(), actual.hitRules());
+            expected.hitRules(), actual.hitRules(), expected.skippedNodeIds(), actual.skippedNodeIds(),
+            expected.stages(), actual.stages());
     }
 
     private boolean decimalEquals(BigDecimal left, BigDecimal right) {

@@ -21,12 +21,27 @@ public record StrategyExecutionSnapshot(
     List<String> reasonCodes,
     List<String> hitRules,
     List<String> dispositions,
-    List<String> executedNodeIds
+    List<String> executedNodeIds,
+    List<StageAssessment> stages,
+    List<String> skippedNodeIds
 ) {
     public StrategyExecutionSnapshot {
         reasonCodes = reasonCodes == null ? List.of() : List.copyOf(reasonCodes);
         hitRules = hitRules == null ? List.of() : List.copyOf(hitRules);
         dispositions = dispositions == null ? List.of() : List.copyOf(dispositions);
         executedNodeIds = executedNodeIds == null ? List.of() : List.copyOf(executedNodeIds);
+        stages = stages == null ? List.of() : List.copyOf(stages);
+        skippedNodeIds = skippedNodeIds == null ? List.of() : List.copyOf(skippedNodeIds);
+    }
+
+    public StrategyExecutionSnapshot(String outcome, BigDecimal riskScore, BigDecimal fraudScore, String riskGrade,
+                                     BigDecimal suggestAmount, BigDecimal suggestRate, Integer suggestTerm,
+                                     BigDecimal downPaymentRate, BigDecimal downPaymentAmount,
+                                     LocalDateTime earliestDisburseTime, List<String> reasonCodes,
+                                     List<String> hitRules, List<String> dispositions,
+                                     List<String> executedNodeIds) {
+        this(outcome, riskScore, fraudScore, riskGrade, suggestAmount, suggestRate, suggestTerm,
+            downPaymentRate, downPaymentAmount, earliestDisburseTime, reasonCodes, hitRules, dispositions,
+            executedNodeIds, List.of(), List.of());
     }
 }

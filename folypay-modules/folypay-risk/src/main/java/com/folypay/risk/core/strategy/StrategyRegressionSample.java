@@ -25,7 +25,9 @@ public record StrategyRegressionSample(
     BigDecimal expectedDownPaymentAmount,
     List<String> expectedReasonCodes,
     List<String> expectedHitRules,
-    List<String> expectedDispositions
+    List<String> expectedDispositions,
+    List<StageAssessment> expectedStages,
+    List<String> expectedSkippedNodeIds
 ) {
 
     public StrategyRegressionSample {
@@ -34,12 +36,28 @@ public record StrategyRegressionSample(
         expectedReasonCodes = expectedReasonCodes == null ? null : List.copyOf(expectedReasonCodes);
         expectedHitRules = expectedHitRules == null ? null : List.copyOf(expectedHitRules);
         expectedDispositions = expectedDispositions == null ? null : List.copyOf(expectedDispositions);
+        expectedStages = expectedStages == null ? null : List.copyOf(expectedStages);
+        expectedSkippedNodeIds = expectedSkippedNodeIds == null ? null : List.copyOf(expectedSkippedNodeIds);
+    }
+
+    /** 兼容历史样本结构，不含阶段结论与门控跳过节点。 */
+    public StrategyRegressionSample(String sampleId, Map<String, Object> variables, List<String> expectedNodeIds,
+                                    String expectedOutcome, BigDecimal expectedRiskScore,
+                                    BigDecimal expectedFraudScore, String expectedRiskGrade,
+                                    BigDecimal expectedSuggestAmount, BigDecimal expectedSuggestRate,
+                                    Integer expectedSuggestTerm, BigDecimal expectedDownPaymentRate,
+                                    BigDecimal expectedDownPaymentAmount, List<String> expectedReasonCodes,
+                                    List<String> expectedHitRules, List<String> expectedDispositions) {
+        this(sampleId, variables, expectedNodeIds, expectedOutcome, expectedRiskScore, expectedFraudScore,
+            expectedRiskGrade, expectedSuggestAmount, expectedSuggestRate, expectedSuggestTerm,
+            expectedDownPaymentRate, expectedDownPaymentAmount, expectedReasonCodes, expectedHitRules,
+            expectedDispositions, null, null);
     }
 
     /** 兼容仅保存节点序列的历史样本。 */
     public StrategyRegressionSample(String sampleId, Map<String, Object> variables, List<String> expectedNodeIds) {
         this(sampleId, variables, expectedNodeIds, null, null, null, null, null, null, null,
-            null, null, null, null, null);
+            null, null, null, null, null, null, null);
     }
 
     /** 使用旧版本真实执行快照构造样本。 */
@@ -48,14 +66,15 @@ public record StrategyRegressionSample(
         return new StrategyRegressionSample(sampleId, variables, snapshot.executedNodeIds(), snapshot.outcome(),
             snapshot.riskScore(), snapshot.fraudScore(), snapshot.riskGrade(), snapshot.suggestAmount(),
             snapshot.suggestRate(), snapshot.suggestTerm(), snapshot.downPaymentRate(),
-            snapshot.downPaymentAmount(), snapshot.reasonCodes(), snapshot.hitRules(), snapshot.dispositions());
+            snapshot.downPaymentAmount(), snapshot.reasonCodes(), snapshot.hitRules(), snapshot.dispositions(),
+            snapshot.stages(), snapshot.skippedNodeIds());
     }
 
     public StrategyExecutionSnapshot expectedSnapshot() {
         return new StrategyExecutionSnapshot(expectedOutcome, expectedRiskScore, expectedFraudScore,
             expectedRiskGrade, expectedSuggestAmount, expectedSuggestRate, expectedSuggestTerm,
             expectedDownPaymentRate, expectedDownPaymentAmount, null, expectedReasonCodes,
-            expectedHitRules, expectedDispositions, expectedNodeIds);
+            expectedHitRules, expectedDispositions, expectedNodeIds, expectedStages, expectedSkippedNodeIds);
     }
 
     public boolean hasRealExpectedResult() {

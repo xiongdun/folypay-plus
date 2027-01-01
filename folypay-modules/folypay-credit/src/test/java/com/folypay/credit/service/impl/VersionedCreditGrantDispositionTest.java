@@ -390,6 +390,76 @@ class VersionedCreditGrantDispositionTest {
         return risk;
     }
 
+    @Test
+    @DisplayName("反欺诈阶段最终拒绝与人工按单一CREDIT决策推进状态机且仅关联该决策")
+    void shouldTreatFraudStageRejectAndManualAsSingleCreditDecision() {
+        RiskResult reject = new RiskResult();
+        reject.setDecisionId(88L);
+        reject.setRequestId("CA900-V2");
+        reject.setProcessStatus("SUCCESS");
+        reject.setRiskResult("REJECT");
+        reject.setFinalFlag(true);
+        reject.setReasons(new ArrayList<>(List.of("FRAUD_HARVESTING_OVERDUE")));
+        reject.setExtensions(Map.of("stageVerdicts",
+            List.of(Map.of("stage", "FRAUD", "verdict", "REJECT"), Map.of("stage", "CREDIT", "verdict", "SKIPPED"))));
+        Fixture rejected = execute(reject, config);
+
+        RiskResult manual = new RiskResult();
+        manual.setDecisionId(88L);
+        manual.setRequestId("CA900-V2");
+        manual.setProcessStatus("SUCCESS");
+        manual.setRiskResult("MANUAL");
+        manual.setFinalFlag(false);
+        manual.setReasons(new ArrayList<>(List.of("FRAUD_NO_HIT_BOUNDARY")));
+        manual.setExtensions(Map.of("stageVerdicts",
+            List.of(Map.of("stage", "FRAUD", "verdict", "MANUAL"))));
+        Fixture manualFixture = execute(manual, config);
+
+        assertAll(
+            () -> assertEquals(VersionedCreditGrantServiceImpl.REJECTED, rejected.version.getStatus()),
+            () -> assertEquals("REJECTED", rejected.apply.getBizStatus()),
+            () -> assertEquals("SUCCESS", rejected.apply.getProcessStatus()),
+            () -> assertNull(rejected.offer),
+            () -> assertEquals(88L, rejected.apply.getRiskDecisionId()),
+            () -> assertEquals(88L, rejected.version.getRiskDecisionId()),
+            () -> assertEquals("REJECT", rejected.apply.getRiskResult()),
+            () -> assertEquals("Y", rejected.apply.getRiskFinalFlag()),
+            () -> assertEquals("PROCESSING", manualFixture.apply.getProcessStatus()),
+            () -> assertEquals("APPLYING", manualFixture.apply.getBizStatus()),
+            () -> assertEquals("N", manualFixture.apply.getRiskFinalFlag()),
+            () -> assertEquals("MANUAL", manualFixture.apply.getRiskResult()),
+            () -> assertEquals(88L, manualFixture.apply.getRiskDecisionId()),
+            () -> assertEquals(88L, manualFixture.version.getRiskDecisionId()),
+            () -> assertNull(manualFixture.offer),
+            () -> assertTrue(manualFixture.apply.getRiskReasonSummary().startsWith("MANUAL_REVIEW:")),
+            () -> assertEquals(0, manualFixture.stepUps.size())
+        );
+    }
+
+    @Test
+    @DisplayName("反欺诈阶段通过后融合授信处置与授信阶段建议生成单一核准方案")
+    void shouldGenerateOfferFromFusedPassUsingCreditStageSuggestion() {
+        RiskResult fused = risk("REDUCE_LIMIT", new BigDecimal("3200"), 12, null, null);
+        fused.setExtensions(Map.of(
+            "customerMessageKey", "MSG_REDUCE_LIMIT",
+            "stageVerdicts", List.of(Map.of("stage", "FRAUD", "verdict", "PASS"),
+                Map.of("stage", "CREDIT", "verdict", "PASS"))));
+        Fixture fixture = execute(fused, config);
+
+        assertAll(
+            () -> assertEquals(VersionedCreditGrantServiceImpl.REDUCED_OFFERED, fixture.version.getStatus()),
+            () -> assertEquals("REDUCED_PENDING", fixture.apply.getBizStatus()),
+            () -> assertNotNull(fixture.offer),
+            () -> assertEquals(88L, fixture.offer.getRiskDecisionId()),
+            () -> assertEquals(88L, fixture.apply.getRiskDecisionId()),
+            () -> assertEquals(88L, fixture.version.getRiskDecisionId()),
+            () -> assertEquals(0, new BigDecimal("3200").compareTo(fixture.offer.getApprovedAmount())),
+            () -> assertEquals(0, new BigDecimal("3200").compareTo(fixture.offer.getRiskSuggestAmount())),
+            () -> assertEquals("REDUCE_LIMIT", fixture.offer.getDispositionCode()),
+            () -> assertTrue(fixture.stepUps.isEmpty())
+        );
+    }
+
     private CreditApply ownedApply() {
         CreditApply apply = new CreditApply();
         apply.setApplyId(900L);

@@ -11,6 +11,7 @@ import com.folypay.credit.mapper.CreditApplyPayloadMapper;
 import com.folypay.credit.mapper.CreditContractMapper;
 import com.folypay.credit.mapper.CreditLineMapper;
 import com.folypay.credit.mapper.CreditProductMapper;
+import com.folypay.risk.api.domain.FraudSignalCodes;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -114,6 +115,63 @@ class RiskDecisionRequestFactoryTest {
             request.getContextSnapshot().get("offlineDataVersion"));
         assertEquals(34L, request.getContextSnapshot().get("lineId"));
         assertEquals(new java.math.BigDecimal("18000"), request.getContextSnapshot().get("targetAmount"));
+    }
+
+    @Test
+    void creditSnapshotKeepsFraudSignalsAlignedWithMergedVariablesAndNeverBuildsFraudDomain() {
+        CreditApply apply = new CreditApply();
+        apply.setApplyId(21L);
+        apply.setApplyNo("CA-MERGED-1");
+        apply.setCustomerId(22L);
+        apply.setProductId(23L);
+        apply.setApplyAmount(new java.math.BigDecimal("6000"));
+        apply.setApplyChannel("MALL");
+        apply.setApplyTerm(12);
+        apply.setCurrency("MXN");
+        apply.setBuroScore(720);
+        CreditProduct product = new CreditProduct();
+        product.setProductId(23L);
+        product.setProductType("INSTALLMENT");
+        product.setInterestRate(new java.math.BigDecimal("0.32"));
+        product.setMaxAmount(new java.math.BigDecimal("20000"));
+        when(productMapper.selectById(23L)).thenReturn(product);
+        FraudSignalAssembler assembler = org.mockito.Mockito.mock(FraudSignalAssembler.class);
+        java.util.Map<String, Object> signals = new java.util.LinkedHashMap<>();
+        signals.put(FraudSignalCodes.IDENTITY_HISTORY_FRAUD_COUNT, 0L);
+        signals.put(FraudSignalCodes.DEVICE_ROOTED_FLAG, false);
+        signals.put(FraudSignalCodes.FACE_MATCH_SCORE, new java.math.BigDecimal("92"));
+        signals.put(FraudSignalCodes.DEVICE_RISK_SCORE, new java.math.BigDecimal("5"));
+        when(assembler.assemble(org.mockito.ArgumentMatchers.eq(apply), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(product)))
+            .thenReturn(signals);
+        RiskDecisionRequestFactory factory = factory();
+        factory.fraudSignalAssembler = assembler;
+
+        RemoteRiskDecisionBo request = factory.creditSnapshot(apply,
+            new com.folypay.credit.api.domain.apply.RemoteApplyMessage());
+
+        java.util.Set<String> mergedCreditVariables = java.util.Set.of(
+            "applyAmount", "productType", "riskAmountLimit", "baseRate", "riskPremium",
+            "monthlyDebt", "monthlyIncome", "monthlyInstallment", "recent_apply_count_7d",
+            "recent_apply_count_30d", "recent_apply_count_90d", "recent_apply_amount_30d",
+            "recent_apply_avg_per_day_30d", "debt_to_income_ratio", "installment_income_ratio",
+            "bureau_score", "blacklist_hit", "device_risk_score", "multi_institution_count_30d");
+        java.util.Set<String> snapshotVariableKeys = java.util.Set.of(
+            "applyAmount", "productType", "riskAmountLimit", "baseRate", "riskPremium", "bureau_score");
+        org.junit.jupiter.api.Assertions.assertAll(
+            () -> org.junit.jupiter.api.Assertions.assertEquals("CREDIT", request.getSceneCode()),
+            () -> org.junit.jupiter.api.Assertions.assertEquals("CREDIT", request.getBizType()),
+            () -> org.junit.jupiter.api.Assertions.assertNull(request.getDecisionDomain()),
+            () -> org.junit.jupiter.api.Assertions.assertEquals("CA-MERGED-1", request.getRequestId()),
+            () -> org.junit.jupiter.api.Assertions.assertTrue(mergedCreditVariables.containsAll(snapshotVariableKeys)),
+            () -> snapshotVariableKeys.forEach(key -> org.junit.jupiter.api.Assertions.assertTrue(
+                request.getContextSnapshot().containsKey(key), key)),
+            () -> signals.forEach((code, value) ->
+                org.junit.jupiter.api.Assertions.assertEquals(value, request.getContextSnapshot().get(code), code)),
+            () -> org.junit.jupiter.api.Assertions.assertTrue(signals.keySet().contains(FraudSignalCodes.DEVICE_RISK_SCORE)),
+            () -> org.junit.jupiter.api.Assertions.assertTrue(mergedCreditVariables.contains(FraudSignalCodes.DEVICE_RISK_SCORE)),
+            () -> org.mockito.Mockito.verify(assembler).assemble(org.mockito.ArgumentMatchers.eq(apply),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(product))
+        );
     }
 
     private LoanApply loanApply() {

@@ -4,6 +4,7 @@ import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.core.utils.StringUtils;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
 import com.folypay.risk.enums.Scene;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
@@ -16,6 +17,9 @@ import java.util.Map;
 @Component
 public class DecisionRequestValidator {
 
+    @Value("${risk.fraud-scene.online-enabled:true}")
+    private boolean fraudSceneOnlineEnabled = true;
+
     /**
      * 校验可建立业务幂等键和执行决策的最小请求集合。
      *
@@ -27,6 +31,9 @@ public class DecisionRequestValidator {
         }
         if (StringUtils.isBlank(request.getSceneCode())) {
             throw new ServiceException("决策场景编码不能为空");
+        }
+        if (!fraudSceneOnlineEnabled && Scene.FRAUD.getCode().equals(request.getSceneCode())) {
+            throw new ServiceException("独立FRAUD场景已并入授信策略，已停止在线受理新的FRAUD决策请求");
         }
         if (Arrays.stream(Scene.values()).noneMatch(scene -> scene.getCode().equals(request.getSceneCode()))) {
             throw new ServiceException("不支持的决策场景: " + request.getSceneCode());

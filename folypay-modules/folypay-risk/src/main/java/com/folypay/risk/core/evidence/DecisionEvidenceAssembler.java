@@ -64,7 +64,8 @@ public class DecisionEvidenceAssembler {
         detail.setSuggestion(stored.suggestion());
     }
 
-    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
+    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion,
+                                     List<java.util.Map<String, Object>> stages) {
     }
 
     private DecisionVersionEvidenceVo versions(DecisionEvidence evidence) {

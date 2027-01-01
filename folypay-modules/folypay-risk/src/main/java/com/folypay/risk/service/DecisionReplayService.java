@@ -23,6 +23,8 @@ import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
 import com.folypay.risk.core.strategy.StrategyExecutor;
 import com.folypay.risk.core.strategy.StrategyAssessmentEvaluator;
 import com.folypay.risk.core.strategy.StrategyNode;
+import com.folypay.risk.core.strategy.StrategyStage;
+import com.folypay.risk.core.strategy.StageAssessment;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskDecisionFeature;
 import com.folypay.risk.domain.RiskDecisionModel;
@@ -123,12 +125,29 @@ public class DecisionReplayService {
             List<String> originalNodes = evidence.nodes().stream()
                 .filter(node -> Objects.equals(node.getAttemptNo(), decision.getAttemptNo()))
                 .filter(node -> !"TECHNICAL".equals(node.getNodeType()))
+                .filter(node -> !"SKIPPED".equals(node.getNodeStatus()))
                 .map(node -> node.getNodeId()).toList();
+            List<String> originalSkippedNodes = evidence.nodes().stream()
+                .filter(node -> Objects.equals(node.getAttemptNo(), decision.getAttemptNo()))
+                .filter(node -> !"TECHNICAL".equals(node.getNodeType()))
+                .filter(node -> "SKIPPED".equals(node.getNodeStatus()))
+                .map(node -> node.getNodeId()).distinct().toList();
             List<String> differences = new ArrayList<>();
             ReplayedModels replayedModels = replayModels(evidence, differences, candidateModel);
             PreparedReplay replayed = replayAssessment(evidence, decision, strategy, snapshot, originalNodes,
                 replayedModels, differences);
             compareDecision(decision, originalMachineResult, replayed, differences);
+            if (!Objects.equals(originalSkippedNodes, replayed.skippedNodeIds())) {
+                differences.add("SKIPPED_NODES_DIFFERENT: original=" + originalSkippedNodes
+                    + ", replayed=" + replayed.skippedNodeIds());
+            }
+            List<Map<String, Object>> originalStages = originalStages(decision);
+            List<Map<String, Object>> replayedStageMaps = replayed.stages().stream()
+                .map(StageAssessment::toMap).toList();
+            if (!originalStages.isEmpty() && !originalStages.equals(replayedStageMaps)) {
+                differences.add("STAGE_VERDICTS_DIFFERENT: original=" + jsonMapper.writeValueAsString(originalStages)
+                    + ", replayed=" + jsonMapper.writeValueAsString(replayedStageMaps));
+            }
             if (!Objects.equals(strategyVersion, decision.getStrategyVersion())) {
                 differences.add("STRATEGY_VERSION_DIFFERENT: original=" + decision.getStrategyVersion()
                     + ", replayed=" + strategyVersion);
@@ -143,7 +162,8 @@ public class DecisionReplayService {
                 originalDisposition.dispositions(), replayed.assessment().dispositions(),
                 originalDisposition.suggestion(), replayed.assessment().suggestion(),
                 replayed.originalDegradeCode(), replayed.replayedDegradeCode(),
-                originalReasonCodes(decision), replayed.assessment().reasonCodes());
+                originalReasonCodes(decision), replayed.assessment().reasonCodes(),
+                replayedStageMaps, replayed.skippedNodeIds());
         } catch (RuntimeException exception) {
             return new DecisionReplayReportVo(decisionId, "REPLAY_FAILED", false, originalMachineResult,
                 decision.getRiskResult(), null, decision.getRiskScore(), null, decision.getStrategyVersion(),
@@ -199,24 +219,67 @@ public class DecisionReplayService {
         String[] replayedDegrade = {originalDegrade};
         ModelCursor cursor = new ModelCursor(replayedModels.executions());
         List<String> replayedNodes = new ArrayList<>();
-        replayNodes(evidence, decision, strategy, snapshot, version, assessment, replayedNodes, differences,
-            cursor, replayedDegrade, "", 0);
+        List<StageAssessment> replayedStages = new ArrayList<>();
+        List<String> replayedSkippedNodeIds = new ArrayList<>();
+        if (strategy.staged()) {
+            Map<String, StageAssessment> completedStages = new LinkedHashMap<>();
+            for (int index = 0; index < strategy.stages().size(); index++) {
+                StrategyStage stage = strategy.stages().get(index);
+                if (stage.hasGate()) {
+                    StageAssessment prior = completedStages.get(stage.gateFromStage());
+                    String actualVerdict = prior == null ? null : prior.verdict();
+                    if (actualVerdict == null || !stage.allowedVerdicts().contains(actualVerdict)) {
+                        List<String> stageSkipped = new ArrayList<>();
+                        List<Map<String, Object>> blocked = new ArrayList<>();
+                        for (StrategyNode node : strategy.nodes().stream()
+                            .filter(item -> stage.code().equals(item.stage())).toList()) {
+                            stageSkipped.add(node.nodeId());
+                            Map<String, Object> detail = new LinkedHashMap<>();
+                            detail.put("nodeId", node.nodeId());
+                            detail.put("stage", stage.code());
+                            detail.put("gateFromStage", stage.gateFromStage());
+                            detail.put("actualVerdict", actualVerdict);
+                            detail.put("allowedVerdicts", stage.allowedVerdicts());
+                            blocked.add(detail);
+                        }
+                        replayedSkippedNodeIds.addAll(stageSkipped);
+                        StageAssessment skippedStage = new StageAssessment(stage.code(), "SKIPPED",
+                            List.of("STAGE_GATE_BLOCKED"), null, null, List.of(), stageSkipped, blocked);
+                        replayedStages.add(skippedStage);
+                        completedStages.put(stage.code(), skippedStage);
+                        continue;
+                    }
+                }
+                List<String> stageExecuted = strategyExecutor.executeStage(strategy, stage, index == 0, snapshot);
+                StrategyAssessmentEvaluator.AssessmentBuilder stageAssessment =
+                    assessmentEvaluator.stageBuilder(assessment, stage.code());
+                replayNodes(evidence, decision, strategy, stageExecuted, snapshot, version, stageAssessment,
+                    replayedNodes, differences, cursor, replayedDegrade, "", 0);
+                StageAssessment completed = assessmentEvaluator.completeStage(stageAssessment, stageExecuted,
+                    List.of(), List.of());
+                replayedStages.add(completed);
+                completedStages.put(stage.code(), completed);
+            }
+        } else {
+            List<String> executed = strategyExecutor.execute(strategy, snapshot);
+            replayNodes(evidence, decision, strategy, executed, snapshot, version, assessment, replayedNodes,
+                differences, cursor, replayedDegrade, "", 0);
+        }
         if (!originalNodes.equals(replayedNodes)) {
             differences.add("STRATEGY_NODES_DIFFERENT: original=" + originalNodes + ", replayed=" + replayedNodes);
         }
         return new PreparedReplay(assessmentEvaluator.complete(assessment), List.copyOf(replayedNodes),
-            originalDegrade, replayedDegrade[0]);
+            originalDegrade, replayedDegrade[0], List.copyOf(replayedStages), List.copyOf(replayedSkippedNodeIds));
     }
 
     private void replayNodes(DecisionEvidence evidence, RiskDecision decision, CompiledStrategy strategy,
-                             Map<String, Object> snapshot, DecisionVersion version,
+                             List<String> executed, Map<String, Object> snapshot, DecisionVersion version,
                              StrategyAssessmentEvaluator.AssessmentBuilder assessment, List<String> replayedNodes,
                              List<String> differences, ModelCursor cursor, String[] replayedDegrade,
                              String prefix, int depth) {
         if (depth > 6) {
             throw new ServiceException("回放子策略嵌套超过最大深度");
         }
-        List<String> executed = strategyExecutor.execute(strategy, snapshot);
         for (String nodeId : executed) {
             StrategyNode node = strategy.node(nodeId);
             if (node == null) {
@@ -252,8 +315,9 @@ public class DecisionReplayService {
                     if (sub == null) {
                         throw new ServiceException("回放缺少固定子策略版本: " + nodeId);
                     }
-                    replayNodes(evidence, decision, sub, snapshot, version, assessment, replayedNodes, differences,
-                        cursor, replayedDegrade, prefix + nodeId + "/", depth + 1);
+                    replayNodes(evidence, decision, sub, strategyExecutor.execute(sub, snapshot), snapshot, version,
+                        assessment, replayedNodes, differences, cursor, replayedDegrade,
+                        prefix + nodeId + "/", depth + 1);
                 }
                 default -> throw new ServiceException("回放不支持的策略节点类型: " + node.nodeType());
             }
@@ -268,6 +332,18 @@ public class DecisionReplayService {
             .filter(node -> Objects.equals(node.getAttemptNo(), decision.getAttemptNo()))
             .map(node -> node.getDegradeCode())
             .filter(StringUtils::isNotBlank).findFirst().orElse(null);
+    }
+
+    private List<Map<String, Object>> originalStages(RiskDecision decision) {
+        if (StringUtils.isBlank(decision.getDispositionJson())) {
+            return List.of();
+        }
+        try {
+            StoredDisposition stored = jsonMapper.readValue(decision.getDispositionJson(), StoredDisposition.class);
+            return stored.stages() == null ? List.of() : stored.stages();
+        } catch (RuntimeException ignored) {
+            return List.of();
+        }
     }
 
     private OriginalDisposition originalDisposition(RiskDecision decision) {
@@ -498,13 +574,15 @@ public class DecisionReplayService {
     }
 
     private record PreparedReplay(RiskAssessment assessment, List<String> replayedNodeIds,
-                                   String originalDegradeCode, String replayedDegradeCode) {
+                                   String originalDegradeCode, String replayedDegradeCode,
+                                   List<StageAssessment> stages, List<String> skippedNodeIds) {
     }
 
     private record OriginalDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
     }
 
-    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
+    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion,
+                                     List<java.util.Map<String, Object>> stages) {
     }
 
     private static final class ModelCursor {

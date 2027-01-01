@@ -30,6 +30,7 @@ public final class FraudScriptCatalog {
 
     public static final String STRATEGY_CODE = "FRAUD_DEFAULT";
     public static final String SCENE_CODE = "FRAUD";
+    public static final String STAGE_CODE = "FRAUD";
     public static final String DECISION_DOMAIN = "FRAUD";
     public static final String STRATEGY_VERSION = "V1";
     /** 仅以关键可得信号判定完整性的反欺诈在线版本。 */
@@ -211,6 +212,52 @@ public final class FraudScriptCatalog {
         nodes.add(new StrategyNode(VERDICT_NODE_ID, "RULE_SET", verdictConfiguration(version)));
         edges.add(StrategyEdge.between(MODEL_NODE_ID, VERDICT_NODE_ID));
         return new StrategyDefinition(code, version, LIST_NODE_ID, nodes, edges);
+    }
+
+    /**
+     * 生成归属反欺诈阶段的节点集合：欺诈名单、六类欺诈剧本、固定反欺诈评分卡模型与反欺诈结论规则。
+     *
+     * @param version        反欺诈结论规则版本（V2 起仅要求关键放行信号完整）
+     * @param modelVersionId 已批准的反欺诈评分卡固定模型版本ID
+     * @return 带阶段归属的不可变节点列表
+     */
+    public static List<StrategyNode> stageNodes(String version, Long modelVersionId) {
+        if (modelVersionId == null) {
+            throw new IllegalArgumentException("反欺诈评分卡模型版本ID不能为空");
+        }
+        String verdictVersion = version == null || version.isBlank() ? STRATEGY_VERSION_V2 : version.trim();
+        List<StrategyNode> nodes = new ArrayList<>();
+        nodes.add(StrategyNode.staged(LIST_NODE_ID, "LIST", listConfiguration(), STAGE_CODE));
+        for (FraudScriptTemplate script : SCRIPTS) {
+            nodes.add(StrategyNode.staged(script.nodeId(), "RULE_SET", script.nodeConfiguration(), STAGE_CODE));
+        }
+        nodes.add(StrategyNode.staged(MODEL_NODE_ID, "MODEL", modelConfiguration(modelVersionId), STAGE_CODE));
+        nodes.add(StrategyNode.staged(VERDICT_NODE_ID, "RULE_SET", verdictConfiguration(verdictVersion),
+            STAGE_CODE));
+        return List.copyOf(nodes);
+    }
+
+    /** 使用默认反欺诈结论版本生成带阶段归属的反欺诈节点集合。 */
+    public static List<StrategyNode> stageNodes(Long modelVersionId) {
+        return stageNodes(STRATEGY_VERSION_V2, modelVersionId);
+    }
+
+    /** 返回反欺诈阶段内部节点顺序边（不包含跨阶段门控边）。 */
+    public static List<StrategyEdge> stageEdges() {
+        List<StrategyEdge> edges = new ArrayList<>();
+        String previous = LIST_NODE_ID;
+        for (FraudScriptTemplate script : SCRIPTS) {
+            edges.add(StrategyEdge.between(previous, script.nodeId()));
+            previous = script.nodeId();
+        }
+        edges.add(StrategyEdge.between(previous, MODEL_NODE_ID));
+        edges.add(StrategyEdge.between(MODEL_NODE_ID, VERDICT_NODE_ID));
+        return List.copyOf(edges);
+    }
+
+    /** 返回反欺诈阶段声明。 */
+    public static StrategyStage stageDeclaration() {
+        return StrategyStage.of(STAGE_CODE);
     }
 
     private static Map<String, Object> listConfiguration() {

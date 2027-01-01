@@ -44,7 +44,8 @@ public class StrategyDefinitionCodec {
             return null;
         }
         return jsonMapper.writeValueAsString(new DefinitionDocument(definition.strategyId(), definition.version(),
-            definition.entryNodeId(), definition.nodes(), definition.edges().stream().map(this::edgeDocument).toList()));
+            definition.entryNodeId(), definition.nodes(), definition.edges().stream().map(this::edgeDocument).toList(),
+            definition.stages().isEmpty() ? null : definition.stages()));
     }
 
     /**
@@ -61,15 +62,25 @@ public class StrategyDefinitionCodec {
             List<StrategyNode> nodes = new ArrayList<>();
             for (Map<String, Object> item : mapList(root.get("nodes"))) {
                 nodes.add(new StrategyNode(text(item.get("nodeId")), text(item.get("nodeType")),
-                    objectMap(item.get("configuration"))));
+                    objectMap(item.get("configuration")), text(item.get("stage"))));
             }
             List<StrategyEdge> edges = new ArrayList<>();
             for (Map<String, Object> item : mapList(root.get("edges"))) {
                 edges.add(new StrategyEdge(text(item.get("fromNodeId")), text(item.get("toNodeId")),
                     parseCondition(item.get("condition"))));
             }
+            List<StrategyStage> stages = new ArrayList<>();
+            for (Map<String, Object> item : mapList(root.get("stages"))) {
+                List<String> allowed = new ArrayList<>();
+                for (Object verdict : objectList(item.get("allowedVerdicts"))) {
+                    if (verdict != null) {
+                        allowed.add(verdict.toString());
+                    }
+                }
+                stages.add(new StrategyStage(text(item.get("code")), text(item.get("gateFromStage")), allowed));
+            }
             return new StrategyDefinition(text(root.get("strategyId")), text(root.get("version")),
-                text(root.get("entryNodeId")), nodes, edges);
+                text(root.get("entryNodeId")), nodes, edges, stages);
         } catch (StrategyValidationException exception) {
             throw exception;
         } catch (RuntimeException exception) {
@@ -165,7 +176,8 @@ public class StrategyDefinitionCodec {
     }
 
     private record DefinitionDocument(String strategyId, String version, String entryNodeId,
-                                      List<StrategyNode> nodes, List<EdgeDocument> edges) {
+                                      List<StrategyNode> nodes, List<EdgeDocument> edges,
+                                      List<StrategyStage> stages) {
     }
 
     private record EdgeDocument(String fromNodeId, String toNodeId, Map<String, Object> condition) {

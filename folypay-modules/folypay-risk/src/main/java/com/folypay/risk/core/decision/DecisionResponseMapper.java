@@ -52,6 +52,9 @@ public class DecisionResponseMapper {
                 response.setDispositions(stored.dispositions());
             }
             response.setSuggestion(stored.suggestion());
+            if (stored.stages() != null && !stored.stages().isEmpty()) {
+                response.getExtensions().put("stageVerdicts", stored.stages());
+            }
         }
         if (response.getSuggestion() == null && (decision.getSuggestAmount() != null
             || decision.getSuggestInterestRate() != null || decision.getSuggestTerm() != null
@@ -83,7 +86,8 @@ public class DecisionResponseMapper {
         return response;
     }
 
-    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion) {
+    private record StoredDisposition(List<RemoteRiskDisposition> dispositions, RemoteRiskSuggestion suggestion,
+                                     List<java.util.Map<String, Object>> stages) {
     }
 
     private List<String> parseReasonCodes(String reasonCodes) {

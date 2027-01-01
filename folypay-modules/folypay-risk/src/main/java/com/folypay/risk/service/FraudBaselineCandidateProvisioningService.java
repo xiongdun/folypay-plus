@@ -3,26 +3,18 @@ package com.folypay.risk.service;
 import com.folypay.common.core.exception.ServiceException;
 import com.folypay.common.encrypt.utils.EncryptUtils;
 import com.folypay.risk.core.strategy.FraudScorecardCatalog;
-import com.folypay.risk.core.strategy.FraudScriptCatalog;
 import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
 import com.folypay.risk.domain.RiskModel;
 import com.folypay.risk.domain.RiskModelVersion;
-import com.folypay.risk.domain.RiskStrategy;
-import com.folypay.risk.domain.RiskStrategyVersion;
 import com.folypay.risk.domain.RiskYDef;
 import com.folypay.risk.domain.bo.RiskModelBo;
 import com.folypay.risk.domain.bo.RiskModelVersionBo;
-import com.folypay.risk.domain.bo.RiskStrategyBo;
-import com.folypay.risk.domain.bo.RiskStrategyVersionBo;
 import com.folypay.risk.domain.bo.RiskYDefBo;
 import com.folypay.risk.domain.vo.RiskModelVersionVo;
 import com.folypay.risk.domain.vo.RiskModelVo;
-import com.folypay.risk.domain.vo.RiskStrategyVersionVo;
 import com.folypay.risk.domain.vo.RiskYDefVo;
 import com.folypay.risk.mapper.RiskModelMapper;
 import com.folypay.risk.mapper.RiskModelVersionMapper;
-import com.folypay.risk.mapper.RiskStrategyMapper;
-import com.folypay.risk.mapper.RiskStrategyVersionMapper;
 import com.folypay.risk.mapper.RiskYDefMapper;
 import com.folypay.risk.service.FirstBatchCreditAdmissionProvisioningService.CandidateRegistration;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +29,7 @@ import java.util.Objects;
 public class FraudBaselineCandidateProvisioningService {
 
     private static final String ENGINE_VERSION = "ENGINE-1";
+    private static final String NOT_CREATED_STRATEGY_STATUS = "NOT_CREATED";
     private final FraudVariableInitializationService variableInitializationService;
     private final RiskYDefMapper yDefMapper;
     private final IRiskYDefService yDefService;
@@ -44,23 +37,20 @@ public class FraudBaselineCandidateProvisioningService {
     private final IRiskModelService modelService;
     private final RiskModelVersionMapper modelVersionMapper;
     private final IRiskModelVersionService modelVersionService;
-    private final RiskStrategyMapper strategyMapper;
-    private final IRiskStrategyService strategyService;
-    private final RiskStrategyVersionMapper strategyVersionMapper;
-    private final IRiskStrategyVersionService strategyVersionService;
-    private final StrategyDefinitionCodec definitionCodec;
 
-    /** 幂等准备反欺诈评分卡、Y定义和策略草稿；任何审批/部署/发布均不在本命令职责内。 */
+    /**
+     * 幂等准备反欺诈评分卡与Y定义；反欺诈已并入授信策略阶段，本命令不再创建或发布独立
+     * {@code FRAUD} 场景策略草稿，任何审批/部署/发布均不在本命令职责内。
+     */
     @Transactional(rollbackFor = Exception.class)
     public FraudCandidateDraftResult prepareCandidateDraft(CandidateRegistration registration) {
         validateRegistration(registration);
         FraudVariableInitializationService.InitializationResult initialized = variableInitializationService.initialize();
         Long yDefId = ensureFraudYDef();
         ModelDraft model = ensureModelDraft(registration, initialized.variableSetId(), yDefId);
-        StrategyDraft strategy = ensureStrategyDraft(registration, initialized.variableSetId(), model.modelVersionId());
         return new FraudCandidateDraftResult(initialized.variableSetId(), initialized.variableSetArtifactHash(), yDefId,
             model.modelId(), model.modelVersionId(), model.artifactHash(), model.status(),
-            strategy.strategyId(), strategy.strategyVersionId(), strategy.status());
+            null, null, NOT_CREATED_STRATEGY_STATUS);
     }
 
     private void validateRegistration(CandidateRegistration registration) {
@@ -171,61 +161,7 @@ public class FraudBaselineCandidateProvisioningService {
         return new ModelDraft(modelId, versionId, hash, created != null ? created.getVersionStatus() : "DRAFT");
     }
 
-    private StrategyDraft ensureStrategyDraft(CandidateRegistration registration, Long variableSetId,
-                                              Long modelVersionId) {
-        RiskStrategy strategy = strategyMapper.selectByCode(FraudScriptCatalog.STRATEGY_CODE);
-        Long strategyId;
-        if (strategy == null) {
-            RiskStrategyBo bo = new RiskStrategyBo();
-            bo.setStrategyCode(FraudScriptCatalog.STRATEGY_CODE);
-            bo.setStrategyName("反欺诈默认候选策略");
-            bo.setSceneCode(FraudScriptCatalog.SCENE_CODE);
-            bo.setStrategyType("DAG");
-            bo.setOwnerId(registration.developerId());
-            bo.setDescription("反欺诈名单、六类剧本、评分卡与人工兜底候选草稿");
-            bo.setRemark("CANDIDATE_DRAFT");
-            if (!strategyService.insertByBo(bo) || bo.getStrategyId() == null) {
-                throw new ServiceException("反欺诈候选策略主档保存失败");
-            }
-            strategyId = bo.getStrategyId();
-        } else {
-            if (!FraudScriptCatalog.SCENE_CODE.equals(strategy.getSceneCode())
-                || "RETIRED".equals(strategy.getStrategyStatus())) {
-                throw new ServiceException("已有反欺诈策略主档与候选契约不一致或已退役");
-            }
-            strategyId = strategy.getStrategyId();
-        }
-        String definitionJson = definitionCodec.toJson(FraudScriptCatalog.strategyDefinition(
-            FraudScriptCatalog.STRATEGY_CODE, FraudScriptCatalog.STRATEGY_VERSION, modelVersionId));
-        RiskStrategyVersion existing = strategyVersionMapper.selectByVersion(strategyId,
-            FraudScriptCatalog.STRATEGY_VERSION);
-        if (existing != null) {
-            if (!definitionJson.equals(existing.getDefinitionJson())) {
-                throw new ServiceException("已存在FRAUD_DEFAULT V1但与候选草稿契约不一致");
-            }
-            return new StrategyDraft(strategyId, existing.getStrategyVersionId(), existing.getVersionStatus());
-        }
-        RiskStrategyVersionBo bo = new RiskStrategyVersionBo();
-        bo.setStrategyId(strategyId);
-        bo.setVersionNo(FraudScriptCatalog.STRATEGY_VERSION);
-        bo.setDefinitionJson(definitionJson);
-        bo.setArtifactUri("db://strategies/FRAUD_DEFAULT/V1");
-        bo.setEngineVersion(ENGINE_VERSION);
-        bo.setVariableSetId(variableSetId);
-        bo.setVariableSetVersion("V1");
-        bo.setDegradePolicyJson(FraudScriptCatalog.DEGRADE_POLICY_JSON);
-        bo.setChangeSummary("反欺诈候选草稿，待变量验证、策略回归、审批及影子观察");
-        bo.setRemark("CANDIDATE_DRAFT");
-        RiskStrategyVersionVo created = strategyVersionService.createNewVersion(bo);
-        Long versionId = created != null && created.getStrategyVersionId() != null ? created.getStrategyVersionId()
-            : bo.getStrategyVersionId();
-        return new StrategyDraft(strategyId, versionId, created != null ? created.getVersionStatus() : "DRAFT");
-    }
-
     private record ModelDraft(Long modelId, Long modelVersionId, String artifactHash, String status) {
-    }
-
-    private record StrategyDraft(Long strategyId, Long strategyVersionId, String status) {
     }
 
     /** 反欺诈候选草稿结果；state 由持久化版本状态返回，不代表已批准或在线。 */

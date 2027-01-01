@@ -38,6 +38,7 @@ import com.folypay.risk.service.IRiskStrategyVersionService;
 import com.folypay.risk.service.VariableQualityPublishGate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -229,7 +230,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         String nextVersionNo = nextVersion(source.getStrategyId());
         StrategyDefinition definition = definitionCodec.parse(source.getDefinitionJson());
         StrategyDefinition copiedDefinition = new StrategyDefinition(definition.strategyId(), nextVersionNo,
-            definition.entryNodeId(), definition.nodes(), definition.edges());
+            definition.entryNodeId(), definition.nodes(), definition.edges(), definition.stages());
         RiskStrategyVersionBo bo = new RiskStrategyVersionBo();
         bo.setStrategyId(source.getStrategyId());
         bo.setVersionNo(nextVersionNo);
@@ -304,8 +305,10 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         if (FROZEN_STATUSES.contains(version.getVersionStatus())) {
             throw new ServiceException("版本已审批或已发布，不能重复审批");
         }
-        assertGatesAndArtifact(version);
-        assertVariableQuality(version);
+        RiskStrategy strategy = strategyMapper.selectById(version.getStrategyId());
+        CreditFraudStageGuard.assertVersionAllowed(creditFraudStageRequired, strategy, version, "审批");
+        CompiledStrategy compiled = assertGatesAndArtifact(version);
+        assertVariableQuality(version, compiled);
         version.setVersionStatus("APPROVED");
         if (strategyVersionMapper.updateById(version) <= 0) {
             throw new ServiceException("策略版本审批失败");
@@ -323,17 +326,24 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
         if (!statusAllowed) {
             throw new ServiceException("策略版本未经审批，不能发布: " + strategyVersionId);
         }
-        assertGatesAndArtifact(version);
-        assertVariableQuality(version);
+        RiskStrategy strategy = strategyMapper.selectById(version.getStrategyId());
+        CreditFraudStageGuard.assertVersionAllowed(creditFraudStageRequired, strategy, version,
+            rollback ? "回滚发布" : "发布");
+        CompiledStrategy compiled = assertGatesAndArtifact(version);
+        assertVariableQuality(version, compiled);
     }
 
-    private void assertVariableQuality(RiskStrategyVersion version) {
+    private void assertVariableQuality(RiskStrategyVersion version, CompiledStrategy compiled) {
         if (variableQualityPublishGate != null) {
-            variableQualityPublishGate.assertPublishable(version.getVariableSetId(), version.getVariableSetVersion());
+            variableQualityPublishGate.assertPublishable(compiled, version.getVariableSetId(),
+                version.getVariableSetVersion());
         }
     }
 
-    private void assertGatesAndArtifact(RiskStrategyVersion version) {
+    @Value("${risk.strategy.credit.fraud-stage-required:false}")
+    private boolean creditFraudStageRequired;
+
+    private CompiledStrategy assertGatesAndArtifact(RiskStrategyVersion version) {
         validateDegradePolicy(version.getDegradePolicyJson());
         if (!"PASSED".equals(version.getStaticCheckStatus())
             || !"PASSED".equals(version.getDependencyCheckStatus())
@@ -345,6 +355,7 @@ public class RiskStrategyVersionServiceImpl extends ServiceImpl<RiskStrategyVers
             throw new ServiceException("策略制品哈希与审批门禁不一致，禁止发布");
         }
         dependencyValidator.validate(compiled, version.getVariableSetId(), version.getVariableSetVersion());
+        return compiled;
     }
 
     private void validateDegradePolicy(String policyJson) {

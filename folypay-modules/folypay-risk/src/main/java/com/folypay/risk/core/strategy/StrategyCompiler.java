@@ -99,9 +99,11 @@ public final class StrategyCompiler {
                 edge.condition() == null ? null : snapshotCodec.parseCondition(edge.condition())))
             .toList();
         List<StrategyEdge> normalizedEdges = validateEdges(snapshotEdges, normalizedNodes);
+        List<StrategyStage> stages = snapshot.stages() == null ? List.of() : snapshot.stages();
+        validateStages(stages, normalizedNodes, normalizedEdges, entryNodeId);
         Map<String, List<StrategyEdge>> outgoing = buildOutgoing(normalizedNodes.keySet(), normalizedEdges);
         List<String> topologicalOrder = topologicalSort(normalizedNodes.keySet(), outgoing);
-        validateReachability(entryNodeId, normalizedNodes.keySet(), outgoing);
+        validateReachability(entryNodeId, normalizedNodes, outgoing, stages);
         List<StrategyNode> canonicalNodes = new ArrayList<>(normalizedNodes.values());
         canonicalNodes.sort(NODE_ORDER);
         List<StrategyEdge> canonicalEdges = new ArrayList<>(normalizedEdges);
@@ -122,13 +124,13 @@ public final class StrategyCompiler {
             throw new StrategyValidationException("策略编译快照包含未绑定节点的子策略");
         }
         String normalizedContent = normalizedContent(strategyId, version, entryNodeId, canonicalNodes,
-            canonicalEdges, subStrategies);
+            canonicalEdges, subStrategies, stages);
         String artifactHash = EncryptUtils.encryptBySha256(normalizedContent);
         if (!normalizedContent.equals(snapshot.normalizedContent()) || !artifactHash.equals(snapshot.artifactHash())) {
             throw new StrategyValidationException("策略编译快照内容与冻结制品哈希不一致");
         }
         return new CompiledStrategy(strategyId, version, entryNodeId, canonicalNodes, canonicalEdges,
-            topologicalOrder, outgoing, subStrategies, normalizedContent, artifactHash);
+            topologicalOrder, outgoing, subStrategies, normalizedContent, artifactHash, stages);
     }
 
     private CompiledStrategy compile(StrategyDefinition definition, SubStrategyResolver resolver,
@@ -158,9 +160,11 @@ public final class StrategyCompiler {
                 throw new StrategyValidationException("策略入口节点不存在: " + entryNodeId);
             }
             List<StrategyEdge> edges = validateEdges(definition.edges(), nodes);
+            List<StrategyStage> stages = definition.stages() == null ? List.of() : definition.stages();
+            validateStages(stages, nodes, edges, entryNodeId);
             Map<String, List<StrategyEdge>> outgoing = buildOutgoing(nodes.keySet(), edges);
             List<String> topologicalOrder = topologicalSort(nodes.keySet(), outgoing);
-            validateReachability(entryNodeId, nodes.keySet(), outgoing);
+            validateReachability(entryNodeId, nodes, outgoing, stages);
 
             List<StrategyNode> canonicalNodes = new ArrayList<>(nodes.values());
             canonicalNodes.sort(NODE_ORDER);
@@ -181,10 +185,10 @@ public final class StrategyCompiler {
                 }
             }
             String normalizedContent = normalizedContent(strategyId, version, entryNodeId,
-                canonicalNodes, canonicalEdges, subStrategies);
+                canonicalNodes, canonicalEdges, subStrategies, stages);
             String artifactHash = EncryptUtils.encryptBySha256(normalizedContent);
             return new CompiledStrategy(strategyId, version, entryNodeId, canonicalNodes, canonicalEdges,
-                topologicalOrder, outgoing, subStrategies, normalizedContent, artifactHash);
+                topologicalOrder, outgoing, subStrategies, normalizedContent, artifactHash, stages);
         } finally {
             path.removeLast();
         }
@@ -243,7 +247,8 @@ public final class StrategyCompiler {
             }
             String nodeId = requireText(definition.nodeId(), "策略节点标识");
             String nodeType = StrategyNodeType.from(definition.nodeType()).name();
-            StrategyNode normalized = new StrategyNode(nodeId, nodeType, definition.configuration());
+            StrategyNode normalized = new StrategyNode(nodeId, nodeType, definition.configuration(),
+                definition.stage());
             validateNodeFailureConfig(nodeId, normalized.configuration());
             if (result.putIfAbsent(nodeId, normalized) != null) {
                 throw new StrategyValidationException("策略节点标识重复: " + nodeId);
@@ -268,6 +273,84 @@ public final class StrategyCompiler {
                 }
             } catch (NumberFormatException exception) {
                 throw new StrategyValidationException("节点 " + nodeId + " 超时预算必须为数值", exception);
+            }
+        }
+    }
+
+    private static final Set<String> STAGE_VERDICTS = Set.of(
+        "PASS", "MANUAL", "SUPPLEMENT", "WAITING_DATA", "REJECT");
+
+    private void validateStages(List<StrategyStage> stages, Map<String, StrategyNode> nodes,
+                                List<StrategyEdge> edges, String entryNodeId) {
+        if (stages == null || stages.isEmpty()) {
+            for (StrategyNode node : nodes.values()) {
+                if (node.stage() != null) {
+                    throw new StrategyValidationException("策略节点声明了阶段但策略未声明阶段列表: " + node.nodeId());
+                }
+            }
+            return;
+        }
+        Set<String> codes = new HashSet<>();
+        List<String> earlier = new ArrayList<>();
+        for (StrategyStage stage : stages) {
+            if (stage == null || stage.code() == null) {
+                throw new StrategyValidationException("策略阶段编码不能为空");
+            }
+            String code = stage.code();
+            if (!codes.add(code)) {
+                throw new StrategyValidationException("策略阶段编码重复: " + code);
+            }
+            if (stage.hasGate()) {
+                if (earlier.isEmpty()) {
+                    throw new StrategyValidationException("首个策略阶段不允许声明进入门控: " + code);
+                }
+                if (!earlier.contains(stage.gateFromStage())) {
+                    throw new StrategyValidationException("策略阶段门控只能引用更早阶段: " + code
+                        + " -> " + stage.gateFromStage());
+                }
+                if (stage.allowedVerdicts().isEmpty()) {
+                    throw new StrategyValidationException("策略阶段门控必须声明允许结论: " + code);
+                }
+                for (String verdict : stage.allowedVerdicts()) {
+                    if (!STAGE_VERDICTS.contains(verdict)) {
+                        throw new StrategyValidationException("策略阶段门控包含非法结论: " + verdict);
+                    }
+                }
+            } else if (!earlier.isEmpty()) {
+                throw new StrategyValidationException("非首个策略阶段必须声明进入门控: " + code);
+            } else if (!stage.allowedVerdicts().isEmpty()) {
+                throw new StrategyValidationException("无门控阶段不允许声明允许结论: " + code);
+            }
+            boolean hasNode = false;
+            for (StrategyNode node : nodes.values()) {
+                if (code.equals(node.stage())) {
+                    hasNode = true;
+                    break;
+                }
+            }
+            if (!hasNode) {
+                throw new StrategyValidationException("策略阶段没有归属节点: " + code);
+            }
+            earlier.add(code);
+        }
+        String firstCode = stages.getFirst().code();
+        for (StrategyNode node : nodes.values()) {
+            if (node.stage() == null) {
+                throw new StrategyValidationException("策略声明阶段后节点必须归属阶段: " + node.nodeId());
+            }
+            if (!codes.contains(node.stage())) {
+                throw new StrategyValidationException("策略节点归属未声明阶段: " + node.nodeId());
+            }
+        }
+        if (!firstCode.equals(nodes.get(entryNodeId).stage())) {
+            throw new StrategyValidationException("策略入口节点必须属于首个阶段: " + entryNodeId);
+        }
+        for (StrategyEdge edge : edges) {
+            String fromStage = nodes.get(edge.fromNodeId()).stage();
+            String toStage = nodes.get(edge.toNodeId()).stage();
+            if (fromStage != null && toStage != null && !fromStage.equals(toStage)) {
+                throw new StrategyValidationException("策略边不允许跨阶段: " + edge.fromNodeId()
+                    + " -> " + edge.toNodeId());
             }
         }
     }
@@ -346,24 +429,119 @@ public final class StrategyCompiler {
         return Collections.unmodifiableList(result);
     }
 
-    private void validateReachability(String entryNodeId, Set<String> nodeIds,
-                                      Map<String, List<StrategyEdge>> outgoing) {
+    private void validateReachability(String entryNodeId, Map<String, StrategyNode> nodes,
+                                      Map<String, List<StrategyEdge>> outgoing,
+                                      List<StrategyStage> stages) {
+        Set<String> nodeIds = nodes.keySet();
+        if (stages == null || stages.isEmpty()) {
+            Set<String> reachable = traverseReachable(Set.of(entryNodeId), nodeIds, outgoing);
+            if (reachable.size() != nodeIds.size()) {
+                TreeSet<String> isolatedNodes = new TreeSet<>(nodeIds);
+                isolatedNodes.removeAll(reachable);
+                throw new StrategyValidationException("策略 DAG 存在孤立或不可达节点: " + isolatedNodes);
+            }
+            return;
+        }
+        Map<String, Set<String>> stageNodes = new TreeMap<>();
+        for (StrategyStage stage : stages) {
+            stageNodes.put(stage.code(), new TreeSet<>());
+        }
+        for (StrategyNode node : nodes.values()) {
+            stageNodes.get(node.stage()).add(node.nodeId());
+        }
+        for (StrategyStage stage : stages) {
+            Set<String> members = stageNodes.get(stage.code());
+            Set<String> roots;
+            if (stage == stages.getFirst()) {
+                roots = Set.of(entryNodeId);
+            } else {
+                roots = new TreeSet<>(members);
+                for (StrategyEdge edge : outgoing.values().stream().flatMap(List::stream).toList()) {
+                    if (members.contains(edge.fromNodeId()) && members.contains(edge.toNodeId())) {
+                        roots.remove(edge.toNodeId());
+                    }
+                }
+                if (roots.isEmpty()) {
+                    throw new StrategyValidationException("策略阶段存在循环或缺少入口节点: " + stage.code());
+                }
+            }
+            Set<String> reachable = traverseReachable(roots, members, outgoing);
+            if (reachable.size() != members.size()) {
+                TreeSet<String> isolated = new TreeSet<>(members);
+                isolated.removeAll(reachable);
+                throw new StrategyValidationException("策略 DAG 存在孤立或不可达节点: " + isolated);
+            }
+        }
+    }
+
+    private Set<String> traverseReachable(Set<String> starts, Set<String> allowedNodes,
+                                          Map<String, List<StrategyEdge>> outgoing) {
         Set<String> reachable = new HashSet<>();
         Deque<String> pending = new ArrayDeque<>();
-        reachable.add(entryNodeId);
-        pending.add(entryNodeId);
+        for (String start : starts) {
+            if (allowedNodes.contains(start) && reachable.add(start)) {
+                pending.addLast(start);
+            }
+        }
         while (!pending.isEmpty()) {
-            for (StrategyEdge edge : outgoing.get(pending.removeFirst())) {
-                if (reachable.add(edge.toNodeId())) {
+            for (StrategyEdge edge : outgoing.getOrDefault(pending.removeFirst(), List.of())) {
+                if (allowedNodes.contains(edge.toNodeId()) && reachable.add(edge.toNodeId())) {
                     pending.addLast(edge.toNodeId());
                 }
             }
         }
-        if (reachable.size() != nodeIds.size()) {
-            TreeSet<String> isolatedNodes = new TreeSet<>(nodeIds);
-            isolatedNodes.removeAll(reachable);
-            throw new StrategyValidationException("策略 DAG 存在孤立或不可达节点: " + isolatedNodes);
+        return reachable;
+    }
+
+    private String normalizedContent(String strategyId, String version, String entryNodeId,
+                                     List<StrategyNode> nodes, List<StrategyEdge> edges,
+                                     Map<String, CompiledStrategy> subStrategies,
+                                     List<StrategyStage> stages) {
+        Map<String, Object> canonical = new TreeMap<>();
+        canonical.put("strategyId", strategyId);
+        canonical.put("version", version);
+        canonical.put("entryNodeId", entryNodeId);
+        List<Object> canonicalNodes = new ArrayList<>(nodes.size());
+        for (StrategyNode node : nodes) {
+            Map<String, Object> item = new TreeMap<>();
+            item.put("nodeId", node.nodeId());
+            item.put("nodeType", node.nodeType());
+            item.put("configuration", canonicalConfiguration(node.configuration()));
+            if (node.stage() != null) {
+                item.put("stage", node.stage());
+            }
+            canonicalNodes.add(item);
         }
+        canonical.put("nodes", canonicalNodes);
+        List<Object> canonicalEdges = new ArrayList<>(edges.size());
+        for (StrategyEdge edge : edges) {
+            Map<String, Object> item = new TreeMap<>();
+            item.put("fromNodeId", edge.fromNodeId());
+            item.put("toNodeId", edge.toNodeId());
+            item.put("condition", edge.condition() == null ? null
+                : ConditionCanonicalizer.canonicalize(edge.condition()));
+            canonicalEdges.add(item);
+        }
+        canonical.put("edges", canonicalEdges);
+        if (!subStrategies.isEmpty()) {
+            Map<String, String> subHashes = new TreeMap<>();
+            subStrategies.forEach((nodeId, compiled) -> subHashes.put(nodeId, compiled.artifactHash()));
+            canonical.put("subStrategies", subHashes);
+        }
+        if (stages != null && !stages.isEmpty()) {
+            List<Object> canonicalStages = new ArrayList<>(stages.size());
+            for (StrategyStage stage : stages) {
+                Map<String, Object> item = new TreeMap<>();
+                item.put("code", stage.code());
+                if (stage.hasGate()) {
+                    item.put("gateFromStage", stage.gateFromStage());
+                    item.put("allowedVerdicts", stage.allowedVerdicts());
+                }
+                canonicalStages.add(item);
+            }
+            canonical.put("stages", canonicalStages);
+        }
+        return jsonMapper.writeValueAsString(canonical);
     }
 
     private String normalizedContent(String strategyId, String version, String entryNodeId,

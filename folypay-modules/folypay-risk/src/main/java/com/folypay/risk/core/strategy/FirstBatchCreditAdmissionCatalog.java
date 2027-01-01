@@ -26,10 +26,15 @@ public final class FirstBatchCreditAdmissionCatalog {
     public static final String VARIABLE_SET_CODE = "CREDIT_ADMISSION_VARIABLES";
     public static final String VARIABLE_SET_NAME = "现金消费贷与消费分期首批准入变量集";
     public static final String VARIABLE_SET_VERSION = CoreVariableCatalog.INITIAL_VERSION;
+    /** 合并反欺诈变量后的授信冻结变量集新版本。 */
+    public static final String MERGED_VARIABLE_SET_VERSION = "V2";
     public static final String STRATEGY_CODE = "CREDIT_DEFAULT";
     public static final String SCENE_CODE = "CREDIT";
     public static final String BASELINE_VERSION = "V1";
     public static final String STRATEGY_VERSION = "V2";
+    /** 含反欺诈阶段的授信策略新版本。 */
+    public static final String STAGED_STRATEGY_VERSION = "V3";
+    public static final String STAGED_SHADOW_RELEASE_NO = "REL-CREDIT-ADMISSION-V3-FRAUD-STAGE-SHADOW";
     public static final String SHADOW_RELEASE_NO = "REL-CREDIT-ADMISSION-V2-SHADOW";
     public static final String ENGINE_VERSION = "ENGINE-1";
     public static final String MODEL_CODE = "CREDIT_A_CARD";
@@ -185,24 +190,64 @@ public final class FirstBatchCreditAdmissionCatalog {
         if (modelVersionId == null) {
             throw new IllegalArgumentException("A卡评分卡模型版本ID不能为空");
         }
-        StrategyNode model = new StrategyNode("A_CARD_SCORE", "MODEL", Map.of(
+        return new StrategyDefinition(strategyCode, versionNo, "A_CARD_SCORE",
+            creditStageNodes(false, modelVersionId), creditStageEdges());
+    }
+
+    /**
+     * 生成内嵌反欺诈阶段与授信阶段的单一授信策略定义：先执行反欺诈阶段，仅反欺诈结论为 PASS
+     * 时通过门控进入授信阶段（A 卡、额度、定价与准入规则）。
+     *
+     * @param strategyCode        策略编码
+     * @param versionNo           策略版本
+     * @param aCardModelVersionId 已批准 A 卡固定模型版本ID
+     * @param fraudModelVersionId 已批准反欺诈评分卡固定模型版本ID
+     * @return 含 FRAUD 阶段与 CREDIT 门控阶段的策略定义
+     */
+    public static StrategyDefinition strategyDefinition(String strategyCode, String versionNo,
+                                                        Long aCardModelVersionId, Long fraudModelVersionId) {
+        if (aCardModelVersionId == null) {
+            throw new IllegalArgumentException("A卡评分卡模型版本ID不能为空");
+        }
+        String code = strategyCode == null || strategyCode.isBlank() ? STRATEGY_CODE : strategyCode.trim();
+        String version = versionNo == null || versionNo.isBlank() ? STRATEGY_VERSION : versionNo.trim();
+        List<StrategyNode> nodes = new ArrayList<>(FraudScriptCatalog.stageNodes(fraudModelVersionId));
+        nodes.addAll(creditStageNodes(true, aCardModelVersionId));
+        List<StrategyEdge> edges = new ArrayList<>(FraudScriptCatalog.stageEdges());
+        edges.addAll(creditStageEdges());
+        return new StrategyDefinition(code, version, FraudScriptCatalog.LIST_NODE_ID, nodes, edges,
+            List.of(FraudScriptCatalog.stageDeclaration(),
+                StrategyStage.gated(CREDIT_STAGE_CODE, FraudScriptCatalog.STAGE_CODE, List.of("PASS"))));
+    }
+
+    public static final String CREDIT_STAGE_CODE = "CREDIT";
+
+    private static List<StrategyNode> creditStageNodes(boolean staged, Long modelVersionId) {
+        StrategyNode model = node(staged, "A_CARD_SCORE", "MODEL", Map.of(
             "modelVersionId", modelVersionId,
             "inputVariables", MODEL_INPUT_VARIABLES,
             "scoreTarget", "RISK",
             "action", "NONE",
             "onFailure", "MANUAL"));
-        StrategyNode limit = new StrategyNode("LIMIT", "LIMIT", Map.of(
+        StrategyNode limit = node(staged, "LIMIT", "LIMIT", Map.of(
             "amountVariable", "applyAmount",
             "limitVariable", "riskAmountLimit"));
-        StrategyNode pricing = new StrategyNode("PRICING", "PRICING", Map.of(
+        StrategyNode pricing = node(staged, "PRICING", "PRICING", Map.of(
             "baseRateVariable", "baseRate",
             "riskPremiumVariable", "riskPremium"));
-        StrategyNode rules = new StrategyNode("ADMISSION_RULES", "RULE_SET", Map.of("rules", rules()));
-        return new StrategyDefinition(strategyCode, versionNo, "A_CARD_SCORE",
-            List.of(model, limit, pricing, rules),
-            List.of(StrategyEdge.between("A_CARD_SCORE", "LIMIT"),
-                StrategyEdge.between("LIMIT", "PRICING"),
-                StrategyEdge.between("PRICING", "ADMISSION_RULES")));
+        StrategyNode rules = node(staged, "ADMISSION_RULES", "RULE_SET", Map.of("rules", rules()));
+        return List.of(model, limit, pricing, rules);
+    }
+
+    private static StrategyNode node(boolean staged, String nodeId, String nodeType, Map<String, Object> config) {
+        return staged ? StrategyNode.staged(nodeId, nodeType, config, CREDIT_STAGE_CODE)
+            : new StrategyNode(nodeId, nodeType, config);
+    }
+
+    private static List<StrategyEdge> creditStageEdges() {
+        return List.of(StrategyEdge.between("A_CARD_SCORE", "LIMIT"),
+            StrategyEdge.between("LIMIT", "PRICING"),
+            StrategyEdge.between("PRICING", "ADMISSION_RULES"));
     }
 
     private static List<Map<String, Object>> rules() {

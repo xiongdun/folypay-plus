@@ -248,13 +248,9 @@ public class StrategyAssessmentEvaluator {
     public void applyModel(StrategyNode node, ModelExecutionResult result, AssessmentBuilder assessment) {
         Map<String, Object> configuration = node.configuration();
         String target = text(configuration.get("scoreTarget"), "RISK");
-        if ("FRAUD".equalsIgnoreCase(target)) {
-            assessment.fraudScore = result.score();
-        } else {
-            assessment.riskScore = result.score();
-        }
-        assessment.riskGrade = result.grade();
-        result.reasonCodes().forEach(assessment.reasonCodes::add);
+        assessment.score(target, result.score());
+        assessment.riskGrade(result.grade());
+        result.reasonCodes().forEach(assessment::addReasonCode);
         Object action = configuration.get("action");
         if (action != null && !"NONE".equals(action.toString())) {
             assessment.action(action(action, "模型节点动作非法"), text(configuration.get("reasonCode"),
@@ -286,8 +282,8 @@ public class StrategyAssessmentEvaluator {
             if (requested.signum() < 0 || (limit != null && limit.signum() < 0)) {
                 throw new ServiceException("额度节点不允许负数: " + node.nodeId());
             }
-            assessment.suggestAmount = (limit == null ? requested : requested.min(limit))
-                .setScale(2, RoundingMode.HALF_UP);
+            assessment.suggestAmount((limit == null ? requested : requested.min(limit))
+                .setScale(2, RoundingMode.HALF_UP));
             return;
         }
         BigDecimal base = decimal(configuration.get("baseRate"), variables,
@@ -302,7 +298,7 @@ public class StrategyAssessmentEvaluator {
         if (safeBase.signum() < 0 || safePremium.signum() < 0) {
             throw new ServiceException("定价节点不允许负数: " + node.nodeId());
         }
-        assessment.suggestRate = safeBase.add(safePremium).setScale(6, RoundingMode.HALF_UP);
+        assessment.suggestRate(safeBase.add(safePremium).setScale(6, RoundingMode.HALF_UP));
     }
 
     /** 应用已批准的名单或模型降级路径，不生成虚假命中或模型成功记录。 */
@@ -321,12 +317,57 @@ public class StrategyAssessmentEvaluator {
         RemoteRiskSuggestion suggestion = assessment.buildSuggestion();
         return new RiskAssessment(finalOutcome, assessment.riskScore, assessment.fraudScore,
             assessment.riskGrade, assessment.suggestAmount, assessment.suggestRate,
-            List.copyOf(assessment.reasonCodes), dispositions, suggestion);
+            List.copyOf(assessment.reasonCodes), dispositions, suggestion, List.copyOf(assessment.stages));
     }
 
     /** 创建一次策略执行独立的结果累加器。 */
     public AssessmentBuilder builder() {
         return new AssessmentBuilder();
+    }
+
+    /**
+     * 创建一个阶段局部累加器；局部结论与原因独立计算，节点动作同步写入全局累加器，
+     * 保证最终裁决语义与未分阶段策略一致。
+     *
+     * @param global 全局结果累加器
+     * @param stage  阶段编码
+     * @return 阶段局部累加器
+     */
+    public AssessmentBuilder stageBuilder(AssessmentBuilder global, String stage) {
+        return global.stageScope(stage);
+    }
+
+    /**
+     * 完成一次阶段执行并产出阶段局部结论。
+     *
+     * @param stageBuilder     阶段局部累加器
+     * @param executedNodeIds  阶段实际执行节点
+     * @param skippedNodeIds   阶段跳过节点
+     * @param gateBlockedNodes 门控阻断明细
+     * @return 阶段结论
+     */
+    public StageAssessment completeStage(AssessmentBuilder stageBuilder, List<String> executedNodeIds,
+                                         List<String> skippedNodeIds,
+                                         List<Map<String, Object>> gateBlockedNodes) {
+        if (stageBuilder == null) {
+            throw new ServiceException("阶段累加器不能为空");
+        }
+        DecisionOutcome stageOutcome = stageBuilder.hardStop
+            ? stageBuilder.hardStopOutcome : stageBuilder.outcome;
+        List<String> reasonCodes = new ArrayList<>(stageBuilder.reasonCodes);
+        if (stageOutcome == null) {
+            stageOutcome = DecisionOutcome.MANUAL;
+            if (!reasonCodes.contains("NO_RULE_HIT")) {
+                reasonCodes.add("NO_RULE_HIT");
+            }
+        }
+        StageAssessment stageAssessment = new StageAssessment(stageBuilder.stage, stageOutcome.name(), reasonCodes,
+            stageBuilder.riskScore, stageBuilder.fraudScore, executedNodeIds, skippedNodeIds,
+            gateBlockedNodes);
+        if (stageBuilder.parent != null) {
+            stageBuilder.parent.stages.add(stageAssessment);
+        }
+        return stageAssessment;
     }
 
     private RiskDecisionRuleHit applyRuleHit(StrategyNode node, RuleSpec spec, Map<String, Object> rule,
@@ -435,7 +476,7 @@ public class StrategyAssessmentEvaluator {
                 ? "决策表行" + row.rowNo() : firstText(row.row(), "ruleName")) : firstText(output, "ruleName"),
             row.priority(), row.index(), text(row.row().get("mutexGroup"), null),
             booleanValue(row.row().get("stopOnHit")), booleanValue(row.row().get("hardStopFlag")));
-        int hitsBefore = assessment.reasonCodes.size();
+        int hitsBefore = assessment.reasonCodeCount();
         RiskDecisionRuleHit hit = applyRuleHit(node, spec, merged, variables, version, assessment);
         Map<String, Object> inputValues = new LinkedHashMap<>();
         for (MatrixColumn column : row.columns()) {
@@ -453,8 +494,8 @@ public class StrategyAssessmentEvaluator {
         evidence.put("output", output);
         hit.setConditionExpr(jsonMapper.writeValueAsString(row.conditionDocuments()));
         hit.setEvidenceData(jsonMapper.writeValueAsString(evidence));
-        if (assessment.reasonCodes.size() == hitsBefore && reasonCode != null) {
-            assessment.reasonCodes.add(reasonCode);
+        if (assessment.reasonCodeCount() == hitsBefore && reasonCode != null) {
+            assessment.addReasonCode(reasonCode);
         }
         return hit;
     }
@@ -1205,8 +1246,66 @@ public class StrategyAssessmentEvaluator {
         private String currency;
         private final Set<String> reasonCodes = new LinkedHashSet<>();
         private final List<RemoteRiskDisposition> dispositions = new ArrayList<>();
+        private AssessmentBuilder parent;
+        private String stage;
+        private final List<StageAssessment> stages = new ArrayList<>();
+
+        private AssessmentBuilder stageScope(String stageCode) {
+            AssessmentBuilder child = new AssessmentBuilder();
+            child.parent = this;
+            child.stage = stageCode;
+            return child;
+        }
+
+        private void score(String target, BigDecimal value) {
+            if ("FRAUD".equalsIgnoreCase(target)) {
+                fraudScore = value;
+            } else {
+                riskScore = value;
+            }
+            if (parent != null) {
+                parent.score(target, value);
+            }
+        }
+
+        private void riskGrade(String value) {
+            riskGrade = value;
+            if (parent != null) {
+                parent.riskGrade(value);
+            }
+        }
+
+        private void addReasonCode(String reasonCode) {
+            if (StringUtils.isNotBlank(reasonCode)) {
+                reasonCodes.add(reasonCode);
+            }
+            if (parent != null) {
+                parent.addReasonCode(reasonCode);
+            }
+        }
+
+        private int reasonCodeCount() {
+            return reasonCodes.size();
+        }
+
+        private void suggestAmount(BigDecimal value) {
+            suggestAmount = value;
+            if (parent != null) {
+                parent.suggestAmount(value);
+            }
+        }
+
+        private void suggestRate(BigDecimal value) {
+            suggestRate = value;
+            if (parent != null) {
+                parent.suggestRate(value);
+            }
+        }
 
         private void action(String action, String reasonCode, boolean hardStopAction) {
+            if (parent != null) {
+                parent.action(action, reasonCode, hardStopAction);
+            }
             DecisionOutcome candidate = DecisionOutcome.valueOf(action);
             if (candidate == DecisionOutcome.FAIL) {
                 throw new ServiceException("技术失败不能作为策略动作");
@@ -1235,6 +1334,9 @@ public class StrategyAssessmentEvaluator {
         private void mergeDispositions(List<RemoteRiskDisposition> candidates) {
             if (candidates == null) {
                 return;
+            }
+            if (parent != null) {
+                parent.mergeDispositions(candidates);
             }
             for (RemoteRiskDisposition candidate : candidates) {
                 boolean duplicate = dispositions.stream().anyMatch(existing ->
@@ -1288,6 +1390,9 @@ public class StrategyAssessmentEvaluator {
         }
 
         private void values(Map<String, Object> rule) {
+            if (parent != null) {
+                parent.values(rule);
+            }
             riskScore = decimal(rule.get("riskScore"), riskScore);
             fraudScore = decimal(rule.get("fraudScore"), fraudScore);
             riskGrade = text(rule.get("riskGrade"), riskGrade);

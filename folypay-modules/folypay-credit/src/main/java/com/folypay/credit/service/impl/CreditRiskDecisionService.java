@@ -33,8 +33,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -133,8 +131,6 @@ public class CreditRiskDecisionService {
             outboxService.markProcessing(outboxId);
             if (event.getResultPayload() != null) {
                 result = jsonMapper.readValue(event.getResultPayload(), RiskResult.class);
-            } else if ("CREDIT".equals(event.getSceneCode())) {
-                result = resolveCreditAfterFraud(request);
             } else {
                 if (!"PENDING".equals(event.getPublishStatus())) {
                     result = riskService.getDecision(event.getSceneCode(), event.getRequestId());
@@ -171,115 +167,6 @@ public class CreditRiskDecisionService {
         }
     }
 
-    /**
-     * 授信必须先取得反欺诈最终通过结论，才允许查询或执行 A 卡授信决策。
-     * 反欺诈等待、人工、补件、拒绝和技术失败均返回原决策状态，不创建 CREDIT 决策。
-     */
-    private RiskResult resolveCreditAfterFraud(RemoteRiskDecisionBo request) {
-        String requestId = request.getRequestId();
-        RiskResult fraud = riskService.getDecision("FRAUD", requestId);
-        if (fraud == null || isRetryableFailure(fraud)) {
-            fraud = riskService.evaluate(fraudRequest(request));
-        }
-        if (fraud == null) {
-            return blockedFailure(requestId, "反欺诈决策未返回结果", null);
-        }
-        if (isPendingResult(fraud)) {
-            return markFraudStop(fraud, "FRAUD_PENDING");
-        }
-        if (!isFinalPass(fraud)) {
-            return markFraudStop(fraud, isRetryableFailure(fraud)
-                ? "FRAUD_EXECUTION_FAILED" : "FRAUD_NOT_PASSED");
-        }
-        RiskResult credit = riskService.getDecision("CREDIT", requestId);
-        if (credit == null || isRetryableFailure(credit)) {
-            credit = riskService.evaluate(request);
-        }
-        if (credit == null) {
-            return blockedFailure(requestId, "授信决策未返回结果", fraud);
-        }
-        return linkCreditEvidence(credit, fraud);
-    }
-
-    /** 反欺诈请求保留原授信快照和业务标识，仅切换独立场景、决策域与幂等命名空间。 */
-    private RemoteRiskDecisionBo fraudRequest(RemoteRiskDecisionBo credit) {
-        RemoteRiskDecisionBo fraud = new RemoteRiskDecisionBo();
-        fraud.setRequestId(credit.getRequestId());
-        fraud.setSceneCode("FRAUD");
-        fraud.setBizType("FRAUD");
-        fraud.setBizId(credit.getBizId());
-        fraud.setBizNo(credit.getBizNo());
-        fraud.setChannelCode(credit.getChannelCode());
-        fraud.setPartnerCode(credit.getPartnerCode());
-        fraud.setCustomerId(credit.getCustomerId());
-        fraud.setProductId(credit.getProductId());
-        fraud.setOccurredAt(credit.getOccurredAt());
-        fraud.setDecisionDomain("FRAUD");
-        fraud.setContextSnapshot(credit.getContextSnapshot() == null
-            ? new LinkedHashMap<>() : new LinkedHashMap<>(credit.getContextSnapshot()));
-        Map<String, Object> extensions = credit.getExtensions() == null
-            ? new LinkedHashMap<>() : new LinkedHashMap<>(credit.getExtensions());
-        extensions.put("upstreamScene", "CREDIT");
-        extensions.put("upstreamRequestId", credit.getRequestId());
-        fraud.setExtensions(extensions);
-        return fraud;
-    }
-
-    private RiskResult markFraudStop(RiskResult fraud, String skipReason) {
-        Map<String, Object> extensions = ensureExtensions(fraud);
-        extensions.put("fraudDecisionId", fraud.getDecisionId());
-        extensions.put("fraudStageResult", fraud.getRiskResult());
-        extensions.put("fraudStageFinalFlag", Boolean.TRUE.equals(fraud.getFinalFlag()));
-        extensions.put("blockedByScene", "FRAUD");
-        extensions.put("creditDecisionSkipped", true);
-        extensions.put("creditSkipReason", skipReason);
-        return fraud;
-    }
-
-    private RiskResult linkCreditEvidence(RiskResult credit, RiskResult fraud) {
-        Map<String, Object> extensions = ensureExtensions(credit);
-        extensions.put("fraudDecisionId", fraud.getDecisionId());
-        extensions.put("fraudRequestId", fraud.getRequestId());
-        extensions.put("fraudStageResult", fraud.getRiskResult());
-        extensions.put("fraudStageFinalFlag", Boolean.TRUE.equals(fraud.getFinalFlag()));
-        Object fraudStageScore = fraud.getFraudScore() != null ? fraud.getFraudScore() : fraud.getScore();
-        if (fraudStageScore != null) {
-            extensions.put("fraudStageScore", fraudStageScore);
-        }
-        extensions.put("creditDecisionSkipped", false);
-        extensions.put("fraudGate", "PASSED");
-        return credit;
-    }
-
-    private RiskResult blockedFailure(String requestId, String reason, RiskResult fraud) {
-        RiskResult failure = RiskResult.technicalFailure(requestId, reason);
-        Map<String, Object> extensions = ensureExtensions(failure);
-        if (fraud != null) {
-            extensions.put("fraudDecisionId", fraud.getDecisionId());
-            extensions.put("fraudStageResult", fraud.getRiskResult());
-        }
-        extensions.put("blockedByScene", "FRAUD");
-        extensions.put("creditDecisionSkipped", true);
-        extensions.put("creditSkipReason", "FRAUD_EXECUTION_FAILED");
-        return failure;
-    }
-
-    private Map<String, Object> ensureExtensions(RiskResult result) {
-        if (result.getExtensions() == null) {
-            result.setExtensions(new LinkedHashMap<>());
-        }
-        return result.getExtensions();
-    }
-
-    private boolean isFinalPass(RiskResult result) {
-        return result != null && "PASS".equals(result.getRiskResult()) && Boolean.TRUE.equals(result.getFinalFlag());
-    }
-
-    private boolean isRetryableFailure(RiskResult result) {
-        return result != null && ("FAIL".equals(result.getProcessStatus())
-            || "FAIL".equals(result.getRiskResult()));
-    }
-
     /** SnailJob 补偿一个有限批次。 */
     public int compensate(int batchSize) {
         List<CreditOutboxEvent> events = outboxService.listPending(batchSize);
@@ -304,7 +191,7 @@ public class CreditRiskDecisionService {
         for (CreditApply apply : creditApplies) {
             try {
                 String requestId = effectiveCreditRequestId(apply);
-                RiskResult result = reconcileCreditAfterFraud(requestId);
+                RiskResult result = riskService.getDecision("CREDIT", requestId);
                 if (result != null && !isPendingResult(result)) {
                     result.setEventId("RECONCILE:" + apply.getApplyNo());
                     creditApplyService.applyRiskResult(apply.getApplyId(), result);
@@ -351,46 +238,6 @@ public class CreditRiskDecisionService {
             }
         }
         return apply.getApplyNo();
-    }
-
-    /** 对账只推进已满足反欺诈门禁的授信；人工结论经复审改为 PASS 后可从原 Outbox 恢复 A 卡。 */
-    private RiskResult reconcileCreditAfterFraud(String requestId) {
-        RiskResult fraud = riskService.getDecision("FRAUD", requestId);
-        if (fraud == null) {
-            RemoteRiskDecisionBo request = loadCreditRequest(requestId);
-            return request == null ? null : resolveCreditAfterFraud(request);
-        }
-        if (isPendingResult(fraud) || isRetryableFailure(fraud)) {
-            return null;
-        }
-        if (!isFinalPass(fraud)) {
-            return "REJECT".equals(fraud.getRiskResult()) && Boolean.TRUE.equals(fraud.getFinalFlag())
-                ? markFraudStop(fraud, "FRAUD_NOT_PASSED") : null;
-        }
-        RiskResult credit = riskService.getDecision("CREDIT", requestId);
-        if (credit != null && !isPendingResult(credit) && !isRetryableFailure(credit)) {
-            return linkCreditEvidence(credit, fraud);
-        }
-        RemoteRiskDecisionBo request = loadCreditRequest(requestId);
-        if (request == null) {
-            return null;
-        }
-        if (credit == null || isRetryableFailure(credit)) {
-            credit = riskService.evaluate(request);
-        }
-        return credit == null ? blockedFailure(requestId, "授信决策未返回结果", fraud)
-            : linkCreditEvidence(credit, fraud);
-    }
-
-    private RemoteRiskDecisionBo loadCreditRequest(String requestId) {
-        CreditOutboxEvent event = outboxService.queryDecisionRequest("CREDIT", requestId);
-        if (event == null || event.getPayloadData() == null) {
-            return null;
-        }
-        if (!EncryptUtils.encryptBySha256(event.getPayloadData()).equals(event.getPayloadHash())) {
-            throw new IllegalStateException("credit Outbox请求报文哈希校验失败");
-        }
-        return jsonMapper.readValue(event.getPayloadData(), RemoteRiskDecisionBo.class);
     }
 
     private int reconcileLimitAdjust(int limit, java.time.LocalDateTime before) {

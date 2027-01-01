@@ -63,6 +63,8 @@ public class CreditRemoteSummaryService {
             data.put("finalFlag", decision.getFinalFlag());
             data.put("riskScore", decision.getRiskScore());
             data.put("fraudScore", decision.getFraudScore());
+            data.put("stageVerdicts", decision.getExtensions() == null ? null
+                : decision.getExtensions().get("stageVerdicts"));
             data.put("riskGrade", decision.getRiskGrade());
             data.put("suggestAmount", decision.getSuggestAmount());
             data.put("suggestRate", decision.getSuggestRate());

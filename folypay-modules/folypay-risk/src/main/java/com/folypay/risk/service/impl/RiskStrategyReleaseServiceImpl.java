@@ -44,6 +44,7 @@ import com.folypay.risk.mapper.RiskStrategyShadowDiffMapper;
 import com.folypay.risk.mapper.RiskStrategyVersionMapper;
 import com.folypay.risk.monitoring.RiskOperationalMetrics;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import com.folypay.risk.service.IRiskStrategyReleaseService;
 import com.folypay.risk.service.IRiskStrategyVersionService;
 import lombok.RequiredArgsConstructor;
@@ -81,6 +82,9 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
     private final IRiskStrategyVersionService strategyVersionService;
     private final StrategyReleaseSelector releaseSelector;
     private final StrategyGuardrailEvaluator guardrailEvaluator;
+
+    @Value("${risk.strategy.credit.fraud-stage-required:false}")
+    private boolean creditFraudStageRequired;
 
     @Autowired(required = false)
     private RiskOperationalMetrics operationalMetrics;
@@ -144,6 +148,8 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
             || !strategy.getSceneCode().equals(bo.getSceneCode())) {
             throw new ServiceException("发布策略、版本或场景不一致");
         }
+        CreditFraudStageGuard.assertReleaseAllowed(creditFraudStageRequired, strategy, version,
+            bo.getReleaseMode(), "ROLLBACK".equals(releaseType) ? "回滚" : "创建发布");
         strategyVersionService.assertPublishable(version.getStrategyVersionId(), "ROLLBACK".equals(releaseType));
         RiskStrategyRelease release = MapstructUtils.convert(bo, RiskStrategyRelease.class);
         validateRelease(release, bo.getObservationDays());
@@ -254,6 +260,10 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
             strategyReleaseMapper.updateById(release);
             throw new ServiceException("发布提交人不能审批自己提交的发布: " + normalizedApprover);
         }
+        RiskStrategy approvalStrategy = requireStrategy(release.getStrategyId());
+        RiskStrategyVersion approvalVersion = requireVersion(release.getStrategyVersionId());
+        CreditFraudStageGuard.assertReleaseAllowed(creditFraudStageRequired, approvalStrategy, approvalVersion,
+            release.getReleaseMode(), "审批发布");
         strategyVersionService.assertPublishable(release.getStrategyVersionId(), "ROLLBACK".equals(release.getReleaseType()));
         int requiredApprovals = release.getRequiredApprovals() == null ? 1 : release.getRequiredApprovals();
         LocalDateTime now = LocalDateTime.now();
@@ -343,10 +353,13 @@ public class RiskStrategyReleaseServiceImpl extends ServiceImpl<RiskStrategyRele
         if (release.getExpireTime() != null && !activationTime.isBefore(release.getExpireTime())) {
             throw new ServiceException("发布已失效，不能激活");
         }
-        strategyVersionService.assertPublishable(release.getStrategyVersionId(), "ROLLBACK".equals(release.getReleaseType()));
+        RiskStrategy activationStrategy = requireStrategy(release.getStrategyId());
         RiskStrategyVersion version = requireVersion(release.getStrategyVersionId());
+        CreditFraudStageGuard.assertReleaseAllowed(creditFraudStageRequired, activationStrategy, version,
+            release.getReleaseMode(), "激活发布");
+        strategyVersionService.assertPublishable(release.getStrategyVersionId(), "ROLLBACK".equals(release.getReleaseType()));
         if ("ONLINE".equals(release.getReleaseMode())) {
-            RiskStrategy strategy = requireStrategy(release.getStrategyId());
+            RiskStrategy strategy = activationStrategy;
             boolean switched = strategyMapper.compareAndSwitchChampion(strategy.getStrategyId(),
                 release.getPreviousReleaseId(), release.getReleaseId(), version.getVersionNo());
             if (!switched) {

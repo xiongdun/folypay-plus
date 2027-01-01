@@ -221,6 +221,108 @@ class StrategyCompilerTest {
         );
     }
 
+    @Test
+    @DisplayName("两阶段策略按阶段编译、保留阶段归属并与快照编解码一致")
+    void shouldCompileStagedDefinitionAndRoundTripCodec() {
+        StrategyDefinition definition = stagedDefinition();
+        CompiledStrategy compiled = compiler.compile(definition);
+
+        StrategyDefinitionCodec codec = new StrategyDefinitionCodec(JsonMapper.builder().build());
+        StrategyDefinition decoded = codec.parse(codec.toJson(definition));
+        CompiledStrategy decodedCompiled = compiler.compile(decoded);
+
+        assertAll(
+            () -> assertEquals(List.of("FRAUD", "CREDIT"), compiled.stages().stream()
+                .map(StrategyStage::code).toList()),
+            () -> assertEquals("FRAUD", compiled.node("fraud_list").stage()),
+            () -> assertEquals("CREDIT", compiled.node("credit_rule").stage()),
+            () -> assertEquals("FRAUD", compiled.stage("CREDIT").gateFromStage()),
+            () -> assertEquals(compiled.artifactHash(), decodedCompiled.artifactHash()),
+            () -> assertEquals(compiled.normalizedContent(), decodedCompiled.normalizedContent()),
+            () -> assertTrue(compiled.staged()),
+            () -> assertEquals("FRAUD", compiled.stages().getFirst().code())
+        );
+    }
+
+    @Test
+    @DisplayName("历史无阶段策略的规范化内容与哈希不受阶段能力影响")
+    void shouldKeepLegacyHashWithoutStageFields() {
+        CompiledStrategy legacy = compiler.compile(branchingDefinition("v1", "100"));
+
+        assertAll(
+            () -> assertTrue(!legacy.staged()),
+            () -> assertTrue(legacy.stages().isEmpty()),
+            () -> assertTrue(!legacy.normalizedContent().contains("\"stages\"")),
+            () -> assertTrue(!legacy.normalizedContent().contains("\"stage\""))
+        );
+    }
+
+    @Test
+    @DisplayName("非法阶段声明、门控引用、跨阶段边和阶段孤立节点被拒绝")
+    void shouldRejectInvalidStageDefinitions() {
+        List<StrategyNode> nodes = List.of(StrategyNode.staged("fraud", "RULE_SET", Map.of(), "FRAUD"),
+            StrategyNode.staged("credit", "RULE_SET", Map.of(), "CREDIT"));
+
+        StrategyDefinition orphanNodeStage = new StrategyDefinition("risk", "v1", "fraud",
+            List.of(StrategyNode.of("fraud", "RULE_SET"), StrategyNode.staged("credit", "RULE_SET", Map.of(), "CREDIT")),
+            List.of(StrategyEdge.between("fraud", "credit")), List.of(StrategyStage.of("FRAUD")));
+        StrategyDefinition duplicateStage = new StrategyDefinition("risk", "v1", "fraud", nodes, List.of(),
+            List.of(StrategyStage.of("FRAUD"), StrategyStage.of("fraud")));
+        StrategyDefinition forwardGate = new StrategyDefinition("risk", "v1", "fraud", nodes, List.of(),
+            List.of(StrategyStage.gated("FRAUD", "CREDIT", List.of("PASS")), StrategyStage.of("CREDIT")));
+        StrategyDefinition noGate = new StrategyDefinition("risk", "v1", "fraud", nodes, List.of(),
+            List.of(StrategyStage.of("FRAUD"), StrategyStage.of("CREDIT")));
+        StrategyDefinition badVerdict = new StrategyDefinition("risk", "v1", "fraud", nodes, List.of(),
+            List.of(StrategyStage.of("FRAUD"), StrategyStage.gated("CREDIT", "FRAUD", List.of("UNKNOWN"))));
+        StrategyDefinition crossEdge = new StrategyDefinition("risk", "v1", "fraud", nodes,
+            List.of(StrategyEdge.between("fraud", "credit")), List.of(StrategyStage.of("FRAUD"),
+                StrategyStage.gated("CREDIT", "FRAUD", List.of("PASS"))));
+        StrategyDefinition entryNotFirst = new StrategyDefinition("risk", "v1", "credit", nodes, List.of(),
+            List.of(StrategyStage.of("FRAUD"), StrategyStage.gated("CREDIT", "FRAUD", List.of("PASS"))));
+
+        assertAll(
+            () -> assertThrows(StrategyValidationException.class, () -> compiler.compile(orphanNodeStage)),
+            () -> assertThrows(StrategyValidationException.class, () -> compiler.compile(duplicateStage)),
+            () -> assertThrows(StrategyValidationException.class, () -> compiler.compile(forwardGate)),
+            () -> assertThrows(StrategyValidationException.class, () -> compiler.compile(noGate)),
+            () -> assertThrows(StrategyValidationException.class, () -> compiler.compile(badVerdict)),
+            () -> assertThrows(StrategyValidationException.class, () -> compiler.compile(crossEdge)),
+            () -> assertThrows(StrategyValidationException.class, () -> compiler.compile(entryNotFirst))
+        );
+    }
+
+    @Test
+    @DisplayName("阶段快照跨实例恢复后保持阶段声明并拒绝篡改阶段")
+    void shouldRestoreStagedSnapshotAndRejectTampering() {
+        CompiledStrategy compiled = compiler.compile(stagedDefinition());
+        StrategyCompiler fresh = new StrategyCompiler(JsonMapper.builder().build());
+        CompiledStrategy restored = fresh.restore(compiled.snapshot());
+
+        CompiledStrategySnapshot snapshot = compiled.snapshot();
+        CompiledStrategySnapshot tampered = new CompiledStrategySnapshot(snapshot.strategyId(),
+            snapshot.version(), snapshot.entryNodeId(), snapshot.nodes(), snapshot.edges(),
+            snapshot.topologicalOrder(), snapshot.subStrategies(), snapshot.normalizedContent(),
+            snapshot.artifactHash(), List.of(StrategyStage.of("FRAUD")));
+
+        assertAll(
+            () -> assertEquals(compiled.artifactHash(), restored.artifactHash()),
+            () -> assertEquals(compiled.stages(), restored.stages()),
+            () -> assertThrows(StrategyValidationException.class, () -> fresh.restore(tampered))
+        );
+    }
+
+    private StrategyDefinition stagedDefinition() {
+        return new StrategyDefinition("CREDIT_TEST", "V1", "fraud_list",
+            List.of(StrategyNode.staged("fraud_list", "RULE_SET", Map.of("ruleSetId", 1), "FRAUD"),
+                StrategyNode.staged("fraud_verdict", "RULE_SET", Map.of("ruleSetId", 2), "FRAUD"),
+                StrategyNode.staged("credit_rule", "RULE_SET", Map.of("ruleSetId", 3), "CREDIT"),
+                StrategyNode.staged("credit_verdict", "RULE_SET", Map.of("ruleSetId", 4), "CREDIT")),
+            List.of(StrategyEdge.between("fraud_list", "fraud_verdict"),
+                StrategyEdge.between("credit_rule", "credit_verdict")),
+            List.of(StrategyStage.of("FRAUD"),
+                StrategyStage.gated("CREDIT", "FRAUD", List.of("PASS", "MANUAL"))));
+    }
+
     private StrategyDefinition branchingDefinition(String version, String threshold) {
         ComparisonCondition highAmount = ComparisonCondition.of("amount", ValueType.DECIMAL,
             ConditionOperator.GE, threshold);

@@ -7,12 +7,15 @@ import com.folypay.risk.core.decision.DecisionRouteSnapshot;
 import com.folypay.risk.core.strategy.CompiledStrategy;
 import com.folypay.risk.core.strategy.StrategyCompiler;
 import com.folypay.risk.core.strategy.StrategyDefinition;
+import com.folypay.risk.core.strategy.StrategyDefinitionCodec;
+import com.folypay.risk.core.strategy.StrategyEdge;
 import com.folypay.risk.core.strategy.StrategyExecutionResult;
 import com.folypay.risk.core.strategy.StrategyExecutionSession;
 import com.folypay.risk.core.strategy.StrategyGuardrailEvaluator;
 import com.folypay.risk.core.strategy.StrategyGuardrailMetrics;
 import com.folypay.risk.core.strategy.StrategyGuardrailResult;
 import com.folypay.risk.core.strategy.StrategyReleaseSelector;
+import com.folypay.risk.core.strategy.StrategyStage;
 import com.folypay.risk.core.strategy.StrategyNode;
 import com.folypay.risk.core.strategy.StrategyRouteContext;
 import com.folypay.risk.core.strategy.StrategyRunResult;
@@ -235,6 +238,71 @@ class RiskStrategyReleaseServiceImplTest {
         verify(releaseMapper, never()).selectActiveByStrategyId(anyLong());
         verify(versionMapper, never()).selectByIds(any());
         verify(strategyMapper, never()).selectById(anyLong());
+    }
+
+    @Test
+    @DisplayName("开启反欺诈阶段保护后拒绝旧授信版本回滚、允许含阶段版本回滚并拒绝FRAUD在线发布")
+    void shouldGuardCreditFraudStageOnReleaseAndRollback() {
+        ReflectionTestUtils.setField(service, "creditFraudStageRequired", true);
+        RiskStrategyRelease current = release(2L, 20L, "ONLINE", "ACTIVE");
+        releases.put(2L, current);
+        RiskStrategyVersion legacy = version(10L, "V1");
+        when(versionMapper.selectById(10L)).thenReturn(legacy);
+        RiskStrategyRollbackBo rollback = new RiskStrategyRollbackBo();
+        rollback.setTargetVersionId(10L);
+        rollback.setEffectiveTime(NOW);
+        rollback.setReason("回滚旧版本");
+
+        ServiceException legacyRollback = assertThrows(ServiceException.class,
+            () -> service.createRollback(2L, rollback));
+        assertAll(
+            () -> assertTrue(legacyRollback.getMessage().contains("反欺诈阶段"), legacyRollback::getMessage),
+            () -> assertEquals(2L, current.getReleaseId()),
+            () -> assertEquals("ACTIVE", current.getReleaseStatus()),
+            () -> assertEquals(1, releases.size())
+        );
+
+        StrategyDefinitionCodec codec = new StrategyDefinitionCodec();
+        RiskStrategyVersion staged = version(11L, "V3");
+        staged.setVersionStatus("APPROVED");
+        staged.setDefinitionJson(codec.toJson(new StrategyDefinition("risk", "V3", "A",
+            List.of(StrategyNode.staged("A", "RULE_SET", Map.of("ruleSetId", 1), "FRAUD"),
+                StrategyNode.staged("B", "LIMIT", Map.of(), "CREDIT")),
+            List.of(StrategyEdge.between("A", "B")),
+            List.of(StrategyStage.of("FRAUD"),
+                StrategyStage.gated("CREDIT", "FRAUD", List.of("PASS"))))));
+        when(versionMapper.selectById(11L)).thenReturn(staged);
+        when(strategyMapper.compareAndSwitchChampion(eq(1L), eq(2L), anyLong(), eq("V3"))).thenReturn(true);
+        rollback.setTargetVersionId(11L);
+        RiskStrategyReleaseVo created = service.createRollback(2L, rollback);
+        service.approve(created.getReleaseId(), "risk-admin", "批准回滚含阶段版本");
+        RiskStrategyReleaseVo activated = service.activateAt(created.getReleaseId(), NOW);
+
+        RiskStrategy fraudStrategy = new RiskStrategy();
+        fraudStrategy.setStrategyId(2L);
+        fraudStrategy.setStrategyCode("FRAUD_DEFAULT");
+        fraudStrategy.setSceneCode("FRAUD");
+        fraudStrategy.setCurrentReleaseId(5L);
+        fraudStrategy.setCurrentVersion("V3");
+        RiskStrategyVersion fraudVersion = version(30L, "V3");
+        fraudVersion.setStrategyId(2L);
+        when(strategyMapper.selectById(2L)).thenReturn(fraudStrategy);
+        when(versionMapper.selectById(30L)).thenReturn(fraudVersion);
+        RiskStrategyReleaseBo fraudRelease = releaseBo(30L);
+        fraudRelease.setStrategyId(2L);
+        fraudRelease.setSceneCode("FRAUD");
+        fraudRelease.setReleaseMode("ONLINE");
+        ServiceException fraudOnline = assertThrows(ServiceException.class,
+            () -> service.createRelease(fraudRelease));
+
+        assertAll(
+            () -> assertEquals("ACTIVE", activated.getReleaseStatus()),
+            () -> assertEquals("ROLLED_BACK", current.getReleaseStatus()),
+            () -> assertTrue(fraudOnline.getMessage().contains("FRAUD"), fraudOnline::getMessage),
+            () -> assertEquals(5L, fraudStrategy.getCurrentReleaseId()),
+            () -> assertFalse(releases.values().stream().anyMatch(item -> item.getReleaseId() != null
+                && item.getReleaseId().equals(fraudRelease.getReleaseId())))
+        );
     }
 
     private RiskStrategyReleaseBo releaseBo(Long versionId) {

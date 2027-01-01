@@ -20,6 +20,7 @@ public final class CompiledStrategy {
     private final Map<String, StrategyNode> nodesById;
     private final Map<String, List<StrategyEdge>> outgoingEdges;
     private final Map<String, CompiledStrategy> subStrategies;
+    private final List<StrategyStage> stages;
     private final String normalizedContent;
     private final String artifactHash;
 
@@ -27,7 +28,8 @@ public final class CompiledStrategy {
                      List<StrategyNode> nodes, List<StrategyEdge> edges, List<String> topologicalOrder,
                      Map<String, List<StrategyEdge>> outgoingEdges,
                      Map<String, CompiledStrategy> subStrategies,
-                     String normalizedContent, String artifactHash) {
+                     String normalizedContent, String artifactHash,
+                     List<StrategyStage> stages) {
         this.strategyId = strategyId;
         this.version = version;
         this.entryNodeId = entryNodeId;
@@ -36,6 +38,7 @@ public final class CompiledStrategy {
         this.topologicalOrder = List.copyOf(topologicalOrder);
         this.outgoingEdges = outgoingEdges;
         this.subStrategies = subStrategies == null ? Map.of() : Map.copyOf(subStrategies);
+        this.stages = stages == null ? List.of() : List.copyOf(stages);
         this.normalizedContent = normalizedContent;
         this.artifactHash = artifactHash;
         Map<String, StrategyNode> nodeIndex = new TreeMap<>();
@@ -100,6 +103,29 @@ public final class CompiledStrategy {
         return artifactHash;
     }
 
+    /** 返回有序阶段声明；空表示未声明阶段的历史单阶段策略。 */
+    public List<StrategyStage> stages() {
+        return stages;
+    }
+
+    /** 是否声明了多阶段执行语义。 */
+    public boolean staged() {
+        return !stages.isEmpty();
+    }
+
+    /** 按编码读取阶段声明。 */
+    public StrategyStage stage(String code) {
+        if (code == null) {
+            return null;
+        }
+        for (StrategyStage stage : stages) {
+            if (stage.code().equals(code)) {
+                return stage;
+            }
+        }
+        return null;
+    }
+
     /** 按标识读取不可变节点定义。 */
     public StrategyNode node(String nodeId) {
         return nodesById.get(nodeId);
@@ -132,6 +158,6 @@ public final class CompiledStrategy {
                 edge.condition() == null ? null : ConditionCanonicalizer.canonicalize(edge.condition())))
             .toList();
         return new CompiledStrategySnapshot(strategyId, version, entryNodeId, nodes, edgeSnapshots,
-            topologicalOrder, subSnapshots, normalizedContent, artifactHash);
+            topologicalOrder, subSnapshots, normalizedContent, artifactHash, stages);
     }
 }

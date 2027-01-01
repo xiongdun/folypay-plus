@@ -4,6 +4,7 @@ import com.folypay.risk.api.domain.RemoteRiskDisposition;
 import com.folypay.risk.api.domain.RemoteRiskSuggestion;
 import com.folypay.risk.domain.RiskDecision;
 import com.folypay.risk.domain.RiskDecisionNode;
+import com.folypay.risk.core.strategy.StageAssessment;
 import com.folypay.risk.core.strategy.StrategyArtifactDegradeException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -70,10 +71,15 @@ public class DecisionArbitrator {
             decision.setSuggestDownPaymentAmount(suggestion.getDownPaymentAmount());
             decision.setEarliestDisburseTime(suggestion.getEarliestDisburseTime());
         }
-        if (!assessment.dispositions().isEmpty() || suggestion != null) {
+        List<StageAssessment> stageAssessments = context.getStageAssessments().isEmpty()
+            ? assessment.stages() : context.getStageAssessments();
+        if (!assessment.dispositions().isEmpty() || suggestion != null || !stageAssessments.isEmpty()) {
             Map<String, Object> envelope = new LinkedHashMap<>();
             envelope.put("dispositions", List.copyOf(assessment.dispositions()));
             envelope.put("suggestion", suggestion);
+            if (!stageAssessments.isEmpty()) {
+                envelope.put("stages", stageAssessments.stream().map(StageAssessment::toMap).toList());
+            }
             decision.setDispositionJson(jsonMapper.writeValueAsString(envelope));
         }
         if (context.getRequest() != null) {
