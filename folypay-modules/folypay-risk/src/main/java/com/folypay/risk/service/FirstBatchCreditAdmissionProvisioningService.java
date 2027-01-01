@@ -765,6 +765,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
         }
         String artifactContent = FirstBatchCreditAdmissionCatalog.scorecardJson();
         String artifactHash = EncryptUtils.encryptBySha256(artifactContent);
+        String resolvedArtifactHash = artifactHash;
         RiskModelVersion version = modelVersionMapper.selectByModelAndVersion(modelId, MODEL_VERSION);
         Long modelVersionId;
         String versionStatus;
@@ -798,7 +799,13 @@ public class FirstBatchCreditAdmissionProvisioningService {
             modelVersionId = version.getModelVersionId();
             versionStatus = version.getVersionStatus();
             if (!artifactHash.equalsIgnoreCase(version.getArtifactHash())) {
-                throw new ServiceException("已存在A卡V1版本但制品哈希与当前配置不一致");
+                boolean reuseFrozenArtifact = reuseExistingBinding
+                    && !MODEL_EDITABLE_STATUSES.contains(versionStatus)
+                    && !MODEL_FINAL_STATUSES.contains(versionStatus);
+                if (!reuseFrozenArtifact) {
+                    throw new ServiceException("已存在A卡V1版本但制品哈希与当前配置不一致");
+                }
+                resolvedArtifactHash = version.getArtifactHash();
             }
             if (!reuseExistingBinding
                 && (!Objects.equals(variableSetId, version.getVariableSetId())
@@ -809,7 +816,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
                 throw new ServiceException("A卡V1版本状态不可用: " + versionStatus);
             }
         }
-        ensureModelValidation(command.independentValidation(), modelVersionId, artifactHash);
+        ensureModelValidation(command.independentValidation(), modelVersionId, resolvedArtifactHash);
         if (MODEL_EDITABLE_STATUSES.contains(versionStatus)) {
             RiskModelVersionVo approved = modelVersionService.approve(modelVersionId,
                 command.modelApproval().approverId(), command.modelApproval().opinion(), artifactContent);
@@ -822,7 +829,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
         if (!"DEPLOYED".equals(versionStatus)) {
             throw new ServiceException("A卡评分卡未成功部署，当前状态: " + versionStatus);
         }
-        return new ModelResult(modelId, modelVersionId, artifactHash);
+        return new ModelResult(modelId, modelVersionId, resolvedArtifactHash);
     }
 
     private void ensureModelValidation(RiskModelValidationBo source, Long modelVersionId, String artifactHash) {
