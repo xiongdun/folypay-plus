@@ -414,6 +414,51 @@ class FirstBatchCreditAdmissionProvisioningTest {
     }
 
     @Test
+    @DisplayName("已存在非反欺诈阶段的V3策略版本时自动分配下一可用版本并保持幂等")
+    void shouldAllocateNextStagedVersionWhenPreferredVersionIsOccupied() {
+        store.seedFraudModel();
+        FirstBatchCreditAdmissionProvisioningService.ProvisionResult baseline = provisioning.provision(command(false));
+        RiskStrategyVersion v2 = store.strategyVersionByStrategyNo.get(
+            FirstBatchCreditAdmissionCatalog.STRATEGY_CODE + ":V2");
+        RiskStrategyVersion occupied = new RiskStrategyVersion();
+        occupied.setStrategyVersionId(250003L);
+        occupied.setStrategyId(v2.getStrategyId());
+        occupied.setVersionNo(FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+        occupied.setVersionStatus("PUBLISHED");
+        occupied.setDefinitionJson(v2.getDefinitionJson().replace("\"version\":\"V2\"", "\"version\":\"V3\""));
+        occupied.setArtifactHash("occupied-v3-hash");
+        occupied.setVariableSetId(v2.getVariableSetId());
+        occupied.setVariableSetVersion(v2.getVariableSetVersion());
+        store.strategyVersions.put(occupied.getStrategyVersionId(), occupied);
+        store.strategyVersionByStrategyNo.put(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE + ":V3", occupied);
+        Map<String, Object> variables = stagedVariables();
+        StrategyExecutionSnapshot snapshot = stagedSnapshot(baseline.modelVersionId(), 7101L, variables);
+        StrategyRegressionSample sample = StrategyRegressionSample.fromSnapshot("STAGED_PASS_NEXT", variables,
+            snapshot);
+
+        FirstBatchCreditAdmissionProvisioningService.StagedProvisionResult staged =
+            provisioning.provisionWithFraudStage(command(false, List.of(sample)), 7101L);
+
+        FirstBatchCreditAdmissionProvisioningService.StagedProvisionResult repeated =
+            provisioning.provisionWithFraudStage(command(false, List.of(sample)), 7101L);
+        RiskStrategyVersion stagedVersion = store.strategyVersions.get(staged.strategyVersionId());
+        StrategyDefinition definition = new StrategyDefinitionCodec(JSON).parse(stagedVersion.getDefinitionJson());
+
+        assertAll(
+            () -> assertEquals("V4", staged.strategyVersion()),
+            () -> assertEquals("V4", stagedVersion.getVersionNo()),
+            () -> assertEquals("V4", definition.version()),
+            () -> assertEquals(2, definition.stages().size()),
+            () -> assertEquals("PUBLISHED", stagedVersion.getVersionStatus()),
+            () -> assertEquals("occupied-v3-hash", occupied.getArtifactHash()),
+            () -> assertEquals(staged.strategyVersionId(), repeated.strategyVersionId()),
+            () -> assertEquals(staged.shadowReleaseId(), repeated.shadowReleaseId()),
+            () -> assertEquals(4, store.strategyVersions.values().stream()
+                .filter(version -> version.getStrategyId().equals(occupied.getStrategyId())).count())
+        );
+    }
+
+    @Test
     @DisplayName("候选编排只生成A卡与准入策略草稿，不生成验证、审批、部署或发布记录")
     void shouldPrepareCreditCandidateDraftsWithoutChangingChampion() {
         RiskStrategy strategyBefore = store.strategyByCode.get(FirstBatchCreditAdmissionCatalog.STRATEGY_CODE);
@@ -1117,6 +1162,16 @@ class FirstBatchCreditAdmissionProvisioningTest {
                 RiskStrategy strategy = strategies.get(inv.getArgument(0));
                 return strategy == null ? null
                     : strategyVersionByStrategyNo.get(strategy.getStrategyCode() + ":" + inv.getArgument(1));
+            });
+            when(mapper.selectByStrategyId(anyLong())).thenAnswer(inv -> {
+                RiskStrategy strategy = strategies.get(inv.getArgument(0));
+                if (strategy == null) {
+                    return List.of();
+                }
+                return strategyVersions.values().stream()
+                    .filter(version -> version.getStrategyId().equals(strategy.getStrategyId()))
+                    .sorted(java.util.Comparator.comparing(RiskStrategyVersion::getStrategyVersionId))
+                    .toList();
             });
             when(mapper.selectById(anyLong())).thenAnswer(inv -> strategyVersions.get(inv.getArgument(0)));
             when(mapper.insert(any(RiskStrategyVersion.class))).thenAnswer(inv -> {

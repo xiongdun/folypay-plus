@@ -416,7 +416,7 @@ public class FirstBatchCreditAdmissionProvisioningService {
         return new StagedProvisionResult(mergedSet.variableSetId(),
             FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION, mergedSet.artifactHash(),
             resolvedFraudModelVersionId, yDefId, model.modelId(), model.modelVersionId(), model.artifactHash(),
-            strategy.strategyId(), strategy.strategyVersionId(), FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION,
+            strategy.strategyId(), strategy.strategyVersionId(), strategy.strategyVersionNo(),
             strategy.artifactHash(), release.releaseId(), FirstBatchCreditAdmissionCatalog.STAGED_SHADOW_RELEASE_NO,
             release.active());
     }
@@ -470,22 +470,46 @@ public class FirstBatchCreditAdmissionProvisioningService {
         if (baseline == null || !"PUBLISHED".equals(baseline.getVersionStatus())) {
             throw new ServiceException("缺少可保留的CREDIT_DEFAULT基线V1历史版本");
         }
+        List<RiskStrategyVersion> existingVersions = strategyVersionMapper.selectByStrategyId(strategy.getStrategyId());
+        if (existingVersions == null) {
+            existingVersions = List.of();
+        }
+        RiskStrategyVersion existing = null;
+        String targetVersionNo = null;
+        for (RiskStrategyVersion candidate : existingVersions) {
+            StrategyDefinition candidateDefinition = FirstBatchCreditAdmissionCatalog.strategyDefinition(
+                strategy.getStrategyCode(), candidate.getVersionNo(), aCardModelVersionId, fraudModelVersionId);
+            if (definitionCodec.toJson(candidateDefinition).equals(candidate.getDefinitionJson())) {
+                existing = candidate;
+                targetVersionNo = candidate.getVersionNo();
+                break;
+            }
+        }
+        if (existing == null) {
+            RiskStrategyVersion preferred = existingVersions.stream()
+                .filter(candidate -> FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION
+                    .equals(candidate.getVersionNo()))
+                .findFirst().orElse(null);
+            if (preferred != null && isStagedDefinition(preferred.getDefinitionJson())) {
+                throw new ServiceException("已存在含反欺诈阶段的授信策略版本但定义与当前配置不一致: "
+                    + FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+            }
+            targetVersionNo = preferred == null
+                ? FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION
+                : nextStrategyVersionNo(existingVersions);
+        }
         StrategyDefinition definition = FirstBatchCreditAdmissionCatalog.strategyDefinition(
-            strategy.getStrategyCode(), FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION,
-            aCardModelVersionId, fraudModelVersionId);
+            strategy.getStrategyCode(), targetVersionNo, aCardModelVersionId, fraudModelVersionId);
         String definitionJson = definitionCodec.toJson(definition);
         String expectedArtifactHash = strategyCompiler.compile(definition).artifactHash();
-        RiskStrategyVersion existing = strategyVersionMapper.selectByVersion(strategy.getStrategyId(),
-            FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
         Long strategyVersionId;
         String versionStatus;
         if (existing == null) {
             RiskStrategyVersionBo bo = new RiskStrategyVersionBo();
             bo.setStrategyId(strategy.getStrategyId());
-            bo.setVersionNo(FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+            bo.setVersionNo(targetVersionNo);
             bo.setDefinitionJson(definitionJson);
-            bo.setArtifactUri("db://strategies/CREDIT_DEFAULT/"
-                + FirstBatchCreditAdmissionCatalog.STAGED_STRATEGY_VERSION);
+            bo.setArtifactUri("db://strategies/CREDIT_DEFAULT/" + targetVersionNo);
             bo.setEngineVersion(FirstBatchCreditAdmissionCatalog.ENGINE_VERSION);
             bo.setVariableSetId(variableSetId);
             bo.setVariableSetVersion(FirstBatchCreditAdmissionCatalog.MERGED_VARIABLE_SET_VERSION);
@@ -529,7 +553,26 @@ public class FirstBatchCreditAdmissionProvisioningService {
         if (!STRATEGY_FROZEN_STATUSES.contains(versionStatus)) {
             throw new ServiceException("含反欺诈阶段授信策略版本未通过审批，当前状态: " + versionStatus);
         }
-        return new StrategyResult(strategy.getStrategyId(), strategyVersionId, expectedArtifactHash);
+        return new StrategyResult(strategy.getStrategyId(), strategyVersionId, targetVersionNo, expectedArtifactHash);
+    }
+
+    private boolean isStagedDefinition(String definitionJson) {
+        try {
+            return !definitionCodec.parse(definitionJson).stages().isEmpty();
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    private String nextStrategyVersionNo(List<RiskStrategyVersion> versions) {
+        int max = 0;
+        for (RiskStrategyVersion version : versions) {
+            String versionNo = version.getVersionNo();
+            if (versionNo != null && versionNo.matches("(?i)V\\d+")) {
+                max = Math.max(max, Integer.parseInt(versionNo.substring(1)));
+            }
+        }
+        return "V" + (max + 1);
     }
 
     private void validateCommand(ProvisionCommand command) {
@@ -929,7 +972,8 @@ public class FirstBatchCreditAdmissionProvisioningService {
         if (!STRATEGY_FROZEN_STATUSES.contains(versionStatus)) {
             throw new ServiceException("首批准入策略版本未通过审批，当前状态: " + versionStatus);
         }
-        return new StrategyResult(strategy.getStrategyId(), strategyVersionId, expectedArtifactHash);
+        return new StrategyResult(strategy.getStrategyId(), strategyVersionId, STRATEGY_VERSION,
+            expectedArtifactHash);
     }
 
     private ReleaseResult ensureShadowRelease(ProvisionCommand command, Long strategyId, Long strategyVersionId,
@@ -1045,7 +1089,8 @@ public class FirstBatchCreditAdmissionProvisioningService {
     private record ModelResult(Long modelId, Long modelVersionId, String artifactHash) {
     }
 
-    private record StrategyResult(Long strategyId, Long strategyVersionId, String artifactHash) {
+    private record StrategyResult(Long strategyId, Long strategyVersionId, String strategyVersionNo,
+                                  String artifactHash) {
     }
 
     private record ReleaseResult(Long releaseId, boolean active) {
