@@ -57,6 +57,7 @@ import com.folypay.credit.service.ICreditOutboxEventService;
 import com.folypay.credit.service.IPaymentApplicationService;
 import com.folypay.credit.service.ILoanApplyService;
 import com.folypay.risk.api.domain.RemoteRiskDecisionBo;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +73,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * 用信申请 服务层实现。
@@ -100,6 +104,7 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
     private final CreditFlowChainExecutor flowChainExecutor;
     private final IBizStatusLogService bizStatusLogService;
     private final IPaymentApplicationService paymentApplicationService;
+    private final ExecutorService disburseExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     @Autowired(required = false)
     private CreditLoanProperties loanProperties;
@@ -787,12 +792,21 @@ public class LoanApplyServiceImpl extends ServiceImpl<LoanApplyMapper, LoanApply
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    dispatch.run();
+                    try {
+                        disburseExecutor.execute(dispatch);
+                    } catch (RejectedExecutionException exception) {
+                        log.warn("放款提交后异步触发被拒绝,等待可恢复查询,loanApplyId={}", loanApplyId, exception);
+                    }
                 }
             });
         } else {
             dispatch.run();
         }
+    }
+
+    @PreDestroy
+    public void shutdownDisburseExecutor() {
+        disburseExecutor.shutdown();
     }
 
     private void blockRiskRoute(LoanApply apply, String error, String eventId) {
