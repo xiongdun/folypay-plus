@@ -47,9 +47,28 @@ class MallNotifyServiceTest {
         ArgumentCaptor<Object> payloads = ArgumentCaptor.forClass(Object.class);
         verify(outboxService, times(2)).enqueueMallNotify(
             eq(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT), eq("MO1"), keys.capture(), payloads.capture());
-        assertEquals(List.of("LRMO1:REJECTED", "LRMO1:SUCCESS"), keys.getAllValues());
+        assertEquals(List.of("LA1:REJECTED", "LA1:SUCCESS"), keys.getAllValues());
         assertEquals("LRMO1", ((RemoteInstallmentLoanResultBo) payloads.getAllValues().get(0)).getLoanRequestId());
         assertEquals("LA1", ((RemoteInstallmentLoanResultBo) payloads.getAllValues().get(0)).getApplyNo());
+    }
+
+    @Test
+    void loanResultEventKeyFitsOutboxRequestIdColumnWithLongLoanRequestId() {
+        MallNotifyService service = new MallNotifyService(outboxService, deliveryService);
+        LoanApply apply = new LoanApply();
+        apply.setApplyNo("LA2139016358148001794");
+        apply.setPartnerReqNo("MSF0FD306680D7823EF4E588CE");
+        apply.setLoanRequestId("delivery-66ee8e83-f1b4-4e51-880d-43333a3c8aab");
+
+        service.notifyLoanResult(apply, "LN1", "SUCCESS", "放款成功");
+
+        ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
+        verify(outboxService).enqueueMallNotify(
+            eq(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT), eq("MSF0FD306680D7823EF4E588CE"),
+            key.capture(), org.mockito.ArgumentMatchers.any());
+        assertEquals("LA2139016358148001794:SUCCESS", key.getValue());
+        org.junit.jupiter.api.Assertions.assertTrue(
+            ("MSF0FD306680D7823EF4E588CE:" + key.getValue()).length() <= 64);
     }
 
     @Test

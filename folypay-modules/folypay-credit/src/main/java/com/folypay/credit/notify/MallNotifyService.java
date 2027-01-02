@@ -67,8 +67,10 @@ public class MallNotifyService {
         bo.setBillNo(billNo);
         bo.setResult(result);
         bo.setMessage(message);
+        String loanKey = StringUtils.isNotBlank(apply.getApplyNo())
+            ? apply.getApplyNo() : String.valueOf(apply.getLoanApplyId());
         enqueueAndDispatch(CreditOutboxEventServiceImpl.MALL_LOAN_RESULT,
-            apply.getPartnerReqNo(), apply.getLoanRequestId() + ":" + result, bo);
+            apply.getPartnerReqNo(), loanKey + ":" + result, bo);
     }
 
     /**

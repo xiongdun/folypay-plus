@@ -191,6 +191,7 @@ public class PaymentPostingServiceImpl implements IPaymentPostingService {
                 apply.setProcessStatus(ProcessStatusEnum.SUCCESS.getCode());
                 loanApplyMapper.updateById(apply);
             }
+            mallNotifyService.notifyLoanResult(apply, existing.getBillNo(), "SUCCESS", "放款成功");
             return;
         }
         if (!LoanBizStatusEnum.TO_DISBURSE.getCode().equals(apply.getBizStatus())) {
